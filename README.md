@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # web-front
 
 <details>
