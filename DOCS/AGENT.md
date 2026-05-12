@@ -1,0 +1,66 @@
+# AGENT_CONTEXT
+
+- Project name: `catchnexttrading`
+- This codebase: `WEB-FRONTEND`
+- This project is planned for multilingual support; for now, only Korean (`ko`) and English (`en`) are supported.
+
+## 1) Project Overview
+`catchnexttrading` is a service that finds historical chart patterns similar to a chart image uploaded by a user.
+
+The user uploads a chart screenshot, and the system analyzes the chart state and flow, then searches historical market data for sections that show similar movements.
+
+The first implementation focuses on crypto market data, especially Binance-based candle data. However, the product and frontend architecture must keep future expansion in mind, including stocks, ETFs, indices, forex, and other asset classes.
+
+The core goal is not to provide a simple trading alarm.  
+It is to identify similar historical patterns from chart data and help users reference what kinds of movements followed those patterns.
+
+Current architecture:
+
+- Spring Boot backend server
+- React-based frontend
+- Python-based data analysis / AI server
+
+The Spring Boot server handles REST APIs, authentication, business logic, data access, and market data provider integrations. Binance is the first priority provider, but backend and frontend boundaries should avoid Binance-only assumptions where possible.
+
+The Python server handles chart image analysis, pattern extraction, data analysis, and similarity calculation.  
+It may use libraries such as OpenCV, NumPy, and PyTorch.
+
+The frontend is built with React + TypeScript + Vite, and handles chart upload, search requests, result visualization, and interaction UI.
+
+Service identity: "Historical Market Chart Similarity Search"
+
+## 1-1) Market Data Expansion Principles
+- Treat Binance crypto data as the current first data source, not as the permanent product boundary.
+- Keep reusable frontend components and API types generic enough for multiple asset classes.
+- Prefer market-neutral fields such as `assetClass`, `market`, `symbol`, `exchange`, `timeframe`, and `dataProvider`.
+- Avoid hardcoding crypto-only wording in shared UI unless the specific screen is intentionally crypto-only.
+- When adding filters, result cards, chart labels, or API payloads, consider whether the same structure can represent stock charts later.
+
+## 2) Frontend Quality Rules (React + TypeScript + Vite)
+- Do not call APIs directly inside UI components. Use an API layer (e.g., `src/lib/api`) and define request/response types.
+- Separate server state and UI state. Keep fetched data in a server-state pattern and local UI interactions in component/local state.
+- Every user-facing async view must handle `loading`, `error`, `empty`, and `success` states.
+- Keep components single-responsibility. Page components should focus on composition, while feature logic lives in feature modules.
+- Design and code for future extension and convenient maintenance, not only for the current prototype screen.
+- Split code by responsibility once a file starts mixing page layout, shared components, feature logic, API types, and utilities.
+- Prefer feature/page boundaries such as `pages`, `components`, `features`, `lib/api`, `utils`, and shared `types` over dumping everything into `App.tsx`.
+- Keep `App.tsx` focused on app-level composition, routing, and top-level state wiring. It should not become a large feature implementation file.
+- Avoid copy-paste UI logic. Extract reusable components only when they represent a real repeated concept or a stable product boundary.
+- Name types and props around product concepts, not temporary UI details, so the code can grow with auth, search history, multi-asset results, and future routing.
+- Avoid `any` unless there is a documented reason. Keep strong typing at boundaries (API payloads, form values, route params).
+- Do not hardcode user-visible strings. Follow i18n key-based messages and update both `ko` and `en` together.
+- Error UX must be actionable. Show clear next steps (retry, check input, or contact support) instead of silent failures.
+- Apply performance guardrails for chart/image flows (size checks, efficient rendering, stable list keys).
+- Maintain minimum accessibility standards: semantic HTML, label-input association, keyboard navigation, and visible focus states.
+- PR verification for frontend changes must include lint, typecheck, and manual validation of core flow (upload -> search -> result).
+
+## 4) Development Rules
+- Prefer existing code style and patterns.
+- Do not do out-of-scope refactors without explicit agreement.
+- Add/update tests together with code changes whenever possible.
+- Leave rationale for important decisions in PRs or commit messages.
+
+## 5) Agent Working Principles
+- If requirements are unclear, ask first instead of assuming.
+- Check impact before changes; share verification results after changes.
+- If blocked or failed, provide the cause and 1-2 alternatives.
