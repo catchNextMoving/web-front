@@ -26,7 +26,7 @@ export function AppHeader({
       <button className="brand-lockup brand-button" onClick={() => onNavigate('home')} type="button">
         <img
           className="brand-logo"
-          src="/catchnextmoving_logo.png"
+          src="/catchnexttrading_logo.png"
           alt={t('app.brand')}
         />
         <span>
@@ -44,6 +44,7 @@ export function AppHeader({
         <AuthControls
           onGoogleLogin={onGoogleLogin}
           onLogout={onLogout}
+          onNavigate={onNavigate}
           t={t}
           user={user}
         />
@@ -93,24 +94,32 @@ function NavLink({
 function AuthControls({
   onGoogleLogin,
   onLogout,
+  onNavigate,
   t,
   user,
 }: {
   onGoogleLogin: () => void
   onLogout: () => void
+  onNavigate: (page: Page) => void
   t: Translator
   user: AuthUser | null
 }) {
   if (user) {
     return (
-      <div className="auth-box signed-in">
-        <span>
-          {t('auth.signedInAs')} <strong>{user.name}</strong>
-        </span>
-        <button className="ghost-button" onClick={onLogout} type="button">
-          {t('auth.logout')}
-        </button>
-      </div>
+      <details className="auth-menu">
+        <summary className="auth-menu-trigger">
+          <span>{t('auth.signedInAs')}</span>
+          <strong>{user.name}</strong>
+        </summary>
+        <div className="auth-menu-panel">
+          <button onClick={() => onNavigate('account')} type="button">
+            {t('nav.account')}
+          </button>
+          <button onClick={onLogout} type="button">
+            {t('auth.logout')}
+          </button>
+        </div>
+      </details>
     )
   }
 

@@ -8,7 +8,7 @@ type AuthMeResponse = {
   nickname?: string | null
   name?: string | null
   picture?: string | null
-  phoneVerified?: boolean
+  identityVerified?: boolean
   role?: string
   status?: string
   tokenBalance?: number
@@ -22,10 +22,14 @@ export type AuthUser = {
   nickname?: string
   avatarUrl?: string
   provider: AuthProvider
-  phoneVerified?: boolean
+  identityVerified?: boolean
   role?: string
   status?: string
   tokenBalance?: number
+}
+
+export type PhoneVerificationStartResponse = {
+  redirectUrl?: string
 }
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080'
@@ -62,6 +66,23 @@ export async function logout(): Promise<void> {
   }
 }
 
+export async function startPhoneVerification(): Promise<PhoneVerificationStartResponse> {
+  const response = await fetch(`${apiBaseUrl}/api/v1/auth/phone-verification/start`, {
+    credentials: 'include',
+    method: 'POST',
+  })
+
+  if (!response.ok) {
+    throw new Error('Failed to start phone verification')
+  }
+
+  if (response.status === 204) {
+    return {}
+  }
+
+  return (await response.json()) as PhoneVerificationStartResponse
+}
+
 function toAuthUser(user: AuthMeResponse): AuthUser {
   const displayName = user.nickname || user.name || user.email
 
@@ -73,7 +94,7 @@ function toAuthUser(user: AuthMeResponse): AuthUser {
     nickname: user.nickname ?? undefined,
     avatarUrl: user.picture ?? undefined,
     provider: 'google',
-    phoneVerified: user.phoneVerified,
+    identityVerified: user.identityVerified,
     role: user.role,
     status: user.status,
     tokenBalance: user.tokenBalance,

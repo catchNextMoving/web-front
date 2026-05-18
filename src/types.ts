@@ -10,7 +10,7 @@ export const acceptedImageTypes = ['image/png', 'image/jpeg', 'image/webp']
 
 export type Translator = ReturnType<typeof createTranslator>
 
-export type Page = 'authCallback' | 'home' | 'workspace'
+export type Page = 'account' | 'authCallback' | 'home' | 'workspace'
 
 export type SearchHistoryItem = {
   id: string

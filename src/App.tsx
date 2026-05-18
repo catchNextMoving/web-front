@@ -10,6 +10,7 @@ import {
   getCurrentUser,
   getGoogleLoginUrl,
   logout,
+  startPhoneVerification,
   type AuthUser,
 } from './lib/api/auth'
 import {
@@ -17,11 +18,17 @@ import {
   type ChartSearchResponse,
   type SearchStatus,
 } from './lib/api/search'
+import { PhoneVerificationPromptModal } from './components/PhoneVerificationPromptModal'
+import { AccountPage } from './pages/AccountPage'
 import { HomePage } from './pages/HomePage'
 import { WorkspacePage } from './pages/WorkspacePage'
 import type { Page, SearchHistoryItem, Translator } from './types'
 
 function pageFromPath(pathname: string): Page {
+  if (pathname === '/account') {
+    return 'account'
+  }
+
   if (pathname === '/workspace') {
     return 'workspace'
   }
@@ -34,6 +41,10 @@ function pageFromPath(pathname: string): Page {
 }
 
 function pathFromPage(page: Page) {
+  if (page === 'account') {
+    return '/account'
+  }
+
   if (page === 'workspace') {
     return '/workspace'
   }
@@ -58,6 +69,7 @@ function App() {
   const [authUser, setAuthUser] = useState<AuthUser | null>(null)
   const [toast, setToast] = useState<ToastMessage | null>(null)
   const [page, setPage] = useState<Page>(() => pageFromPath(window.location.pathname))
+  const [showPhoneVerificationPrompt, setShowPhoneVerificationPrompt] = useState(false)
   const previewUrlRef = useRef<string | null>(null)
 
   const t = useMemo(() => createTranslator(locale), [locale])
@@ -128,6 +140,9 @@ function App() {
 
         if (user) {
           setAuthUser(user)
+          if (shouldShowPhoneVerificationPrompt(user)) {
+            setShowPhoneVerificationPrompt(true)
+          }
         } else {
           showToast(t('auth.loginFailed'), 'error')
         }
@@ -256,8 +271,36 @@ function App() {
     try {
       await logout()
       setAuthUser(null)
+      setShowPhoneVerificationPrompt(false)
     } catch {
       showToast(t('auth.logoutFailed'), 'error')
+    }
+  }
+
+  function dismissPhoneVerificationPrompt() {
+    if (authUser) {
+      markPhoneVerificationPromptSeen(authUser.id)
+    }
+    setShowPhoneVerificationPrompt(false)
+  }
+
+  async function handleStartPhoneVerification() {
+    if (authUser) {
+      markPhoneVerificationPromptSeen(authUser.id)
+    }
+    setShowPhoneVerificationPrompt(false)
+
+    try {
+      const result = await startPhoneVerification()
+
+      if (result.redirectUrl) {
+        window.location.assign(result.redirectUrl)
+        return
+      }
+
+      showToast('본인인증 요청을 시작했습니다. 인증창 연동은 백엔드 응답이 확정되면 바로 연결됩니다.', 'info')
+    } catch {
+      showToast('본인인증을 시작하지 못했습니다. 잠시 후 다시 시도해 주세요.', 'error')
     }
   }
 
@@ -266,8 +309,26 @@ function App() {
   return (
     <main className={`app-page locale-${locale}`}>
       <ToastViewport onClose={() => setToast(null)} toast={toast} />
+      {showPhoneVerificationPrompt && authUser ? (
+        <PhoneVerificationPromptModal
+          onClose={dismissPhoneVerificationPrompt}
+          onStart={handleStartPhoneVerification}
+          userName={authUser.name}
+        />
+      ) : null}
       {page === 'authCallback' ? (
         <AuthCallbackPage t={t} />
+      ) : page === 'account' ? (
+        <AccountPage
+          locale={locale}
+          onGoogleLogin={handleGoogleLogin}
+          onLocaleChange={setLocale}
+          onLogout={handleLogout}
+          onNavigate={navigate}
+          onStartPhoneVerification={handleStartPhoneVerification}
+          t={t}
+          user={authUser}
+        />
       ) : page === 'home' ? (
         <HomePage
           canSearch={canSearch}
@@ -309,11 +370,23 @@ function App() {
   )
 }
 
+function phoneVerificationPromptKey(userId: string) {
+  return `catchnexttrading:phone-verification-prompt-seen:${userId}`
+}
+
+function shouldShowPhoneVerificationPrompt(user: AuthUser) {
+  return !user.identityVerified && !window.localStorage.getItem(phoneVerificationPromptKey(user.id))
+}
+
+function markPhoneVerificationPromptSeen(userId: string) {
+  window.localStorage.setItem(phoneVerificationPromptKey(userId), 'true')
+}
+
 function AuthCallbackPage({ t }: { t: Translator }) {
   return (
     <section className="auth-callback-page">
       <div className="auth-callback-card">
-        <img alt="" src="/catchnextmoving_logo.png" />
+        <img alt="" src="/catchnexttrading_logo.png" />
         <p>{t('auth.callbackLoading')}</p>
       </div>
     </section>

@@ -52,7 +52,7 @@ export function WorkspacePage({
       <section className="analysis-workspace app-shell" id="dashboard">
         <aside className="history-sidebar" aria-label={t('workspace.history')}>
           <button className="workspace-brand" onClick={onNavigateHome} type="button">
-            <img src="/catchnextmoving_logo.png" alt={t('app.brand')} />
+            <img src="/catchnexttrading_logo.png" alt={t('app.brand')} />
             <span>{t('app.brand')}</span>
           </button>
           <div className="workspace-heading">

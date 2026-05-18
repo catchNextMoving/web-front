@@ -1,0 +1,240 @@
+# FRONTEND_IMPLEMENTATION
+
+## 목적
+이 문서는 `web-frontend` 코드베이스의 현재 프론트엔드 구조와 주요 기능 단위를 정리한다.
+
+작업 이력을 나열하기보다, 현재 코드가 어떤 책임을 나누고 있고 앞으로 인증, 결제, 토큰 기능을 어디에 연결하면 되는지 빠르게 파악하는 것을 목표로 한다.
+
+## 기술 스택
+- React
+- TypeScript
+- Vite
+- CSS Modules 없이 전역 CSS 사용
+- 브라우저 `fetch` 기반 API 호출
+
+## 주요 디렉터리
+```text
+src
+|-- components
+|-- i18n
+|-- lib/api
+|-- pages
+|-- utils
+|-- App.tsx
+|-- App.css
+|-- index.css
+|-- main.tsx
+`-- types.ts
+```
+
+## 앱 엔트리와 라우팅
+### `src/main.tsx`
+React 앱을 마운트하는 진입점이다.
+
+### `src/App.tsx`
+앱의 최상위 조립 지점이다.
+
+담당하는 역할:
+- 현재 페이지 상태 관리
+- 브라우저 history 기반 라우팅
+- 로그인 사용자 상태 관리
+- 차트 이미지 업로드 상태 관리
+- 검색 요청과 검색 결과 상태 관리
+- 토스트 메시지 관리
+- 회원가입/로그인 직후 본인인증 유도 모달 노출 제어
+
+현재 페이지 타입은 `src/types.ts`의 `Page`에 정의되어 있다.
+
+```ts
+export type Page = 'account' | 'authCallback' | 'home' | 'workspace'
+```
+
+현재 경로 매핑:
+- `/` -> `home`
+- `/workspace` -> `workspace`
+- `/account` -> `account`
+- `/auth/callback` -> `authCallback`
+
+## 페이지 구성
+### `src/pages/HomePage.tsx`
+서비스 첫 화면이다.
+
+주요 역할:
+- 헤더 표시
+- 차트 이미지 업로드 UI 표시
+- 분석 시작 버튼 제공
+- 사업자/푸터 정보 표시
+
+### `src/pages/WorkspacePage.tsx`
+차트 분석 워크스페이스 화면이다.
+
+주요 역할:
+- 검색 이력 표시
+- 현재 첨부 이미지와 프롬프트 입력
+- 분석 요청 제출
+- 분석 결과 요약, 유사 구간 목록, 선택 상세 표시
+
+### `src/pages/AccountPage.tsx`
+마이페이지 화면이다.
+
+주요 역할:
+- 로그인 필요 상태 표시
+- 사용자 기본 정보 표시
+- 휴대폰 본인인증 상태 표시
+- 보유 토큰 표시
+- 결제 정보와 토큰 사용 내역이 들어갈 영역 제공
+
+현재 결제 내역과 토큰 사용 내역은 백엔드 API가 확정되면 실제 데이터로 교체할 수 있도록 자리만 잡혀 있다.
+
+## 공통 컴포넌트
+### `src/components/AppHeader.tsx`
+상단 헤더 컴포넌트다.
+
+담당하는 역할:
+- 브랜드 로고
+- 주요 화면 이동
+- Google 로그인 버튼
+- 로그아웃 버튼
+- 언어 전환 버튼
+
+### `src/components/PhoneVerificationPromptModal.tsx`
+회원가입/로그인 직후 본인인증을 유도하는 모달이다.
+
+정책:
+- 사용자가 로그인되어 있고 `identityVerified`가 false인 경우 대상이 된다.
+- 사용자별 localStorage 키로 1회 노출 여부를 기록한다.
+- 닫은 사용자는 자동 모달이 다시 뜨지 않는다.
+- 마이페이지에서는 언제든 다시 인증을 시작할 수 있다.
+
+현재 localStorage 키:
+
+```text
+catchnexttrading:phone-verification-prompt-seen:{userId}
+```
+
+백엔드가 신규가입 여부 또는 인증 유도 정책 플래그를 제공하면, localStorage 기반 판별은 서버 응답 기반 판별로 교체하는 것이 좋다.
+
+### `src/components/ToastViewport.tsx`
+전역 토스트 메시지 표시 컴포넌트다.
+
+### `src/components/Summary.tsx`
+분석 결과 요약과 지표 표시용 작은 UI 컴포넌트다.
+
+## API 레이어
+API 호출은 `src/lib/api` 아래에 둔다.
+
+### `src/lib/api/auth.ts`
+인증과 사용자 정보 API를 담당한다.
+
+현재 주요 타입:
+- `AuthProvider`
+- `AuthUser`
+- `PhoneVerificationStartResponse`
+
+현재 주요 함수:
+- `getGoogleLoginUrl()`
+- `getCurrentUser()`
+- `logout()`
+- `startPhoneVerification()`
+
+`getCurrentUser()`는 다음 백엔드 API를 호출한다.
+
+```text
+GET /api/v1/auth/me
+```
+
+`startPhoneVerification()`는 현재 다음 API를 호출하도록 연결되어 있다.
+
+```text
+POST /api/v1/auth/phone-verification/start
+```
+
+다만 백엔드 문서 기준으로 한국 PortOne 본인인증은 아래 API 형태가 준비되어 있다.
+
+```text
+POST /api/v1/identity-verifications/kr/portone/prepare
+POST /api/v1/identity-verifications/kr/portone/complete
+```
+
+따라서 실제 PortOne SDK 연동 시에는 프론트 API 함수명을 유지하되 내부 호출을 `prepare -> PortOne SDK 실행 -> complete -> /me 재조회` 흐름으로 정리하는 것이 좋다.
+
+### `src/lib/api/search.ts`
+차트 이미지 유사 패턴 검색 API를 담당한다.
+
+주요 타입:
+- `ChartSearchResponse`
+- `SearchStatus`
+- `SimilarPatternResult`
+
+## 본인인증 플로우
+현재 프론트엔드 기준 플로우:
+
+1. Google 로그인 완료 후 `/auth/callback` 진입
+2. `getCurrentUser()`로 현재 사용자 조회
+3. `identityVerified`가 false이고 사용자별 모달 노출 기록이 없으면 본인인증 유도 모달 표시
+4. 사용자가 `지금 인증하기`를 누르면 `startPhoneVerification()` 실행
+5. 백엔드가 `redirectUrl`을 반환하면 해당 URL로 이동
+6. `redirectUrl`이 없으면 임시 안내 토스트 표시
+
+권장 최종 플로우:
+
+1. 프론트가 prepare API 호출
+2. 백엔드가 `storeId`, `channelKey`, `identityVerificationId` 반환
+3. 프론트가 PortOne 본인인증 SDK 실행
+4. 프론트가 complete API에 `identityVerificationId` 전달
+5. 백엔드가 PortOne REST API로 결과를 검증
+6. 신규 CI이면 무료 토큰 3개 지급
+7. 프론트가 `/me`를 다시 조회해 `identityVerified`, `tokenBalance` 갱신
+
+## 토큰과 결제 화면 정책
+현재 마이페이지는 다음 정보를 담도록 설계되어 있다.
+
+- 보유 토큰
+- 휴대폰 본인인증 상태
+- 기본 계정 정보
+- 결제 정보
+- 토큰 사용 내역
+
+결제/충전 기능이 확정되면 다음 화면 단위가 추가될 수 있다.
+
+- 토큰 상품 선택
+- PortOne 결제 요청
+- 결제 완료 후 토큰 지급 결과
+- 결제 내역
+- 환불/취소 상태
+
+백엔드 정책상 결제 거래 기록과 토큰 원장은 분리되어야 하므로, 프론트에서도 결제 내역과 토큰 사용/지급 내역을 같은 목록으로 섞지 않는 편이 좋다.
+
+## i18n
+문구는 `src/i18n` 아래에서 관리한다.
+
+현재 구조:
+- `common.ts`
+- `auth.ts`
+- `home.ts`
+- `workspace.ts`
+- `chartSearch.ts`
+- `messages.ts`
+- `schema.ts`
+
+새로운 사용자 노출 문구는 가능하면 i18n 메시지로 추가하고, 한국어와 영어를 함께 갱신한다.
+
+현재 일부 기존 한국어 문구 파일에는 인코딩이 깨진 문자열이 남아 있다. 문구 정비를 진행할 때는 파일 인코딩을 UTF-8로 통일하는 작업도 함께 고려한다.
+
+## 스타일
+주요 스타일은 `src/App.css`와 `src/index.css`에 있다.
+
+현재 스타일링 방식:
+- 전역 클래스 기반 CSS
+- 카드 반경은 대부분 8px 이하 유지
+- 홈 화면은 배경 이미지 기반 히어로 레이아웃
+- 워크스페이스는 어두운 작업 화면
+- 마이페이지는 계정/결제 정보를 스캔하기 쉬운 패널형 레이아웃
+
+## 앞으로 정리하면 좋은 지점
+- 본인인증 API를 백엔드의 PortOne prepare/complete 흐름에 맞춰 확정
+- 결제 API가 확정되면 `src/lib/api/payment.ts` 또는 `src/lib/api/billing.ts` 추가
+- 토큰 원장 API가 확정되면 `src/lib/api/credit.ts` 추가
+- 마이페이지 문구를 i18n으로 완전히 이전
+- 깨진 한국어 i18n 문자열 정리
+- 브라우저 history 라우팅이 커지면 React Router 도입 검토

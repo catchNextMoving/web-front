@@ -54,6 +54,18 @@ Python 서버는 차트 이미지 분석, 패턴 추출, 데이터 분석, 유�
 - 최소 접근성 기준을 유지합니다: 시맨틱 HTML, label-input 연결, 키보드 내비게이션, 명확한 포커스 상태.
 - 프론트 변경 PR은 최소 lint, typecheck, 핵심 플로우 수동 검증(업로드 -> 검색 -> 결과)을 포함합니다.
 
+## 2-1) 파일/모듈 경계 규칙
+- 새 페이지는 기본적으로 `src/pages/{PageName}.tsx`에 별도 파일로 만듭니다. 단순 라우트라도 `App.tsx` 안에 페이지 전체 JSX를 길게 넣지 않습니다.
+- `App.tsx`는 라우팅, 최상위 상태 연결, 전역 모달/토스트 조립에 집중합니다. 특정 페이지의 화면 구성과 세부 UI 로직은 page/component/API 모듈로 옮깁니다.
+- 페이지 내부에서만 쓰이고 작게 유지되는 보조 컴포넌트는 같은 page 파일 하단에 둘 수 있습니다. 여러 페이지에서 재사용되거나 제품 개념으로 독립된 UI는 `src/components` 또는 향후 `src/features/{feature}`로 분리합니다.
+- API 호출은 `src/lib/api/{domain}.ts`에 도메인별로 둡니다. 예: `auth.ts`, `search.ts`, 향후 `identity.ts`, `payment.ts`, `credit.ts`.
+- API 요청/응답 타입은 가능하면 해당 API 파일에 함께 둡니다. 여러 도메인에서 공유되는 타입만 `src/types.ts` 또는 별도 shared type 파일로 올립니다.
+- 사용자 노출 문구는 기능/화면 경계별 i18n 파일에 둡니다. 예: 공통 내비게이션은 `common.ts`, 인증은 `auth.ts`, 홈은 `home.ts`, 워크스페이스는 `workspace.ts`, 결제/마이페이지가 커지면 `account.ts`, `payment.ts`, `credit.ts`를 추가합니다.
+- 새 i18n 파일을 추가하면 `src/i18n/messages.ts`의 `MessageKey` union과 `messages` 병합에 반드시 연결하고, `ko`와 `en` 항목을 함께 추가합니다.
+- 전역 타입인 `Translator`, `Page`, 앱 전반에서 공유되는 이벤트 핸들러 타입은 `src/types.ts`에 둘 수 있습니다. 특정 화면에만 쓰는 props 타입은 해당 파일 근처에 둡니다.
+- 스타일은 현재 전역 CSS(`src/App.css`, `src/index.css`)를 따르되, 새 화면/기능의 클래스명은 페이지 또는 기능 prefix를 사용합니다. 예: `account-*`, `workspace-*`, `payment-*`.
+- 파일 하나가 페이지 레이아웃, API 호출, 데이터 변환, 모달 상태, 스타일 의존 로직을 동시에 품기 시작하면 분리 신호로 봅니다.
+
 ## 4) 개발 규칙
 - 기존 코드 스타일과 패턴을 우선 유지합니다.
 - 요청 범위 밖 리팩터링은 명시적 합의 없이 진행하지 않습니다.

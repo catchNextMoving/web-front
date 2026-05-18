@@ -1,0 +1,241 @@
+# FRONTEND_IMPLEMENTATION
+
+## Purpose
+This document describes the current frontend structure and the main functional areas in `web-frontend`.
+
+It is not written as a change history. It is intended to help contributors understand the current responsibilities, where authentication/payment/token features live, and where future integrations should be connected.
+
+## Tech Stack
+- React
+- TypeScript
+- Vite
+- Global CSS without CSS Modules
+- Browser `fetch` for API calls
+
+## Main Directories
+```text
+src
+|-- components
+|-- i18n
+|-- lib/api
+|-- pages
+|-- utils
+|-- App.tsx
+|-- App.css
+|-- index.css
+|-- main.tsx
+`-- types.ts
+```
+
+## App Entry and Routing
+### `src/main.tsx`
+The React mount entry point.
+
+### `src/App.tsx`
+The top-level app composition point.
+
+Responsibilities:
+- Tracks the current page
+- Implements lightweight browser history routing
+- Stores the authenticated user state
+- Stores chart image upload state
+- Runs search requests and stores search results
+- Manages toast messages
+- Controls the post-sign-up identity verification prompt
+
+The current page type is defined in `src/types.ts`.
+
+```ts
+export type Page = 'account' | 'authCallback' | 'home' | 'workspace'
+```
+
+Current route mapping:
+- `/` -> `home`
+- `/workspace` -> `workspace`
+- `/account` -> `account`
+- `/auth/callback` -> `authCallback`
+
+## Pages
+### `src/pages/HomePage.tsx`
+The service landing and upload screen.
+
+Responsibilities:
+- Renders the app header
+- Shows the chart image upload UI
+- Provides the analysis start action
+- Displays business/footer information
+
+### `src/pages/WorkspacePage.tsx`
+The chart analysis workspace.
+
+Responsibilities:
+- Displays search history
+- Accepts the current image and prompt
+- Submits analysis requests
+- Shows analysis summary, similar result list, and selected detail
+
+### `src/pages/AccountPage.tsx`
+The user account page.
+
+Responsibilities:
+- Shows the logged-out state
+- Displays profile information
+- Displays phone identity verification status
+- Displays token balance
+- Provides sections for payment information and token usage history
+
+Payment history and token usage history currently have placeholder UI and should be connected to real APIs once backend contracts are finalized.
+
+## Shared Components
+### `src/components/AppHeader.tsx`
+The global header component.
+
+Responsibilities:
+- Brand logo
+- Primary navigation
+- Google login button
+- Logout button
+- Locale switcher
+
+### `src/components/PhoneVerificationPromptModal.tsx`
+The post-sign-up identity verification prompt modal.
+
+Policy:
+- The user is eligible when they are logged in and `identityVerified` is false.
+- A per-user localStorage key records whether the prompt has been shown.
+- Once dismissed, the automatic prompt is not shown again for that user.
+- The user can still start identity verification from the account page.
+
+Current localStorage key:
+
+```text
+catchnexttrading:phone-verification-prompt-seen:{userId}
+```
+
+If the backend later provides an explicit new-user flag or verification prompt policy, the localStorage-based check should be replaced with server-driven logic.
+
+### `src/components/ToastViewport.tsx`
+Displays global toast messages.
+
+### `src/components/Summary.tsx`
+Small display components for analysis summaries and metrics.
+
+## API Layer
+API calls live under `src/lib/api`.
+
+### `src/lib/api/auth.ts`
+Handles authentication and current-user APIs.
+
+Current main types:
+- `AuthProvider`
+- `AuthUser`
+- `PhoneVerificationStartResponse`
+
+Current main functions:
+- `getGoogleLoginUrl()`
+- `getCurrentUser()`
+- `logout()`
+- `startPhoneVerification()`
+
+`getCurrentUser()` calls:
+
+```text
+GET /api/v1/auth/me
+```
+
+`startPhoneVerification()` is currently wired to:
+
+```text
+POST /api/v1/auth/phone-verification/start
+```
+
+However, the backend documentation currently describes the Korean PortOne identity verification flow with:
+
+```text
+POST /api/v1/identity-verifications/kr/portone/prepare
+POST /api/v1/identity-verifications/kr/portone/complete
+```
+
+When the real PortOne SDK integration is implemented, the frontend can keep the public function name while changing the internal flow to `prepare -> run PortOne SDK -> complete -> refetch /me`.
+
+### `src/lib/api/search.ts`
+Handles chart image similarity search APIs.
+
+Main types:
+- `ChartSearchResponse`
+- `SearchStatus`
+- `SimilarPatternResult`
+
+## Identity Verification Flow
+Current frontend flow:
+
+1. User completes Google login and returns to `/auth/callback`
+2. Frontend calls `getCurrentUser()`
+3. If `identityVerified` is false and the prompt has not been shown for that user, the verification prompt modal appears
+4. User clicks `Verify now`
+5. Frontend calls `startPhoneVerification()`
+6. If the backend returns `redirectUrl`, the browser navigates to it
+7. If no `redirectUrl` is returned, an informational toast is shown as temporary behavior
+
+Recommended final flow:
+
+1. Frontend calls the prepare API
+2. Backend returns `storeId`, `channelKey`, and `identityVerificationId`
+3. Frontend runs the PortOne identity verification SDK
+4. Frontend calls the complete API with `identityVerificationId`
+5. Backend verifies the result directly with the PortOne REST API
+6. Backend grants 3 free tokens when the CI is new
+7. Frontend refetches `/me` and updates `identityVerified` and `tokenBalance`
+
+## Token and Payment UI Policy
+The account page is structured around:
+
+- Token balance
+- Phone identity verification status
+- Basic account information
+- Payment information
+- Token usage history
+
+Once payment/top-up contracts are finalized, the frontend can add:
+
+- Token product selection
+- PortOne payment request
+- Token grant result after payment completion
+- Payment history
+- Cancellation/refund status
+
+Backend policy keeps payment transaction records separate from the token ledger. The frontend should follow the same separation and avoid mixing payment history with token usage/grant history in one list.
+
+## i18n
+User-facing messages are managed under `src/i18n`.
+
+Current files:
+- `common.ts`
+- `auth.ts`
+- `home.ts`
+- `workspace.ts`
+- `chartSearch.ts`
+- `messages.ts`
+- `schema.ts`
+
+New user-facing strings should generally be added through i18n messages, and Korean/English entries should be updated together.
+
+Some existing Korean message strings appear to have encoding damage. When copy is revised, standardizing those files as UTF-8 should be considered.
+
+## Styling
+Primary styles live in `src/App.css` and `src/index.css`.
+
+Current styling approach:
+- Global class-based CSS
+- Most cards use border radii of 8px or less
+- The home page uses a background-image hero layout
+- The workspace uses a dark work-surface layout
+- The account page uses scannable panels for account and billing information
+
+## Useful Next Cleanup Points
+- Align identity verification API calls with the backend PortOne prepare/complete flow
+- Add `src/lib/api/payment.ts` or `src/lib/api/billing.ts` when payment APIs are finalized
+- Add `src/lib/api/credit.ts` when token ledger APIs are finalized
+- Move all account page copy into i18n
+- Repair damaged Korean i18n strings
+- Consider React Router if browser-history routing continues to grow

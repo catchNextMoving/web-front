@@ -54,6 +54,18 @@ Service identity: "Historical Market Chart Similarity Search"
 - Maintain minimum accessibility standards: semantic HTML, label-input association, keyboard navigation, and visible focus states.
 - PR verification for frontend changes must include lint, typecheck, and manual validation of core flow (upload -> search -> result).
 
+## 2-1) File and Module Boundary Rules
+- Create new pages as separate files under `src/pages/{PageName}.tsx` by default. Do not put full page JSX directly inside `App.tsx`, even for a simple route.
+- Keep `App.tsx` focused on routing, top-level state wiring, and global modal/toast composition. Page layout and detailed UI logic should live in page/component/API modules.
+- Small helper components that are used only by one page may stay at the bottom of that page file. UI reused across pages or representing a stable product concept should move to `src/components` or a future `src/features/{feature}` module.
+- Put API calls in domain-specific files under `src/lib/api/{domain}.ts`. Examples: `auth.ts`, `search.ts`, and future `identity.ts`, `payment.ts`, `credit.ts`.
+- Keep API request/response types close to the API file when possible. Promote only cross-domain shared types to `src/types.ts` or another shared type file.
+- Put user-facing strings in i18n files by feature/screen boundary. Examples: shared navigation in `common.ts`, auth in `auth.ts`, home in `home.ts`, workspace in `workspace.ts`; add `account.ts`, `payment.ts`, or `credit.ts` as those areas grow.
+- When adding a new i18n file, wire it into `src/i18n/messages.ts` by updating the `MessageKey` union and `messages` merge, and add both `ko` and `en` entries.
+- Global types such as `Translator`, `Page`, and app-wide event handler types may live in `src/types.ts`. Props used by only one screen should stay near that file.
+- Follow the current global CSS approach (`src/App.css`, `src/index.css`), but prefix classes by page or feature for new screens. Examples: `account-*`, `workspace-*`, `payment-*`.
+- Treat a file as ready for splitting when it starts mixing page layout, API calls, data transformation, modal state, and style-dependent UI logic.
+
 ## 4) Development Rules
 - Prefer existing code style and patterns.
 - Do not do out-of-scope refactors without explicit agreement.

@@ -72,8 +72,50 @@ export function HomePage({
             t={t}
           />
         </div>
+
+        <BusinessFooter />
       </div>
     </section>
+  )
+}
+
+const businessInfo = [
+  { label: '상호명', value: '캐치넥스트트레이딩' },
+  { label: '대표자', value: '심경보' },
+  { label: '사업자등록번호', value: '474-10-03212' },
+  { label: '통신판매업신고', value: '입력예정' },
+  { label: '주소', value: '입력예정' },
+  { label: '고객센터', value: '010-5134-2468' },
+  { label: '이메일', value: 'wcwdfucode@gmail.com' },
+  { label: '개인정보보호책임자', value: '심경보' },
+]
+
+function BusinessFooter() {
+  return (
+    <footer className="business-footer" aria-label="사업자 정보">
+      <div className="business-footer-top">
+        <strong>Catch Next Trading</strong>
+        <nav aria-label="푸터 링크">
+          <a href="#terms">이용약관</a>
+          <a href="#privacy">개인정보처리방침</a>
+          <a href="#support">고객지원</a>
+        </nav>
+      </div>
+      <dl className="business-info-list">
+        {businessInfo.map((item) => (
+          <div key={item.label}>
+            <dt>{item.label}</dt>
+            <dd>{item.value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="business-disclaimer">
+        본 서비스의 시장 데이터와 분석 결과는 투자 참고용이며, 투자 판단의 책임은 이용자에게 있습니다.
+      </p>
+      <p className="business-copyright">
+        © 2026 Catch Next Trading Inc. All rights reserved.
+      </p>
+    </footer>
   )
 }
 
