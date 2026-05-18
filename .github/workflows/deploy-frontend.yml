@@ -1,0 +1,84 @@
+﻿name: Deploy frontend
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-frontend
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: Build and deploy frontend
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
+      DEPLOY_PATH: ${{ secrets.FRONTEND_DEPLOY_PATH || '/var/www/catchnexttrading.com' }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Write production environment
+        env:
+          FRONTEND_PROD_ENV: ${{ secrets.FRONTEND_PROD_ENV }}
+        run: |
+          if [ -n "$FRONTEND_PROD_ENV" ]; then
+            printf '%s\n' "$FRONTEND_PROD_ENV" > .env.production
+          fi
+
+      - name: Build
+        run: npm run build
+
+      - name: Pack build output
+        run: tar -czf frontend-dist.tar.gz -C dist .
+
+      - name: Configure SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p "$DEPLOY_PORT" -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts
+
+      - name: Upload build output
+        run: |
+          scp -P "$DEPLOY_PORT" -i ~/.ssh/deploy_key frontend-dist.tar.gz \
+            "$DEPLOY_USER@$DEPLOY_HOST:/tmp/catchnext-frontend-${GITHUB_SHA}.tar.gz"
+
+      - name: Deploy on server
+        run: |
+          ssh -p "$DEPLOY_PORT" -i ~/.ssh/deploy_key "$DEPLOY_USER@$DEPLOY_HOST" \
+            "DEPLOY_PATH='$DEPLOY_PATH' GITHUB_SHA='$GITHUB_SHA' bash -s" <<'EOF'
+          set -euo pipefail
+
+          archive="/tmp/catchnext-frontend-${GITHUB_SHA}.tar.gz"
+          release_dir="/tmp/catchnext-frontend-${GITHUB_SHA}"
+
+          rm -rf "$release_dir"
+          mkdir -p "$release_dir"
+          tar -xzf "$archive" -C "$release_dir"
+
+          sudo mkdir -p "$DEPLOY_PATH"
+          sudo rsync -a --delete "$release_dir"/ "$DEPLOY_PATH"/
+          sudo systemctl reload nginx
+
+          rm -rf "$release_dir" "$archive"
+          EOF

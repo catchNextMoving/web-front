@@ -32,7 +32,7 @@ export type PhoneVerificationStartResponse = {
   redirectUrl?: string
 }
 
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080'
+const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? ''
 
 export function getGoogleLoginUrl() {
   return `${apiBaseUrl}/oauth2/authorization/google`
