@@ -247,6 +247,21 @@ PG 심사와 사용자 접근성을 위해 개별 URL을 유지한다.
 - 3.8초 후 자동 닫힘
 - 클릭하면 즉시 닫힘
 
+## 분석 이벤트
+
+관련 파일:
+
+- `index.html`
+- `src/lib/analytics.ts`
+- `src/App.tsx`
+- `DOCS/ko/ANALYTICS_SETUP_ko.md`
+
+현재 GTM 기반으로 `page_view`, 로그인, 로그아웃, 차트 이미지 선택, 검색 시작/성공/실패, 본인인증 시작 이벤트를 전송한다.
+
+GA4 Measurement ID는 프론트 코드가 아니라 GTM 콘솔에서 관리한다.
+
+상세 이벤트 명세, 정책, 진행 상태, TODO는 `DOCS/ko/ANALYTICS_SETUP_ko.md`를 본다.
+
 ## 다음 기능 추가 시 확인할 것
 
 - 새 기능이 여러 화면을 건드리면 플로우 문서에 추가한다.

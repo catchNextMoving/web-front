@@ -12,6 +12,7 @@ dist
 dist-ssr
 deploy/
 *.local
+.env.local.example
 
 # Editor directories and files
 .vscode/*

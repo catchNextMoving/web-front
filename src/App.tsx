@@ -19,6 +19,7 @@ import {
   type ChartSearchResponse,
   type SearchStatus,
 } from './lib/api/search'
+import { initializeAnalytics, pushAnalyticsEvent, trackPageView } from './lib/analytics'
 import { PhoneVerificationPromptModal } from './components/PhoneVerificationPromptModal'
 import { AccountPage } from './pages/AccountPage'
 import { HomePage } from './pages/HomePage'
@@ -134,6 +135,14 @@ function App() {
   }, [response, selectedResultId])
 
   useEffect(() => {
+    initializeAnalytics()
+  }, [])
+
+  useEffect(() => {
+    trackPageView(`${window.location.pathname}${window.location.search}`, document.title)
+  }, [page])
+
+  useEffect(() => {
     let isMounted = true
 
     if (pageFromPath(window.location.pathname) !== 'authCallback') {
@@ -183,10 +192,21 @@ function App() {
 
         if (user) {
           setAuthUser(user)
+          pushAnalyticsEvent('login_complete', {
+            identity_verified: Boolean(user.identityVerified),
+            method: user.provider,
+            user_status: user.status ?? 'unknown',
+          })
           if (shouldShowPhoneVerificationPrompt(user)) {
+            pushAnalyticsEvent('phone_verification_prompt_shown', {
+              source: 'auth_callback',
+            })
             setShowPhoneVerificationPrompt(true)
           }
         } else {
+          pushAnalyticsEvent('login_failed', {
+            reason: 'empty_user',
+          })
           showToast(t('auth.loginFailed'), 'error')
         }
 
@@ -200,6 +220,9 @@ function App() {
         }
 
         showToast(t('auth.loginFailed'), 'error')
+        pushAnalyticsEvent('login_failed', {
+          reason: 'current_user_request_failed',
+        })
         window.history.replaceState(null, '', '/')
         setPage('home')
         window.scrollTo({ top: 0 })
@@ -234,6 +257,10 @@ function App() {
 
     const nextPreviewUrl = URL.createObjectURL(file)
     previewUrlRef.current = nextPreviewUrl
+    pushAnalyticsEvent('chart_image_selected', {
+      file_size_bucket: fileSizeBucket(file.size),
+      file_type: file.type || 'unknown',
+    })
     setSelectedFile(file)
     setPreviewUrl(nextPreviewUrl)
     setStatus('idle')
@@ -258,9 +285,18 @@ function App() {
     const nextPrompt = prompt.trim()
     setStatus('loading')
     setLastPrompt(nextPrompt)
+    pushAnalyticsEvent('chart_search_start', {
+      file_size_bucket: fileSizeBucket(file.size),
+      file_type: file.type || 'unknown',
+      has_prompt: nextPrompt.length > 0,
+    })
 
     try {
       const result = await searchSimilarChartPatterns({ image: file })
+      pushAnalyticsEvent('chart_search_success', {
+        result_count: result.results.length,
+        top_similarity: result.results[0]?.similarity ?? null,
+      })
       setResponse(result)
       setSelectedResultId(result.results[0]?.id ?? null)
       setSearchHistory((items) => [
@@ -281,6 +317,9 @@ function App() {
       ])
       setStatus('success')
     } catch {
+      pushAnalyticsEvent('chart_search_failure', {
+        reason: 'request_failed',
+      })
       setStatus('error')
     }
   }
@@ -296,6 +335,9 @@ function App() {
   }
 
   function handleHistorySelect(item: SearchHistoryItem) {
+    pushAnalyticsEvent('chart_history_select', {
+      result_count: item.resultCount,
+    })
     setResponse(item.response)
     setSelectedResultId(item.response.results[0]?.id ?? null)
     setLastPrompt(item.title)
@@ -304,8 +346,14 @@ function App() {
 
   function handleGoogleLogin() {
     try {
+      pushAnalyticsEvent('login_start', {
+        method: 'google',
+      })
       window.location.assign(getGoogleLoginUrl())
     } catch {
+      pushAnalyticsEvent('login_failed', {
+        reason: 'redirect_failed',
+      })
       showToast(t('auth.loginFailed'), 'error')
     }
   }
@@ -313,6 +361,7 @@ function App() {
   async function handleLogout() {
     try {
       await logout()
+      pushAnalyticsEvent('logout_complete')
       setAuthUser(null)
       setShowPhoneVerificationPrompt(false)
     } catch {
@@ -324,6 +373,7 @@ function App() {
     if (authUser) {
       markPhoneVerificationPromptSeen(authUser.id)
     }
+    pushAnalyticsEvent('phone_verification_prompt_dismissed')
     setShowPhoneVerificationPrompt(false)
   }
 
@@ -332,6 +382,9 @@ function App() {
       markPhoneVerificationPromptSeen(authUser.id)
     }
     setShowPhoneVerificationPrompt(false)
+    pushAnalyticsEvent('phone_verification_start', {
+      source: 'prompt_or_account',
+    })
 
     try {
       const result = await startPhoneVerification()
@@ -444,6 +497,22 @@ function shouldShowPhoneVerificationPrompt(user: AuthUser) {
 
 function markPhoneVerificationPromptSeen(userId: string) {
   window.localStorage.setItem(phoneVerificationPromptKey(userId), 'true')
+}
+
+function fileSizeBucket(size: number) {
+  if (size < 1024 * 1024) {
+    return 'under_1mb'
+  }
+
+  if (size < 4 * 1024 * 1024) {
+    return '1mb_to_4mb'
+  }
+
+  if (size < 8 * 1024 * 1024) {
+    return '4mb_to_8mb'
+  }
+
+  return 'over_8mb'
 }
 
 function AuthCallbackPage({ t }: { t: Translator }) {
