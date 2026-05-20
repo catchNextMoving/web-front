@@ -71,6 +71,8 @@ Service identity: "Historical Market Chart Similarity Search"
 - Do not do out-of-scope refactors without explicit agreement.
 - Add/update tests together with code changes whenever possible.
 - Leave rationale for important decisions in PRs or commit messages.
+- Use Conventional Commit prefixes for commit messages. Examples: `feat: 계정 플로우 추가`, `fix: 로그인 리다이렉트 수정`, `chore: 프론트 배포 설정 추가`, `docs: 배포 문서 정리`.
+- Commit subjects may be written in Korean, but the prefix (`feat`, `fix`, `chore`, `docs`, `refactor`, `test`) is required.
 
 ## 5) Agent Working Principles
 - If requirements are unclear, ask first instead of assuming.

@@ -36,9 +36,9 @@ export function AppHeader({
       </button>
       <nav className={styles.nav} aria-label="Primary navigation">
         <NavLink label={t('nav.product')} onNavigate={() => onNavigate('home')} path="/" />
-        <NavLink label={t('nav.markets')} onNavigate={() => onNavigate('home')} path="/" />
         <NavLink label={t('nav.research')} onNavigate={() => onNavigate('home')} path="/" />
-        <NavLink label={t('nav.dashboard')} onNavigate={() => onNavigate('workspace')} path="/workspace" />
+        <NavLink label={t('nav.marketChart')} onNavigate={() => onNavigate('marketChart')} path="/charts" />
+        <NavLink label={t('nav.analysis')} onNavigate={() => onNavigate('workspace')} path="/workspace" />
       </nav>
       <div className={styles.actions}>
         <AuthControls

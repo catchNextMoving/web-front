@@ -2,6 +2,7 @@ import { authMessages, type AuthMessageKey } from './auth'
 import { chartSearchMessages, type ChartSearchMessageKey } from './chartSearch'
 import { commonMessages, type CommonMessageKey } from './common'
 import { homeMessages, type HomeMessageKey } from './home'
+import { marketChartMessages, type MarketChartMessageKey } from './marketChart'
 import type { Locale } from './schema'
 import { workspaceMessages, type WorkspaceMessageKey } from './workspace'
 
@@ -11,6 +12,7 @@ type MessageKey =
   | CommonMessageKey
   | AuthMessageKey
   | HomeMessageKey
+  | MarketChartMessageKey
   | ChartSearchMessageKey
   | WorkspaceMessageKey
 
@@ -19,6 +21,7 @@ export const messages: Record<Locale, Record<MessageKey, string>> = {
     ...commonMessages.ko,
     ...authMessages.ko,
     ...homeMessages.ko,
+    ...marketChartMessages.ko,
     ...chartSearchMessages.ko,
     ...workspaceMessages.ko,
   },
@@ -26,6 +29,7 @@ export const messages: Record<Locale, Record<MessageKey, string>> = {
     ...commonMessages.en,
     ...authMessages.en,
     ...homeMessages.en,
+    ...marketChartMessages.en,
     ...chartSearchMessages.en,
     ...workspaceMessages.en,
   },

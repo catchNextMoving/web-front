@@ -5,6 +5,14 @@ This document describes the current frontend structure and the main functional a
 
 It is not written as a change history. It is intended to help contributors understand the current responsibilities, where authentication/payment/token features live, and where future integrations should be connected.
 
+## Related Documents
+
+- `DOCS/eng/FRONTEND_ARCHITECTURE.md`: routing, state ownership, API boundaries, and extension direction
+- `DOCS/eng/FRONTEND_STYLING.md`: CSS Modules, global CSS rules, and style file placement
+- `DOCS/eng/FRONTEND_FEATURE_FLOWS.md`: login, identity verification, search, account, and legal page flows
+- `DOCS/ko/PORTONE_INTEGRATION_TODO_ko.md`: PortOne identity verification/payment implementation TODO
+- `DOCS/eng/PG_REVIEW_CHECKLIST.md`: PG review preparation checklist
+
 ## Tech Stack
 - React
 - TypeScript
@@ -46,7 +54,15 @@ Responsibilities:
 The current page type is defined in `src/types.ts`.
 
 ```ts
-export type Page = 'account' | 'authCallback' | 'home' | 'workspace'
+export type Page =
+  | 'account'
+  | 'authCallback'
+  | 'home'
+  | 'legal'
+  | 'privacy'
+  | 'refundPolicy'
+  | 'terms'
+  | 'workspace'
 ```
 
 Current route mapping:
@@ -54,6 +70,10 @@ Current route mapping:
 - `/workspace` -> `workspace`
 - `/account` -> `account`
 - `/auth/callback` -> `authCallback`
+- `/legal` -> `legal`
+- `/terms` -> `terms`
+- `/privacy` -> `privacy`
+- `/refund-policy` -> `refundPolicy`
 
 ## Pages
 ### `src/pages/HomePage.tsx`

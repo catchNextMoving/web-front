@@ -23,6 +23,7 @@ import { PhoneVerificationPromptModal } from './components/PhoneVerificationProm
 import { AccountPage } from './pages/AccountPage'
 import { HomePage } from './pages/HomePage'
 import { LegalPage } from './pages/LegalPage'
+import { MarketChartPage } from './pages/MarketChartPage'
 import { WorkspacePage } from './pages/WorkspacePage'
 import type { Page, SearchHistoryItem, Translator } from './types'
 
@@ -33,6 +34,10 @@ function pageFromPath(pathname: string): Page {
 
   if (pathname === '/workspace') {
     return 'workspace'
+  }
+
+  if (pathname === '/charts') {
+    return 'marketChart'
   }
 
   if (pathname === '/legal') {
@@ -65,6 +70,10 @@ function pathFromPage(page: Page) {
 
   if (page === 'workspace') {
     return '/workspace'
+  }
+
+  if (page === 'marketChart') {
+    return '/charts'
   }
 
   if (page === 'legal') {
@@ -389,6 +398,16 @@ function App() {
           onSearch={handleSearch}
           previewUrl={previewUrl}
           status={status}
+          t={t}
+          user={authUser}
+        />
+      ) : page === 'marketChart' ? (
+        <MarketChartPage
+          locale={locale}
+          onGoogleLogin={handleGoogleLogin}
+          onLocaleChange={setLocale}
+          onLogout={handleLogout}
+          onNavigate={navigate}
           t={t}
           user={authUser}
         />

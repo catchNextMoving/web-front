@@ -1,0 +1,237 @@
+import { useEffect, useMemo, useRef } from 'react'
+import {
+  CandlestickSeries,
+  ColorType,
+  createChart,
+  HistogramSeries,
+  LineSeries,
+  type CandlestickData,
+  type HistogramData,
+  type IChartApi,
+  type ISeriesApi,
+  type LineData,
+  type LogicalRange,
+  type Time,
+  type UTCTimestamp,
+} from 'lightweight-charts'
+import type { MarketCandle } from '../lib/api/marketData'
+import styles from './MarketCandlestickChart.module.css'
+
+type MarketCandlestickChartProps = {
+  candles: MarketCandle[]
+  onLoadMoreAfter?: () => void
+  onLoadMoreBefore?: () => void
+  resetKey: string
+  showMovingAverage: boolean
+  showVolume: boolean
+}
+
+export function MarketCandlestickChart({
+  candles,
+  onLoadMoreAfter,
+  onLoadMoreBefore,
+  resetKey,
+  showMovingAverage,
+  showVolume,
+}: MarketCandlestickChartProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null)
+  const chartRef = useRef<IChartApi | null>(null)
+  const candleSeriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null)
+  const volumeSeriesRef = useRef<ISeriesApi<'Histogram'> | null>(null)
+  const movingAverageSeriesRef = useRef<ISeriesApi<'Line'> | null>(null)
+  const hasInitialRangeRef = useRef(false)
+  const previousFirstTimeRef = useRef<number | null>(null)
+  const candleData = useMemo(() => toCandlestickData(candles), [candles])
+  const volumeData = useMemo(() => toVolumeData(candles), [candles])
+  const movingAverageData = useMemo(() => toMovingAverageData(candles, 20), [candles])
+
+  useEffect(() => {
+    const container = containerRef.current
+
+    if (!container) {
+      return
+    }
+
+    const chart = createChart(container, {
+      autoSize: true,
+      crosshair: {
+        mode: 1,
+      },
+      grid: {
+        horzLines: {
+          color: 'rgba(225, 235, 248, 0.1)',
+        },
+        vertLines: {
+          color: 'rgba(225, 235, 248, 0.08)',
+        },
+      },
+      layout: {
+        attributionLogo: false,
+        background: {
+          color: '#07111f',
+          type: ColorType.Solid,
+        },
+        fontFamily: 'Inter, system-ui, sans-serif',
+        textColor: 'rgba(230, 240, 255, 0.76)',
+      },
+      rightPriceScale: {
+        borderColor: 'rgba(225, 235, 248, 0.14)',
+        scaleMargins: {
+          bottom: 0.08,
+          top: 0.08,
+        },
+      },
+      timeScale: {
+        borderColor: 'rgba(225, 235, 248, 0.14)',
+        rightOffset: 8,
+        timeVisible: true,
+      },
+    })
+
+    const candleSeries = chart.addSeries(CandlestickSeries, {
+      borderDownColor: '#ef5350',
+      borderUpColor: '#16c79a',
+      downColor: '#ef5350',
+      wickDownColor: '#ef5350',
+      wickUpColor: '#16c79a',
+      upColor: '#16c79a',
+    })
+
+    const volumeSeries = chart.addSeries(HistogramSeries, {
+      lastValueVisible: false,
+      priceFormat: {
+        type: 'volume',
+      },
+      priceLineVisible: false,
+      priceScaleId: '',
+    })
+    volumeSeries.priceScale().applyOptions({
+      scaleMargins: {
+        bottom: 0,
+        top: 0.78,
+      },
+    })
+
+    const averageSeries = chart.addSeries(LineSeries, {
+      color: '#f4b860',
+      lastValueVisible: false,
+      lineWidth: 2,
+      priceLineVisible: false,
+    })
+
+    chartRef.current = chart
+    candleSeriesRef.current = candleSeries
+    volumeSeriesRef.current = volumeSeries
+    movingAverageSeriesRef.current = averageSeries
+    hasInitialRangeRef.current = false
+    previousFirstTimeRef.current = null
+
+    const handleVisibleRangeChange = (range: LogicalRange | null) => {
+      if (!range) {
+        return
+      }
+
+      if (!hasInitialRangeRef.current) {
+        hasInitialRangeRef.current = true
+        return
+      }
+
+      const barsInfo = candleSeries.barsInLogicalRange(range)
+
+      if (!barsInfo) {
+        return
+      }
+
+      if (barsInfo.barsBefore < 40) {
+        onLoadMoreBefore?.()
+      }
+
+      if (barsInfo.barsAfter < 40) {
+        onLoadMoreAfter?.()
+      }
+    }
+
+    chart.timeScale().subscribeVisibleLogicalRangeChange(handleVisibleRangeChange)
+
+    return () => {
+      chart.timeScale().unsubscribeVisibleLogicalRangeChange(handleVisibleRangeChange)
+      chart.remove()
+      chartRef.current = null
+      candleSeriesRef.current = null
+      volumeSeriesRef.current = null
+      movingAverageSeriesRef.current = null
+      previousFirstTimeRef.current = null
+    }
+  }, [onLoadMoreAfter, onLoadMoreBefore, resetKey])
+
+  useEffect(() => {
+    if (!chartRef.current || !candleSeriesRef.current || !volumeSeriesRef.current || !movingAverageSeriesRef.current) {
+      return
+    }
+
+    const chart = chartRef.current
+    const previousFirstTime = previousFirstTimeRef.current
+    const visibleRange = chart.timeScale().getVisibleLogicalRange()
+    const prependedBars =
+      previousFirstTime === null ? 0 : candleData.findIndex((candle) => candle.time === previousFirstTime)
+
+    chart.priceScale('right').applyOptions({
+      scaleMargins: {
+        bottom: showVolume ? 0.22 : 0.08,
+        top: 0.08,
+      },
+    })
+    candleSeriesRef.current.setData(candleData)
+    volumeSeriesRef.current.setData(showVolume ? volumeData : [])
+    movingAverageSeriesRef.current.setData(showMovingAverage ? movingAverageData : [])
+
+    if (!hasInitialRangeRef.current && candleData.length > 0) {
+      chart.timeScale().fitContent()
+    } else if (visibleRange && prependedBars > 0) {
+      chart.timeScale().setVisibleLogicalRange({
+        from: visibleRange.from + prependedBars,
+        to: visibleRange.to + prependedBars,
+      })
+    }
+
+    previousFirstTimeRef.current = typeof candleData[0]?.time === 'number' ? candleData[0].time : null
+  }, [candleData, movingAverageData, showMovingAverage, showVolume, volumeData])
+
+  return <div className={styles.chart} ref={containerRef} />
+}
+
+function toCandlestickData(candles: MarketCandle[]): CandlestickData<Time>[] {
+  return candles.map((candle) => ({
+    close: candle.close,
+    high: candle.high,
+    low: candle.low,
+    open: candle.open,
+    time: candle.time as UTCTimestamp,
+  }))
+}
+
+function toVolumeData(candles: MarketCandle[]): HistogramData<Time>[] {
+  return candles.map((candle) => ({
+    color: candle.close >= candle.open ? 'rgba(22, 199, 154, 0.34)' : 'rgba(239, 83, 80, 0.3)',
+    time: candle.time as UTCTimestamp,
+    value: candle.volume,
+  }))
+}
+
+function toMovingAverageData(candles: MarketCandle[], period: number): LineData<Time>[] {
+  const data: LineData<Time>[] = []
+
+  candles.forEach((_, index) => {
+    if (index < period - 1) {
+      return
+    }
+
+    const window = candles.slice(index - period + 1, index + 1)
+    data.push({
+      time: candles[index].time as UTCTimestamp,
+      value: window.reduce((sum, candle) => sum + candle.close, 0) / period,
+    })
+  })
+
+  return data
+}

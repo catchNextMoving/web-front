@@ -1,0 +1,124 @@
+import type { LocalizedMessages } from './schema'
+
+export type MarketChartMessageKey =
+  | 'marketChart.title'
+  | 'marketChart.subtitle'
+  | 'marketChart.badge'
+  | 'marketChart.assetClass'
+  | 'marketChart.assetClassCrypto'
+  | 'marketChart.assetClassEquity'
+  | 'marketChart.assetClassEtf'
+  | 'marketChart.assetClassForex'
+  | 'marketChart.assetClassIndex'
+  | 'marketChart.exchange'
+  | 'marketChart.instrumentType'
+  | 'marketChart.instrumentTypeSpot'
+  | 'marketChart.instrumentTypePerpetual'
+  | 'marketChart.instrumentTypeCoinmPerpetual'
+  | 'marketChart.instrumentTypeCommonStock'
+  | 'marketChart.symbol'
+  | 'marketChart.symbolPlaceholder'
+  | 'marketChart.market'
+  | 'marketChart.timeframe'
+  | 'marketChart.range'
+  | 'marketChart.showVolume'
+  | 'marketChart.showMovingAverage'
+  | 'marketChart.load'
+  | 'marketChart.catalogLoading'
+  | 'marketChart.catalogErrorTitle'
+  | 'marketChart.catalogErrorDescription'
+  | 'marketChart.catalogEmptyTitle'
+  | 'marketChart.catalogEmptyDescription'
+  | 'marketChart.loading'
+  | 'marketChart.emptyTitle'
+  | 'marketChart.emptyDescription'
+  | 'marketChart.errorTitle'
+  | 'marketChart.errorDescription'
+  | 'marketChart.lastPrice'
+  | 'marketChart.change'
+  | 'marketChart.high'
+  | 'marketChart.low'
+  | 'marketChart.volume'
+
+export const marketChartMessages: LocalizedMessages<MarketChartMessageKey> = {
+  ko: {
+    'marketChart.title': '실시간 차트 조회',
+    'marketChart.subtitle': '백엔드 시장 데이터 API로 실제 캔들 차트를 조회합니다.',
+    'marketChart.badge': 'Market Data Preview',
+    'marketChart.assetClass': '자산군',
+    'marketChart.assetClassCrypto': '가상화폐',
+    'marketChart.assetClassEquity': '주식',
+    'marketChart.assetClassEtf': 'ETF',
+    'marketChart.assetClassForex': '외환',
+    'marketChart.assetClassIndex': '지수',
+    'marketChart.exchange': '거래소',
+    'marketChart.instrumentType': '상품 유형',
+    'marketChart.instrumentTypeSpot': '현물',
+    'marketChart.instrumentTypePerpetual': '무기한 선물',
+    'marketChart.instrumentTypeCoinmPerpetual': 'COIN-M 무기한 선물',
+    'marketChart.instrumentTypeCommonStock': '보통주',
+    'marketChart.symbol': '심볼',
+    'marketChart.symbolPlaceholder': 'BTCUSDT',
+    'marketChart.market': '마켓',
+    'marketChart.timeframe': '타임프레임',
+    'marketChart.range': '조회 개수',
+    'marketChart.showVolume': '거래량',
+    'marketChart.showMovingAverage': '20 이동평균',
+    'marketChart.load': '차트 불러오기',
+    'marketChart.catalogLoading': '지원하는 시장 목록을 불러오는 중입니다.',
+    'marketChart.catalogErrorTitle': '시장 목록을 불러오지 못했습니다',
+    'marketChart.catalogErrorDescription': '잠시 후 다시 시도해 주세요.',
+    'marketChart.catalogEmptyTitle': '지원하는 시장이 없습니다',
+    'marketChart.catalogEmptyDescription': '백엔드 market catalog에 표시 가능한 심볼이 없습니다.',
+    'marketChart.loading': '차트 데이터를 불러오는 중입니다.',
+    'marketChart.emptyTitle': '데이터가 없습니다',
+    'marketChart.emptyDescription': '심볼과 조건을 확인한 뒤 다시 조회해 주세요.',
+    'marketChart.errorTitle': '차트를 불러오지 못했습니다',
+    'marketChart.errorDescription': '잠시 후 다시 시도하거나 조회 조건을 바꿔 주세요.',
+    'marketChart.lastPrice': '현재가',
+    'marketChart.change': '변화율',
+    'marketChart.high': '고가',
+    'marketChart.low': '저가',
+    'marketChart.volume': '거래량',
+  },
+  en: {
+    'marketChart.title': 'Market chart viewer',
+    'marketChart.subtitle': 'Load real candle charts from the backend market data API.',
+    'marketChart.badge': 'Market Data Preview',
+    'marketChart.assetClass': 'Asset class',
+    'marketChart.assetClassCrypto': 'Crypto',
+    'marketChart.assetClassEquity': 'Stocks',
+    'marketChart.assetClassEtf': 'ETF',
+    'marketChart.assetClassForex': 'Forex',
+    'marketChart.assetClassIndex': 'Index',
+    'marketChart.exchange': 'Exchange',
+    'marketChart.instrumentType': 'Instrument type',
+    'marketChart.instrumentTypeSpot': 'Spot',
+    'marketChart.instrumentTypePerpetual': 'Perpetual futures',
+    'marketChart.instrumentTypeCoinmPerpetual': 'COIN-M perpetual futures',
+    'marketChart.instrumentTypeCommonStock': 'Common stock',
+    'marketChart.symbol': 'Symbol',
+    'marketChart.symbolPlaceholder': 'BTCUSDT',
+    'marketChart.market': 'Market',
+    'marketChart.timeframe': 'Timeframe',
+    'marketChart.range': 'Bars',
+    'marketChart.showVolume': 'Volume',
+    'marketChart.showMovingAverage': '20 moving average',
+    'marketChart.load': 'Load chart',
+    'marketChart.catalogLoading': 'Loading supported markets.',
+    'marketChart.catalogErrorTitle': 'Could not load supported markets',
+    'marketChart.catalogErrorDescription': 'Try again in a moment.',
+    'marketChart.catalogEmptyTitle': 'No supported markets',
+    'marketChart.catalogEmptyDescription': 'The backend market catalog did not return any displayable symbols.',
+    'marketChart.loading': 'Loading chart data.',
+    'marketChart.emptyTitle': 'No candle data to display',
+    'marketChart.emptyDescription': 'Check the symbol and filters, then try again.',
+    'marketChart.errorTitle': 'Could not load the chart',
+    'marketChart.errorDescription': 'Try again in a moment or change the query.',
+    'marketChart.lastPrice': 'Last price',
+    'marketChart.change': 'Change',
+    'marketChart.high': 'High',
+    'marketChart.low': 'Low',
+    'marketChart.volume': 'Volume',
+  },
+}

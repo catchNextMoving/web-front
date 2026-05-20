@@ -1,0 +1,179 @@
+# FRONTEND_ARCHITECTURE
+
+이 문서는 `web-frontend`의 런타임 구조, 라우팅, 상태 위치, API 경계, 확장 규칙을 설명한다.
+
+## 전체 구조
+
+프론트엔드는 React + TypeScript + Vite 기반의 SPA다.
+
+```text
+src
+|-- components          공통 UI 컴포넌트
+|-- i18n                사용자 노출 문구
+|-- lib/api             백엔드 API 클라이언트
+|-- pages               라우트 단위 화면
+|-- utils               포맷 등 순수 유틸
+|-- App.tsx             앱 조립, 라우팅, 상위 상태
+|-- App.css             최소 전역 유틸리티
+|-- App.module.css      App 전용 스타일
+|-- index.css           리셋, CSS 변수, 전역 기본값
+`-- types.ts            앱 공통 타입
+```
+
+## 앱 엔트리
+
+`src/main.tsx`는 React 앱을 `#root`에 마운트한다. 앱 레벨 provider가 추가되면 이 파일 또는 `App.tsx` 위쪽에 배치한다.
+
+현재는 전역 상태 관리 라이브러리를 사용하지 않는다. 상위 상태는 대부분 `src/App.tsx`가 보유한다.
+
+## 라우팅
+
+현재는 React Router 없이 `window.history.pushState()`와 `popstate`를 직접 사용한다.
+
+라우트 정의 위치:
+
+- `src/types.ts`의 `Page`
+- `src/App.tsx`의 `pageFromPath()`
+- `src/App.tsx`의 `pathFromPage()`
+- `src/App.tsx`의 조건부 렌더링 영역
+
+현재 주요 경로:
+
+```text
+/                      home
+/workspace             workspace
+/account               account
+/auth/callback         authCallback
+/legal                 legal
+/terms                 terms
+/privacy               privacy
+/refund-policy         refundPolicy
+```
+
+새 화면을 추가할 때는 위 네 지점을 함께 수정한다. 화면 경로가 늘어나고 중첩 라우팅이 필요해지면 React Router 도입을 검토한다.
+
+## SPA 서버 설정
+
+`/terms`, `/account` 같은 프론트 화면 경로로 직접 접속하거나 새로고침할 수 있어야 한다.
+
+운영 서버 또는 Nginx는 정적 파일이 없는 프론트 경로에 대해 `index.html`을 반환해야 한다.
+
+예시:
+
+```nginx
+try_files $uri $uri/ /index.html;
+```
+
+백엔드 API 경로(`/api/...`)는 SPA fallback 대상이 아니어야 한다.
+
+## 상태 관리
+
+현재 `App.tsx`가 보유하는 주요 상태:
+
+- 현재 페이지
+- 로그인 사용자
+- 토스트 메시지
+- 본인인증 유도 모달 노출 여부
+- 업로드한 차트 이미지와 미리보기 URL
+- 분석 요청 상태
+- 분석 결과와 선택된 결과
+- 워크스페이스 검색 이력
+
+규칙:
+
+- 여러 페이지가 함께 사용하는 상태는 `App.tsx`에 둔다.
+- 특정 화면에서만 쓰는 상태는 해당 page 컴포넌트에 둔다.
+- 백엔드 응답 캐시와 재검증이 필요해지면 React Query 같은 도구 도입을 검토한다.
+- 결제/본인인증처럼 흐름이 길어지는 기능은 훅 또는 feature 모듈로 분리한다.
+
+## API 경계
+
+API 호출은 `src/lib/api` 아래 도메인 파일에 둔다.
+
+현재 파일:
+
+- `auth.ts`: 로그인 URL, 현재 사용자 조회, 로그아웃, 임시 본인인증 시작
+- `search.ts`: 차트 유사 패턴 검색
+
+추가 예정:
+
+- `identity.ts`: PortOne 본인인증 prepare/complete
+- `payment.ts` 또는 `billing.ts`: 토큰 상품, 결제 prepare/complete, 결제 내역
+- `credit.ts` 또는 `token.ts`: 토큰 원장, 사용/지급 내역
+
+규칙:
+
+- UI 컴포넌트에서 `fetch`를 직접 호출하지 않는다.
+- API 요청/응답 타입은 API 파일에서 명시한다.
+- API 파일은 가능한 한 화면 문구나 UI 상태를 몰라야 한다.
+- 백엔드 계약이 바뀌면 API 파일과 관련 타입을 먼저 고친 뒤 페이지를 수정한다.
+
+## 페이지 책임
+
+### `HomePage`
+
+- 서비스 첫 화면
+- 차트 이미지 업로드
+- 분석 시작
+- 사업자 푸터 표시
+
+### `WorkspacePage`
+
+- 검색 이력 표시
+- 현재 이미지와 프롬프트 입력
+- 분석 결과 요약
+- 유사 결과 목록과 선택 상세 표시
+
+### `AccountPage`
+
+- 로그인 필요 상태
+- 프로필 정보
+- 본인인증 상태
+- 토큰 잔액
+- 결제/토큰 사용 내역 자리
+
+### `LegalPage`
+
+- 이용약관
+- 개인정보처리방침
+- 환불정책
+- `/terms`, `/privacy`, `/refund-policy` 개별 URL을 같은 화면으로 처리
+
+## 공통 컴포넌트 책임
+
+- `AppHeader`: 브랜드, 주요 이동, 로그인/로그아웃, 언어 전환
+- `BusinessFooter`: 사업자 정보, 약관/정책 링크, 고객지원 링크
+- `PhoneVerificationPromptModal`: 로그인 직후 본인인증 유도
+- `ToastViewport`: 전역 토스트 표시
+- `Summary`: 분석 요약/지표 표시
+
+공통 컴포넌트는 특정 페이지의 비즈니스 흐름을 직접 알지 않는 것이 좋다. 동작은 props로 전달한다.
+
+## 확장 방향
+
+다음 기능이 커질 때 권장 구조:
+
+```text
+src/features
+|-- identity
+|   |-- identityApi.ts
+|   |-- useIdentityVerification.ts
+|   `-- IdentityRedirectPage.tsx
+|-- payment
+|   |-- paymentApi.ts
+|   |-- TokenProductSelector.tsx
+|   `-- PaymentRedirectPage.tsx
+`-- token
+    |-- tokenApi.ts
+    `-- TokenLedger.tsx
+```
+
+아직 feature 폴더가 없으므로, 규모가 작은 동안은 `pages`, `components`, `lib/api` 구조를 유지한다.
+
+## 작업 전 체크리스트
+
+- 새 화면이면 `Page`, `pageFromPath()`, `pathFromPage()`를 갱신했는가?
+- 새 API면 `src/lib/api`에 타입과 함수를 추가했는가?
+- 새 스타일이면 `*.module.css`를 컴포넌트 옆에 만들었는가?
+- 사용자 문구가 많아지면 i18n 파일에 추가했는가?
+- 직접 URL 접속이 필요한 화면이면 배포 fallback에서 동작하는가?

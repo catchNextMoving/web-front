@@ -15,6 +15,7 @@ export type Page =
   | 'authCallback'
   | 'home'
   | 'legal'
+  | 'marketChart'
   | 'privacy'
   | 'refundPolicy'
   | 'terms'

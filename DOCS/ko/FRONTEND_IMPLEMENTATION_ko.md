@@ -5,6 +5,14 @@
 
 작업 이력을 나열하기보다, 현재 코드가 어떤 책임을 나누고 있고 앞으로 인증, 결제, 토큰 기능을 어디에 연결하면 되는지 빠르게 파악하는 것을 목표로 한다.
 
+## 관련 문서
+
+- `DOCS/ko/FRONTEND_ARCHITECTURE_ko.md`: 라우팅, 상태 위치, API 경계, 확장 방향
+- `DOCS/ko/FRONTEND_STYLING_ko.md`: CSS Modules, 전역 CSS 허용 기준, 스타일 파일 배치
+- `DOCS/ko/FRONTEND_FEATURE_FLOWS_ko.md`: 로그인, 본인인증, 검색, 마이페이지, 약관 플로우
+- `DOCS/ko/PORTONE_INTEGRATION_TODO_ko.md`: PortOne 본인인증/결제 구현 TODO
+- `DOCS/ko/PG_REVIEW_CHECKLIST_ko.md`: PG 심사 준비 체크리스트
+
 ## 기술 스택
 - React
 - TypeScript
@@ -46,7 +54,15 @@ React 앱을 마운트하는 진입점이다.
 현재 페이지 타입은 `src/types.ts`의 `Page`에 정의되어 있다.
 
 ```ts
-export type Page = 'account' | 'authCallback' | 'home' | 'workspace'
+export type Page =
+  | 'account'
+  | 'authCallback'
+  | 'home'
+  | 'legal'
+  | 'privacy'
+  | 'refundPolicy'
+  | 'terms'
+  | 'workspace'
 ```
 
 현재 경로 매핑:
@@ -54,6 +70,10 @@ export type Page = 'account' | 'authCallback' | 'home' | 'workspace'
 - `/workspace` -> `workspace`
 - `/account` -> `account`
 - `/auth/callback` -> `authCallback`
+- `/legal` -> `legal`
+- `/terms` -> `terms`
+- `/privacy` -> `privacy`
+- `/refund-policy` -> `refundPolicy`
 
 ## 페이지 구성
 ### `src/pages/HomePage.tsx`
