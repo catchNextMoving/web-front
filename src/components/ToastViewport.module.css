@@ -1,0 +1,36 @@
+.viewport {
+  display: grid;
+  gap: 10px;
+  justify-items: end;
+  pointer-events: none;
+  position: fixed;
+  right: 24px;
+  top: 24px;
+  width: min(380px, calc(100vw - 32px));
+  z-index: 20;
+}
+
+.message {
+  background: rgba(8, 13, 22, 0.92);
+  border: 1px solid rgba(213, 226, 245, 0.16);
+  border-left: 4px solid #35d2ff;
+  border-radius: 8px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.28);
+  color: #ffffff;
+  cursor: pointer;
+  font: inherit;
+  line-height: 1.45;
+  min-height: 52px;
+  padding: 13px 15px;
+  pointer-events: auto;
+  text-align: left;
+  width: 100%;
+}
+
+.error {
+  border-left-color: #ff5a7a;
+}
+
+.success {
+  border-left-color: #2ad4a8;
+}

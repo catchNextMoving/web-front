@@ -1,3 +1,5 @@
+import styles from './PhoneVerificationPromptModal.module.css'
+
 type PhoneVerificationPromptModalProps = {
   onClose: () => void
   onStart: () => void
@@ -10,16 +12,16 @@ export function PhoneVerificationPromptModal({
   userName,
 }: PhoneVerificationPromptModalProps) {
   return (
-    <div className="modal-backdrop" role="presentation">
+    <div className={styles.backdrop} role="presentation">
       <section
         aria-labelledby="phone-verification-title"
         aria-modal="true"
-        className="phone-verification-modal"
+        className={styles.modal}
         role="dialog"
       >
         <button
           aria-label="닫기"
-          className="modal-close-button"
+          className={styles.closeButton}
           onClick={onClose}
           type="button"
         >
@@ -35,11 +37,11 @@ export function PhoneVerificationPromptModal({
           지금 하지 않아도 마이페이지에서 언제든 다시 진행할 수
           있어요.
         </p>
-        <div className="modal-actions">
-          <button className="primary-button" onClick={onStart} type="button">
+        <div className={styles.actions}>
+          <button className={styles.primaryButton} onClick={onStart} type="button">
             지금 인증하기
           </button>
-          <button className="ghost-button" onClick={onClose} type="button">
+          <button className={styles.ghostButton} onClick={onClose} type="button">
             나중에 하기
           </button>
         </div>

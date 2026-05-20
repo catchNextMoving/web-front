@@ -1,5 +1,5 @@
 import type { ChangeEvent } from 'react'
-import { Metric, SummaryItem } from '../components/Summary'
+import { MetricView, SummaryItemView } from '../components/Summary'
 import type {
   ChartSearchResponse,
   SearchStatus,
@@ -8,6 +8,7 @@ import type {
 import type { SearchHistoryItem, Translator } from '../types'
 import { acceptedImageTypes } from '../types'
 import { formatPercent } from '../utils/format'
+import styles from './WorkspacePage.module.css'
 
 type WorkspacePageProps = {
   file: File | null
@@ -48,24 +49,24 @@ export function WorkspacePage({
   const canSubmit = Boolean(file) && status !== 'loading'
 
   return (
-    <section className="workspace-page">
-      <section className="analysis-workspace app-shell" id="dashboard">
-        <aside className="history-sidebar" aria-label={t('workspace.history')}>
-          <button className="workspace-brand" onClick={onNavigateHome} type="button">
+    <section className={styles.page}>
+      <section className={styles.workspace} id="dashboard">
+        <aside className={styles.sidebar} aria-label={t('workspace.history')}>
+          <button className={styles.brand} onClick={onNavigateHome} type="button">
             <img src="/catchnexttrading_logo.png" alt={t('app.brand')} />
             <span>{t('app.brand')}</span>
           </button>
-          <div className="workspace-heading">
+          <div className={styles.heading}>
             <span>{t('workspace.history')}</span>
-            <button className="compact-button" type="button">
+            <button className={styles.compactButton} type="button">
               {t('workspace.newSearch')}
             </button>
           </div>
-          <div className="history-list">
+          <div className={styles.historyList}>
             {history.length === 0 ? <p>{t('workspace.noHistory')}</p> : null}
             {history.map((item) => (
               <button
-                className="history-item"
+                className={styles.historyItem}
                 key={item.id}
                 onClick={() => onHistorySelect(item)}
                 type="button"
@@ -80,23 +81,23 @@ export function WorkspacePage({
           </div>
         </aside>
 
-        <section className="analysis-panel" aria-live="polite">
-          <div className="analysis-header">
+        <section className={styles.panel} aria-live="polite">
+          <div className={styles.header}>
             <div>
               <p className="eyebrow">{t('workspace.title')}</p>
               <h2>{t('workspace.subtitle')}</h2>
             </div>
           </div>
 
-          <div className="conversation-stream">
+          <div className={styles.stream}>
             {lastPrompt ? (
-              <article className="message user-message">
+              <article className={`${styles.message} ${styles.userMessage}`}>
                 <span>{t('workspace.userRequest')}</span>
                 <p>{lastPrompt}</p>
               </article>
             ) : null}
 
-            <article className="message assistant-message">
+            <article className={`${styles.message} ${styles.assistantMessage}`}>
               <span>{t('workspace.assistantResult')}</span>
               {status === 'loading' ? <p>{t('search.loading')}</p> : null}
               {status === 'error' ? (
@@ -126,7 +127,7 @@ export function WorkspacePage({
           </div>
 
           <form
-            className="composer"
+            className={styles.composer}
             onSubmit={(event) => {
               event.preventDefault()
               onSubmit()
@@ -138,8 +139,8 @@ export function WorkspacePage({
               rows={2}
               value={prompt}
             />
-            <div className="composer-actions">
-              <label className="attach-button">
+            <div className={styles.composerActions}>
+              <label className={styles.attachButton}>
                 {t('workspace.attach')}
                 <input
                   accept={acceptedImageTypes.join(',')}
@@ -148,11 +149,11 @@ export function WorkspacePage({
                 />
               </label>
               {file ? (
-                <span className="attached-file">
+                <span className={styles.attachedFile}>
                   {t('workspace.currentFile')}: {file.name}
                 </span>
               ) : null}
-              <button className="send-button" disabled={!canSubmit} type="submit">
+              <button className={styles.sendButton} disabled={!canSubmit} type="submit">
                 {t('workspace.send')}
               </button>
             </div>
@@ -179,30 +180,32 @@ function AnalysisResult({
   t: Translator
 }) {
   return (
-    <div className="analysis-result-grid">
-      <div className="result-summary">
-        <div className="summary-list">
-          <SummaryItem label={t('summary.pattern')} value={response.summary.detectedPattern} />
-          <SummaryItem
+    <div className={styles.resultGrid}>
+      <div className={styles.resultSummary}>
+        <div className={styles.summaryList}>
+          <SummaryItemView label={t('summary.pattern')} tone="dark" value={response.summary.detectedPattern} />
+          <SummaryItemView
             label={t('summary.confidence')}
+            tone="dark"
             value={`${Math.round(response.summary.imageConfidence * 100)}%`}
           />
-          <SummaryItem label={t('summary.market')} value={response.summary.market} />
-          <SummaryItem label={t('summary.window')} value={response.summary.comparisonWindow} />
+          <SummaryItemView label={t('summary.market')} tone="dark" value={response.summary.market} />
+          <SummaryItemView label={t('summary.window')} tone="dark" value={response.summary.comparisonWindow} />
         </div>
-        <div className="metric-row">
-          <Metric label={t('metric.matches')} value={String(results.length)} />
-          <Metric
+        <div className={styles.metricRow}>
+          <MetricView label={t('metric.matches')} tone="dark" value={String(results.length)} />
+          <MetricView
             label={t('metric.average')}
+            tone="dark"
             value={formatPercent(response.summary.averageForwardReturn)}
           />
         </div>
       </div>
 
-      <div className="result-list">
+      <div className={styles.resultList}>
         {results.map((result) => (
           <button
-            className={result.id === selectedResultId ? 'result-item is-active' : 'result-item'}
+            className={result.id === selectedResultId ? `${styles.resultItem} ${styles.resultActive}` : styles.resultItem}
             key={result.id}
             onClick={() => setSelectedResultId(result.id)}
             type="button"
@@ -211,30 +214,32 @@ function AnalysisResult({
               <strong>{result.symbol}</strong>
               <small>{result.period}</small>
             </span>
-            <span className="score">{Math.round(result.similarity * 100)}%</span>
+            <span className={styles.score}>{Math.round(result.similarity * 100)}%</span>
           </button>
         ))}
       </div>
 
-      <div className="selected-detail">
+      <div className={styles.selectedDetail}>
         {selectedResult ? (
           <>
-            <div className="detail-title">
+            <div className={styles.detailTitle}>
               <strong>{selectedResult.symbol}</strong>
               <span>{selectedResult.timeframe}</span>
             </div>
-            <div className="summary-list compact">
-              <SummaryItem
+            <div className={styles.summaryListCompact}>
+              <SummaryItemView
                 label={t('detail.forwardReturn')}
+                tone="dark"
                 value={formatPercent(selectedResult.forwardReturn)}
               />
-              <SummaryItem
+              <SummaryItemView
                 label={t('detail.maxDrawdown')}
+                tone="dark"
                 value={formatPercent(selectedResult.maxDrawdown)}
               />
-              <SummaryItem label={t('detail.followThrough')} value={selectedResult.direction} />
+              <SummaryItemView label={t('detail.followThrough')} tone="dark" value={selectedResult.direction} />
             </div>
-            <p className="notes">
+            <p className={styles.notes}>
               <strong>{t('detail.notes')}</strong>
               {selectedResult.notes}
             </p>

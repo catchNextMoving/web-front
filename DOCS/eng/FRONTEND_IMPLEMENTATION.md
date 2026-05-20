@@ -9,7 +9,7 @@ It is not written as a change history. It is intended to help contributors under
 - React
 - TypeScript
 - Vite
-- Global CSS without CSS Modules
+- CSS Modules for page/component styles, with minimal global CSS
 - Browser `fetch` for API calls
 
 ## Main Directories
@@ -223,10 +223,12 @@ New user-facing strings should generally be added through i18n messages, and Kor
 Some existing Korean message strings appear to have encoding damage. When copy is revised, standardizing those files as UTF-8 should be considered.
 
 ## Styling
-Primary styles live in `src/App.css` and `src/index.css`.
+Base styles live in `src/index.css` and minimal shared utilities live in `src/App.css`.
+Page and component styles should live next to their owner as `*.module.css`.
 
 Current styling approach:
-- Global class-based CSS
+- CSS Modules for pages and components
+- Minimal global utilities only, such as shared focus and eyebrow text styles
 - Most cards use border radii of 8px or less
 - The home page uses a background-image hero layout
 - The workspace uses a dark work-surface layout

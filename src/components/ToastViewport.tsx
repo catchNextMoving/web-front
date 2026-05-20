@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import styles from './ToastViewport.module.css'
 
 export type ToastMessage = {
   id: number
@@ -26,9 +27,9 @@ export function ToastViewport({ onClose, toast }: ToastViewportProps) {
   }
 
   return (
-    <div className="toast-viewport" role="status" aria-live="polite">
+    <div className={styles.viewport} role="status" aria-live="polite">
       <button
-        className={`toast-message toast-${toast.tone}`}
+        className={`${styles.message} ${toast.tone === 'error' ? styles.error : ''} ${toast.tone === 'success' ? styles.success : ''}`}
         onClick={onClose}
         type="button"
       >

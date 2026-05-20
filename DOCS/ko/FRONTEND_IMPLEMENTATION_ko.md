@@ -9,7 +9,7 @@
 - React
 - TypeScript
 - Vite
-- CSS Modules 없이 전역 CSS 사용
+- 페이지/컴포넌트 스타일은 CSS Modules 사용, 전역 CSS는 최소화
 - 브라우저 `fetch` 기반 API 호출
 
 ## 주요 디렉터리
@@ -222,10 +222,12 @@ POST /api/v1/identity-verifications/kr/portone/complete
 현재 일부 기존 한국어 문구 파일에는 인코딩이 깨진 문자열이 남아 있다. 문구 정비를 진행할 때는 파일 인코딩을 UTF-8로 통일하는 작업도 함께 고려한다.
 
 ## 스타일
-주요 스타일은 `src/App.css`와 `src/index.css`에 있다.
+기본 스타일은 `src/index.css`에 있고, 최소 공통 유틸리티는 `src/App.css`에 둔다.
+페이지와 컴포넌트 스타일은 소유 파일 옆의 `*.module.css`에 둔다.
 
 현재 스타일링 방식:
-- 전역 클래스 기반 CSS
+- 페이지/컴포넌트 단위 CSS Modules
+- 공통 focus, eyebrow 같은 최소 전역 유틸리티만 유지
 - 카드 반경은 대부분 8px 이하 유지
 - 홈 화면은 배경 이미지 기반 히어로 레이아웃
 - 워크스페이스는 어두운 작업 화면

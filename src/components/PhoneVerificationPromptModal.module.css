@@ -1,0 +1,138 @@
+.backdrop {
+  align-items: center;
+  background: rgba(3, 8, 15, 0.68);
+  display: flex;
+  inset: 0;
+  justify-content: center;
+  padding: 18px;
+  position: fixed;
+  z-index: 30;
+}
+
+.modal {
+  background: #ffffff;
+  border: 1px solid rgba(213, 226, 245, 0.48);
+  border-radius: 8px;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.36);
+  color: var(--text);
+  display: grid;
+  gap: 14px;
+  max-width: 820px;
+  padding: 26px 28px;
+  position: relative;
+  width: 100%;
+}
+
+.modal h2 {
+  color: var(--text-strong);
+  font-size: 26px;
+  line-height: 1.24;
+  margin: 0;
+  padding-right: 42px;
+  white-space: nowrap;
+}
+
+.modal p {
+  font-size: 16px;
+  line-height: 1.62;
+  margin: 0;
+}
+
+.closeButton {
+  align-items: center;
+  background: rgba(16, 24, 39, 0.07);
+  border: 1px solid rgba(16, 24, 39, 0.08);
+  border-radius: 50%;
+  color: var(--text-strong);
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  height: 34px;
+  justify-content: center;
+  line-height: 1;
+  padding: 0;
+  position: absolute;
+  right: 14px;
+  top: 14px;
+  width: 34px;
+}
+
+.closeButton span,
+.closeButton span::before,
+.closeButton span::after {
+  display: block;
+  position: absolute;
+}
+
+.closeButton span {
+  height: 14px;
+  width: 14px;
+}
+
+.closeButton span::before,
+.closeButton span::after {
+  background: var(--text-strong);
+  border-radius: 999px;
+  content: '';
+  height: 2px;
+  left: 0;
+  top: 6px;
+  width: 14px;
+}
+
+.closeButton span::before {
+  transform: rotate(45deg);
+}
+
+.closeButton span::after {
+  transform: rotate(-45deg);
+}
+
+.actions {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(220px, 1fr) auto;
+  margin-top: 6px;
+  width: 60%;
+}
+
+.primaryButton,
+.ghostButton {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+}
+
+.primaryButton {
+  background: linear-gradient(135deg, #1677ff, #12bf96);
+  border-radius: 8px;
+  color: #fff;
+  font-weight: 900;
+  min-height: 48px;
+  width: 100%;
+}
+
+.ghostButton {
+  background: rgba(16, 24, 39, 0.07);
+  border: 1px solid rgba(16, 24, 39, 0.1);
+  border-radius: 6px;
+  color: var(--text-strong);
+  padding: 7px 10px;
+}
+
+@media (max-width: 680px) {
+  .actions {
+    grid-template-columns: 1fr;
+    width: 100%;
+  }
+
+  .modal {
+    padding: 22px;
+  }
+
+  .modal h2 {
+    font-size: 24px;
+    padding-right: 36px;
+    white-space: normal;
+  }
+}

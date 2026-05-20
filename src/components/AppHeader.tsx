@@ -1,6 +1,7 @@
 import type { Locale } from '../i18n/messages'
 import type { AuthUser } from '../lib/api/auth'
 import type { Page, Translator } from '../types'
+import styles from './AppHeader.module.css'
 
 type AppHeaderProps = {
   locale: Locale
@@ -22,10 +23,9 @@ export function AppHeader({
   user,
 }: AppHeaderProps) {
   return (
-    <header className="topbar" aria-label="Application header">
-      <button className="brand-lockup brand-button" onClick={() => onNavigate('home')} type="button">
+    <header className={styles.topbar} aria-label="Application header">
+      <button className={styles.brand} onClick={() => onNavigate('home')} type="button">
         <img
-          className="brand-logo"
           src="/catchnexttrading_logo.png"
           alt={t('app.brand')}
         />
@@ -34,13 +34,13 @@ export function AppHeader({
           <strong>{t('app.brand')}</strong>
         </span>
       </button>
-      <nav className="main-nav" aria-label="Primary navigation">
+      <nav className={styles.nav} aria-label="Primary navigation">
         <NavLink label={t('nav.product')} onNavigate={() => onNavigate('home')} path="/" />
         <NavLink label={t('nav.markets')} onNavigate={() => onNavigate('home')} path="/" />
         <NavLink label={t('nav.research')} onNavigate={() => onNavigate('home')} path="/" />
         <NavLink label={t('nav.dashboard')} onNavigate={() => onNavigate('workspace')} path="/workspace" />
       </nav>
-      <div className="topbar-actions">
+      <div className={styles.actions}>
         <AuthControls
           onGoogleLogin={onGoogleLogin}
           onLogout={onLogout}
@@ -48,16 +48,16 @@ export function AppHeader({
           t={t}
           user={user}
         />
-        <div className="locale-switcher" aria-label="Language">
+        <div className={styles.localeSwitcher} aria-label="Language">
           <button
-            className={locale === 'ko' ? 'is-active' : ''}
+            className={locale === 'ko' ? styles.active : ''}
             type="button"
             onClick={() => onLocaleChange('ko')}
           >
             {t('app.localeKo')}
           </button>
           <button
-            className={locale === 'en' ? 'is-active' : ''}
+            className={locale === 'en' ? styles.active : ''}
             type="button"
             onClick={() => onLocaleChange('en')}
           >
@@ -106,12 +106,12 @@ function AuthControls({
 }) {
   if (user) {
     return (
-      <details className="auth-menu">
-        <summary className="auth-menu-trigger">
+      <details className={styles.authMenu}>
+        <summary className={styles.authMenuTrigger}>
           <span>{t('auth.signedInAs')}</span>
           <strong>{user.name}</strong>
         </summary>
-        <div className="auth-menu-panel">
+        <div className={styles.authMenuPanel}>
           <button onClick={() => onNavigate('account')} type="button">
             {t('nav.account')}
           </button>
@@ -124,8 +124,8 @@ function AuthControls({
   }
 
   return (
-    <div className="auth-box">
-      <button className="google-button" onClick={onGoogleLogin} type="button">
+    <div className={styles.authBox}>
+      <button className={styles.googleButton} onClick={onGoogleLogin} type="button">
         <span aria-hidden="true">G</span>
         {t('auth.google')}
       </button>
