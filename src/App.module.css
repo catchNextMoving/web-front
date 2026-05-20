@@ -1,0 +1,40 @@
+.page {
+  background:
+    linear-gradient(180deg, rgba(7, 13, 23, 0) 0%, #0b1220 720px),
+    #0b1220;
+  min-height: 100svh;
+}
+
+.authCallbackPage {
+  align-items: center;
+  background:
+    radial-gradient(circle at center, rgba(53, 210, 255, 0.16), transparent 34%),
+    #050506;
+  color: #ffffff;
+  display: flex;
+  justify-content: center;
+  min-height: 100svh;
+  padding: 24px;
+}
+
+.authCallbackCard {
+  align-items: center;
+  background: rgba(8, 13, 22, 0.78);
+  border: 1px solid rgba(213, 226, 245, 0.14);
+  border-radius: 8px;
+  display: grid;
+  gap: 14px;
+  justify-items: center;
+  padding: 28px;
+}
+
+.authCallbackCard img {
+  height: 48px;
+  object-fit: contain;
+  width: 48px;
+}
+
+.authCallbackCard p {
+  color: rgba(231, 240, 252, 0.86);
+  margin: 0;
+}

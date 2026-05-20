@@ -1,10 +1,12 @@
 import type { DragEvent } from 'react'
 import { AppHeader } from '../components/AppHeader'
+import { BusinessFooter } from '../components/BusinessFooter'
 import type { AuthUser } from '../lib/api/auth'
 import type { SearchStatus } from '../lib/api/search'
 import type { FileChangeHandler, Page, Translator } from '../types'
 import { acceptedImageTypes } from '../types'
 import type { Locale } from '../i18n/messages'
+import styles from './HomePage.module.css'
 
 type HomePageProps = {
   canSearch: boolean
@@ -42,8 +44,8 @@ export function HomePage({
   user,
 }: HomePageProps) {
   return (
-    <section className="hero-frame">
-      <div className="hero-inner">
+    <section className={`${styles.frame} ${locale === 'en' ? styles.english : styles.korean}`}>
+      <div className={styles.inner}>
         <AppHeader
           locale={locale}
           onGoogleLogin={onGoogleLogin}
@@ -54,8 +56,8 @@ export function HomePage({
           user={user}
         />
 
-        <div className="hero-section" id="product">
-          <div className="hero-copy">
+        <div className={styles.section} id="product">
+          <div className={styles.copy}>
             <p className="eyebrow">{t('home.slogan')}</p>
             <h1>{t('app.title')}</h1>
             <p>{t('app.description')}</p>
@@ -73,49 +75,9 @@ export function HomePage({
           />
         </div>
 
-        <BusinessFooter />
+        <BusinessFooter onNavigate={onNavigate} />
       </div>
     </section>
-  )
-}
-
-const businessInfo = [
-  { label: '상호명', value: '캐치넥스트트레이딩' },
-  { label: '대표자', value: '심경보' },
-  { label: '사업자등록번호', value: '474-10-03212' },
-  { label: '통신판매업신고', value: '입력예정' },
-  { label: '주소', value: '입력예정' },
-  { label: '고객센터', value: '010-5134-2468' },
-  { label: '이메일', value: 'wcwdfucode@gmail.com' },
-  { label: '개인정보보호책임자', value: '심경보' },
-]
-
-function BusinessFooter() {
-  return (
-    <footer className="business-footer" aria-label="사업자 정보">
-      <div className="business-footer-top">
-        <strong>Catch Next Trading</strong>
-        <nav aria-label="푸터 링크">
-          <a href="#terms">이용약관</a>
-          <a href="#privacy">개인정보처리방침</a>
-          <a href="#support">고객지원</a>
-        </nav>
-      </div>
-      <dl className="business-info-list">
-        {businessInfo.map((item) => (
-          <div key={item.label}>
-            <dt>{item.label}</dt>
-            <dd>{item.value}</dd>
-          </div>
-        ))}
-      </dl>
-      <p className="business-disclaimer">
-        본 서비스의 시장 데이터와 분석 결과는 투자 참고용이며, 투자 판단의 책임은 이용자에게 있습니다.
-      </p>
-      <p className="business-copyright">
-        © 2026 Catch Next Trading Inc. All rights reserved.
-      </p>
-    </footer>
   )
 }
 
@@ -145,28 +107,28 @@ function ChartUpload({
   const isLoading = status === 'loading'
 
   return (
-    <form className="upload-panel" onSubmit={(event) => event.preventDefault()}>
-      <div className="panel-heading">
+    <form className={styles.uploadPanel} onSubmit={(event) => event.preventDefault()}>
+      <div className={styles.panelHeading}>
         <div>
           <h2>{t('upload.title')}</h2>
           <p>{t('upload.description')}</p>
         </div>
         {file ? (
-          <button className="ghost-button" type="button" onClick={onRemove}>
+          <button className={styles.ghostButton} type="button" onClick={onRemove}>
             {t('upload.remove')}
           </button>
         ) : null}
       </div>
 
       <label
-        className={previewUrl ? 'dropzone has-preview' : 'dropzone'}
+        className={previewUrl ? `${styles.dropzone} ${styles.hasPreview}` : styles.dropzone}
         onDragOver={(event) => event.preventDefault()}
         onDrop={onDrop}
       >
         {previewUrl ? (
           <img src={previewUrl} alt="" />
         ) : (
-          <span className="upload-icon" aria-hidden="true" />
+          <span className={styles.uploadIcon} aria-hidden="true" />
         )}
         <span>
           {t('upload.drop')} <strong>{t('upload.browse')}</strong>
@@ -180,7 +142,7 @@ function ChartUpload({
       </label>
 
       <button
-        className="primary-button"
+        className={styles.primaryButton}
         disabled={!canSearch}
         onClick={onSearch}
         type="button"

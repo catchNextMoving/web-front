@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent, DragEvent } from 'react'
 import './App.css'
+import styles from './App.module.css'
 import {
   ToastViewport,
   type ToastMessage,
@@ -21,6 +22,7 @@ import {
 import { PhoneVerificationPromptModal } from './components/PhoneVerificationPromptModal'
 import { AccountPage } from './pages/AccountPage'
 import { HomePage } from './pages/HomePage'
+import { LegalPage } from './pages/LegalPage'
 import { WorkspacePage } from './pages/WorkspacePage'
 import type { Page, SearchHistoryItem, Translator } from './types'
 
@@ -31,6 +33,22 @@ function pageFromPath(pathname: string): Page {
 
   if (pathname === '/workspace') {
     return 'workspace'
+  }
+
+  if (pathname === '/legal') {
+    return 'legal'
+  }
+
+  if (pathname === '/terms') {
+    return 'terms'
+  }
+
+  if (pathname === '/privacy') {
+    return 'privacy'
+  }
+
+  if (pathname === '/refund-policy') {
+    return 'refundPolicy'
   }
 
   if (pathname === '/auth/callback') {
@@ -47,6 +65,22 @@ function pathFromPage(page: Page) {
 
   if (page === 'workspace') {
     return '/workspace'
+  }
+
+  if (page === 'legal') {
+    return '/legal'
+  }
+
+  if (page === 'terms') {
+    return '/terms'
+  }
+
+  if (page === 'privacy') {
+    return '/privacy'
+  }
+
+  if (page === 'refundPolicy') {
+    return '/refund-policy'
   }
 
   if (page === 'authCallback') {
@@ -307,7 +341,7 @@ function App() {
   const canSearch = Boolean(selectedFile) && status !== 'loading'
 
   return (
-    <main className={`app-page locale-${locale}`}>
+    <main className={styles.page}>
       <ToastViewport onClose={() => setToast(null)} toast={toast} />
       {showPhoneVerificationPrompt && authUser ? (
         <PhoneVerificationPromptModal
@@ -326,6 +360,17 @@ function App() {
           onLogout={handleLogout}
           onNavigate={navigate}
           onStartPhoneVerification={handleStartPhoneVerification}
+          t={t}
+          user={authUser}
+        />
+      ) : page === 'legal' || page === 'terms' || page === 'privacy' || page === 'refundPolicy' ? (
+        <LegalPage
+          activePage={page}
+          locale={locale}
+          onGoogleLogin={handleGoogleLogin}
+          onLocaleChange={setLocale}
+          onLogout={handleLogout}
+          onNavigate={navigate}
           t={t}
           user={authUser}
         />
@@ -384,8 +429,8 @@ function markPhoneVerificationPromptSeen(userId: string) {
 
 function AuthCallbackPage({ t }: { t: Translator }) {
   return (
-    <section className="auth-callback-page">
-      <div className="auth-callback-card">
+    <section className={styles.authCallbackPage}>
+      <div className={styles.authCallbackCard}>
         <img alt="" src="/catchnexttrading_logo.png" />
         <p>{t('auth.callbackLoading')}</p>
       </div>
