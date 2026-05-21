@@ -1,7 +1,7 @@
 import { AppHeader } from '../components/AppHeader'
 import type { Locale } from '../i18n/messages'
 import type { AuthUser } from '../lib/api/auth'
-import type { Page, Translator } from '../types'
+import type { Translator } from '../types'
 import styles from './AccountPage.module.css'
 
 type AccountPageProps = {
@@ -9,7 +9,6 @@ type AccountPageProps = {
   onGoogleLogin: () => void
   onLocaleChange: (locale: Locale) => void
   onLogout: () => void
-  onNavigate: (page: Page) => void
   onStartPhoneVerification: () => void
   t: Translator
   user: AuthUser | null
@@ -20,7 +19,6 @@ export function AccountPage({
   onGoogleLogin,
   onLocaleChange,
   onLogout,
-  onNavigate,
   onStartPhoneVerification,
   t,
   user,
@@ -33,7 +31,6 @@ export function AccountPage({
           onGoogleLogin={onGoogleLogin}
           onLocaleChange={onLocaleChange}
           onLogout={onLogout}
-          onNavigate={onNavigate}
           t={t}
           user={user}
         />

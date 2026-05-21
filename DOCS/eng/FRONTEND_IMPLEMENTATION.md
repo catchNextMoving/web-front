@@ -17,6 +17,7 @@ It is not written as a change history. It is intended to help contributors under
 - React
 - TypeScript
 - Vite
+- React Router
 - CSS Modules for page/component styles, with minimal global CSS
 - Browser `fetch` for API calls
 
@@ -24,10 +25,13 @@ It is not written as a change history. It is intended to help contributors under
 ```text
 src
 |-- components
+|-- features
 |-- i18n
 |-- lib/api
 |-- pages
 |-- utils
+|-- AppRoutes.tsx
+|-- routes.ts
 |-- App.tsx
 |-- App.css
 |-- index.css
@@ -37,19 +41,23 @@ src
 
 ## App Entry and Routing
 ### `src/main.tsx`
-The React mount entry point.
+The React mount entry point. It wraps the app in `BrowserRouter`.
 
 ### `src/App.tsx`
 The top-level app composition point.
 
 Responsibilities:
-- Tracks the current page
-- Implements lightweight browser history routing
-- Stores the authenticated user state
-- Stores chart image upload state
-- Runs search requests and stores search results
+- Resolves the current page from `useLocation()`
+- Wires SPA `page_view` analytics
 - Manages toast messages
-- Controls the post-sign-up identity verification prompt
+- Composes global identity verification prompt UI
+- Connects auth/search feature hooks to route components
+
+### `src/AppRoutes.tsx`
+Defines the React Router `<Routes>` and `<Route>` table. It connects route paths to page components and passes the app-level props they need.
+
+### `src/routes.ts`
+Maps between the shared `Page` type and URL paths.
 
 The current page type is defined in `src/types.ts`.
 
@@ -70,10 +78,33 @@ Current route mapping:
 - `/workspace` -> `workspace`
 - `/account` -> `account`
 - `/auth/callback` -> `authCallback`
+- `/charts` -> `marketChart`
 - `/legal` -> `legal`
 - `/terms` -> `terms`
 - `/privacy` -> `privacy`
 - `/refund-policy` -> `refundPolicy`
+
+## Feature Flow Hooks
+
+### `src/features/auth/useAuthFlow.ts`
+Owns the app-level authentication flow.
+
+Responsibilities:
+- Load the current user on initial app entry
+- Handle `/auth/callback`, then replace the URL with `/`
+- Send login start/complete/failure and logout analytics events
+- Manage identity verification prompt state
+- Start identity verification and show toast feedback
+
+### `src/features/search/useChartSearchFlow.ts`
+Owns the chart upload and similarity search flow.
+
+Responsibilities:
+- Manage uploaded file and preview URL
+- Manage search request state and response
+- Manage workspace search history
+- Manage selected search result
+- Send upload/search analytics events
 
 ## Pages
 ### `src/pages/HomePage.tsx`
@@ -260,4 +291,4 @@ Current styling approach:
 - Add `src/lib/api/credit.ts` when token ledger APIs are finalized
 - Move all account page copy into i18n
 - Repair damaged Korean i18n strings
-- Consider React Router if browser-history routing continues to grow
+- When adding payment or identity redirect pages, update `src/AppRoutes.tsx` and `src/routes.ts` together

@@ -10,10 +10,13 @@ The frontend is a React + TypeScript + Vite single-page application.
 src
 |-- components          Shared UI components
 |-- i18n                User-facing messages
+|-- features            Feature-level state and flow hooks
 |-- lib/api             Backend API clients
 |-- pages               Route-level screens
 |-- utils               Pure utilities such as formatting
-|-- App.tsx             App composition, routing, top-level state
+|-- AppRoutes.tsx       React Router route table
+|-- routes.ts           Page-to-path mapping helpers
+|-- App.tsx             App composition, global toast/modal wiring
 |-- App.css             Minimal global utilities
 |-- App.module.css      App-owned styles
 |-- index.css           Reset, CSS variables, global base styles
@@ -22,20 +25,20 @@ src
 
 ## App Entry
 
-`src/main.tsx` mounts the React app into `#root`. If app-level providers are introduced later, place them either here or at the top of `App.tsx`.
+`src/main.tsx` mounts the React app into `#root` and wraps it in `BrowserRouter`. If app-level providers are introduced later, place them either here or at the top of `App.tsx`.
 
-There is currently no global state management library. Most top-level state is owned by `src/App.tsx`.
+There is currently no global state management library. Cross-screen flows such as auth and chart search live in hooks under `src/features/*`, while `App.tsx` focuses on app composition and global toast/modal wiring.
 
 ## Routing
 
-The app currently does not use React Router. It uses `window.history.pushState()` and `popstate` directly.
+The app uses `react-router-dom` with `BrowserRouter`, `Routes`, `Route`, `Link`, `NavLink`, `useLocation`, and `useNavigate`.
 
 Routing is defined in:
 
 - `Page` in `src/types.ts`
-- `pageFromPath()` in `src/App.tsx`
-- `pathFromPage()` in `src/App.tsx`
-- The conditional rendering block in `src/App.tsx`
+- `pageFromPath()` in `src/routes.ts`
+- `pathFromPage()` in `src/routes.ts`
+- The `<Routes>` table in `src/AppRoutes.tsx`
 
 Current major paths:
 
@@ -50,7 +53,7 @@ Current major paths:
 /refund-policy         refundPolicy
 ```
 
-When adding a new screen, update all four routing points. If route nesting or route growth becomes significant, consider adopting React Router.
+When adding a new screen, update `Page`, `src/routes.ts`, and `src/AppRoutes.tsx` together. Internal navigation in shared UI should prefer React Router `Link` or `NavLink`.
 
 ## SPA Server Fallback
 
@@ -68,23 +71,18 @@ Backend API paths such as `/api/...` should not be handled by the SPA fallback.
 
 ## State Ownership
 
-`App.tsx` currently owns:
+Current state ownership:
 
-- Current page
-- Authenticated user
-- Toast message
-- Identity verification prompt visibility
-- Uploaded chart image and preview URL
-- Search request state
-- Search response and selected result
-- Workspace search history
+- `App.tsx`: locale, toast message, global modal composition, router/analytics wiring
+- `src/features/auth/useAuthFlow.ts`: authenticated user, auth callback handling, logout, identity verification prompt state
+- `src/features/search/useChartSearchFlow.ts`: uploaded chart image, preview URL, search request state, search response, selected result, search history
 
 Rules:
 
-- State shared by multiple pages belongs in `App.tsx`.
+- Cross-screen flows should live in feature hooks or feature modules.
 - State used only by one screen belongs in that page component.
 - If backend response caching and revalidation become important, consider React Query or a similar tool.
-- Long flows such as payments and identity verification should be split into hooks or feature modules.
+- Long flows such as payments and identity verification should live under `src/features/{feature}`.
 
 ## API Boundary
 
@@ -168,11 +166,11 @@ src/features
     `-- TokenLedger.tsx
 ```
 
-There is no `features` directory yet. While the app is still small, keep using `pages`, `components`, and `lib/api`.
+The `features` directory currently contains auth and chart search flow hooks. Larger flows such as payment, identity redirect handling, and token ledger screens should grow within the same boundary.
 
 ## Pre-Work Checklist
 
-- For a new screen, did you update `Page`, `pageFromPath()`, and `pathFromPage()`?
+- For a new screen, did you update `Page`, `src/routes.ts`, and `src/AppRoutes.tsx`?
 - For a new API, did you add typed functions under `src/lib/api`?
 - For new styles, did you create a neighboring `*.module.css` file?
 - For user-facing copy, should it go into i18n?

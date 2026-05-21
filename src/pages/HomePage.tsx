@@ -3,7 +3,7 @@ import { AppHeader } from '../components/AppHeader'
 import { BusinessFooter } from '../components/BusinessFooter'
 import type { AuthUser } from '../lib/api/auth'
 import type { SearchStatus } from '../lib/api/search'
-import type { FileChangeHandler, Page, Translator } from '../types'
+import type { FileChangeHandler, Translator } from '../types'
 import { acceptedImageTypes } from '../types'
 import type { Locale } from '../i18n/messages'
 import styles from './HomePage.module.css'
@@ -17,7 +17,6 @@ type HomePageProps = {
   onGoogleLogin: () => void
   onLocaleChange: (locale: Locale) => void
   onLogout: () => void
-  onNavigate: (page: Page) => void
   onRemoveFile: () => void
   onSearch: () => void
   previewUrl: string | null
@@ -35,7 +34,6 @@ export function HomePage({
   onGoogleLogin,
   onLocaleChange,
   onLogout,
-  onNavigate,
   onRemoveFile,
   onSearch,
   previewUrl,
@@ -51,7 +49,6 @@ export function HomePage({
           onGoogleLogin={onGoogleLogin}
           onLocaleChange={onLocaleChange}
           onLogout={onLogout}
-          onNavigate={onNavigate}
           t={t}
           user={user}
         />
@@ -75,7 +72,7 @@ export function HomePage({
           />
         </div>
 
-        <BusinessFooter onNavigate={onNavigate} />
+        <BusinessFooter />
       </div>
     </section>
   )

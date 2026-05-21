@@ -183,7 +183,7 @@ type PaymentCompleteResponse = {
 
 ### 3. 본인인증 UI 연결
 
-- `src/App.tsx`의 `handleStartPhoneVerification()`를 기존 임시 API에서 prepare, SDK, complete 흐름으로 교체
+- `src/features/auth/useAuthFlow.ts`의 `handleStartPhoneVerification()`를 기존 임시 API에서 prepare, SDK, complete 흐름으로 교체
 - 완료 후 `getCurrentUser()` 재호출
 - 성공 toast, 실패 toast, 사용자가 창을 닫은 경우 toast 분리
 - 모바일 redirect 처리를 위한 라우트 추가
@@ -215,7 +215,7 @@ type PaymentCompleteResponse = {
 - `/identity-verification/redirect`
 - `/payment/redirect`
 
-현재 앱은 React Router 없이 browser history를 직접 다루므로 `src/types.ts`의 `Page`와 `src/App.tsx`의 `pageFromPath()`, `pathFromPage()`에 라우트를 추가해야 한다.
+현재 앱은 React Router를 사용한다. redirect 화면을 추가할 때는 `src/types.ts`의 `Page`, `src/routes.ts`, `src/AppRoutes.tsx`를 함께 갱신한다.
 
 ### 8. 운영 설정 확인
 

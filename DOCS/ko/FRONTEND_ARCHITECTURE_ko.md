@@ -10,10 +10,13 @@
 src
 |-- components          공통 UI 컴포넌트
 |-- i18n                사용자 노출 문구
+|-- features            기능 단위 상태/흐름 훅
 |-- lib/api             백엔드 API 클라이언트
 |-- pages               라우트 단위 화면
 |-- utils               포맷 등 순수 유틸
-|-- App.tsx             앱 조립, 라우팅, 상위 상태
+|-- AppRoutes.tsx       React Router 라우트 테이블
+|-- routes.ts           Page 타입과 URL 경로 매핑
+|-- App.tsx             앱 조립, 전역 토스트/모달, 최상위 연결
 |-- App.css             최소 전역 유틸리티
 |-- App.module.css      App 전용 스타일
 |-- index.css           리셋, CSS 변수, 전역 기본값
@@ -22,20 +25,20 @@ src
 
 ## 앱 엔트리
 
-`src/main.tsx`는 React 앱을 `#root`에 마운트한다. 앱 레벨 provider가 추가되면 이 파일 또는 `App.tsx` 위쪽에 배치한다.
+`src/main.tsx`는 React 앱을 `#root`에 마운트하고 `BrowserRouter`로 앱을 감싼다. 앱 레벨 provider가 추가되면 이 파일 또는 `App.tsx` 위쪽에 배치한다.
 
-현재는 전역 상태 관리 라이브러리를 사용하지 않는다. 상위 상태는 대부분 `src/App.tsx`가 보유한다.
+현재는 전역 상태 관리 라이브러리를 사용하지 않는다. 인증과 검색처럼 여러 화면을 잇는 흐름은 `src/features/*`의 훅으로 분리하고, `App.tsx`는 앱 조립과 전역 토스트/모달 연결에 집중한다.
 
 ## 라우팅
 
-현재는 React Router 없이 `window.history.pushState()`와 `popstate`를 직접 사용한다.
+현재는 `react-router-dom`의 `BrowserRouter`, `Routes`, `Route`, `Link`, `NavLink`, `useLocation`, `useNavigate`를 사용한다.
 
 라우트 정의 위치:
 
 - `src/types.ts`의 `Page`
-- `src/App.tsx`의 `pageFromPath()`
-- `src/App.tsx`의 `pathFromPage()`
-- `src/App.tsx`의 조건부 렌더링 영역
+- `src/routes.ts`의 `pageFromPath()`
+- `src/routes.ts`의 `pathFromPage()`
+- `src/AppRoutes.tsx`의 `<Routes>` 테이블
 
 현재 주요 경로:
 
@@ -50,7 +53,7 @@ src
 /refund-policy         refundPolicy
 ```
 
-새 화면을 추가할 때는 위 네 지점을 함께 수정한다. 화면 경로가 늘어나고 중첩 라우팅이 필요해지면 React Router 도입을 검토한다.
+새 화면을 추가할 때는 `Page`, `src/routes.ts`, `src/AppRoutes.tsx`를 함께 수정한다. 헤더/푸터/약관 탭 같은 내부 이동은 가능한 한 React Router의 `Link` 또는 `NavLink`를 사용한다.
 
 ## SPA 서버 설정
 
@@ -68,23 +71,18 @@ try_files $uri $uri/ /index.html;
 
 ## 상태 관리
 
-현재 `App.tsx`가 보유하는 주요 상태:
+현재 주요 상태 위치:
 
-- 현재 페이지
-- 로그인 사용자
-- 토스트 메시지
-- 본인인증 유도 모달 노출 여부
-- 업로드한 차트 이미지와 미리보기 URL
-- 분석 요청 상태
-- 분석 결과와 선택된 결과
-- 워크스페이스 검색 이력
+- `App.tsx`: locale, 토스트 메시지, 전역 모달 조립, 라우터/analytics 연결
+- `src/features/auth/useAuthFlow.ts`: 로그인 사용자, 인증 콜백 처리, 로그아웃, 본인인증 유도 모달 상태
+- `src/features/search/useChartSearchFlow.ts`: 업로드한 차트 이미지, 미리보기 URL, 분석 요청 상태, 분석 결과, 선택 결과, 검색 이력
 
 규칙:
 
-- 여러 페이지가 함께 사용하는 상태는 `App.tsx`에 둔다.
+- 여러 페이지가 함께 사용하는 흐름은 기능 단위 훅 또는 feature 모듈로 분리한다.
 - 특정 화면에서만 쓰는 상태는 해당 page 컴포넌트에 둔다.
 - 백엔드 응답 캐시와 재검증이 필요해지면 React Query 같은 도구 도입을 검토한다.
-- 결제/본인인증처럼 흐름이 길어지는 기능은 훅 또는 feature 모듈로 분리한다.
+- 결제/본인인증처럼 흐름이 길어지는 기능은 `src/features/{feature}`에 훅과 화면 보조 모듈을 둔다.
 
 ## API 경계
 
@@ -168,11 +166,11 @@ src/features
     `-- TokenLedger.tsx
 ```
 
-아직 feature 폴더가 없으므로, 규모가 작은 동안은 `pages`, `components`, `lib/api` 구조를 유지한다.
+현재 feature 폴더에는 인증 흐름과 차트 검색 흐름 훅이 있다. 결제, 본인인증 redirect, 토큰 원장처럼 화면과 상태가 커지는 기능은 같은 경계로 확장한다.
 
 ## 작업 전 체크리스트
 
-- 새 화면이면 `Page`, `pageFromPath()`, `pathFromPage()`를 갱신했는가?
+- 새 화면이면 `Page`, `src/routes.ts`, `src/AppRoutes.tsx`를 갱신했는가?
 - 새 API면 `src/lib/api`에 타입과 함수를 추가했는가?
 - 새 스타일이면 `*.module.css`를 컴포넌트 옆에 만들었는가?
 - 사용자 문구가 많아지면 i18n 파일에 추가했는가?

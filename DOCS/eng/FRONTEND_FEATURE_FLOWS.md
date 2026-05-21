@@ -8,12 +8,13 @@ Related files:
 
 - `src/App.tsx`
 - `src/components/AppHeader.tsx`
+- `src/features/auth/useAuthFlow.ts`
 - `src/lib/api/auth.ts`
 
 Flow:
 
 1. User clicks the Google login button in the header.
-2. `handleGoogleLogin()` in `App.tsx` runs.
+2. `handleGoogleLogin()` in `useAuthFlow()` runs.
 3. `getGoogleLoginUrl()` returns the backend OAuth2 endpoint.
 4. The browser navigates to `/oauth2/authorization/google`.
 5. Backend OAuth handling redirects back to `/auth/callback`.
@@ -29,16 +30,18 @@ Current login URL:
 Related files:
 
 - `src/App.tsx`
+- `src/AppRoutes.tsx`
+- `src/features/auth/useAuthFlow.ts`
 - `src/lib/api/auth.ts`
 
 Flow:
 
 1. User lands on `/auth/callback`.
-2. `App.tsx` resolves the page as `authCallback`.
-3. `getCurrentUser()` is called.
+2. React Router renders the `/auth/callback` route.
+3. `useAuthFlow()` resolves the current page as `authCallback` and calls `getCurrentUser()`.
 4. On success, `authUser` is updated.
 5. If the user is eligible, `PhoneVerificationPromptModal` is shown.
-6. The URL is replaced with `/` and the page returns to home.
+6. `useNavigate('/', { replace: true })` replaces the URL with `/` and returns to home.
 
 On failure:
 
@@ -72,7 +75,7 @@ Fields commonly used by screens:
 
 Related files:
 
-- `src/App.tsx`
+- `src/features/auth/useAuthFlow.ts`
 - `src/lib/api/auth.ts`
 
 API:
@@ -90,7 +93,7 @@ On success:
 
 Related files:
 
-- `src/App.tsx`
+- `src/features/auth/useAuthFlow.ts`
 - `src/components/PhoneVerificationPromptModal.tsx`
 - `src/lib/api/auth.ts`
 
@@ -126,16 +129,16 @@ Related files:
 
 - `src/pages/HomePage.tsx`
 - `src/pages/WorkspacePage.tsx`
-- `src/App.tsx`
+- `src/features/search/useChartSearchFlow.ts`
 - `src/lib/api/search.ts`
 
 Flow:
 
 1. User selects or drags a chart image on home.
-2. `applyFile()` in `App.tsx` stores the file and preview URL.
+2. `useChartSearchFlow()` stores the file and preview URL.
 3. User starts analysis.
 4. App navigates to `/workspace`.
-5. `runSearch()` calls `searchSimilarChartPatterns()`.
+5. `runSearch()` in `useChartSearchFlow()` calls `searchSimilarChartPatterns()`.
 6. Response is stored in `response`, `selectedResultId`, and `searchHistory`.
 7. Workspace renders the summary, result list, and selected detail.
 
@@ -189,7 +192,7 @@ Related files:
 
 - `src/pages/LegalPage.tsx`
 - `src/components/BusinessFooter.tsx`
-- `src/App.tsx`
+- `src/AppRoutes.tsx`
 
 Paths:
 

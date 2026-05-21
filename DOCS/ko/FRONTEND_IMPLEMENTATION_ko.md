@@ -17,6 +17,7 @@
 - React
 - TypeScript
 - Vite
+- React Router
 - 페이지/컴포넌트 스타일은 CSS Modules 사용, 전역 CSS는 최소화
 - 브라우저 `fetch` 기반 API 호출
 
@@ -24,10 +25,13 @@
 ```text
 src
 |-- components
+|-- features
 |-- i18n
 |-- lib/api
 |-- pages
 |-- utils
+|-- AppRoutes.tsx
+|-- routes.ts
 |-- App.tsx
 |-- App.css
 |-- index.css
@@ -37,19 +41,23 @@ src
 
 ## 앱 엔트리와 라우팅
 ### `src/main.tsx`
-React 앱을 마운트하는 진입점이다.
+React 앱을 마운트하고 `BrowserRouter`를 적용하는 진입점이다.
 
 ### `src/App.tsx`
 앱의 최상위 조립 지점이다.
 
 담당하는 역할:
-- 현재 페이지 상태 관리
-- 브라우저 history 기반 라우팅
-- 로그인 사용자 상태 관리
-- 차트 이미지 업로드 상태 관리
-- 검색 요청과 검색 결과 상태 관리
+- `useLocation()` 기반 현재 페이지 판별
+- SPA `page_view` analytics 연결
 - 토스트 메시지 관리
-- 회원가입/로그인 직후 본인인증 유도 모달 노출 제어
+- 전역 본인인증 유도 모달 조립
+- 인증/검색 feature hook과 라우트 컴포넌트 연결
+
+### `src/AppRoutes.tsx`
+React Router의 `<Routes>`와 `<Route>`를 정의한다. 각 route에 page 컴포넌트를 연결하고, 필요한 상위 상태와 핸들러를 props로 전달한다.
+
+### `src/routes.ts`
+`Page` 타입과 실제 URL 경로 사이의 변환을 담당한다.
 
 현재 페이지 타입은 `src/types.ts`의 `Page`에 정의되어 있다.
 
@@ -70,10 +78,33 @@ export type Page =
 - `/workspace` -> `workspace`
 - `/account` -> `account`
 - `/auth/callback` -> `authCallback`
+- `/charts` -> `marketChart`
 - `/legal` -> `legal`
 - `/terms` -> `terms`
 - `/privacy` -> `privacy`
 - `/refund-policy` -> `refundPolicy`
+
+## 기능 흐름 훅
+
+### `src/features/auth/useAuthFlow.ts`
+인증 관련 상위 흐름을 담당한다.
+
+주요 역할:
+- 앱 최초 진입 시 현재 사용자 조회
+- `/auth/callback` 진입 시 사용자 조회 후 `/`로 replace 이동
+- 로그인 시작, 로그인 완료/실패, 로그아웃 analytics 이벤트 전송
+- 본인인증 유도 모달 노출 상태 관리
+- 본인인증 시작 API 호출과 toast 처리
+
+### `src/features/search/useChartSearchFlow.ts`
+차트 이미지 업로드와 유사 패턴 검색 흐름을 담당한다.
+
+주요 역할:
+- 업로드 파일과 미리보기 URL 관리
+- 검색 요청 상태와 결과 관리
+- 검색 이력 관리
+- 워크스페이스 결과 선택 관리
+- 업로드/검색 analytics 이벤트 전송
 
 ## 페이지 구성
 ### `src/pages/HomePage.tsx`
@@ -259,4 +290,4 @@ POST /api/v1/identity-verifications/kr/portone/complete
 - 토큰 원장 API가 확정되면 `src/lib/api/credit.ts` 추가
 - 마이페이지 문구를 i18n으로 완전히 이전
 - 깨진 한국어 i18n 문자열 정리
-- 브라우저 history 라우팅이 커지면 React Router 도입 검토
+- 결제/본인인증 redirect 화면을 추가할 때 `src/AppRoutes.tsx`와 `src/routes.ts`를 함께 갱신

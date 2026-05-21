@@ -8,12 +8,13 @@
 
 - `src/App.tsx`
 - `src/components/AppHeader.tsx`
+- `src/features/auth/useAuthFlow.ts`
 - `src/lib/api/auth.ts`
 
 흐름:
 
 1. 사용자가 헤더의 Google 로그인 버튼 클릭
-2. `App.tsx`의 `handleGoogleLogin()` 실행
+2. `useAuthFlow()`의 `handleGoogleLogin()` 실행
 3. `getGoogleLoginUrl()`이 백엔드 OAuth2 엔드포인트를 반환
 4. 브라우저가 `/oauth2/authorization/google`로 이동
 5. 백엔드 OAuth 처리 후 `/auth/callback`으로 돌아옴
@@ -29,16 +30,18 @@
 관련 파일:
 
 - `src/App.tsx`
+- `src/AppRoutes.tsx`
+- `src/features/auth/useAuthFlow.ts`
 - `src/lib/api/auth.ts`
 
 흐름:
 
 1. `/auth/callback` 경로 진입
-2. `App.tsx`가 `authCallback` 페이지로 판별
-3. `getCurrentUser()` 호출
+2. React Router가 `/auth/callback` route를 렌더링
+3. `useAuthFlow()`가 현재 route를 `authCallback`으로 판별하고 `getCurrentUser()` 호출
 4. 사용자 조회 성공 시 `authUser` 갱신
 5. 본인인증 대상이면 `PhoneVerificationPromptModal` 표시
-6. URL을 `/`로 교체하고 home으로 이동
+6. `useNavigate('/', { replace: true })`로 URL을 `/`로 교체하고 home으로 이동
 
 실패 시:
 
@@ -72,7 +75,7 @@ GET /api/v1/auth/me
 
 관련 파일:
 
-- `src/App.tsx`
+- `src/features/auth/useAuthFlow.ts`
 - `src/lib/api/auth.ts`
 
 API:
@@ -90,7 +93,7 @@ POST /api/v1/auth/logout
 
 관련 파일:
 
-- `src/App.tsx`
+- `src/features/auth/useAuthFlow.ts`
 - `src/components/PhoneVerificationPromptModal.tsx`
 - `src/lib/api/auth.ts`
 
@@ -126,16 +129,16 @@ prepare API -> PortOne SDK -> complete API -> /me 재조회
 
 - `src/pages/HomePage.tsx`
 - `src/pages/WorkspacePage.tsx`
-- `src/App.tsx`
+- `src/features/search/useChartSearchFlow.ts`
 - `src/lib/api/search.ts`
 
 흐름:
 
 1. 사용자가 홈에서 이미지 선택 또는 드래그 앤 드롭
-2. `App.tsx`의 `applyFile()`이 파일과 미리보기 URL 저장
+2. `useChartSearchFlow()`가 파일과 미리보기 URL 저장
 3. 사용자가 분석 시작
 4. `/workspace`로 이동
-5. `runSearch()`가 `searchSimilarChartPatterns()` 호출
+5. `useChartSearchFlow()`의 `runSearch()`가 `searchSimilarChartPatterns()` 호출
 6. 응답을 `response`, `selectedResultId`, `searchHistory`에 저장
 7. 워크스페이스가 요약, 결과 목록, 선택 상세를 렌더링
 
@@ -213,7 +216,7 @@ image/webp
 
 - `src/pages/LegalPage.tsx`
 - `src/components/BusinessFooter.tsx`
-- `src/App.tsx`
+- `src/AppRoutes.tsx`
 
 경로:
 
@@ -254,6 +257,8 @@ PG 심사와 사용자 접근성을 위해 개별 URL을 유지한다.
 - `index.html`
 - `src/lib/analytics.ts`
 - `src/App.tsx`
+- `src/features/auth/useAuthFlow.ts`
+- `src/features/search/useChartSearchFlow.ts`
 - `DOCS/ko/ANALYTICS_SETUP_ko.md`
 
 현재 GTM 기반으로 `page_view`, 로그인, 로그아웃, 차트 이미지 선택, 검색 시작/성공/실패, 본인인증 시작 이벤트를 전송한다.

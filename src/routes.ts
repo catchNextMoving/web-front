@@ -1,0 +1,73 @@
+import type { Page } from './types'
+
+export function pageFromPath(pathname: string): Page {
+  if (pathname === '/account') {
+    return 'account'
+  }
+
+  if (pathname === '/workspace') {
+    return 'workspace'
+  }
+
+  if (pathname === '/charts') {
+    return 'marketChart'
+  }
+
+  if (pathname === '/legal') {
+    return 'legal'
+  }
+
+  if (pathname === '/terms') {
+    return 'terms'
+  }
+
+  if (pathname === '/privacy') {
+    return 'privacy'
+  }
+
+  if (pathname === '/refund-policy') {
+    return 'refundPolicy'
+  }
+
+  if (pathname === '/auth/callback') {
+    return 'authCallback'
+  }
+
+  return 'home'
+}
+
+export function pathFromPage(page: Page) {
+  if (page === 'account') {
+    return '/account'
+  }
+
+  if (page === 'workspace') {
+    return '/workspace'
+  }
+
+  if (page === 'marketChart') {
+    return '/charts'
+  }
+
+  if (page === 'legal') {
+    return '/legal'
+  }
+
+  if (page === 'terms') {
+    return '/terms'
+  }
+
+  if (page === 'privacy') {
+    return '/privacy'
+  }
+
+  if (page === 'refundPolicy') {
+    return '/refund-policy'
+  }
+
+  if (page === 'authCallback') {
+    return '/auth/callback'
+  }
+
+  return '/'
+}

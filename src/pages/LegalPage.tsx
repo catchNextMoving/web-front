@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { AppHeader } from '../components/AppHeader'
 import { BusinessFooter } from '../components/BusinessFooter'
 import type { Locale } from '../i18n/messages'
@@ -13,7 +14,6 @@ type LegalPageProps = {
   onGoogleLogin: () => void
   onLocaleChange: (locale: Locale) => void
   onLogout: () => void
-  onNavigate: (page: Page) => void
   t: Translator
   user: AuthUser | null
 }
@@ -39,7 +39,6 @@ export function LegalPage({
   onGoogleLogin,
   onLocaleChange,
   onLogout,
-  onNavigate,
   t,
   user,
 }: LegalPageProps) {
@@ -53,7 +52,6 @@ export function LegalPage({
           onGoogleLogin={onGoogleLogin}
           onLocaleChange={onLocaleChange}
           onLogout={onLogout}
-          onNavigate={onNavigate}
           t={t}
           user={user}
         />
@@ -70,18 +68,14 @@ export function LegalPage({
 
           <nav className={styles.tabs} aria-label="약관 및 정책">
             {legalTabs.map((tab) => (
-              <a
+              <Link
                 aria-current={activeSection === tab.id ? 'page' : undefined}
                 className={activeSection === tab.id ? styles.tabActive : ''}
-                href={pathFromLegalPage(tab.page)}
                 key={tab.id}
-                onClick={(event) => {
-                  event.preventDefault()
-                  onNavigate(tab.page)
-                }}
+                to={pathFromLegalPage(tab.page)}
               >
                 {tab.label}
-              </a>
+              </Link>
             ))}
           </nav>
 
@@ -95,7 +89,7 @@ export function LegalPage({
             )}
           </article>
 
-          <BusinessFooter onNavigate={onNavigate} />
+          <BusinessFooter />
         </div>
       </div>
     </section>

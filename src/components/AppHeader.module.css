@@ -79,6 +79,7 @@
 .localeSwitcher button,
 .googleButton,
 .authMenuTrigger,
+.authMenuPanel a,
 .authMenuPanel button {
   border: 0;
   cursor: pointer;
@@ -162,16 +163,21 @@
   z-index: 12;
 }
 
+.authMenuPanel a,
 .authMenuPanel button {
   background: transparent;
   border-radius: 6px;
   color: rgba(244, 249, 255, 0.82);
+  display: block;
   font-size: 13px;
   font-weight: 800;
   padding: 9px 10px;
   text-align: left;
+  text-decoration: none;
 }
 
+.authMenuPanel a:hover,
+.authMenuPanel a:focus-visible,
 .authMenuPanel button:hover,
 .authMenuPanel button:focus-visible {
   background: rgba(255, 255, 255, 0.08);

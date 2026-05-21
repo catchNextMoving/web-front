@@ -1,6 +1,7 @@
+import { Link, NavLink as RouterNavLink } from 'react-router-dom'
 import type { Locale } from '../i18n/messages'
 import type { AuthUser } from '../lib/api/auth'
-import type { Page, Translator } from '../types'
+import type { Translator } from '../types'
 import styles from './AppHeader.module.css'
 
 type AppHeaderProps = {
@@ -8,7 +9,6 @@ type AppHeaderProps = {
   onGoogleLogin: () => void
   onLocaleChange: (locale: Locale) => void
   onLogout: () => void
-  onNavigate: (page: Page) => void
   t: Translator
   user: AuthUser | null
 }
@@ -18,13 +18,12 @@ export function AppHeader({
   onGoogleLogin,
   onLocaleChange,
   onLogout,
-  onNavigate,
   t,
   user,
 }: AppHeaderProps) {
   return (
     <header className={styles.topbar} aria-label="Application header">
-      <button className={styles.brand} onClick={() => onNavigate('home')} type="button">
+      <Link className={styles.brand} to="/">
         <img
           src="/catchnexttrading_logo.png"
           alt={t('app.brand')}
@@ -33,18 +32,21 @@ export function AppHeader({
           <span className="eyebrow">{t('app.badge')}</span>
           <strong>{t('app.brand')}</strong>
         </span>
-      </button>
+      </Link>
       <nav className={styles.nav} aria-label="Primary navigation">
-        <NavLink label={t('nav.product')} onNavigate={() => onNavigate('home')} path="/" />
-        <NavLink label={t('nav.research')} onNavigate={() => onNavigate('home')} path="/" />
-        <NavLink label={t('nav.marketChart')} onNavigate={() => onNavigate('marketChart')} path="/charts" />
-        <NavLink label={t('nav.analysis')} onNavigate={() => onNavigate('workspace')} path="/workspace" />
+        <RouterNavLink end to="/">
+          {t('nav.product')}
+        </RouterNavLink>
+        <RouterNavLink end to="/">
+          {t('nav.research')}
+        </RouterNavLink>
+        <RouterNavLink to="/charts">{t('nav.marketChart')}</RouterNavLink>
+        <RouterNavLink to="/workspace">{t('nav.analysis')}</RouterNavLink>
       </nav>
       <div className={styles.actions}>
         <AuthControls
           onGoogleLogin={onGoogleLogin}
           onLogout={onLogout}
-          onNavigate={onNavigate}
           t={t}
           user={user}
         />
@@ -69,38 +71,14 @@ export function AppHeader({
   )
 }
 
-function NavLink({
-  label,
-  onNavigate,
-  path,
-}: {
-  label: string
-  onNavigate: () => void
-  path: string
-}) {
-  return (
-    <a
-      href={path}
-      onClick={(event) => {
-        event.preventDefault()
-        onNavigate()
-      }}
-    >
-      {label}
-    </a>
-  )
-}
-
 function AuthControls({
   onGoogleLogin,
   onLogout,
-  onNavigate,
   t,
   user,
 }: {
   onGoogleLogin: () => void
   onLogout: () => void
-  onNavigate: (page: Page) => void
   t: Translator
   user: AuthUser | null
 }) {
@@ -112,9 +90,9 @@ function AuthControls({
           <strong>{user.name}</strong>
         </summary>
         <div className={styles.authMenuPanel}>
-          <button onClick={() => onNavigate('account')} type="button">
+          <Link to="/account">
             {t('nav.account')}
-          </button>
+          </Link>
           <button onClick={onLogout} type="button">
             {t('auth.logout')}
           </button>

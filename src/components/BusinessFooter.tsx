@@ -1,4 +1,4 @@
-import type { Page } from '../types'
+import { Link } from 'react-router-dom'
 import styles from './BusinessFooter.module.css'
 
 const businessInfo = [
@@ -12,11 +12,7 @@ const businessInfo = [
   { label: '개인정보보호책임자', value: '심경보' },
 ]
 
-export function BusinessFooter({
-  onNavigate,
-}: {
-  onNavigate: (page: Page) => void
-}) {
+export function BusinessFooter() {
   return (
     <footer className={styles.footer} aria-label="사업자 정보">
       <strong className={styles.brand}>Catch Next Trading</strong>
@@ -35,33 +31,11 @@ export function BusinessFooter({
         © 2026 Catch Next Trading Inc. All rights reserved.
       </p>
       <nav className={styles.links} aria-label="푸터 링크">
-        <FooterLink label="이용약관" onNavigate={() => onNavigate('terms')} path="/terms" />
-        <FooterLink label="개인정보처리방침" onNavigate={() => onNavigate('privacy')} path="/privacy" />
-        <FooterLink label="환불정책" onNavigate={() => onNavigate('refundPolicy')} path="/refund-policy" />
+        <Link to="/terms">이용약관</Link>
+        <Link to="/privacy">개인정보처리방침</Link>
+        <Link to="/refund-policy">환불정책</Link>
         <a href="mailto:wcwdfucode@gmail.com">고객지원</a>
       </nav>
     </footer>
-  )
-}
-
-function FooterLink({
-  label,
-  onNavigate,
-  path,
-}: {
-  label: string
-  onNavigate: () => void
-  path: string
-}) {
-  return (
-    <a
-      href={path}
-      onClick={(event) => {
-        event.preventDefault()
-        onNavigate()
-      }}
-    >
-      {label}
-    </a>
   )
 }

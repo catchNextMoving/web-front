@@ -16,7 +16,7 @@ import {
   type MarketListing,
   type MarketTimeframe,
 } from '../lib/api/marketData'
-import type { Page, Translator } from '../types'
+import type { Translator } from '../types'
 import styles from './MarketChartPage.module.css'
 
 type MarketChartPageProps = {
@@ -24,7 +24,6 @@ type MarketChartPageProps = {
   onGoogleLogin: () => void
   onLocaleChange: (locale: Locale) => void
   onLogout: () => void
-  onNavigate: (page: Page) => void
   t: Translator
   user: AuthUser | null
 }
@@ -50,7 +49,6 @@ export function MarketChartPage({
   onGoogleLogin,
   onLocaleChange,
   onLogout,
-  onNavigate,
   t,
   user,
 }: MarketChartPageProps) {
@@ -389,7 +387,6 @@ export function MarketChartPage({
           onGoogleLogin={onGoogleLogin}
           onLocaleChange={onLocaleChange}
           onLogout={onLogout}
-          onNavigate={onNavigate}
           t={t}
           user={user}
         />
@@ -616,7 +613,7 @@ export function MarketChartPage({
           </section>
         </section>
 
-        <BusinessFooter onNavigate={onNavigate} />
+        <BusinessFooter />
       </div>
     </section>
   )
