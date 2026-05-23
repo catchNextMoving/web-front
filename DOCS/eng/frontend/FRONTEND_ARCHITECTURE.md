@@ -47,6 +47,7 @@ Current major paths:
 /workspace             workspace
 /account               account
 /auth/callback         authCallback
+/charts                marketChart
 /legal                 legal
 /terms                 terms
 /privacy               privacy
@@ -91,6 +92,7 @@ API calls live in domain files under `src/lib/api`.
 Current files:
 
 - `auth.ts`: login URL, current user, logout, temporary identity verification start
+- `marketData.ts`: market catalog and candle range queries for `/charts`
 - `search.ts`: chart similarity search
 
 Planned files:
@@ -130,6 +132,14 @@ Rules:
 - Token balance
 - Placeholder areas for payment and token usage history
 
+### `MarketChartPage`
+
+- Market catalog loading
+- Asset class, exchange, instrument type, symbol, timeframe, and range controls
+- Candle chart rendering through the market data API
+- Volume and 20 moving average display toggles
+- Past/future candle lazy loading
+
 ### `LegalPage`
 
 - Terms of service
@@ -141,6 +151,7 @@ Rules:
 
 - `AppHeader`: brand, navigation, login/logout, locale switcher
 - `BusinessFooter`: business information, legal/policy links, support link
+- `MarketCandlestickChart`: Lightweight Charts wrapper for candles, volume, moving average, and lazy-loading callbacks
 - `PhoneVerificationPromptModal`: post-login identity verification prompt
 - `ToastViewport`: global toast display
 - `Summary`: analysis summary and metric display

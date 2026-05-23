@@ -18,12 +18,13 @@ export type MarketChartMessageKey =
   | 'marketChart.instrumentTypeCommonStock'
   | 'marketChart.symbol'
   | 'marketChart.symbolPlaceholder'
+  | 'marketChart.symbolNoResults'
   | 'marketChart.market'
   | 'marketChart.timeframe'
   | 'marketChart.range'
+  | 'marketChart.indicators'
   | 'marketChart.showVolume'
   | 'marketChart.showMovingAverage'
-  | 'marketChart.load'
   | 'marketChart.catalogLoading'
   | 'marketChart.catalogErrorTitle'
   | 'marketChart.catalogErrorDescription'
@@ -59,12 +60,13 @@ export const marketChartMessages: LocalizedMessages<MarketChartMessageKey> = {
     'marketChart.instrumentTypeCommonStock': '보통주',
     'marketChart.symbol': '심볼',
     'marketChart.symbolPlaceholder': 'BTCUSDT',
+    'marketChart.symbolNoResults': '일치하는 심볼이 없습니다.',
     'marketChart.market': '마켓',
     'marketChart.timeframe': '타임프레임',
     'marketChart.range': '조회 개수',
+    'marketChart.indicators': '지표',
     'marketChart.showVolume': '거래량',
     'marketChart.showMovingAverage': '20 이동평균',
-    'marketChart.load': '차트 불러오기',
     'marketChart.catalogLoading': '지원하는 시장 목록을 불러오는 중입니다.',
     'marketChart.catalogErrorTitle': '시장 목록을 불러오지 못했습니다',
     'marketChart.catalogErrorDescription': '잠시 후 다시 시도해 주세요.',
@@ -99,12 +101,13 @@ export const marketChartMessages: LocalizedMessages<MarketChartMessageKey> = {
     'marketChart.instrumentTypeCommonStock': 'Common stock',
     'marketChart.symbol': 'Symbol',
     'marketChart.symbolPlaceholder': 'BTCUSDT',
+    'marketChart.symbolNoResults': 'No matching symbols.',
     'marketChart.market': 'Market',
     'marketChart.timeframe': 'Timeframe',
     'marketChart.range': 'Bars',
+    'marketChart.indicators': 'Indicators',
     'marketChart.showVolume': 'Volume',
     'marketChart.showMovingAverage': '20 moving average',
-    'marketChart.load': 'Load chart',
     'marketChart.catalogLoading': 'Loading supported markets.',
     'marketChart.catalogErrorTitle': 'Could not load supported markets',
     'marketChart.catalogErrorDescription': 'Try again in a moment.',

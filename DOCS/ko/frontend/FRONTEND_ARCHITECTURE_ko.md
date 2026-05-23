@@ -47,6 +47,7 @@ src
 /workspace             workspace
 /account               account
 /auth/callback         authCallback
+/charts                marketChart
 /legal                 legal
 /terms                 terms
 /privacy               privacy
@@ -91,6 +92,7 @@ API 호출은 `src/lib/api` 아래 도메인 파일에 둔다.
 현재 파일:
 
 - `auth.ts`: 로그인 URL, 현재 사용자 조회, 로그아웃, 임시 본인인증 시작
+- `marketData.ts`: `/charts` 시장 catalog와 candle range 조회
 - `search.ts`: 차트 유사 패턴 검색
 
 추가 예정:
@@ -130,6 +132,14 @@ API 호출은 `src/lib/api` 아래 도메인 파일에 둔다.
 - 토큰 잔액
 - 결제/토큰 사용 내역 자리
 
+### `MarketChartPage`
+
+- 시장 catalog 조회
+- 자산군, 거래소, 상품 유형, 심볼, 타임프레임, 조회 개수 선택
+- market data API 기반 캔들 차트 표시
+- 거래량과 20 이동평균 표시 토글
+- 과거/미래 candle lazy loading
+
 ### `LegalPage`
 
 - 이용약관
@@ -141,6 +151,7 @@ API 호출은 `src/lib/api` 아래 도메인 파일에 둔다.
 
 - `AppHeader`: 브랜드, 주요 이동, 로그인/로그아웃, 언어 전환
 - `BusinessFooter`: 사업자 정보, 약관/정책 링크, 고객지원 링크
+- `MarketCandlestickChart`: Lightweight Charts 기반 캔들, 거래량, 이동평균, lazy loading callback 처리
 - `PhoneVerificationPromptModal`: 로그인 직후 본인인증 유도
 - `ToastViewport`: 전역 토스트 표시
 - `Summary`: 분석 요약/지표 표시

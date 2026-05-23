@@ -54,6 +54,17 @@ page_path
 page_title
 ```
 
+GTM/GA4 설정 상태:
+
+- Google tag 자동 page view는 중복 방지를 위해 사용하지 않는다.
+- GTM Data Layer Variable 3개를 생성했다.
+  - `DLV - page_location` -> `page_location`
+  - `DLV - page_path` -> `page_path`
+  - `DLV - page_title` -> `page_title`
+- GTM Custom Event Trigger `page_view`를 생성했다.
+- 별도 GA4 Event 태그에서 `page_view`를 GA4로 전송한다.
+- GA4 Event 태그는 위 DLV 변수 3개를 이벤트 파라미터로 매핑한다.
+
 ### `login_start`
 
 발생 시점:
@@ -297,23 +308,36 @@ method
 
 - 토큰 원장 API 확정 후 추가한다.
 
-## 5) GTM 설정 TODO
+## 5) GTM 설정 상태
 
-GTM 콘솔에서 해야 할 일:
+완료된 설정:
 
 1. `G-VLVGD84Q8K`를 목적지로 하는 Google tag 또는 GA4 태그를 설정한다.
-2. SPA 수동 `page_view`와 GTM 기본 페이지뷰가 중복 집계되지 않게 설정한다.
-3. `page_view` 이벤트를 GA4 이벤트로 보낸다.
-4. 위 이벤트 이름별 Custom Event Trigger를 만든다.
-5. 필요한 이벤트 파라미터를 GA4 custom dimension/metric으로 등록한다.
-6. Preview 모드에서 로그인, 검색, 본인인증 시작 이벤트가 들어오는지 확인한다.
-7. GA4 DebugView에서 이벤트 이름과 파라미터를 확인한다.
+2. Google tag의 자동 page view를 끄거나 GA4 전송 기준에서 제외해 중복 집계를 방지한다.
+3. `page_location`, `page_path`, `page_title` Data Layer Variable을 생성한다.
+4. `page_view` Custom Event Trigger를 생성한다.
+5. 별도 GA4 Event 태그에서 프론트가 push한 `page_view`를 GA4로 전송한다.
+6. `page_view` GA4 Event 태그에 아래 파라미터를 매핑한다.
+
+```text
+page_location = {{DLV - page_location}}
+page_path = {{DLV - page_path}}
+page_title = {{DLV - page_title}}
+```
 
 페이지뷰 중복 방지 기준:
 
 - GTM의 Google tag가 자동 페이지뷰를 보내는 경우, 프론트의 `page_view` 이벤트를 GA4 page_view로 다시 매핑하지 않는다.
 - SPA 경로 변경까지 정확히 보려면 GTM 기본 페이지뷰 대신 프론트의 `page_view` 이벤트를 기준으로 잡는다.
 - 둘 중 하나만 운영 기준으로 선택한다.
+
+남은 GTM 설정:
+
+- `login_start`, `login_complete`, `login_failed`, `logout_complete` 이벤트를 GA4 Event 태그로 연결한다.
+- `chart_image_selected`, `chart_search_start`, `chart_search_success`, `chart_search_failure`, `chart_history_select` 이벤트를 GA4 Event 태그로 연결한다.
+- `phone_verification_prompt_shown`, `phone_verification_prompt_dismissed`, `phone_verification_start`, `phone_verification_start_failed` 이벤트를 GA4 Event 태그로 연결한다.
+- 필요한 이벤트 파라미터를 GA4 custom dimension/metric으로 등록한다.
+- Preview 모드와 GA4 DebugView에서 각 이벤트 이름과 파라미터를 확인한다.
 
 ## 6) 개발 TODO
 

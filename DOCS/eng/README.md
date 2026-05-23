@@ -1,0 +1,16 @@
+# DOCS
+
+This directory organizes `catchnexttrading` web frontend documents by language and topic.
+
+## Root Documents
+
+- `AGENT.md`: overall project context, development principles, and frontend quality rules
+
+## Packages
+
+- `frontend/`: frontend structure, implementation status, feature flows, and styling rules
+- `ga/`: GTM/GA4 integration, event policy, setup status, and verification steps
+- `market-data/`: market data API integration, backend contract, and TODOs
+- `payment/`: PG review and payment-related preparation documents
+
+Some domain documents currently exist only in Korean. Add English counterparts under the same package structure when they are translated.

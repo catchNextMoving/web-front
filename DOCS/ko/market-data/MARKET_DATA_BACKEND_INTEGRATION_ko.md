@@ -206,7 +206,7 @@ Query parameter:
 - [ ] lazy loading 실패 시 작은 비차단 안내 UI 추가 검토
 - [ ] API 에러 `code`별 사용자 메시지 분기 검토
 - [ ] 미래 방향 empty 처리 정책 개선 검토. 예: 일정 시간 뒤 재시도, 실시간 stream 도입 후 재활성화
-- [ ] 선택 가능한 symbol이 많아질 때 검색형 select 또는 combobox로 교체
+- [x] 현재 catalog 하위 symbol 목록을 프론트 검색형 combobox로 필터링
 - [ ] 거래량/이동평균 외 지표 추가 방식 설계
 - [ ] 캔들 수가 매우 커질 때 메모리 관리 정책 검토. 예: 최대 보관 캔들 수, 오래된 구간 제거
 

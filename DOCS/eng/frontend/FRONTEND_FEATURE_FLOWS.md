@@ -121,7 +121,7 @@ Future PortOne flow:
 prepare API -> PortOne SDK -> complete API -> refetch /me
 ```
 
-See `DOCS/ko/PORTONE_INTEGRATION_TODO_ko.md` for the detailed implementation checklist.
+See `DOCS/ko/payment/PORTONE_INTEGRATION_TODO_ko.md` for the detailed implementation checklist.
 
 ## Chart Upload and Search
 
@@ -163,6 +163,31 @@ Flow:
 2. The first result is selected by default.
 3. Clicking a result updates `selectedResultId`.
 4. The selected detail shows forward return, max drawdown, direction, and notes.
+
+## Market Chart Viewer
+
+Related files:
+
+- `src/pages/MarketChartPage.tsx`
+- `src/components/MarketCandlestickChart.tsx`
+- `src/lib/api/marketData.ts`
+
+Path:
+
+```text
+/charts
+```
+
+Flow:
+
+1. User enters from the header chart navigation or directly visits `/charts`.
+2. `fetchMarketCatalog()` loads supported asset classes, exchanges, instrument types, symbols, and timeframes.
+3. User chooses asset class, exchange, instrument type, symbol, timeframe, and range size.
+4. `fetchMarketCandles()` queries OHLCV candles for the selected `listingId`, `timeframe`, `startTime`, and `endTime`.
+5. `MarketCandlestickChart` renders candles, volume, and the 20 moving average with Lightweight Charts.
+6. Panning near the loaded range edges requests older or newer candle ranges and merges them into the chart.
+
+The detailed backend contract and remaining TODOs live in `DOCS/ko/market-data/MARKET_DATA_BACKEND_INTEGRATION_ko.md`.
 
 ## Account Page
 
@@ -225,6 +250,24 @@ Usage:
 - tone: `info`, `success`, `error`
 - Automatically closes after 3.8 seconds.
 - Clicking closes immediately.
+
+## Analytics Events
+
+Related files:
+
+- `index.html`
+- `src/lib/analytics.ts`
+- `src/App.tsx`
+- `src/features/auth/useAuthFlow.ts`
+- `src/features/search/useChartSearchFlow.ts`
+- `DOCS/eng/ga/ANALYTICS_SETUP.md`
+- `DOCS/ko/ga/ANALYTICS_SETUP_ko.md`
+
+The frontend currently sends GTM-based events for `page_view`, login, logout, chart image selection, search start/success/failure, and identity-verification start.
+
+The GA4 Measurement ID is managed in the GTM console, not in frontend source code.
+
+For the detailed event specification, policy, setup status, and TODO list, see `DOCS/eng/ga/ANALYTICS_SETUP.md`.
 
 ## When Adding a New Feature
 

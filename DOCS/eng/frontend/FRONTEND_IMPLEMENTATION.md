@@ -7,11 +7,11 @@ It is not written as a change history. It is intended to help contributors under
 
 ## Related Documents
 
-- `DOCS/eng/FRONTEND_ARCHITECTURE.md`: routing, state ownership, API boundaries, and extension direction
-- `DOCS/eng/FRONTEND_STYLING.md`: CSS Modules, global CSS rules, and style file placement
-- `DOCS/eng/FRONTEND_FEATURE_FLOWS.md`: login, identity verification, search, account, and legal page flows
-- `DOCS/ko/PORTONE_INTEGRATION_TODO_ko.md`: PortOne identity verification/payment implementation TODO
-- `DOCS/eng/PG_REVIEW_CHECKLIST.md`: PG review preparation checklist
+- `DOCS/eng/frontend/FRONTEND_ARCHITECTURE.md`: routing, state ownership, API boundaries, and extension direction
+- `DOCS/eng/frontend/FRONTEND_STYLING.md`: CSS Modules, global CSS rules, and style file placement
+- `DOCS/eng/frontend/FRONTEND_FEATURE_FLOWS.md`: login, identity verification, search, account, and legal page flows
+- `DOCS/ko/payment/PORTONE_INTEGRATION_TODO_ko.md`: PortOne identity verification/payment implementation TODO
+- `DOCS/eng/payment/PG_REVIEW_CHECKLIST.md`: PG review preparation checklist
 
 ## Tech Stack
 - React
@@ -67,6 +67,7 @@ export type Page =
   | 'authCallback'
   | 'home'
   | 'legal'
+  | 'marketChart'
   | 'privacy'
   | 'refundPolicy'
   | 'terms'
@@ -136,6 +137,25 @@ Responsibilities:
 - Provides sections for payment information and token usage history
 
 Payment history and token usage history currently have placeholder UI and should be connected to real APIs once backend contracts are finalized.
+
+### `src/pages/MarketChartPage.tsx`
+The market chart viewer.
+
+Responsibilities:
+- Loads the market catalog from the backend
+- Builds asset class, exchange, instrument type, searchable symbol, timeframe, and range controls from the catalog
+- Queries OHLCV candle ranges through the market data API
+- Shows candles, volume, and 20 moving average with Lightweight Charts
+- Loads older/newer candle ranges while the chart is panned
+
+### `src/components/MarketCandlestickChart.tsx`
+The chart rendering component for market candles.
+
+Responsibilities:
+- Converts backend OHLCV candles into Lightweight Charts series data
+- Renders candlestick, volume, and moving-average series
+- Subscribes to visible range changes and calls lazy-loading callbacks
+- Keeps the visible chart position stable when older candles are prepended
 
 ## Shared Components
 ### `src/components/AppHeader.tsx`
@@ -217,6 +237,30 @@ Main types:
 - `SearchStatus`
 - `SimilarPatternResult`
 
+### `src/lib/api/marketData.ts`
+Handles market catalog and candle APIs for `/charts`.
+
+Current main types:
+- `MarketCatalog`
+- `MarketListing`
+- `MarketCandle`
+- `MarketCandleRequest`
+- `MarketCandleResponse`
+- `MarketTimeframe`
+
+Current main functions:
+- `fetchMarketCatalog()`
+- `fetchMarketCandles()`
+
+Current APIs:
+
+```text
+GET /api/v1/market/catalog
+GET /api/v1/market/candles?listingId={listingId}&timeframe={timeframe}&startTime={startTime}&endTime={endTime}
+```
+
+`VITE_API_BASE_URL` is used as the API origin. There is no localhost fallback in this API file.
+
 ## Identity Verification Flow
 Current frontend flow:
 
@@ -264,6 +308,7 @@ Current files:
 - `common.ts`
 - `auth.ts`
 - `home.ts`
+- `marketChart.ts`
 - `workspace.ts`
 - `chartSearch.ts`
 - `messages.ts`
@@ -271,7 +316,7 @@ Current files:
 
 New user-facing strings should generally be added through i18n messages, and Korean/English entries should be updated together.
 
-Some existing Korean message strings appear to have encoding damage. When copy is revised, standardizing those files as UTF-8 should be considered.
+Keep i18n files encoded as UTF-8 when editing Korean and English copy.
 
 ## Styling
 Base styles live in `src/index.css` and minimal shared utilities live in `src/App.css`.
@@ -290,5 +335,4 @@ Current styling approach:
 - Add `src/lib/api/payment.ts` or `src/lib/api/billing.ts` when payment APIs are finalized
 - Add `src/lib/api/credit.ts` when token ledger APIs are finalized
 - Move all account page copy into i18n
-- Repair damaged Korean i18n strings
 - When adding payment or identity redirect pages, update `src/AppRoutes.tsx` and `src/routes.ts` together

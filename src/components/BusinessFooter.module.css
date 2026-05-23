@@ -47,10 +47,18 @@
 
 .disclaimer {
   color: rgba(226, 237, 250, 0.58);
+  margin-top: 18px;
 }
 
 .copyright {
   color: rgba(226, 237, 250, 0.42);
+}
+
+.bottomBar {
+  align-items: center;
+  display: flex;
+  gap: 16px 24px;
+  justify-content: space-between;
 }
 
 .links {
@@ -58,7 +66,6 @@
   flex-wrap: wrap;
   gap: 8px 16px;
   justify-content: flex-end;
-  justify-self: end;
 }
 
 .links a {
@@ -73,9 +80,13 @@
 }
 
 @media (max-width: 980px) {
+  .bottomBar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
   .links {
     justify-content: flex-start;
-    justify-self: start;
   }
 
   .infoList {

@@ -20,7 +20,7 @@ export const commonMessages: LocalizedMessages<CommonMessageKey> = {
     'nav.product': '프로덕트',
     'nav.research': '리서치',
     'nav.marketChart': '차트',
-    'nav.analysis': '과거 검색',
+    'nav.analysis': '작업실',
     'nav.account': '마이페이지',
   },
   en: {
@@ -31,7 +31,7 @@ export const commonMessages: LocalizedMessages<CommonMessageKey> = {
     'nav.product': 'Product',
     'nav.research': 'Research',
     'nav.marketChart': 'Charts',
-    'nav.analysis': 'History Search',
+    'nav.analysis': 'work space',
     'nav.account': 'My Page',
   },
 }

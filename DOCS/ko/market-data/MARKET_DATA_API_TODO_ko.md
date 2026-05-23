@@ -2,7 +2,7 @@
 
 이 문서는 `/charts` 시장 차트 조회 기능을 실제 서비스 수준으로 올리기 위해 남은 API, 프론트, 검증 작업을 정리한다.
 
-상세 API 계약과 현재 연동 상태는 `DOCS/ko/MARKET_DATA_BACKEND_INTEGRATION_ko.md`를 기준으로 본다.
+상세 API 계약과 현재 연동 상태는 `DOCS/ko/market-data/MARKET_DATA_BACKEND_INTEGRATION_ko.md`를 기준으로 본다.
 
 ## 현재 범위
 
@@ -50,6 +50,7 @@
 - [x] mock candle 제거
 - [x] `.env.local`의 `VITE_API_BASE_URL` 사용
 - [x] catalog 기반 자산군/거래소/상품 유형/심볼 선택
+- [x] 현재 선택 범위 안에서 심볼 검색형 combobox 제공
 - [x] listing별 지원 타임프레임만 표시
 - [x] Lightweight Charts 기반 캔들 차트 표시
 - [x] 거래량 표시 toggle
@@ -155,7 +156,7 @@ GET /api/v1/market/candles?listingId=binance-spot-btcusdt&timeframe=1h&startTime
 
 - [ ] lazy loading 중 작은 로딩 표시 추가 검토
 - [ ] lazy loading 실패를 전체 차트 에러로 만들지 않고 비차단 안내로 표시
-- [ ] symbol 수가 많아지면 일반 select를 검색형 combobox로 교체
+- [x] 현재 catalog 하위 symbol 목록을 프론트 검색형 combobox로 필터링
 - [ ] API 에러 `code`별 i18n 메시지 추가
 - [ ] 한 번에 보관하는 candle 수 상한 검토
 
@@ -171,8 +172,8 @@ GET /api/v1/market/candles?listingId=binance-spot-btcusdt&timeframe=1h&startTime
 1. `.env.local`에 `VITE_API_BASE_URL`이 설정되어 있는지 확인한다.
 2. 백엔드 서버가 실행 중인지 확인한다.
 3. `/charts`에 진입한다.
-4. 자산군, 거래소, 상품 유형, 심볼 select에 값이 표시되는지 확인한다.
-5. 차트 불러오기를 눌러 캔들이 표시되는지 확인한다.
+4. 자산군, 거래소, 상품 유형, 심볼 선택 컨트롤에 값이 표시되는지 확인한다.
+5. 심볼 또는 타임프레임을 선택하면 캔들이 자동으로 표시되는지 확인한다.
 6. 차트를 왼쪽 과거 방향으로 충분히 이동해 추가 API 호출이 발생하는지 확인한다.
 7. 과거 데이터가 추가되어도 화면 위치가 갑자기 처음으로 돌아가지 않는지 확인한다.
 8. 차트를 오른쪽 미래 방향으로 이동했을 때 빈 데이터 응답을 정상 처리하는지 확인한다.

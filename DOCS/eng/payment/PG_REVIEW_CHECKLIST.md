@@ -167,7 +167,7 @@ Before PG review, confirm:
 
 Related document:
 
-- `DOCS/ko/PORTONE_INTEGRATION_TODO_ko.md`
+- `DOCS/ko/payment/PORTONE_INTEGRATION_TODO_ko.md`
 
 Checklist:
 

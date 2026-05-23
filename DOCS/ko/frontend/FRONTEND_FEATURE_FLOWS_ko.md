@@ -121,7 +121,7 @@ POST /api/v1/auth/phone-verification/start
 prepare API -> PortOne SDK -> complete API -> /me 재조회
 ```
 
-자세한 구현 TODO는 `DOCS/ko/PORTONE_INTEGRATION_TODO_ko.md`를 본다.
+자세한 구현 TODO는 `DOCS/ko/payment/PORTONE_INTEGRATION_TODO_ko.md`를 본다.
 
 ## 차트 업로드와 검색
 
@@ -186,7 +186,7 @@ image/webp
 4. `fetchMarketCandles()`로 OHLCV 캔들 데이터 조회
 5. Lightweight Charts로 캔들, 거래량, 20 이동평균 표시
 
-현재는 백엔드 market data API를 호출한다. 백엔드 연동 세부 내용은 `DOCS/ko/MARKET_DATA_BACKEND_INTEGRATION_ko.md`를 본다.
+현재는 백엔드 market data API를 호출한다. 백엔드 연동 세부 내용은 `DOCS/ko/market-data/MARKET_DATA_BACKEND_INTEGRATION_ko.md`를 본다.
 
 ## 마이페이지
 
@@ -259,13 +259,13 @@ PG 심사와 사용자 접근성을 위해 개별 URL을 유지한다.
 - `src/App.tsx`
 - `src/features/auth/useAuthFlow.ts`
 - `src/features/search/useChartSearchFlow.ts`
-- `DOCS/ko/ANALYTICS_SETUP_ko.md`
+- `DOCS/ko/ga/ANALYTICS_SETUP_ko.md`
 
 현재 GTM 기반으로 `page_view`, 로그인, 로그아웃, 차트 이미지 선택, 검색 시작/성공/실패, 본인인증 시작 이벤트를 전송한다.
 
 GA4 Measurement ID는 프론트 코드가 아니라 GTM 콘솔에서 관리한다.
 
-상세 이벤트 명세, 정책, 진행 상태, TODO는 `DOCS/ko/ANALYTICS_SETUP_ko.md`를 본다.
+상세 이벤트 명세, 정책, 진행 상태, TODO는 `DOCS/ko/ga/ANALYTICS_SETUP_ko.md`를 본다.
 
 ## 다음 기능 추가 시 확인할 것
 

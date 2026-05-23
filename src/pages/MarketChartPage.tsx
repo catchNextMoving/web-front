@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { KeyboardEvent, ReactNode } from 'react'
 import { AppHeader } from '../components/AppHeader'
 import { BusinessFooter } from '../components/BusinessFooter'
 import { MarketCandlestickChart } from '../components/MarketCandlestickChart'
@@ -58,9 +58,11 @@ export function MarketChartPage({
   const [exchange, setExchange] = useState('')
   const [instrumentType, setInstrumentType] = useState<MarketInstrumentType | ''>('')
   const [listingId, setListingId] = useState('')
+  const [symbolQuery, setSymbolQuery] = useState('')
+  const [isSymbolComboboxOpen, setIsSymbolComboboxOpen] = useState(false)
+  const [activeSymbolIndex, setActiveSymbolIndex] = useState(0)
   const [timeframe, setTimeframe] = useState<MarketTimeframe>('1d')
   const [limit, setLimit] = useState(180)
-  const [reloadKey, setReloadKey] = useState(0)
   const [showVolume, setShowVolume] = useState(true)
   const [showMovingAverage, setShowMovingAverage] = useState(true)
   const [status, setStatus] = useState<ChartStatus>('loading')
@@ -115,6 +117,11 @@ export function MarketChartPage({
     () => symbolOptions.find((listing) => listing.id === listingId) ?? symbolOptions[0] ?? null,
     [listingId, symbolOptions],
   )
+  const symbolSearchQuery = symbolQuery === selectedListing?.displayName ? '' : symbolQuery
+  const filteredSymbolOptions = useMemo(
+    () => filterSymbolOptions(symbolOptions, symbolSearchQuery),
+    [symbolOptions, symbolSearchQuery],
+  )
   const availableTimeframeGroups = useMemo(
     () => {
       const supportedTimeframes = selectedListing?.supportedTimeframes ?? []
@@ -147,11 +154,13 @@ export function MarketChartPage({
           setExchange(firstListing.exchange)
           setInstrumentType(firstListing.instrumentType)
           setListingId(firstListing.id)
+          setSymbolQuery(firstListing.displayName)
           setTimeframe(getDefaultTimeframe(firstListing))
           setStatus('loading')
         } else {
           setCatalogStatus('empty')
           setCandles([])
+          setSymbolQuery('')
           setStatus('empty')
         }
       })
@@ -214,7 +223,7 @@ export function MarketChartPage({
     return () => {
       isMounted = false
     }
-  }, [limit, reloadKey, selectedListing, timeframe])
+  }, [limit, selectedListing, timeframe])
 
   const loadMoreCandles = useCallback(
     (direction: LoadDirection) => {
@@ -313,14 +322,11 @@ export function MarketChartPage({
     loadMoreCandles('after')
   }, [loadMoreCandles])
 
-  function handleReload() {
-    setStatus('loading')
-    setReloadKey((key) => key + 1)
-  }
-
   function selectListing(nextListing: MarketListing | undefined) {
     if (!nextListing) {
       setCandles([])
+      setSymbolQuery('')
+      setActiveSymbolIndex(0)
       setStatus('empty')
       return
     }
@@ -329,6 +335,8 @@ export function MarketChartPage({
     setExchange(nextListing.exchange)
     setInstrumentType(nextListing.instrumentType)
     setListingId(nextListing.id)
+    setSymbolQuery(nextListing.displayName)
+    setActiveSymbolIndex(0)
     setTimeframe((current) =>
       nextListing.supportedTimeframes.includes(current) ? current : getDefaultTimeframe(nextListing),
     )
@@ -377,6 +385,47 @@ export function MarketChartPage({
       symbolOptions.find((listing) => listing.id === nextListingId) ??
         symbolOptions[0],
     )
+    setIsSymbolComboboxOpen(false)
+  }
+
+  function handleSymbolInputChange(nextQuery: string) {
+    setSymbolQuery(nextQuery)
+    setIsSymbolComboboxOpen(true)
+  }
+
+  function handleSymbolKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (catalogStatus !== 'success') {
+      return
+    }
+
+    if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      setIsSymbolComboboxOpen(true)
+      setActiveSymbolIndex((index) =>
+        filteredSymbolOptions.length > 0 ? Math.min(index + 1, filteredSymbolOptions.length - 1) : 0,
+      )
+    }
+
+    if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      setIsSymbolComboboxOpen(true)
+      setActiveSymbolIndex((index) => Math.max(index - 1, 0))
+    }
+
+    if (event.key === 'Enter') {
+      const nextListing = filteredSymbolOptions[activeSymbolIndex]
+
+      if (nextListing) {
+        event.preventDefault()
+        selectListing(nextListing)
+        setIsSymbolComboboxOpen(false)
+      }
+    }
+
+    if (event.key === 'Escape') {
+      setIsSymbolComboboxOpen(false)
+      setSymbolQuery(selectedListing?.displayName ?? '')
+    }
   }
 
   return (
@@ -485,18 +534,59 @@ export function MarketChartPage({
               </label>
 
               <label className={styles.field}>
-                <span>{t('marketChart.symbol')}</span>
-                <select
-                  onChange={(event) => handleListingChange(event.target.value)}
-                  value={listingId}
-                  disabled={catalogStatus !== 'success'}
-                >
-                  {symbolOptions.map((listing) => (
-                    <option key={listing.id} value={listing.id}>
-                      {listing.displayName}
-                    </option>
-                  ))}
-                </select>
+                <span>
+                  {t('marketChart.symbol')}
+                  <small className={styles.optionCount}>({formatSymbolCount(symbolOptions.length, locale)})</small>
+                </span>
+                <div className={styles.symbolCombobox}>
+                  <input
+                    aria-activedescendant={
+                      isSymbolComboboxOpen && filteredSymbolOptions[activeSymbolIndex]
+                        ? `market-symbol-${filteredSymbolOptions[activeSymbolIndex].id}`
+                        : undefined
+                    }
+                    aria-autocomplete="list"
+                    aria-controls="market-symbol-options"
+                    aria-expanded={isSymbolComboboxOpen}
+                    disabled={catalogStatus !== 'success'}
+                    onBlur={() => setIsSymbolComboboxOpen(false)}
+                    onChange={(event) => handleSymbolInputChange(event.target.value)}
+                    onFocus={() => setIsSymbolComboboxOpen(true)}
+                    onKeyDown={handleSymbolKeyDown}
+                    placeholder={t('marketChart.symbolPlaceholder')}
+                    role="combobox"
+                    value={symbolQuery}
+                  />
+                  {isSymbolComboboxOpen && catalogStatus === 'success' ? (
+                    <div className={styles.symbolOptions} id="market-symbol-options" role="listbox">
+                      {filteredSymbolOptions.length > 0 ? (
+                        filteredSymbolOptions.map((listing, index) => (
+                          <button
+                            aria-selected={listing.id === listingId}
+                            className={
+                              index === activeSymbolIndex
+                                ? `${styles.symbolOption} ${styles.activeSymbolOption}`
+                                : styles.symbolOption
+                            }
+                            id={`market-symbol-${listing.id}`}
+                            key={listing.id}
+                            onMouseDown={(event) => {
+                              event.preventDefault()
+                              handleListingChange(listing.id)
+                            }}
+                            role="option"
+                            type="button"
+                          >
+                            <strong>{listing.displayName}</strong>
+                            <span>{listing.symbol}</span>
+                          </button>
+                        ))
+                      ) : (
+                        <p className={styles.emptySymbolOptions}>{t('marketChart.symbolNoResults')}</p>
+                      )}
+                    </div>
+                  ) : null}
+                </div>
               </label>
 
               <div className={styles.timeframeGroup}>
@@ -539,33 +629,6 @@ export function MarketChartPage({
                 ))}
               </ControlGroup>
 
-              <div className={styles.switches}>
-                <label>
-                  <input
-                    checked={showVolume}
-                    onChange={(event) => setShowVolume(event.target.checked)}
-                    type="checkbox"
-                  />
-                  {t('marketChart.showVolume')}
-                </label>
-                <label>
-                  <input
-                    checked={showMovingAverage}
-                    onChange={(event) => setShowMovingAverage(event.target.checked)}
-                    type="checkbox"
-                  />
-                  {t('marketChart.showMovingAverage')}
-                </label>
-              </div>
-
-              <button
-                className={styles.primaryButton}
-                disabled={catalogStatus !== 'success' || !selectedListing}
-                onClick={handleReload}
-                type="button"
-              >
-                {t('marketChart.load')}
-              </button>
             </div>
           </aside>
 
@@ -604,11 +667,35 @@ export function MarketChartPage({
                   candles={candles}
                   onLoadMoreAfter={handleLoadMoreAfter}
                   onLoadMoreBefore={handleLoadMoreBefore}
-                  resetKey={`${selectedListing.id}:${timeframe}:${limit}:${reloadKey}`}
+                  resetKey={`${selectedListing.id}:${timeframe}:${limit}`}
                   showMovingAverage={showMovingAverage}
                   showVolume={showVolume}
                 />
               ) : null}
+            </div>
+
+            <div className={styles.indicatorPanel}>
+              <div className={styles.indicatorHeader}>
+                <strong>{t('marketChart.indicators')}</strong>
+              </div>
+              <div className={styles.switches}>
+                <label>
+                  <input
+                    checked={showVolume}
+                    onChange={(event) => setShowVolume(event.target.checked)}
+                    type="checkbox"
+                  />
+                  {t('marketChart.showVolume')}
+                </label>
+                <label>
+                  <input
+                    checked={showMovingAverage}
+                    onChange={(event) => setShowMovingAverage(event.target.checked)}
+                    type="checkbox"
+                  />
+                  {t('marketChart.showMovingAverage')}
+                </label>
+              </div>
             </div>
           </section>
         </section>
@@ -688,6 +775,47 @@ function getMetrics(candles: MarketCandle[]) {
 
 function formatPercent(value: number) {
   return `${value >= 0 ? '+' : ''}${value.toFixed(2)}%`
+}
+
+function filterSymbolOptions(options: MarketListing[], query: string) {
+  const trimmedQuery = query.trim()
+
+  if (!trimmedQuery) {
+    return options
+  }
+
+  const lowercaseQuery = trimmedQuery.toLowerCase()
+  const normalizedQuery = normalizeSymbolSearchValue(trimmedQuery)
+
+  return options.filter((listing) => {
+    const searchableText = [
+      listing.displayName,
+      listing.symbol,
+      listing.baseSymbol,
+      listing.quoteSymbol ?? '',
+      listing.market,
+      listing.exchange,
+      listing.instrumentType,
+      listing.id,
+    ].join(' ')
+
+    return (
+      searchableText.toLowerCase().includes(lowercaseQuery) ||
+      normalizeSymbolSearchValue(searchableText).includes(normalizedQuery)
+    )
+  })
+}
+
+function normalizeSymbolSearchValue(value: string) {
+  return value.toLowerCase().replace(/[^a-z0-9]/g, '')
+}
+
+function formatSymbolCount(count: number, locale: Locale) {
+  if (locale === 'ko') {
+    return `${count} 개`
+  }
+
+  return String(count)
 }
 
 function getCandleRange(timeframe: MarketTimeframe, limit: number) {

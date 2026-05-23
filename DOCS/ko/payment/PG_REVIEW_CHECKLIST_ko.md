@@ -167,7 +167,7 @@ PG 심사 전 확인:
 
 관련 문서:
 
-- `DOCS/ko/PORTONE_INTEGRATION_TODO_ko.md`
+- `DOCS/ko/payment/PORTONE_INTEGRATION_TODO_ko.md`
 
 체크리스트:
 

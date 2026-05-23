@@ -7,11 +7,11 @@
 
 ## 관련 문서
 
-- `DOCS/ko/FRONTEND_ARCHITECTURE_ko.md`: 라우팅, 상태 위치, API 경계, 확장 방향
-- `DOCS/ko/FRONTEND_STYLING_ko.md`: CSS Modules, 전역 CSS 허용 기준, 스타일 파일 배치
-- `DOCS/ko/FRONTEND_FEATURE_FLOWS_ko.md`: 로그인, 본인인증, 검색, 마이페이지, 약관 플로우
-- `DOCS/ko/PORTONE_INTEGRATION_TODO_ko.md`: PortOne 본인인증/결제 구현 TODO
-- `DOCS/ko/PG_REVIEW_CHECKLIST_ko.md`: PG 심사 준비 체크리스트
+- `DOCS/ko/frontend/FRONTEND_ARCHITECTURE_ko.md`: 라우팅, 상태 위치, API 경계, 확장 방향
+- `DOCS/ko/frontend/FRONTEND_STYLING_ko.md`: CSS Modules, 전역 CSS 허용 기준, 스타일 파일 배치
+- `DOCS/ko/frontend/FRONTEND_FEATURE_FLOWS_ko.md`: 로그인, 본인인증, 검색, 마이페이지, 약관 플로우
+- `DOCS/ko/payment/PORTONE_INTEGRATION_TODO_ko.md`: PortOne 본인인증/결제 구현 TODO
+- `DOCS/ko/payment/PG_REVIEW_CHECKLIST_ko.md`: PG 심사 준비 체크리스트
 
 ## 기술 스택
 - React
@@ -67,6 +67,7 @@ export type Page =
   | 'authCallback'
   | 'home'
   | 'legal'
+  | 'marketChart'
   | 'privacy'
   | 'refundPolicy'
   | 'terms'
@@ -136,6 +137,25 @@ export type Page =
 - 결제 정보와 토큰 사용 내역이 들어갈 영역 제공
 
 현재 결제 내역과 토큰 사용 내역은 백엔드 API가 확정되면 실제 데이터로 교체할 수 있도록 자리만 잡혀 있다.
+
+### `src/pages/MarketChartPage.tsx`
+시장 차트 조회 화면이다.
+
+주요 역할:
+- 백엔드에서 market catalog 조회
+- catalog 기반 자산군, 거래소, 상품 유형, 검색형 심볼, 타임프레임, 조회 개수 컨트롤 구성
+- market data API로 OHLCV candle range 조회
+- Lightweight Charts로 캔들, 거래량, 20 이동평균 표시
+- 차트 이동 시 과거/미래 candle range 추가 조회
+
+### `src/components/MarketCandlestickChart.tsx`
+시장 candle 차트 렌더링 컴포넌트다.
+
+주요 역할:
+- 백엔드 OHLCV candle을 Lightweight Charts series 데이터로 변환
+- candlestick, volume, moving average series 표시
+- visible range 변경을 구독해 lazy loading callback 호출
+- 과거 candle prepend 시 기존 차트 위치 보정
 
 ## 공통 컴포넌트
 ### `src/components/AppHeader.tsx`
@@ -217,6 +237,30 @@ POST /api/v1/identity-verifications/kr/portone/complete
 - `SearchStatus`
 - `SimilarPatternResult`
 
+### `src/lib/api/marketData.ts`
+`/charts` 화면의 market catalog와 candle API를 담당한다.
+
+현재 주요 타입:
+- `MarketCatalog`
+- `MarketListing`
+- `MarketCandle`
+- `MarketCandleRequest`
+- `MarketCandleResponse`
+- `MarketTimeframe`
+
+현재 주요 함수:
+- `fetchMarketCatalog()`
+- `fetchMarketCandles()`
+
+현재 API:
+
+```text
+GET /api/v1/market/catalog
+GET /api/v1/market/candles?listingId={listingId}&timeframe={timeframe}&startTime={startTime}&endTime={endTime}
+```
+
+API origin은 `VITE_API_BASE_URL`을 사용한다. 이 API 파일에는 localhost fallback을 두지 않는다.
+
 ## 본인인증 플로우
 현재 프론트엔드 기준 플로우:
 
@@ -263,6 +307,7 @@ POST /api/v1/identity-verifications/kr/portone/complete
 - `common.ts`
 - `auth.ts`
 - `home.ts`
+- `marketChart.ts`
 - `workspace.ts`
 - `chartSearch.ts`
 - `messages.ts`
@@ -270,7 +315,7 @@ POST /api/v1/identity-verifications/kr/portone/complete
 
 새로운 사용자 노출 문구는 가능하면 i18n 메시지로 추가하고, 한국어와 영어를 함께 갱신한다.
 
-현재 일부 기존 한국어 문구 파일에는 인코딩이 깨진 문자열이 남아 있다. 문구 정비를 진행할 때는 파일 인코딩을 UTF-8로 통일하는 작업도 함께 고려한다.
+한국어와 영어 문구를 수정할 때는 i18n 파일 인코딩을 UTF-8로 유지한다.
 
 ## 스타일
 기본 스타일은 `src/index.css`에 있고, 최소 공통 유틸리티는 `src/App.css`에 둔다.
@@ -289,5 +334,4 @@ POST /api/v1/identity-verifications/kr/portone/complete
 - 결제 API가 확정되면 `src/lib/api/payment.ts` 또는 `src/lib/api/billing.ts` 추가
 - 토큰 원장 API가 확정되면 `src/lib/api/credit.ts` 추가
 - 마이페이지 문구를 i18n으로 완전히 이전
-- 깨진 한국어 i18n 문자열 정리
 - 결제/본인인증 redirect 화면을 추가할 때 `src/AppRoutes.tsx`와 `src/routes.ts`를 함께 갱신

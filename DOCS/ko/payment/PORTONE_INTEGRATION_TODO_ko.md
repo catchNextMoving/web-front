@@ -7,7 +7,7 @@
 ## 현재 프론트 상태
 
 - `src/lib/api/auth.ts`의 `startPhoneVerification()`는 임시 API인 `POST /api/v1/auth/phone-verification/start`에 연결되어 있다.
-- `DOCS/ko/FRONTEND_IMPLEMENTATION_ko.md`에는 PortOne 본인인증의 권장 흐름이 적혀 있지만, 실제 SDK 실행 코드는 아직 없다.
+- `DOCS/ko/frontend/FRONTEND_IMPLEMENTATION_ko.md`에는 PortOne 본인인증의 권장 흐름이 적혀 있지만, 실제 SDK 실행 코드는 아직 없다.
 - `@portone/browser-sdk` 의존성이 아직 `package.json`에 없다.
 - `src/lib/api/identity.ts`, `src/lib/api/payment.ts`, `src/lib/api/credit.ts` 같은 도메인별 API 파일은 아직 없다.
 - `src/pages/AccountPage.tsx`의 결제 영역은 placeholder UI다.

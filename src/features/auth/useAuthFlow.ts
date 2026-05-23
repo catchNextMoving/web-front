@@ -153,12 +153,12 @@ export function useAuthFlow({
         return
       }
 
-      showToast('본인인증 요청을 시작했습니다. 인증창 연동은 백엔드 응답이 확정되면 바로 연결됩니다.', 'info')
+      showToast(t('auth.phoneVerificationStartPending'), 'info')
     } catch {
       pushAnalyticsEvent('phone_verification_start_failed', {
         reason: 'request_failed',
       })
-      showToast('본인인증을 시작하지 못했습니다. 잠시 후 다시 시도해 주세요.', 'error')
+      showToast(t('auth.phoneVerificationStartFailed'), 'error')
     }
   }
 
