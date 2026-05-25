@@ -130,17 +130,36 @@ prepare API -> PortOne SDK -> complete API -> /me 재조회
 - `src/pages/HomePage.tsx`
 - `src/pages/WorkspacePage.tsx`
 - `src/features/search/useChartSearchFlow.ts`
-- `src/lib/api/search.ts`
+- `src/lib/api/chat.ts`
+- `src/lib/api/marketData.ts`
 
 흐름:
 
 1. 사용자가 홈에서 이미지 선택 또는 드래그 앤 드롭
-2. `useChartSearchFlow()`가 파일과 미리보기 URL 저장
-3. 사용자가 분석 시작
+2. `useChartSearchFlow()`가 파일과 미리보기 URL을 저장하고, 이미지 첨부 준비가 끝날 때까지 전송을 비활성화
+3. 사용자가 분석 시작. 이미지는 필수이고 자연어 프롬프트는 optional
 4. `/workspace`로 이동
-5. `useChartSearchFlow()`의 `runSearch()`가 `searchSimilarChartPatterns()` 호출
-6. 응답을 `response`, `selectedResultId`, `searchHistory`에 저장
-7. 워크스페이스가 요약, 결과 목록, 선택 상세를 렌더링
+5. `submitMessage()`가 `POST /api/v1/chat/threads` 또는 `POST /api/v1/chat/threads/{threadId}/messages`로 `multipart/form-data` 전송
+6. `contentJson`에는 `resultLimit`과 `searchPreferences`를 담음
+7. 백엔드는 USER 메시지 저장, 비동기 차트 검색 요청 생성 후 빠르게 응답
+8. 워크스페이스는 메시지를 다시 조회하고 `GET /api/v1/chart-search/stream?threadId={threadId}`를 `EventSource`로 구독
+9. `chart-search` SSE 이벤트는 `assistantMessageId`로 기존 ASSISTANT 메시지를 찾아 갱신
+10. SSE를 사용할 수 없거나 연결 에러가 나면 RUNNING 요청에 대해 `GET /api/v1/chart-search/requests/{requestId}` polling fallback 사용
+11. 검색이 `SUCCEEDED`가 되면 ASSISTANT 메시지의 `contentJson.resultSet`을 렌더링
+
+현재 검색 환경설정 payload:
+
+```json
+{
+  "resultLimit": 10,
+  "searchPreferences": {
+    "timeframeMode": "EXACT_TIMEFRAME",
+    "symbolMode": "ANY_SYMBOL",
+    "assetScope": "SAME_ASSET_CLASS",
+    "instrumentTypeScope": "SAME_INSTRUMENT_TYPE"
+  }
+}
+```
 
 업로드 허용 타입:
 
@@ -155,14 +174,20 @@ image/webp
 관련 파일:
 
 - `src/pages/WorkspacePage.tsx`
-- `src/components/Summary.tsx`
+- `src/lib/api/chat.ts`
+- `src/lib/api/marketData.ts`
 
 흐름:
 
-1. 검색 성공 후 `response.results` 목록 표시
-2. 첫 번째 결과를 기본 선택
-3. 사용자가 결과를 클릭하면 `selectedResultId` 변경
-4. 선택 상세 영역에 forward return, max drawdown, direction, notes 표시
+1. `USER` 메시지는 사용자 요청으로 렌더링
+2. `ASSISTANT` 메시지는 백엔드 검색 응답으로 렌더링
+3. `RUNNING` ASSISTANT 메시지는 로딩 상태 표시
+4. SSE `chart-search` 이벤트는 기존 ASSISTANT 메시지의 `contentJson`을 `assistantContentJson`으로 교체
+5. `FAILED` ASSISTANT 메시지는 백엔드 실패 메시지 표시
+6. `SUCCEEDED` ASSISTANT 메시지는 `message.contentJson.resultSet`에서 결과 조회
+7. 상위 `chartPreviewLimit`개 결과, 기본 4개는 작은 차트 카드로 표시
+8. 나머지 결과는 접히는 텍스트 목록으로 표시
+9. 카드 또는 텍스트 결과 클릭 시 result `chartTarget` query params로 `/charts` 이동
 
 ## 시장 차트 조회
 
@@ -178,13 +203,24 @@ image/webp
 /charts
 ```
 
+검색 결과 딥링크:
+
+```text
+/charts?listingId={listingId}&timeframe={timeframe}&startTime={startTime}&endTime={endTime}&highlightStartTime={highlightStartTime}&highlightEndTime={highlightEndTime}
+```
+
 흐름:
 
 1. 사용자가 헤더의 차트 메뉴 또는 `/charts`로 진입
 2. `fetchMarketCatalog()`로 지원 자산군/거래소/상품 유형/심볼 catalog 조회
-3. 사용자가 자산군, 거래소, 상품 유형, 심볼, 타임프레임, 조회 개수를 선택
-4. `fetchMarketCandles()`로 OHLCV 캔들 데이터 조회
-5. Lightweight Charts로 캔들, 거래량, 20 이동평균 표시
+3. query params에 `listingId` 또는 `symbol`이 있으면 catalog 로드 후 해당 market listing 선택
+4. query params에 지원되는 `timeframe`이 있으면 해당 타임프레임 선택
+5. query params에 유효한 `startTime`, `endTime`이 있으면 첫 candle 요청에 해당 범위를 사용
+6. 사용자는 이후에도 자산군, 거래소, 상품 유형, 심볼, 타임프레임, 조회 개수를 직접 변경 가능
+7. `fetchMarketCandles()`로 선택된 `listingId`, `timeframe`, `startTime`, `endTime`의 OHLCV 캔들 데이터 조회
+8. Lightweight Charts로 캔들, 거래량, 20 이동평균 표시
+
+`highlightStartTime`, `highlightEndTime`은 검색 결과 이동 URL 계약에는 포함되어 있지만, 차트에서 강조 구간 overlay 렌더링은 아직 구현하지 않았다.
 
 현재는 백엔드 market data API를 호출한다. 백엔드 연동 세부 내용은 `DOCS/ko/market-data/MARKET_DATA_BACKEND_INTEGRATION_ko.md`를 본다.
 

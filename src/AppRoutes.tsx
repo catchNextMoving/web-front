@@ -1,71 +1,89 @@
 import type { ChangeEvent, DragEvent } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import styles from './App.module.css'
+import { AppHeader } from './components/AppHeader'
+import type { ChatFlowStatus, SearchPreferences } from './features/search/useChartSearchFlow'
 import type { Locale } from './i18n/messages'
 import type { AuthUser } from './lib/api/auth'
-import type { ChartSearchResponse, SearchStatus, SimilarPatternResult } from './lib/api/search'
+import type { ChatMessage, ChatThread } from './lib/api/chat'
 import { AccountPage } from './pages/AccountPage'
 import { HomePage } from './pages/HomePage'
 import { LegalPage } from './pages/LegalPage'
 import { MarketChartPage } from './pages/MarketChartPage'
 import { WorkspacePage } from './pages/WorkspacePage'
-import type { Page, SearchHistoryItem, Translator } from './types'
+import type { Page, Translator } from './types'
 
 type AppRoutesProps = {
   canSearch: boolean
+  canSubmit: boolean
   file: File | null
-  history: SearchHistoryItem[]
-  lastPrompt: string
+  isFileAttaching: boolean
   locale: Locale
+  messageListStatus: ChatFlowStatus
+  messageListErrorMessage: string | null
+  messages: ChatMessage[]
   onDrop: (event: DragEvent<HTMLLabelElement>) => void
   onFileChange: (event: ChangeEvent<HTMLInputElement>) => void
   onGoogleLogin: () => void
-  onHistorySelect: (item: SearchHistoryItem) => void
   onLocaleChange: (locale: Locale) => void
   onLogout: () => void
   onNavigate: (page: Page) => void
+  onNewAnalysis: () => void
   onPromptChange: (prompt: string) => void
   onRemoveFile: () => void
   onSearch: () => void
   onStartPhoneVerification: () => void
   onSubmit: () => void
+  onThreadDelete: (thread: ChatThread) => void
+  onThreadSelect: (thread: ChatThread) => void
+  onWorkspaceClick: () => void
   previewUrl: string | null
   prompt: string
-  response: ChartSearchResponse | null
-  selectedResult: SimilarPatternResult | null
-  selectedResultId: string | null
-  setSelectedResultId: (id: string) => void
-  status: SearchStatus
+  searchPreferences: SearchPreferences
+  selectedThreadId: number | null
+  sendErrorMessage: string | null
+  sendStatus: ChatFlowStatus
+  setSearchPreferences: (preferences: SearchPreferences) => void
   t: Translator
+  threadListStatus: ChatFlowStatus
+  threads: ChatThread[]
   user: AuthUser | null
 }
 
 export function AppRoutes({
   canSearch,
+  canSubmit,
   file,
-  history,
-  lastPrompt,
+  isFileAttaching,
   locale,
+  messageListStatus,
+  messageListErrorMessage,
+  messages,
   onDrop,
   onFileChange,
   onGoogleLogin,
-  onHistorySelect,
   onLocaleChange,
   onLogout,
   onNavigate,
+  onNewAnalysis,
   onPromptChange,
   onRemoveFile,
   onSearch,
   onStartPhoneVerification,
   onSubmit,
+  onThreadDelete,
+  onThreadSelect,
+  onWorkspaceClick,
   previewUrl,
   prompt,
-  response,
-  selectedResult,
-  selectedResultId,
-  setSelectedResultId,
-  status,
+  searchPreferences,
+  selectedThreadId,
+  sendErrorMessage,
+  sendStatus,
+  setSearchPreferences,
   t,
+  threadListStatus,
+  threads,
   user,
 }: AppRoutesProps) {
   const homePage = (
@@ -80,8 +98,9 @@ export function AppRoutes({
       onLogout={onLogout}
       onRemoveFile={onRemoveFile}
       onSearch={onSearch}
+      onWorkspaceClick={onWorkspaceClick}
       previewUrl={previewUrl}
-      status={status}
+      status={sendStatus}
       t={t}
       user={user}
     />
@@ -93,6 +112,7 @@ export function AppRoutes({
       onLocaleChange={onLocaleChange}
       onLogout={onLogout}
       onStartPhoneVerification={onStartPhoneVerification}
+      onWorkspaceClick={onWorkspaceClick}
       t={t}
       user={user}
     />
@@ -103,27 +123,47 @@ export function AppRoutes({
       onGoogleLogin={onGoogleLogin}
       onLocaleChange={onLocaleChange}
       onLogout={onLogout}
+      onWorkspaceClick={onWorkspaceClick}
       t={t}
       user={user}
     />
   )
   const workspacePage = (
     <WorkspacePage
+      canSubmit={canSubmit}
       file={file}
-      history={history}
-      lastPrompt={lastPrompt}
+      isFileAttaching={isFileAttaching}
+      messageListStatus={messageListStatus}
+      messageListErrorMessage={messageListErrorMessage}
+      messages={messages}
       onFileChange={onFileChange}
-      onHistorySelect={onHistorySelect}
       onNavigateHome={() => onNavigate('home')}
+      onNewAnalysis={onNewAnalysis}
       onPromptChange={onPromptChange}
       onSubmit={onSubmit}
+      onThreadDelete={onThreadDelete}
+      onThreadSelect={onThreadSelect}
       prompt={prompt}
-      response={response}
-      selectedResult={selectedResult}
-      selectedResultId={selectedResultId}
-      setSelectedResultId={setSelectedResultId}
-      status={status}
+      previewUrl={previewUrl}
+      selectedThreadId={selectedThreadId}
+      sendErrorMessage={sendErrorMessage}
+      sendStatus={sendStatus}
+      searchPreferences={searchPreferences}
+      setSearchPreferences={setSearchPreferences}
       t={t}
+      threadListStatus={threadListStatus}
+      threads={threads}
+    />
+  )
+  const protectedWorkspacePage = user ? workspacePage : (
+    <WorkspaceLoginRequiredPage
+      locale={locale}
+      onGoogleLogin={onGoogleLogin}
+      onLocaleChange={onLocaleChange}
+      onLogout={onLogout}
+      onWorkspaceClick={onWorkspaceClick}
+      t={t}
+      user={user}
     />
   )
 
@@ -135,6 +175,7 @@ export function AppRoutes({
         onGoogleLogin={onGoogleLogin}
         onLocaleChange={onLocaleChange}
         onLogout={onLogout}
+        onWorkspaceClick={onWorkspaceClick}
         t={t}
         user={user}
       />
@@ -151,9 +192,51 @@ export function AppRoutes({
       <Route path="/terms" element={legalPage('terms')} />
       <Route path="/privacy" element={legalPage('privacy')} />
       <Route path="/refund-policy" element={legalPage('refundPolicy')} />
-      <Route path="/workspace" element={workspacePage} />
+      <Route path="/workspace" element={protectedWorkspacePage} />
       <Route path="*" element={homePage} />
     </Routes>
+  )
+}
+
+function WorkspaceLoginRequiredPage({
+  locale,
+  onGoogleLogin,
+  onLocaleChange,
+  onLogout,
+  onWorkspaceClick,
+  t,
+  user,
+}: {
+  locale: Locale
+  onGoogleLogin: () => void
+  onLocaleChange: (locale: Locale) => void
+  onLogout: () => void
+  onWorkspaceClick: () => void
+  t: Translator
+  user: AuthUser | null
+}) {
+  return (
+    <section className={styles.loginRequiredPage}>
+      <div className={styles.loginRequiredShell}>
+        <AppHeader
+          locale={locale}
+          onGoogleLogin={onGoogleLogin}
+          onLocaleChange={onLocaleChange}
+          onLogout={onLogout}
+          onWorkspaceClick={onWorkspaceClick}
+          t={t}
+          user={user}
+        />
+        <section className={styles.loginRequiredCard}>
+          <h1>{t('workspace.loginRequiredTitle')}</h1>
+          <p>{t('workspace.loginRequiredDescription')}</p>
+          <button className={styles.loginRequiredButton} onClick={onGoogleLogin} type="button">
+            <span aria-hidden="true">G</span>
+            {t('auth.google')}
+          </button>
+        </section>
+      </div>
+    </section>
   )
 }
 

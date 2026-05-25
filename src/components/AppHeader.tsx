@@ -1,4 +1,5 @@
 import { Link, NavLink as RouterNavLink } from 'react-router-dom'
+import type { MouseEvent } from 'react'
 import type { Locale } from '../i18n/messages'
 import type { AuthUser } from '../lib/api/auth'
 import type { Translator } from '../types'
@@ -9,6 +10,7 @@ type AppHeaderProps = {
   onGoogleLogin: () => void
   onLocaleChange: (locale: Locale) => void
   onLogout: () => void
+  onWorkspaceClick: () => void
   t: Translator
   user: AuthUser | null
 }
@@ -18,9 +20,19 @@ export function AppHeader({
   onGoogleLogin,
   onLocaleChange,
   onLogout,
+  onWorkspaceClick,
   t,
   user,
 }: AppHeaderProps) {
+  function handleWorkspaceClick(event: MouseEvent<HTMLAnchorElement>) {
+    if (user) {
+      return
+    }
+
+    event.preventDefault()
+    onWorkspaceClick()
+  }
+
   return (
     <header className={styles.topbar} aria-label="Application header">
       <Link className={styles.brand} to="/">
@@ -41,7 +53,7 @@ export function AppHeader({
           {t('nav.research')}
         </RouterNavLink>
         <RouterNavLink to="/charts">{t('nav.marketChart')}</RouterNavLink>
-        <RouterNavLink to="/workspace">{t('nav.analysis')}</RouterNavLink>
+        <RouterNavLink onClick={handleWorkspaceClick} to="/workspace">{t('nav.analysis')}</RouterNavLink>
       </nav>
       <div className={styles.actions}>
         <AuthControls

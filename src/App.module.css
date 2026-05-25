@@ -38,3 +38,96 @@
   color: rgba(231, 240, 252, 0.86);
   margin: 0;
 }
+
+.loginRequiredPage {
+  background:
+    linear-gradient(180deg, rgba(9, 18, 31, 0.88), #07111f 420px),
+    #07111f;
+  color: #ffffff;
+  min-height: 100svh;
+  padding: 18px 0 72px;
+}
+
+.loginRequiredShell {
+  margin: 0 auto;
+  width: min(1320px, calc(100% - 80px));
+}
+
+.loginRequiredCard {
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.62);
+  border-radius: 8px;
+  color: var(--text);
+  display: grid;
+  gap: 16px;
+  margin-top: 48px;
+  max-width: 680px;
+  padding: 28px;
+}
+
+.loginRequiredCard h1 {
+  color: var(--text-strong);
+  font-size: 36px;
+  line-height: 1.16;
+  margin: 0;
+}
+
+.loginRequiredCard p {
+  color: var(--text-muted);
+  font-size: 16px;
+  line-height: 1.65;
+  margin: 0;
+}
+
+.loginRequiredButton {
+  align-items: center;
+  background: #ffffff;
+  border: 1px solid rgba(16, 24, 39, 0.08);
+  border-radius: 8px;
+  color: #101827;
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-weight: 900;
+  gap: 9px;
+  justify-content: center;
+  justify-self: start;
+  min-height: 44px;
+  padding: 0 16px;
+}
+
+.loginRequiredButton span {
+  align-items: center;
+  background: #ffffff;
+  border: 1px solid #d8dee8;
+  border-radius: 50%;
+  color: #4285f4;
+  display: inline-flex;
+  font-weight: 900;
+  height: 22px;
+  justify-content: center;
+  width: 22px;
+}
+
+@media (max-width: 720px) {
+  .loginRequiredPage {
+    padding-top: 12px;
+  }
+
+  .loginRequiredShell {
+    width: min(100% - 28px, 1320px);
+  }
+
+  .loginRequiredCard {
+    margin-top: 28px;
+    padding: 22px;
+  }
+
+  .loginRequiredCard h1 {
+    font-size: 28px;
+  }
+
+  .loginRequiredButton {
+    width: 100%;
+  }
+}

@@ -58,7 +58,7 @@ Python 서버는 차트 이미지 분석, 패턴 추출, 데이터 분석, 유�
 - 새 페이지는 기본적으로 `src/pages/{PageName}.tsx`에 별도 파일로 만듭니다. 단순 라우트라도 `App.tsx` 안에 페이지 전체 JSX를 길게 넣지 않습니다.
 - `App.tsx`는 라우팅, 최상위 상태 연결, 전역 모달/토스트 조립에 집중합니다. 특정 페이지의 화면 구성과 세부 UI 로직은 page/component/API 모듈로 옮깁니다.
 - 페이지 내부에서만 쓰이고 작게 유지되는 보조 컴포넌트는 같은 page 파일 하단에 둘 수 있습니다. 여러 페이지에서 재사용되거나 제품 개념으로 독립된 UI는 `src/components` 또는 향후 `src/features/{feature}`로 분리합니다.
-- API 호출은 `src/lib/api/{domain}.ts`에 도메인별로 둡니다. 예: `auth.ts`, `search.ts`, 향후 `identity.ts`, `payment.ts`, `credit.ts`.
+- API 호출은 `src/lib/api/{domain}.ts`에 도메인별로 둡니다. 예: `auth.ts`, `chat.ts`, `marketData.ts`, 향후 `identity.ts`, `payment.ts`, `credit.ts`.
 - API 요청/응답 타입은 가능하면 해당 API 파일에 함께 둡니다. 여러 도메인에서 공유되는 타입만 `src/types.ts` 또는 별도 shared type 파일로 올립니다.
 - 사용자 노출 문구는 기능/화면 경계별 i18n 파일에 둡니다. 예: 공통 내비게이션은 `common.ts`, 인증은 `auth.ts`, 홈은 `home.ts`, 워크스페이스는 `workspace.ts`, 결제/마이페이지가 커지면 `account.ts`, `payment.ts`, `credit.ts`를 추가합니다.
 - 새 i18n 파일을 추가하면 `src/i18n/messages.ts`의 `MessageKey` union과 `messages` 병합에 반드시 연결하고, `ko`와 `en` 항목을 함께 추가합니다.

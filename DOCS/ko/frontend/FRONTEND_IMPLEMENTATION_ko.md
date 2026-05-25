@@ -98,13 +98,16 @@ export type Page =
 - 본인인증 시작 API 호출과 toast 처리
 
 ### `src/features/search/useChartSearchFlow.ts`
-차트 이미지 업로드와 유사 패턴 검색 흐름을 담당한다.
+차트 이미지 업로드와 백엔드 chat/search 흐름을 담당한다.
 
 주요 역할:
 - 업로드 파일과 미리보기 URL 관리
-- 검색 요청 상태와 결과 관리
-- 검색 이력 관리
-- 워크스페이스 결과 선택 관리
+- 이미지 첨부 준비 중 전송 비활성화
+- chat thread와 message 목록 로딩 상태 관리
+- 검색 환경설정을 담은 `contentJson`과 이미지를 multipart 메시지로 전송
+- 선택 thread의 `chart-search` SSE 이벤트 구독
+- `assistantMessageId` 기준으로 ASSISTANT 메시지 `contentJson` 갱신
+- SSE를 사용할 수 없거나 연결 에러가 나면 RUNNING 요청에 대해 `GET /api/v1/chart-search/requests/{requestId}` polling fallback 사용
 - 업로드/검색 analytics 이벤트 전송
 
 ## 페이지 구성
@@ -121,10 +124,12 @@ export type Page =
 차트 분석 워크스페이스 화면이다.
 
 주요 역할:
-- 검색 이력 표시
+- 백엔드 chat thread 표시
 - 현재 첨부 이미지와 프롬프트 입력
-- 분석 요청 제출
-- 분석 결과 요약, 유사 구간 목록, 선택 상세 표시
+- 검색 환경설정 구성
+- chat API를 통해 이미지 필수 검색 요청 제출
+- USER 메시지와 ASSISTANT 검색 상태 표시
+- 상위 검색 결과는 차트 카드로, 나머지 결과는 접히는 목록으로 표시
 
 ### `src/pages/AccountPage.tsx`
 마이페이지 화면이다.
@@ -144,9 +149,18 @@ export type Page =
 주요 역할:
 - 백엔드에서 market catalog 조회
 - catalog 기반 자산군, 거래소, 상품 유형, 검색형 심볼, 타임프레임, 조회 개수 컨트롤 구성
+- 검색 결과 이동 query params인 `listingId`, `timeframe`, `startTime`, `endTime` 조회
 - market data API로 OHLCV candle range 조회
 - Lightweight Charts로 캔들, 거래량, 20 이동평균 표시
 - 차트 이동 시 과거/미래 candle range 추가 조회
+
+검색 결과 이동 URL 계약:
+
+```text
+/charts?listingId={listingId}&timeframe={timeframe}&startTime={startTime}&endTime={endTime}&highlightStartTime={highlightStartTime}&highlightEndTime={highlightEndTime}
+```
+
+현재 차트 페이지는 `listingId`, `symbol`, `timeframe`, `startTime`, `endTime`으로 초기 선택과 첫 candle range 조회를 수행한다. `highlightStartTime`, `highlightEndTime`은 향후 강조 구간 overlay 용도로 URL 계약에만 보존되어 있다.
 
 ### `src/components/MarketCandlestickChart.tsx`
 시장 candle 차트 렌더링 컴포넌트다.
@@ -229,13 +243,21 @@ POST /api/v1/identity-verifications/kr/portone/complete
 
 따라서 실제 PortOne SDK 연동 시에는 프론트 API 함수명을 유지하되 내부 호출을 `prepare -> PortOne SDK 실행 -> complete -> /me 재조회` 흐름으로 정리하는 것이 좋다.
 
-### `src/lib/api/search.ts`
-차트 이미지 유사 패턴 검색 API를 담당한다.
+### `src/lib/api/chat.ts`
+작업실 이미지 검색 흐름의 백엔드 chat thread와 message API를 담당한다.
 
 주요 타입:
-- `ChartSearchResponse`
-- `SearchStatus`
-- `SimilarPatternResult`
+- `ChatThread`
+- `ChatMessage`
+- `ChatAttachment`
+- `ChatMessageInput`
+
+현재 주요 함수:
+- `fetchChatThreads()`
+- `fetchChatMessages()`
+- `createChatThread()`
+- `createChatMessage()`
+- `chatAttachmentUrl()`
 
 ### `src/lib/api/marketData.ts`
 `/charts` 화면의 market catalog와 candle API를 담당한다.

@@ -58,7 +58,7 @@ Service identity: "Historical Market Chart Similarity Search"
 - Create new pages as separate files under `src/pages/{PageName}.tsx` by default. Do not put full page JSX directly inside `App.tsx`, even for a simple route.
 - Keep `App.tsx` focused on routing, top-level state wiring, and global modal/toast composition. Page layout and detailed UI logic should live in page/component/API modules.
 - Small helper components that are used only by one page may stay at the bottom of that page file. UI reused across pages or representing a stable product concept should move to `src/components` or a future `src/features/{feature}` module.
-- Put API calls in domain-specific files under `src/lib/api/{domain}.ts`. Examples: `auth.ts`, `search.ts`, and future `identity.ts`, `payment.ts`, `credit.ts`.
+- Put API calls in domain-specific files under `src/lib/api/{domain}.ts`. Examples: `auth.ts`, `chat.ts`, `marketData.ts`, and future `identity.ts`, `payment.ts`, `credit.ts`.
 - Keep API request/response types close to the API file when possible. Promote only cross-domain shared types to `src/types.ts` or another shared type file.
 - Put user-facing strings in i18n files by feature/screen boundary. Examples: shared navigation in `common.ts`, auth in `auth.ts`, home in `home.ts`, workspace in `workspace.ts`; add `account.ts`, `payment.ts`, or `credit.ts` as those areas grow.
 - When adding a new i18n file, wire it into `src/i18n/messages.ts` by updating the `MessageKey` union and `messages` merge, and add both `ko` and `en` entries.

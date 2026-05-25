@@ -14,6 +14,7 @@ type LegalPageProps = {
   onGoogleLogin: () => void
   onLocaleChange: (locale: Locale) => void
   onLogout: () => void
+  onWorkspaceClick: () => void
   t: Translator
   user: AuthUser | null
 }
@@ -39,6 +40,7 @@ export function LegalPage({
   onGoogleLogin,
   onLocaleChange,
   onLogout,
+  onWorkspaceClick,
   t,
   user,
 }: LegalPageProps) {
@@ -52,6 +54,7 @@ export function LegalPage({
           onGoogleLogin={onGoogleLogin}
           onLocaleChange={onLocaleChange}
           onLogout={onLogout}
+          onWorkspaceClick={onWorkspaceClick}
           t={t}
           user={user}
         />

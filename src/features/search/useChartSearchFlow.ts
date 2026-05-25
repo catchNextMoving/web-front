@@ -1,40 +1,164 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent, DragEvent } from 'react'
-import type { Locale } from '../../i18n/messages'
 import {
-  searchSimilarChartPatterns,
-  type ChartSearchResponse,
-  type SearchStatus,
-} from '../../lib/api/search'
+  chartSearchStreamUrl,
+  ChatApiError,
+  createChatMessage,
+  createChatThread,
+  deleteChatThread,
+  fetchChartSearchRequest,
+  fetchChatMessages,
+  fetchChatThreads,
+  parseChartSearchEventData,
+  type ChartSearchEvent,
+  type ChatMessage,
+  type ChatThread,
+} from '../../lib/api/chat'
 import { pushAnalyticsEvent } from '../../lib/analytics'
-import type { SearchHistoryItem } from '../../types'
+import type { Page } from '../../types'
+
+export type ChatFlowStatus = 'error' | 'idle' | 'loading' | 'success'
+
+export type TimeframeMode = 'ANY_TIMEFRAME' | 'EXACT_TIMEFRAME' | 'SAME_TIME_UNIT'
+export type SymbolMode = 'ANY_SYMBOL' | 'SAME_SYMBOL_ONLY'
+export type AssetScope = 'ANY_ASSET_CLASS' | 'SAME_ASSET_CLASS'
+export type InstrumentTypeScope = 'ANY' | 'SAME_INSTRUMENT_TYPE'
+
+export type SearchPreferences = {
+  assetScope: AssetScope
+  instrumentTypeScope: InstrumentTypeScope
+  resultLimit: number
+  symbolMode: SymbolMode
+  timeframeMode: TimeframeMode
+}
 
 type UseChartSearchFlowOptions = {
-  locale: Locale
+  isAuthenticated: boolean
+  page: Page
   onNavigateWorkspace: () => void
 }
 
+const defaultSearchPreferences: SearchPreferences = {
+  assetScope: 'SAME_ASSET_CLASS',
+  instrumentTypeScope: 'SAME_INSTRUMENT_TYPE',
+  resultLimit: 10,
+  symbolMode: 'ANY_SYMBOL',
+  timeframeMode: 'EXACT_TIMEFRAME',
+}
+
 export function useChartSearchFlow({
-  locale,
+  isAuthenticated,
+  page,
   onNavigateWorkspace,
 }: UseChartSearchFlowOptions) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
-  const [status, setStatus] = useState<SearchStatus>('idle')
-  const [response, setResponse] = useState<ChartSearchResponse | null>(null)
-  const [selectedResultId, setSelectedResultId] = useState<string | null>(null)
+  const [sendStatus, setSendStatus] = useState<ChatFlowStatus>('idle')
+  const [sendErrorMessage, setSendErrorMessage] = useState<string | null>(null)
+  const [messageListErrorMessage, setMessageListErrorMessage] = useState<string | null>(null)
+  const [threadListStatus, setThreadListStatus] = useState<ChatFlowStatus>('idle')
+  const [messageListStatus, setMessageListStatus] = useState<ChatFlowStatus>('idle')
+  const [threads, setThreads] = useState<ChatThread[]>([])
+  const [selectedThreadId, setSelectedThreadId] = useState<number | null>(null)
+  const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [nextBeforeMessageId, setNextBeforeMessageId] = useState<number | null>(null)
   const [searchPrompt, setSearchPrompt] = useState('')
-  const [lastPrompt, setLastPrompt] = useState('')
-  const [searchHistory, setSearchHistory] = useState<SearchHistoryItem[]>([])
+  const [searchPreferences, setSearchPreferences] = useState<SearchPreferences>(defaultSearchPreferences)
+  const [isFileAttaching, setIsFileAttaching] = useState(false)
+  const [isSearchStatusFallbackEnabled, setIsSearchStatusFallbackEnabled] = useState(false)
+  const attachRequestIdRef = useRef(0)
+  const messagesRef = useRef<ChatMessage[]>([])
   const previewUrlRef = useRef<string | null>(null)
 
-  const selectedResult = useMemo(() => {
-    return (
-      response?.results.find((result) => result.id === selectedResultId) ??
-      response?.results[0] ??
-      null
+  const selectedThread = useMemo(() => {
+    return threads.find((thread) => thread.id === selectedThreadId) ?? null
+  }, [selectedThreadId, threads])
+
+  const runningRequestIds = useMemo(
+    () => getRunningRequestIds(messages),
+    [messages],
+  )
+  const runningRequestIdKey = runningRequestIds.join(',')
+
+  const canSubmit =
+    Boolean(selectedFile) &&
+    !isFileAttaching &&
+    sendStatus !== 'loading'
+
+  const clearSelectedFile = useCallback(() => {
+    attachRequestIdRef.current += 1
+
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current)
+      previewUrlRef.current = null
+    }
+
+    setIsFileAttaching(false)
+    setSelectedFile(null)
+    setPreviewUrl(null)
+  }, [])
+
+  const loadThreads = useCallback(async (preserveThread?: ChatThread) => {
+    setThreadListStatus('loading')
+
+    try {
+      const result = await fetchChatThreads()
+      setThreads(preserveThread ? mergeThreads([preserveThread, ...result.threads]) : result.threads)
+      setThreadListStatus('success')
+    } catch {
+      setThreadListStatus('error')
+    }
+  }, [])
+
+  const loadMessages = useCallback(async (threadId: number, showLoading = true) => {
+    if (showLoading) {
+      setMessageListStatus('loading')
+    }
+
+    try {
+      const result = await fetchChatMessages(threadId)
+      setMessages(result.messages)
+      setNextBeforeMessageId(result.nextBeforeMessageId)
+      setIsSearchStatusFallbackEnabled(hasRunningAssistantMessage(result.messages))
+      setMessageListErrorMessage(null)
+      setMessageListStatus('success')
+    } catch (error) {
+      setMessages([])
+      setNextBeforeMessageId(null)
+      setIsSearchStatusFallbackEnabled(false)
+      setMessageListErrorMessage(formatSendError(error))
+      setMessageListStatus('error')
+    }
+  }, [])
+
+  const applyChartSearchEvent = useCallback((event: ChartSearchEvent) => {
+    const hasMatchingMessage = messagesRef.current.some(
+      (message) => message.id === event.assistantMessageId && message.role === 'ASSISTANT',
     )
-  }, [response, selectedResultId])
+
+    setMessages((items) => {
+      const nextItems = items.map((message) => {
+        if (message.id !== event.assistantMessageId || message.role !== 'ASSISTANT') {
+          return message
+        }
+
+        return {
+          ...message,
+          contentJson: event.assistantContentJson,
+        }
+      })
+
+      return hasMatchingMessage ? nextItems : items
+    })
+
+    if (event.status !== 'RUNNING') {
+      void loadThreads()
+    }
+
+    if (!hasMatchingMessage && event.threadId === selectedThreadId) {
+      void loadMessages(event.threadId, false)
+    }
+  }, [loadMessages, loadThreads, selectedThreadId])
 
   useEffect(() => {
     return () => {
@@ -44,21 +168,110 @@ export function useChartSearchFlow({
     }
   }, [])
 
+  useEffect(() => {
+    messagesRef.current = messages
+  }, [messages])
+
+  useEffect(() => {
+    if (page === 'workspace' && isAuthenticated && threadListStatus === 'idle') {
+      const timeoutId = window.setTimeout(() => {
+        void loadThreads()
+      }, 0)
+
+      return () => window.clearTimeout(timeoutId)
+    }
+  }, [isAuthenticated, loadThreads, page, threadListStatus])
+
+  useEffect(() => {
+    if (page !== 'workspace' || !isAuthenticated || !selectedThreadId || messageListStatus === 'loading') {
+      return
+    }
+
+    if (typeof EventSource === 'undefined') {
+      const timeoutId = window.setTimeout(() => {
+        setIsSearchStatusFallbackEnabled(true)
+      }, 0)
+
+      return () => window.clearTimeout(timeoutId)
+    }
+
+    const eventSource = new EventSource(chartSearchStreamUrl(selectedThreadId), {
+      withCredentials: true,
+    })
+
+    eventSource.onerror = () => {
+      setIsSearchStatusFallbackEnabled(true)
+    }
+
+    eventSource.addEventListener('chart-search', (event) => {
+      try {
+        applyChartSearchEvent(parseChartSearchEventData(event.data))
+      } catch {
+        setIsSearchStatusFallbackEnabled(true)
+      }
+    })
+
+    return () => eventSource.close()
+  }, [applyChartSearchEvent, isAuthenticated, messageListStatus, page, selectedThreadId])
+
+  useEffect(() => {
+    if (!selectedThreadId || !isSearchStatusFallbackEnabled || !runningRequestIdKey) {
+      return
+    }
+
+    let isMounted = true
+    const requestIds = runningRequestIdKey
+      .split(',')
+      .map((requestId) => Number(requestId))
+      .filter((requestId) => Number.isFinite(requestId))
+
+    async function refreshRunningRequests() {
+      const results = await Promise.allSettled(
+        requestIds.map((requestId) => fetchChartSearchRequest(requestId)),
+      )
+
+      if (!isMounted) {
+        return
+      }
+
+      for (const result of results) {
+        if (result.status === 'fulfilled') {
+          applyChartSearchEvent(result.value)
+        }
+      }
+    }
+
+    void refreshRunningRequests()
+    const intervalId = window.setInterval(refreshRunningRequests, 3000)
+
+    return () => {
+      isMounted = false
+      window.clearInterval(intervalId)
+    }
+  }, [
+    applyChartSearchEvent,
+    isSearchStatusFallbackEnabled,
+    runningRequestIdKey,
+    selectedThreadId,
+  ])
+
   function applyFile(file: File | undefined) {
+    attachRequestIdRef.current += 1
+    const attachRequestId = attachRequestIdRef.current
+
     if (previewUrlRef.current) {
       URL.revokeObjectURL(previewUrlRef.current)
       previewUrlRef.current = null
     }
 
     if (!file) {
+      setIsFileAttaching(false)
       setSelectedFile(null)
       setPreviewUrl(null)
-      setStatus('idle')
-      setResponse(null)
-      setSelectedResultId(null)
       return
     }
 
+    setIsFileAttaching(true)
     const nextPreviewUrl = URL.createObjectURL(file)
     previewUrlRef.current = nextPreviewUrl
     pushAnalyticsEvent('chart_image_selected', {
@@ -67,13 +280,17 @@ export function useChartSearchFlow({
     })
     setSelectedFile(file)
     setPreviewUrl(nextPreviewUrl)
-    setStatus('idle')
-    setResponse(null)
-    setSelectedResultId(null)
+
+    void waitForImageReady(nextPreviewUrl).finally(() => {
+      if (attachRequestIdRef.current === attachRequestId) {
+        setIsFileAttaching(false)
+      }
+    })
   }
 
   function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     applyFile(event.target.files?.[0])
+    event.target.value = ''
   }
 
   function handleDrop(event: DragEvent<HTMLLabelElement>) {
@@ -81,93 +298,204 @@ export function useChartSearchFlow({
     applyFile(event.dataTransfer.files[0])
   }
 
-  async function runSearch(file: File | null, prompt: string) {
-    if (!file) {
+  async function submitMessage() {
+    if (!canSubmit) {
       return
     }
 
-    const nextPrompt = prompt.trim()
-    setStatus('loading')
-    setLastPrompt(nextPrompt)
+    const content = searchPrompt.trim()
+    const images = selectedFile ? [selectedFile] : []
+    const {
+      resultLimit,
+      ...searchPreferencePayload
+    } = searchPreferences
+    const contentJson = {
+      resultLimit,
+      searchPreferences: searchPreferencePayload,
+    }
+
+    setSendStatus('loading')
+    setSendErrorMessage(null)
     pushAnalyticsEvent('chart_search_start', {
-      file_size_bucket: fileSizeBucket(file.size),
-      file_type: file.type || 'unknown',
-      has_prompt: nextPrompt.length > 0,
+      file_size_bucket: selectedFile ? fileSizeBucket(selectedFile.size) : 'none',
+      file_type: selectedFile?.type || 'none',
+      has_prompt: content.length > 0,
     })
 
     try {
-      const result = await searchSimilarChartPatterns({ image: file })
+      if (selectedThreadId) {
+        await createChatMessage(selectedThreadId, { content, contentJson, images })
+        await loadMessages(selectedThreadId)
+        await loadThreads()
+      } else {
+        const thread = await createChatThread({
+          content,
+          contentJson,
+          images,
+          title: content || selectedFile?.name,
+        })
+        setSelectedThreadId(thread.id)
+        setThreads((items) => [thread, ...items.filter((item) => item.id !== thread.id)])
+        await loadMessages(thread.id)
+        await loadThreads(thread)
+      }
+
       pushAnalyticsEvent('chart_search_success', {
-        result_count: result.results.length,
-        top_similarity: result.results[0]?.similarity ?? null,
+        result_count: 1,
+        top_similarity: null,
       })
-      setResponse(result)
-      setSelectedResultId(result.results[0]?.id ?? null)
-      setSearchHistory((items) => [
-        {
-          id: `${Date.now()}`,
-          title: nextPrompt || file.name,
-          fileName: file.name,
-          createdAt: new Intl.DateTimeFormat(locale, {
-            day: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-            month: 'short',
-          }).format(new Date()),
-          resultCount: result.results.length,
-          response: result,
-        },
-        ...items,
-      ])
-      setStatus('success')
-    } catch {
+      setSearchPrompt('')
+      clearSelectedFile()
+      setSendStatus('success')
+    } catch (error) {
       pushAnalyticsEvent('chart_search_failure', {
         reason: 'request_failed',
       })
-      setStatus('error')
+      setSendErrorMessage(formatSendError(error))
+      setSendStatus('error')
     }
   }
 
   function handleSearch() {
     onNavigateWorkspace()
-    void runSearch(selectedFile, searchPrompt)
+    void submitMessage()
   }
 
   function handleComposerSubmit() {
-    void runSearch(selectedFile, searchPrompt)
-    setSearchPrompt('')
+    void submitMessage()
   }
 
-  function handleHistorySelect(item: SearchHistoryItem) {
-    pushAnalyticsEvent('chart_history_select', {
-      result_count: item.resultCount,
-    })
-    setResponse(item.response)
-    setSelectedResultId(item.response.results[0]?.id ?? null)
-    setLastPrompt(item.title)
-    setStatus('success')
+  function handleThreadSelect(thread: ChatThread) {
+    setSelectedThreadId(thread.id)
+    void loadMessages(thread.id)
+  }
+
+  async function handleThreadDelete(thread: ChatThread) {
+    setThreads((items) => items.filter((item) => item.id !== thread.id))
+
+    if (selectedThreadId === thread.id) {
+      setSelectedThreadId(null)
+      setMessages([])
+      setNextBeforeMessageId(null)
+      setMessageListErrorMessage(null)
+      setMessageListStatus('idle')
+      setIsSearchStatusFallbackEnabled(false)
+    }
+
+    try {
+      await deleteChatThread(thread.id)
+      await loadThreads()
+    } catch {
+      setThreadListStatus('error')
+      await loadThreads(thread)
+    }
+  }
+
+  function handleNewAnalysis() {
+    setSelectedThreadId(null)
+    setMessages([])
+    setNextBeforeMessageId(null)
+    setMessageListErrorMessage(null)
+    setMessageListStatus('idle')
+    setIsSearchStatusFallbackEnabled(false)
+    setSearchPreferences(defaultSearchPreferences)
   }
 
   return {
-    canSearch: Boolean(selectedFile) && status !== 'loading',
+    canSearch: Boolean(selectedFile) && !isFileAttaching && sendStatus !== 'loading',
+    canSubmit,
+    clearFile: clearSelectedFile,
     handleComposerSubmit,
     handleDrop,
     handleFileChange,
-    handleHistorySelect,
+    handleNewAnalysis,
     handleSearch,
-    lastPrompt,
+    handleThreadSelect,
+    handleThreadDelete,
+    isFileAttaching,
+    messageListStatus,
+    messageListErrorMessage,
+    messages,
+    nextBeforeMessageId,
     previewUrl,
-    response,
-    searchHistory,
+    searchPreferences,
     searchPrompt,
     selectedFile,
-    selectedResult,
-    selectedResultId,
+    selectedThread,
+    selectedThreadId,
+    sendStatus,
+    sendErrorMessage,
+    setSearchPreferences,
     setSearchPrompt,
-    setSelectedResultId,
-    status,
-    clearFile: () => applyFile(undefined),
+    threadListStatus,
+    threads,
   }
+}
+
+function formatSendError(error: unknown) {
+  if (error instanceof ChatApiError) {
+    const code = error.code ? ` / ${error.code}` : ''
+    return `${error.status}${code}: ${error.message}`
+  }
+
+  if (error instanceof Error && error.message) {
+    return error.message
+  }
+
+  return null
+}
+
+function waitForImageReady(url: string) {
+  return new Promise<void>((resolve) => {
+    const image = new Image()
+
+    image.onload = () => {
+      if (typeof image.decode !== 'function') {
+        resolve()
+        return
+      }
+
+      void image.decode().then(resolve, resolve)
+    }
+    image.onerror = () => resolve()
+    image.src = url
+  })
+}
+
+function hasRunningAssistantMessage(messages: ChatMessage[]) {
+  return messages.some((message) => {
+    if (message.role !== 'ASSISTANT') {
+      return false
+    }
+
+    const status = message.contentJson?.status
+    return status === 'RUNNING'
+  })
+}
+
+function getRunningRequestIds(messages: ChatMessage[]) {
+  return messages.flatMap((message) => {
+    if (message.role !== 'ASSISTANT' || message.contentJson?.status !== 'RUNNING') {
+      return []
+    }
+
+    const requestId = message.contentJson.requestId
+    return typeof requestId === 'number' && Number.isFinite(requestId)
+      ? [requestId]
+      : []
+  })
+}
+
+function mergeThreads(threads: ChatThread[]) {
+  const seen = new Set<number>()
+  return threads.filter((thread) => {
+    if (seen.has(thread.id)) {
+      return false
+    }
+
+    seen.add(thread.id)
+    return true
+  })
 }
 
 function fileSizeBucket(size: number) {

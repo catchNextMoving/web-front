@@ -1,53 +1,76 @@
 import type { ChangeEvent } from 'react'
-import { MetricView, SummaryItemView } from '../components/Summary'
-import type {
-  ChartSearchResponse,
-  SearchStatus,
-  SimilarPatternResult,
-} from '../lib/api/search'
-import type { SearchHistoryItem, Translator } from '../types'
+import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import {
+  CandlestickSeries,
+  ColorType,
+  createChart,
+  type IChartApi,
+  type ISeriesApi,
+  type UTCTimestamp,
+} from 'lightweight-charts'
+import type { ChatFlowStatus, SearchPreferences } from '../features/search/useChartSearchFlow'
+import {
+  chatAttachmentUrl,
+  type ChatMessage,
+  type ChatThread,
+} from '../lib/api/chat'
+import { fetchMarketCandles, type MarketCandle, type MarketTimeframe } from '../lib/api/marketData'
+import type { Translator } from '../types'
 import { acceptedImageTypes } from '../types'
-import { formatPercent } from '../utils/format'
 import styles from './WorkspacePage.module.css'
 
 type WorkspacePageProps = {
+  canSubmit: boolean
   file: File | null
-  history: SearchHistoryItem[]
-  lastPrompt: string
+  isFileAttaching: boolean
+  messageListErrorMessage: string | null
+  messageListStatus: ChatFlowStatus
+  messages: ChatMessage[]
   onFileChange: (event: ChangeEvent<HTMLInputElement>) => void
-  onHistorySelect: (item: SearchHistoryItem) => void
   onNavigateHome: () => void
+  onNewAnalysis: () => void
   onPromptChange: (value: string) => void
   onSubmit: () => void
+  onThreadDelete: (thread: ChatThread) => void
+  onThreadSelect: (thread: ChatThread) => void
+  previewUrl: string | null
   prompt: string
-  response: ChartSearchResponse | null
-  selectedResult: SimilarPatternResult | null
-  selectedResultId: string | null
-  setSelectedResultId: (id: string) => void
-  status: SearchStatus
+  searchPreferences: SearchPreferences
+  selectedThreadId: number | null
+  sendErrorMessage: string | null
+  sendStatus: ChatFlowStatus
+  setSearchPreferences: (preferences: SearchPreferences) => void
   t: Translator
+  threadListStatus: ChatFlowStatus
+  threads: ChatThread[]
 }
 
 export function WorkspacePage({
+  canSubmit,
   file,
-  history,
-  lastPrompt,
+  isFileAttaching,
+  messageListErrorMessage,
+  messageListStatus,
+  messages,
   onFileChange,
-  onHistorySelect,
   onNavigateHome,
+  onNewAnalysis,
   onPromptChange,
   onSubmit,
+  onThreadDelete,
+  onThreadSelect,
+  previewUrl,
   prompt,
-  response,
-  selectedResult,
-  selectedResultId,
-  setSelectedResultId,
-  status,
+  searchPreferences,
+  selectedThreadId,
+  sendErrorMessage,
+  sendStatus,
+  setSearchPreferences,
   t,
+  threadListStatus,
+  threads,
 }: WorkspacePageProps) {
-  const results = response?.results ?? []
-  const canSubmit = Boolean(file) && status !== 'loading'
-
   return (
     <section className={styles.page}>
       <section className={styles.workspace} id="dashboard">
@@ -58,27 +81,18 @@ export function WorkspacePage({
           </button>
           <div className={styles.heading}>
             <span>{t('workspace.history')}</span>
-            <button className={styles.compactButton} type="button">
+            <button className={styles.compactButton} onClick={onNewAnalysis} type="button">
               {t('workspace.newSearch')}
             </button>
           </div>
-          <div className={styles.historyList}>
-            {history.length === 0 ? <p>{t('workspace.noHistory')}</p> : null}
-            {history.map((item) => (
-              <button
-                className={styles.historyItem}
-                key={item.id}
-                onClick={() => onHistorySelect(item)}
-                type="button"
-              >
-                <strong>{item.title}</strong>
-                <span>{item.fileName}</span>
-                <small>
-                  {item.createdAt} / {item.resultCount}
-                </small>
-              </button>
-            ))}
-          </div>
+          <ThreadList
+            onThreadDelete={onThreadDelete}
+            onThreadSelect={onThreadSelect}
+            selectedThreadId={selectedThreadId}
+            status={threadListStatus}
+            t={t}
+            threads={threads}
+          />
         </aside>
 
         <section className={styles.panel} aria-live="polite">
@@ -89,42 +103,13 @@ export function WorkspacePage({
             </div>
           </div>
 
-          <div className={styles.stream}>
-            {lastPrompt ? (
-              <article className={`${styles.message} ${styles.userMessage}`}>
-                <span>{t('workspace.userRequest')}</span>
-                <p>{lastPrompt}</p>
-              </article>
-            ) : null}
-
-            <article className={`${styles.message} ${styles.assistantMessage}`}>
-              <span>{t('workspace.assistantResult')}</span>
-              {status === 'loading' ? <p>{t('search.loading')}</p> : null}
-              {status === 'error' ? (
-                <>
-                  <h3>{t('state.errorTitle')}</h3>
-                  <p>{t('state.errorDescription')}</p>
-                </>
-              ) : null}
-              {status !== 'success' || !response ? (
-                status !== 'loading' && status !== 'error' ? (
-                  <>
-                    <h3>{t('workspace.readyTitle')}</h3>
-                    <p>{t('workspace.readyDescription')}</p>
-                  </>
-                ) : null
-              ) : (
-                <AnalysisResult
-                  response={response}
-                  results={results}
-                  selectedResult={selectedResult}
-                  selectedResultId={selectedResultId}
-                  setSelectedResultId={setSelectedResultId}
-                  t={t}
-                />
-              )}
-            </article>
-          </div>
+          <MessageTimeline
+            messageListStatus={messageListStatus}
+            messageListErrorMessage={messageListErrorMessage}
+            messages={messages}
+            selectedThreadId={selectedThreadId}
+            t={t}
+          />
 
           <form
             className={styles.composer}
@@ -133,6 +118,11 @@ export function WorkspacePage({
               onSubmit()
             }}
           >
+            <SearchPreferencePanel
+              preferences={searchPreferences}
+              setPreferences={setSearchPreferences}
+              t={t}
+            />
             <textarea
               onChange={(event) => onPromptChange(event.target.value)}
               placeholder={t('workspace.composerPlaceholder')}
@@ -150,13 +140,24 @@ export function WorkspacePage({
               </label>
               {file ? (
                 <span className={styles.attachedFile}>
-                  {t('workspace.currentFile')}: {file.name}
+                  {isFileAttaching ? t('workspace.filePreparing') : t('workspace.currentFile')}: {file.name}
                 </span>
               ) : null}
               <button className={styles.sendButton} disabled={!canSubmit} type="submit">
-                {t('workspace.send')}
+                {sendStatus === 'loading' ? t('workspace.sending') : t('workspace.send')}
               </button>
             </div>
+            {previewUrl ? (
+              <div className={styles.pendingPreview}>
+                <img alt="" src={previewUrl} />
+              </div>
+            ) : null}
+            {sendStatus === 'error' ? (
+              <p className={styles.composerError}>
+                {t('workspace.sendError')}
+                {sendErrorMessage ? <small>{sendErrorMessage}</small> : null}
+              </p>
+            ) : null}
           </form>
         </section>
       </section>
@@ -164,90 +165,636 @@ export function WorkspacePage({
   )
 }
 
-function AnalysisResult({
-  response,
-  results,
-  selectedResult,
-  selectedResultId,
-  setSelectedResultId,
+function SearchPreferencePanel({
+  preferences,
+  setPreferences,
   t,
 }: {
-  response: ChartSearchResponse
-  results: SimilarPatternResult[]
-  selectedResult: SimilarPatternResult | null
-  selectedResultId: string | null
-  setSelectedResultId: (id: string) => void
+  preferences: SearchPreferences
+  setPreferences: (preferences: SearchPreferences) => void
   t: Translator
 }) {
   return (
-    <div className={styles.resultGrid}>
-      <div className={styles.resultSummary}>
-        <div className={styles.summaryList}>
-          <SummaryItemView label={t('summary.pattern')} tone="dark" value={response.summary.detectedPattern} />
-          <SummaryItemView
-            label={t('summary.confidence')}
-            tone="dark"
-            value={`${Math.round(response.summary.imageConfidence * 100)}%`}
-          />
-          <SummaryItemView label={t('summary.market')} tone="dark" value={response.summary.market} />
-          <SummaryItemView label={t('summary.window')} tone="dark" value={response.summary.comparisonWindow} />
-        </div>
-        <div className={styles.metricRow}>
-          <MetricView label={t('metric.matches')} tone="dark" value={String(results.length)} />
-          <MetricView
-            label={t('metric.average')}
-            tone="dark"
-            value={formatPercent(response.summary.averageForwardReturn)}
-          />
-        </div>
+    <details className={styles.preferencePanel}>
+      <summary className={styles.preferenceHeader}>
+        <strong>{t('workspace.preferences.title')}</strong>
+        <span>{t('workspace.preferences.description')}</span>
+      </summary>
+      <div className={styles.preferenceGrid}>
+        <PreferenceGroup
+          description={t('workspace.preferences.resultLimit.description')}
+          label={t('workspace.preferences.resultLimit')}
+          name="resultLimit"
+          onChange={(resultLimit) => setPreferences({ ...preferences, resultLimit })}
+          options={[
+            { label: '10', value: 10 },
+            { label: '20', value: 20 },
+            { label: '30', value: 30 },
+          ]}
+          value={preferences.resultLimit}
+        />
+        <PreferenceGroup
+          description={t('workspace.preferences.timeframe.description')}
+          label={t('workspace.preferences.timeframe')}
+          name="timeframeMode"
+          onChange={(timeframeMode) => setPreferences({ ...preferences, timeframeMode })}
+          options={[
+            { label: t('workspace.preferences.timeframe.exact'), value: 'EXACT_TIMEFRAME' },
+            { label: t('workspace.preferences.timeframe.sameUnit'), value: 'SAME_TIME_UNIT' },
+            { label: t('workspace.preferences.any'), value: 'ANY_TIMEFRAME' },
+          ]}
+          value={preferences.timeframeMode}
+        />
+        <PreferenceGroup
+          description={t('workspace.preferences.symbol.description')}
+          label={t('workspace.preferences.symbol')}
+          name="symbolMode"
+          onChange={(symbolMode) => setPreferences({ ...preferences, symbolMode })}
+          options={[
+            { label: t('workspace.preferences.symbol.same'), value: 'SAME_SYMBOL_ONLY' },
+            { label: t('workspace.preferences.any'), value: 'ANY_SYMBOL' },
+          ]}
+          value={preferences.symbolMode}
+        />
+        <PreferenceGroup
+          description={t('workspace.preferences.assetClass.description')}
+          label={t('workspace.preferences.assetClass')}
+          name="assetScope"
+          onChange={(assetScope) => setPreferences({ ...preferences, assetScope })}
+          options={[
+            { label: t('workspace.preferences.assetClass.same'), value: 'SAME_ASSET_CLASS' },
+            { label: t('workspace.preferences.any'), value: 'ANY_ASSET_CLASS' },
+          ]}
+          value={preferences.assetScope}
+        />
+        <PreferenceGroup
+          description={t('workspace.preferences.instrumentType.description')}
+          label={t('workspace.preferences.instrumentType')}
+          name="instrumentTypeScope"
+          onChange={(instrumentTypeScope) => setPreferences({ ...preferences, instrumentTypeScope })}
+          options={[
+            { label: t('workspace.preferences.instrumentType.same'), value: 'SAME_INSTRUMENT_TYPE' },
+            { label: t('workspace.preferences.any'), value: 'ANY' },
+          ]}
+          value={preferences.instrumentTypeScope}
+        />
       </div>
+    </details>
+  )
+}
 
-      <div className={styles.resultList}>
-        {results.map((result) => (
-          <button
-            className={result.id === selectedResultId ? `${styles.resultItem} ${styles.resultActive}` : styles.resultItem}
-            key={result.id}
-            onClick={() => setSelectedResultId(result.id)}
-            type="button"
+function PreferenceGroup<TValue extends number | string>({
+  description,
+  label,
+  name,
+  onChange,
+  options,
+  value,
+}: {
+  description: string
+  label: string
+  name: string
+  onChange: (value: TValue) => void
+  options: Array<{ label: string; value: TValue }>
+  value: TValue
+}) {
+  return (
+    <fieldset className={styles.preferenceGroup}>
+      <legend>{label}</legend>
+      <div className={styles.segmentedControl}>
+        {options.map((option) => (
+          <label
+            className={
+              option.value === value
+                ? `${styles.segmentedOption} ${styles.segmentedOptionActive}`
+                : styles.segmentedOption
+            }
+            key={option.value}
           >
-            <span>
-              <strong>{result.symbol}</strong>
-              <small>{result.period}</small>
-            </span>
-            <span className={styles.score}>{Math.round(result.similarity * 100)}%</span>
-          </button>
+            <input
+              checked={option.value === value}
+              name={name}
+              onChange={() => onChange(option.value)}
+              type="radio"
+              value={option.value}
+            />
+            <span>{option.label}</span>
+          </label>
         ))}
       </div>
+      <small>{description}</small>
+    </fieldset>
+  )
+}
 
-      <div className={styles.selectedDetail}>
-        {selectedResult ? (
-          <>
-            <div className={styles.detailTitle}>
-              <strong>{selectedResult.symbol}</strong>
-              <span>{selectedResult.timeframe}</span>
-            </div>
-            <div className={styles.summaryListCompact}>
-              <SummaryItemView
-                label={t('detail.forwardReturn')}
-                tone="dark"
-                value={formatPercent(selectedResult.forwardReturn)}
-              />
-              <SummaryItemView
-                label={t('detail.maxDrawdown')}
-                tone="dark"
-                value={formatPercent(selectedResult.maxDrawdown)}
-              />
-              <SummaryItemView label={t('detail.followThrough')} tone="dark" value={selectedResult.direction} />
-            </div>
-            <p className={styles.notes}>
-              <strong>{t('detail.notes')}</strong>
-              {selectedResult.notes}
-            </p>
-          </>
-        ) : (
-          <p>{t('detail.select')}</p>
-        )}
+function AssistantSearchContent({ contentJson, t }: { contentJson: Record<string, unknown>; t: Translator }) {
+  const status = readString(contentJson.status)
+  const message = readString(contentJson.message)
+
+  if (status === 'RUNNING') {
+    return (
+      <div className={styles.searchState}>
+        <strong>{t('workspace.results.running')}</strong>
+        {message ? <p>{message}</p> : null}
       </div>
+    )
+  }
+
+  if (status === 'FAILED') {
+    return (
+      <div className={`${styles.searchState} ${styles.searchStateError}`}>
+        <strong>{t('workspace.results.failed')}</strong>
+        <p>{readString(contentJson.errorMessage) ?? message ?? t('workspace.results.failedDescription')}</p>
+      </div>
+    )
+  }
+
+  return <SearchResultRenderer contentJson={contentJson} t={t} />
+}
+
+function SearchResultRenderer({ contentJson, t }: { contentJson: Record<string, unknown>; t: Translator }) {
+  const resultSet = readResultSet(contentJson)
+
+  if (!resultSet || resultSet.results.length === 0) {
+    return null
+  }
+
+  const previewLimit = Math.max(0, resultSet.chartPreviewLimit || 4)
+  const previewResults = resultSet.results.slice(0, previewLimit)
+  const listResults = resultSet.results.slice(previewLimit)
+
+  return (
+    <div className={styles.searchResults}>
+      <div className={styles.searchResultHeader}>
+        <strong>{t('workspace.results.title')}</strong>
+        <span>
+          {resultSet.resultCount} {t('workspace.results.countSuffix')}
+        </span>
+      </div>
+      <div className={styles.previewGrid}>
+        {previewResults.map((result) => (
+          <SearchResultCard key={`${result.rank}-${result.chartTarget.listingId}`} result={result} />
+        ))}
+      </div>
+      {listResults.length > 0 ? (
+        <details className={styles.resultDetails}>
+          <summary>{t('workspace.results.more')}</summary>
+          <div className={styles.textResultList}>
+            {listResults.map((result) => (
+              <Link className={styles.textResultItem} key={result.rank} to={chartTargetPath(result.chartTarget)}>
+                <strong>#{result.rank}</strong>
+                <span>{result.market.displayName || result.market.symbol}</span>
+                <small>
+                  {result.market.timeframe} / {formatScore(result.similarityScore)}
+                </small>
+              </Link>
+            ))}
+          </div>
+        </details>
+      ) : null}
     </div>
   )
+}
+
+function SearchResultCard({ result }: { result: ChartSearchResult }) {
+  const candles = usePreviewCandles(result)
+
+  return (
+    <Link className={styles.previewCard} to={chartTargetPath(result.chartTarget)}>
+      <div className={styles.previewCardHeader}>
+        <span>#{result.rank}</span>
+        <strong>{formatScore(result.similarityScore)}</strong>
+      </div>
+      <MiniCandlestickChart candles={candles} resetKey={`${result.rank}-${result.chartTarget.listingId}`} />
+      <div className={styles.previewMeta}>
+        <strong>{result.market.displayName || result.market.symbol}</strong>
+        <span>{result.market.timeframe}</span>
+      </div>
+    </Link>
+  )
+}
+
+function ThreadList({
+  onThreadDelete,
+  onThreadSelect,
+  selectedThreadId,
+  status,
+  t,
+  threads,
+}: {
+  onThreadDelete: (thread: ChatThread) => void
+  onThreadSelect: (thread: ChatThread) => void
+  selectedThreadId: number | null
+  status: ChatFlowStatus
+  t: Translator
+  threads: ChatThread[]
+}) {
+  const [openThreadMenuId, setOpenThreadMenuId] = useState<number | null>(null)
+
+  if (status === 'loading' && threads.length === 0) {
+    return <div className={styles.historyList}><p>{t('workspace.historyLoading')}</p></div>
+  }
+
+  if (status === 'error' && threads.length === 0) {
+    return <div className={styles.historyList}><p>{t('workspace.historyError')}</p></div>
+  }
+
+  return (
+    <div className={styles.historyList}>
+      {status === 'error' ? <p>{t('workspace.historyError')}</p> : null}
+      {status === 'loading' ? <p>{t('workspace.historyLoading')}</p> : null}
+      {threads.length === 0 ? <p>{t('workspace.noHistory')}</p> : null}
+      {threads.map((thread) => (
+        <div
+          className={
+            thread.id === selectedThreadId
+              ? `${styles.historyItem} ${styles.historyItemActive}`
+              : styles.historyItem
+          }
+          key={thread.id}
+        >
+          <button
+            className={styles.historyItemButton}
+            onClick={() => onThreadSelect(thread)}
+            type="button"
+          >
+            <strong>{thread.title}</strong>
+            <span>{thread.lastMessagePreview}</span>
+            <small>
+              {formatTimestamp(thread.lastMessageAt)} / {thread.messageCount}
+            </small>
+          </button>
+          <div className={styles.historyMenu}>
+            <button
+              aria-expanded={openThreadMenuId === thread.id}
+              aria-label={t('workspace.threadActions')}
+              className={styles.historyMenuButton}
+              onClick={() => setOpenThreadMenuId(openThreadMenuId === thread.id ? null : thread.id)}
+              type="button"
+            >
+              ...
+            </button>
+            {openThreadMenuId === thread.id ? (
+              <div className={styles.historyMenuPanel}>
+                <button disabled type="button">
+                  {t('workspace.threadSave')}
+                </button>
+                <button
+                  className={styles.historyMenuDanger}
+                  onClick={() => {
+                    setOpenThreadMenuId(null)
+                    onThreadDelete(thread)
+                  }}
+                  type="button"
+                >
+                  {t('workspace.threadDelete')}
+                </button>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function MessageTimeline({
+  messageListStatus,
+  messageListErrorMessage,
+  messages,
+  selectedThreadId,
+  t,
+}: {
+  messageListStatus: ChatFlowStatus
+  messageListErrorMessage: string | null
+  messages: ChatMessage[]
+  selectedThreadId: number | null
+  t: Translator
+}) {
+  if (selectedThreadId && messageListStatus === 'loading') {
+    return (
+      <div className={styles.stream}>
+        <StateMessage body={t('workspace.messagesLoading')} title={t('workspace.assistantResult')} />
+      </div>
+    )
+  }
+
+  if (selectedThreadId && messageListStatus === 'error') {
+    return (
+      <div className={styles.stream}>
+        <StateMessage body={t('workspace.messagesError')} title={t('state.errorTitle')} />
+        {messageListErrorMessage ? <p className={styles.composerError}>{messageListErrorMessage}</p> : null}
+      </div>
+    )
+  }
+
+  if (messages.length === 0) {
+    return (
+      <div className={styles.stream}>
+        <StateMessage body={t('workspace.readyDescription')} title={t('workspace.readyTitle')} />
+      </div>
+    )
+  }
+
+  return (
+    <div className={styles.stream}>
+      {messages.map((message) => (
+        <article
+          className={
+            message.role === 'USER'
+              ? `${styles.message} ${styles.userMessage}`
+              : `${styles.message} ${styles.assistantMessage}`
+          }
+          key={message.id}
+        >
+          <span>
+            {message.role === 'USER' ? t('workspace.userRequest') : t('workspace.assistantResult')}
+          </span>
+          {message.content ? <p>{message.content}</p> : null}
+          {message.role === 'ASSISTANT' && message.contentJson ? (
+            <AssistantSearchContent contentJson={message.contentJson} t={t} />
+          ) : null}
+          {message.attachments.length > 0 ? (
+            <div className={styles.messageAttachments}>
+              {message.attachments.map((attachment) => (
+                <img
+                  alt={attachment.originalFilename ?? ''}
+                  key={attachment.id}
+                  src={chatAttachmentUrl(attachment.contentUrl)}
+                />
+              ))}
+            </div>
+          ) : null}
+          <small>{formatTimestamp(message.createdAt)}</small>
+        </article>
+      ))}
+    </div>
+  )
+}
+
+type ChartSearchResultSet = {
+  chartPreviewLimit: number
+  resultCount: number
+  results: ChartSearchResult[]
+}
+
+type ChartSearchResult = {
+  chartTarget: ChartTarget
+  market: {
+    displayName: string
+    listingId: string
+    symbol: string
+    timeframe: string
+  }
+  rank: number
+  similarityScore: number
+  window: {
+    endTime: number
+    startTime: number
+  }
+}
+
+type ChartTarget = {
+  endTime: number
+  highlightEndTime?: number
+  highlightStartTime?: number
+  listingId: string
+  startTime: number
+  timeframe: string
+}
+
+function usePreviewCandles(result: ChartSearchResult) {
+  const [candles, setCandles] = useState<MarketCandle[]>([])
+  const {
+    endTime,
+    listingId,
+    startTime,
+    timeframe,
+  } = result.chartTarget
+
+  useEffect(() => {
+    let isMounted = true
+
+    fetchMarketCandles({
+      endTime,
+      listingId,
+      startTime,
+      timeframe: timeframe as MarketTimeframe,
+    })
+      .then((response) => {
+        if (isMounted) {
+          setCandles(response.candles)
+        }
+      })
+      .catch(() => {
+        if (isMounted) {
+          setCandles([])
+        }
+      })
+
+    return () => {
+      isMounted = false
+    }
+  }, [
+    endTime,
+    listingId,
+    startTime,
+    timeframe,
+  ])
+
+  return candles
+}
+
+function MiniCandlestickChart({ candles, resetKey }: { candles: MarketCandle[]; resetKey: string }) {
+  const containerRef = useRef<HTMLDivElement | null>(null)
+  const chartRef = useRef<IChartApi | null>(null)
+  const seriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null)
+
+  useEffect(() => {
+    const container = containerRef.current
+
+    if (!container) {
+      return
+    }
+
+    const chart = createChart(container, {
+      autoSize: true,
+      crosshair: {
+        mode: 1,
+      },
+      grid: {
+        horzLines: { visible: false },
+        vertLines: { visible: false },
+      },
+      layout: {
+        attributionLogo: false,
+        background: { color: '#0f1724', type: ColorType.Solid },
+        textColor: 'rgba(230, 240, 255, 0.58)',
+      },
+      rightPriceScale: {
+        visible: false,
+      },
+      timeScale: {
+        visible: false,
+      },
+    })
+    const series = chart.addSeries(CandlestickSeries, {
+      borderDownColor: '#ef5350',
+      borderUpColor: '#16c79a',
+      downColor: '#ef5350',
+      wickDownColor: '#ef5350',
+      wickUpColor: '#16c79a',
+      upColor: '#16c79a',
+    })
+
+    chartRef.current = chart
+    seriesRef.current = series
+
+    return () => {
+      chart.remove()
+      chartRef.current = null
+      seriesRef.current = null
+    }
+  }, [resetKey])
+
+  useEffect(() => {
+    if (!chartRef.current || !seriesRef.current) {
+      return
+    }
+
+    seriesRef.current.setData(
+      candles.map((candle) => ({
+        close: candle.close,
+        high: candle.high,
+        low: candle.low,
+        open: candle.open,
+        time: candle.time as UTCTimestamp,
+      })),
+    )
+    chartRef.current.timeScale().fitContent()
+  }, [candles])
+
+  return (
+    <div
+      className={candles.length === 0 ? `${styles.miniChart} ${styles.miniChartEmpty}` : styles.miniChart}
+      ref={containerRef}
+    />
+  )
+}
+
+function readResultSet(contentJson: Record<string, unknown>): ChartSearchResultSet | null {
+  const resultSet = asRecord(contentJson.resultSet) ?? asRecord(contentJson.searchResults)
+  const rawResults = Array.isArray(resultSet?.results) ? resultSet.results : null
+
+  if (!resultSet || !rawResults) {
+    return null
+  }
+
+  const results = rawResults.flatMap((item): ChartSearchResult[] => {
+    const record = asRecord(item)
+    const market = asRecord(record?.market)
+    const window = asRecord(record?.window)
+    const chartTarget = asRecord(record?.chartTarget)
+
+    if (!record || !market || !window || !chartTarget) {
+      return []
+    }
+
+    const listingId = readString(chartTarget.listingId)
+    const timeframe = readString(chartTarget.timeframe)
+    const startTime = readNumber(chartTarget.startTime)
+    const endTime = readNumber(chartTarget.endTime)
+
+    if (!listingId || !timeframe || startTime === null || endTime === null) {
+      return []
+    }
+
+    return [{
+      chartTarget: {
+        endTime,
+        highlightEndTime: readOptionalNumber(chartTarget.highlightEndTime),
+        highlightStartTime: readOptionalNumber(chartTarget.highlightStartTime),
+        listingId,
+        startTime,
+        timeframe,
+      },
+      market: {
+        displayName: readString(market.displayName) ?? readString(market.symbol) ?? listingId,
+        listingId: readString(market.listingId) ?? listingId,
+        symbol: readString(market.symbol) ?? listingId,
+        timeframe: readString(market.timeframe) ?? timeframe,
+      },
+      rank: readNumber(record.rank) ?? 0,
+      similarityScore: readNumber(record.similarityScore) ?? 0,
+      window: {
+        endTime: readNumber(window.endTime) ?? endTime,
+        startTime: readNumber(window.startTime) ?? startTime,
+      },
+    }]
+  })
+
+  return {
+    chartPreviewLimit: readNumber(resultSet.chartPreviewLimit) ?? 4,
+    resultCount: readNumber(resultSet.resultCount) ?? results.length,
+    results,
+  }
+}
+
+function chartTargetPath(target: ChartTarget) {
+  const params = new URLSearchParams({
+    endTime: String(target.endTime),
+    listingId: target.listingId,
+    startTime: String(target.startTime),
+    timeframe: target.timeframe,
+  })
+
+  if (target.highlightStartTime) {
+    params.set('highlightStartTime', String(target.highlightStartTime))
+  }
+
+  if (target.highlightEndTime) {
+    params.set('highlightEndTime', String(target.highlightEndTime))
+  }
+
+  return `/charts?${params.toString()}`
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : null
+}
+
+function readString(value: unknown) {
+  return typeof value === 'string' && value.trim() ? value : null
+}
+
+function readNumber(value: unknown) {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+function readOptionalNumber(value: unknown) {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined
+}
+
+function formatScore(value: number) {
+  return `${Math.round(value * 100)}%`
+}
+
+function StateMessage({ body, title }: { body: string; title: string }) {
+  return (
+    <article className={`${styles.message} ${styles.assistantMessage}`}>
+      <span>{title}</span>
+      <p>{body}</p>
+    </article>
+  )
+}
+
+function formatTimestamp(timestamp: number) {
+  return new Intl.DateTimeFormat(undefined, {
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    month: 'short',
+  }).format(new Date(timestamp * 1000))
 }

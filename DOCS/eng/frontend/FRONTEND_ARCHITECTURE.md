@@ -76,7 +76,7 @@ Current state ownership:
 
 - `App.tsx`: locale, toast message, global modal composition, router/analytics wiring
 - `src/features/auth/useAuthFlow.ts`: authenticated user, auth callback handling, logout, identity verification prompt state
-- `src/features/search/useChartSearchFlow.ts`: uploaded chart image, preview URL, search request state, search response, selected result, search history
+- `src/features/search/useChartSearchFlow.ts`: uploaded chart image, preview URL, chat thread/message state, search preferences, assistant search SSE updates, request polling fallback
 
 Rules:
 
@@ -93,7 +93,7 @@ Current files:
 
 - `auth.ts`: login URL, current user, logout, temporary identity verification start
 - `marketData.ts`: market catalog and candle range queries for `/charts`
-- `search.ts`: chart similarity search
+- `chat.ts`: workspace chat threads, messages, multipart image search requests, attachment URLs
 
 Planned files:
 
@@ -119,10 +119,11 @@ Rules:
 
 ### `WorkspacePage`
 
-- Search history
+- Backend chat thread list
 - Current image and prompt input
-- Analysis summary
-- Similar result list and selected detail
+- Search preference controls
+- USER and ASSISTANT message timeline
+- Assistant result cards and collapsible result list
 
 ### `AccountPage`
 

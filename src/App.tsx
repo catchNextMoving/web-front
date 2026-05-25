@@ -63,9 +63,35 @@ function App() {
     t,
   })
   const chartSearch = useChartSearchFlow({
-    locale,
+    isAuthenticated: Boolean(authUser),
     onNavigateWorkspace: () => navigate('workspace'),
+    page,
   })
+
+  function requireAuth() {
+    if (authUser) {
+      return true
+    }
+
+    showToast(t('auth.loginRequired'), 'info')
+    return false
+  }
+
+  function handleProtectedSearch() {
+    if (!requireAuth()) {
+      return
+    }
+
+    chartSearch.handleSearch()
+  }
+
+  function handleProtectedSubmit() {
+    if (!requireAuth()) {
+      return
+    }
+
+    chartSearch.handleComposerSubmit()
+  }
 
   return (
     <main className={styles.page}>
@@ -79,30 +105,38 @@ function App() {
       ) : null}
       <AppRoutes
         canSearch={chartSearch.canSearch}
+        canSubmit={chartSearch.canSubmit}
         file={chartSearch.selectedFile}
-        history={chartSearch.searchHistory}
-        lastPrompt={chartSearch.lastPrompt}
+        isFileAttaching={chartSearch.isFileAttaching}
         locale={locale}
+        messageListErrorMessage={chartSearch.messageListErrorMessage}
+        messageListStatus={chartSearch.messageListStatus}
+        messages={chartSearch.messages}
         onDrop={chartSearch.handleDrop}
         onFileChange={chartSearch.handleFileChange}
         onGoogleLogin={handleGoogleLogin}
-        onHistorySelect={chartSearch.handleHistorySelect}
         onLocaleChange={setLocale}
         onLogout={handleLogout}
         onNavigate={navigate}
+        onNewAnalysis={chartSearch.handleNewAnalysis}
         onPromptChange={chartSearch.setSearchPrompt}
         onRemoveFile={chartSearch.clearFile}
-        onSearch={chartSearch.handleSearch}
+        onSearch={handleProtectedSearch}
         onStartPhoneVerification={handleStartPhoneVerification}
-        onSubmit={chartSearch.handleComposerSubmit}
+        onSubmit={handleProtectedSubmit}
+        onThreadDelete={chartSearch.handleThreadDelete}
+        onThreadSelect={chartSearch.handleThreadSelect}
+        onWorkspaceClick={requireAuth}
         previewUrl={chartSearch.previewUrl}
         prompt={chartSearch.searchPrompt}
-        response={chartSearch.response}
-        selectedResult={chartSearch.selectedResult}
-        selectedResultId={chartSearch.selectedResultId}
-        setSelectedResultId={chartSearch.setSelectedResultId}
-        status={chartSearch.status}
+        searchPreferences={chartSearch.searchPreferences}
+        selectedThreadId={chartSearch.selectedThreadId}
+        sendErrorMessage={chartSearch.sendErrorMessage}
+        sendStatus={chartSearch.sendStatus}
+        setSearchPreferences={chartSearch.setSearchPreferences}
         t={t}
+        threadListStatus={chartSearch.threadListStatus}
+        threads={chartSearch.threads}
         user={authUser}
       />
     </main>

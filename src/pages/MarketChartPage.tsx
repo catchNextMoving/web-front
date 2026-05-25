@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { AppHeader } from '../components/AppHeader'
 import { BusinessFooter } from '../components/BusinessFooter'
 import { MarketCandlestickChart } from '../components/MarketCandlestickChart'
@@ -24,6 +25,7 @@ type MarketChartPageProps = {
   onGoogleLogin: () => void
   onLocaleChange: (locale: Locale) => void
   onLogout: () => void
+  onWorkspaceClick: () => void
   t: Translator
   user: AuthUser | null
 }
@@ -49,9 +51,11 @@ export function MarketChartPage({
   onGoogleLogin,
   onLocaleChange,
   onLogout,
+  onWorkspaceClick,
   t,
   user,
 }: MarketChartPageProps) {
+  const [searchParams] = useSearchParams()
   const [catalog, setCatalog] = useState<MarketCatalog | null>(null)
   const [catalogStatus, setCatalogStatus] = useState<CatalogStatus>('loading')
   const [assetClass, setAssetClass] = useState<AssetClass | ''>('')
@@ -74,6 +78,29 @@ export function MarketChartPage({
   const hasMoreBeforeRef = useRef(true)
   const hasMoreAfterRef = useRef(true)
   const activeSeriesKeyRef = useRef('')
+  const chartTargetRange = useMemo(() => {
+    const listingIdParam = searchParams.get('listingId')
+    const timeframeParam = searchParams.get('timeframe')
+    const startTimeParam = Number(searchParams.get('startTime'))
+    const endTimeParam = Number(searchParams.get('endTime'))
+
+    if (
+      !listingIdParam ||
+      !timeframeParam ||
+      !Number.isFinite(startTimeParam) ||
+      !Number.isFinite(endTimeParam) ||
+      startTimeParam >= endTimeParam
+    ) {
+      return null
+    }
+
+    return {
+      endTime: endTimeParam,
+      listingId: listingIdParam,
+      startTime: startTimeParam,
+      timeframe: timeframeParam as MarketTimeframe,
+    }
+  }, [searchParams])
 
   const formatPrice = useMemo(
     () =>
@@ -145,7 +172,12 @@ export function MarketChartPage({
           return
         }
 
-        const firstListing = nextCatalog.symbols[0]
+        const requestedListingId = searchParams.get('listingId')
+        const requestedSymbol = searchParams.get('symbol')
+        const firstListing =
+          nextCatalog.symbols.find((listing) => listing.id === requestedListingId) ??
+          nextCatalog.symbols.find((listing) => listing.symbol === requestedSymbol) ??
+          nextCatalog.symbols[0]
         setCatalog(nextCatalog)
 
         if (firstListing) {
@@ -155,7 +187,12 @@ export function MarketChartPage({
           setInstrumentType(firstListing.instrumentType)
           setListingId(firstListing.id)
           setSymbolQuery(firstListing.displayName)
-          setTimeframe(getDefaultTimeframe(firstListing))
+          const requestedTimeframe = searchParams.get('timeframe') as MarketTimeframe | null
+          setTimeframe(
+            requestedTimeframe && firstListing.supportedTimeframes.includes(requestedTimeframe)
+              ? requestedTimeframe
+              : getDefaultTimeframe(firstListing),
+          )
           setStatus('loading')
         } else {
           setCatalogStatus('empty')
@@ -171,13 +208,20 @@ export function MarketChartPage({
 
         setCatalog(null)
         setCatalogStatus('error')
+        setAssetClass('')
+        setExchange('')
+        setInstrumentType('')
+        setListingId('')
+        setSymbolQuery('')
+        setCandles([])
+        setTimeframe('1d')
         setStatus('error')
       })
 
     return () => {
       isMounted = false
     }
-  }, [])
+  }, [searchParams])
 
   useEffect(() => {
     let isMounted = true
@@ -186,7 +230,13 @@ export function MarketChartPage({
       return
     }
 
-    const { endTime, startTime } = getCandleRange(timeframe, limit)
+    const isChartTargetActive =
+      chartTargetRange &&
+      chartTargetRange.listingId === selectedListing.id &&
+      chartTargetRange.timeframe === timeframe
+    const { endTime, startTime } = isChartTargetActive
+      ? chartTargetRange
+      : getCandleRange(timeframe, limit)
     activeSeriesKeyRef.current = `${selectedListing.id}:${timeframe}`
     loadedRangeRef.current = null
     requestedRangeKeysRef.current.clear()
@@ -223,7 +273,7 @@ export function MarketChartPage({
     return () => {
       isMounted = false
     }
-  }, [limit, selectedListing, timeframe])
+  }, [chartTargetRange, limit, selectedListing, timeframe])
 
   const loadMoreCandles = useCallback(
     (direction: LoadDirection) => {
@@ -444,6 +494,7 @@ export function MarketChartPage({
           onGoogleLogin={onGoogleLogin}
           onLocaleChange={onLocaleChange}
           onLogout={onLogout}
+          onWorkspaceClick={onWorkspaceClick}
           t={t}
           user={user}
         />
@@ -561,7 +612,7 @@ export function MarketChartPage({
                     onChange={(event) => handleSymbolInputChange(event.target.value)}
                     onFocus={() => setIsSymbolComboboxOpen(true)}
                     onKeyDown={handleSymbolKeyDown}
-                    placeholder={t('marketChart.symbolPlaceholder')}
+                    placeholder={catalogStatus === 'success' ? t('marketChart.symbolPlaceholder') : ''}
                     role="combobox"
                     value={symbolQuery}
                   />
@@ -638,6 +689,7 @@ export function MarketChartPage({
                       setStatus('loading')
                       setLimit(item)
                     }}
+                    disabled={catalogStatus !== 'success'}
                     type="button"
                   >
                     {item}

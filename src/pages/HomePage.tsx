@@ -1,8 +1,8 @@
 import type { DragEvent } from 'react'
 import { AppHeader } from '../components/AppHeader'
 import { BusinessFooter } from '../components/BusinessFooter'
+import type { ChatFlowStatus } from '../features/search/useChartSearchFlow'
 import type { AuthUser } from '../lib/api/auth'
-import type { SearchStatus } from '../lib/api/search'
 import type { FileChangeHandler, Translator } from '../types'
 import { acceptedImageTypes } from '../types'
 import type { Locale } from '../i18n/messages'
@@ -19,8 +19,9 @@ type HomePageProps = {
   onLogout: () => void
   onRemoveFile: () => void
   onSearch: () => void
+  onWorkspaceClick: () => void
   previewUrl: string | null
-  status: SearchStatus
+  status: ChatFlowStatus
   t: Translator
   user: AuthUser | null
 }
@@ -36,6 +37,7 @@ export function HomePage({
   onLogout,
   onRemoveFile,
   onSearch,
+  onWorkspaceClick,
   previewUrl,
   status,
   t,
@@ -49,6 +51,7 @@ export function HomePage({
           onGoogleLogin={onGoogleLogin}
           onLocaleChange={onLocaleChange}
           onLogout={onLogout}
+          onWorkspaceClick={onWorkspaceClick}
           t={t}
           user={user}
         />
@@ -86,7 +89,7 @@ type UploadProps = {
   onRemove: () => void
   onSearch: () => void
   previewUrl: string | null
-  status: SearchStatus
+  status: ChatFlowStatus
   t: Translator
 }
 

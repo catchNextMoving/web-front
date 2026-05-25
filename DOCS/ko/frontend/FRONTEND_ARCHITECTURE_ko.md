@@ -76,7 +76,7 @@ try_files $uri $uri/ /index.html;
 
 - `App.tsx`: locale, 토스트 메시지, 전역 모달 조립, 라우터/analytics 연결
 - `src/features/auth/useAuthFlow.ts`: 로그인 사용자, 인증 콜백 처리, 로그아웃, 본인인증 유도 모달 상태
-- `src/features/search/useChartSearchFlow.ts`: 업로드한 차트 이미지, 미리보기 URL, 분석 요청 상태, 분석 결과, 선택 결과, 검색 이력
+- `src/features/search/useChartSearchFlow.ts`: 업로드한 차트 이미지, 미리보기 URL, chat thread/message 상태, 검색 환경설정, ASSISTANT 검색 SSE 갱신, request polling fallback
 
 규칙:
 
@@ -93,7 +93,7 @@ API 호출은 `src/lib/api` 아래 도메인 파일에 둔다.
 
 - `auth.ts`: 로그인 URL, 현재 사용자 조회, 로그아웃, 임시 본인인증 시작
 - `marketData.ts`: `/charts` 시장 catalog와 candle range 조회
-- `search.ts`: 차트 유사 패턴 검색
+- `chat.ts`: 작업실 chat thread, message, multipart 이미지 검색 요청, 첨부 URL
 
 추가 예정:
 
@@ -119,10 +119,11 @@ API 호출은 `src/lib/api` 아래 도메인 파일에 둔다.
 
 ### `WorkspacePage`
 
-- 검색 이력 표시
+- 백엔드 chat thread 목록 표시
 - 현재 이미지와 프롬프트 입력
-- 분석 결과 요약
-- 유사 결과 목록과 선택 상세 표시
+- 검색 환경설정 컨트롤
+- USER/ASSISTANT 메시지 타임라인
+- ASSISTANT 결과 카드와 접히는 결과 목록 표시
 
 ### `AccountPage`
 

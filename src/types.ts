@@ -1,10 +1,5 @@
 import type { ChangeEvent } from 'react'
-import type { Locale, createTranslator } from './i18n/messages'
-import type {
-  ChartSearchResponse,
-  SearchStatus,
-  SimilarPatternResult,
-} from './lib/api/search'
+import type { createTranslator } from './i18n/messages'
 
 export const acceptedImageTypes = ['image/png', 'image/jpeg', 'image/webp']
 
@@ -21,26 +16,4 @@ export type Page =
   | 'terms'
   | 'workspace'
 
-export type SearchHistoryItem = {
-  id: string
-  title: string
-  fileName: string
-  createdAt: string
-  resultCount: number
-  response: ChartSearchResponse
-}
-
 export type FileChangeHandler = (event: ChangeEvent<HTMLInputElement>) => void
-
-export type AppRouteProps = {
-  locale: Locale
-  status: SearchStatus
-  t: Translator
-}
-
-export type AnalysisSelectionProps = {
-  response: ChartSearchResponse | null
-  selectedResult: SimilarPatternResult | null
-  selectedResultId: string | null
-  setSelectedResultId: (id: string) => void
-}

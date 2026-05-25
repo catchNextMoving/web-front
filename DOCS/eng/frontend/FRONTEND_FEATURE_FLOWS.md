@@ -130,17 +130,36 @@ Related files:
 - `src/pages/HomePage.tsx`
 - `src/pages/WorkspacePage.tsx`
 - `src/features/search/useChartSearchFlow.ts`
-- `src/lib/api/search.ts`
+- `src/lib/api/chat.ts`
+- `src/lib/api/marketData.ts`
 
 Flow:
 
 1. User selects or drags a chart image on home.
-2. `useChartSearchFlow()` stores the file and preview URL.
-3. User starts analysis.
+2. `useChartSearchFlow()` stores the file and preview URL, then disables submit until the image attachment is ready.
+3. User starts analysis. The image is required, while the natural-language prompt is optional.
 4. App navigates to `/workspace`.
-5. `runSearch()` in `useChartSearchFlow()` calls `searchSimilarChartPatterns()`.
-6. Response is stored in `response`, `selectedResultId`, and `searchHistory`.
-7. Workspace renders the summary, result list, and selected detail.
+5. `submitMessage()` sends `multipart/form-data` through `POST /api/v1/chat/threads` or `POST /api/v1/chat/threads/{threadId}/messages`.
+6. `contentJson` includes `resultLimit` and `searchPreferences`.
+7. The backend stores the user message, creates an async chart search request, and returns quickly.
+8. The workspace reloads messages and subscribes to `GET /api/v1/chart-search/stream?threadId={threadId}` with `EventSource`.
+9. `chart-search` SSE events update the matching assistant message by `assistantMessageId`.
+10. If SSE is unavailable or errors, the workspace falls back to polling `GET /api/v1/chart-search/requests/{requestId}` for running requests.
+11. `ASSISTANT` messages render `contentJson.resultSet` when the backend marks the search as `SUCCEEDED`.
+
+Current search preference payload:
+
+```json
+{
+  "resultLimit": 10,
+  "searchPreferences": {
+    "timeframeMode": "EXACT_TIMEFRAME",
+    "symbolMode": "ANY_SYMBOL",
+    "assetScope": "SAME_ASSET_CLASS",
+    "instrumentTypeScope": "SAME_INSTRUMENT_TYPE"
+  }
+}
+```
 
 Allowed upload types:
 
@@ -155,14 +174,20 @@ image/webp
 Related files:
 
 - `src/pages/WorkspacePage.tsx`
-- `src/components/Summary.tsx`
+- `src/lib/api/chat.ts`
+- `src/lib/api/marketData.ts`
 
 Flow:
 
-1. After a successful search, `response.results` is shown.
-2. The first result is selected by default.
-3. Clicking a result updates `selectedResultId`.
-4. The selected detail shows forward return, max drawdown, direction, and notes.
+1. `USER` messages are rendered as user requests.
+2. `ASSISTANT` messages are rendered as backend search responses.
+3. `RUNNING` assistant messages show a loading state.
+4. SSE `chart-search` events replace the matching assistant message `contentJson` with `assistantContentJson`.
+5. `FAILED` assistant messages show the backend failure message.
+6. `SUCCEEDED` assistant messages read results from `message.contentJson.resultSet`.
+7. The top `chartPreviewLimit` results, currently 4 by default, are shown as small chart cards.
+8. Remaining results are shown in a collapsible text list.
+9. Clicking a card or text result navigates to `/charts` with the result `chartTarget` query params.
 
 ## Market Chart Viewer
 
@@ -178,14 +203,25 @@ Path:
 /charts
 ```
 
+Search-result deep link:
+
+```text
+/charts?listingId={listingId}&timeframe={timeframe}&startTime={startTime}&endTime={endTime}&highlightStartTime={highlightStartTime}&highlightEndTime={highlightEndTime}
+```
+
 Flow:
 
 1. User enters from the header chart navigation or directly visits `/charts`.
 2. `fetchMarketCatalog()` loads supported asset classes, exchanges, instrument types, symbols, and timeframes.
-3. User chooses asset class, exchange, instrument type, symbol, timeframe, and range size.
-4. `fetchMarketCandles()` queries OHLCV candles for the selected `listingId`, `timeframe`, `startTime`, and `endTime`.
-5. `MarketCandlestickChart` renders candles, volume, and the 20 moving average with Lightweight Charts.
-6. Panning near the loaded range edges requests older or newer candle ranges and merges them into the chart.
+3. If query params include `listingId` or `symbol`, the page selects that market listing after the catalog loads.
+4. If query params include a supported `timeframe`, the page selects that timeframe.
+5. If query params include a valid `startTime` and `endTime`, the first candle request uses that exact range.
+6. User can still choose asset class, exchange, instrument type, symbol, timeframe, and range size manually.
+7. `fetchMarketCandles()` queries OHLCV candles for the selected `listingId`, `timeframe`, `startTime`, and `endTime`.
+8. `MarketCandlestickChart` renders candles, volume, and the 20 moving average with Lightweight Charts.
+9. Panning near the loaded range edges requests older or newer candle ranges and merges them into the chart.
+
+`highlightStartTime` and `highlightEndTime` are preserved in the URL contract for search-result navigation, but the chart highlight overlay is not rendered yet.
 
 The detailed backend contract and remaining TODOs live in `DOCS/ko/market-data/MARKET_DATA_BACKEND_INTEGRATION_ko.md`.
 

@@ -98,13 +98,16 @@ Responsibilities:
 - Start identity verification and show toast feedback
 
 ### `src/features/search/useChartSearchFlow.ts`
-Owns the chart upload and similarity search flow.
+Owns the chart upload and backend chat/search flow.
 
 Responsibilities:
 - Manage uploaded file and preview URL
-- Manage search request state and response
-- Manage workspace search history
-- Manage selected search result
+- Disable submit while an image attachment is still being prepared
+- Manage chat thread and message list loading state
+- Submit multipart chat messages with `contentJson` search preferences
+- Subscribe to `chart-search` SSE events for the selected thread
+- Update assistant message `contentJson` by `assistantMessageId`
+- Fall back to `GET /api/v1/chart-search/requests/{requestId}` polling for running requests when SSE is unavailable or errors
 - Send upload/search analytics events
 
 ## Pages
@@ -121,10 +124,12 @@ Responsibilities:
 The chart analysis workspace.
 
 Responsibilities:
-- Displays search history
+- Displays backend chat threads
 - Accepts the current image and prompt
-- Submits analysis requests
-- Shows analysis summary, similar result list, and selected detail
+- Lets the user configure search preferences
+- Submits image-required search requests through the chat API
+- Shows user messages and assistant search states
+- Renders the top search results as chart cards and the remaining results as a collapsible list
 
 ### `src/pages/AccountPage.tsx`
 The user account page.
@@ -144,9 +149,18 @@ The market chart viewer.
 Responsibilities:
 - Loads the market catalog from the backend
 - Builds asset class, exchange, instrument type, searchable symbol, timeframe, and range controls from the catalog
+- Reads search result query params such as `listingId`, `timeframe`, `startTime`, and `endTime`
 - Queries OHLCV candle ranges through the market data API
 - Shows candles, volume, and 20 moving average with Lightweight Charts
 - Loads older/newer candle ranges while the chart is panned
+
+Search result navigation uses this URL contract:
+
+```text
+/charts?listingId={listingId}&timeframe={timeframe}&startTime={startTime}&endTime={endTime}&highlightStartTime={highlightStartTime}&highlightEndTime={highlightEndTime}
+```
+
+The chart page currently uses `listingId`, `symbol`, `timeframe`, `startTime`, and `endTime` for initial selection and candle range loading. `highlightStartTime` and `highlightEndTime` are reserved for the future highlighted-range overlay.
 
 ### `src/components/MarketCandlestickChart.tsx`
 The chart rendering component for market candles.
@@ -229,13 +243,21 @@ POST /api/v1/identity-verifications/kr/portone/complete
 
 When the real PortOne SDK integration is implemented, the frontend can keep the public function name while changing the internal flow to `prepare -> run PortOne SDK -> complete -> refetch /me`.
 
-### `src/lib/api/search.ts`
-Handles chart image similarity search APIs.
+### `src/lib/api/chat.ts`
+Handles backend chat thread and message APIs for the workspace image-search flow.
 
 Main types:
-- `ChartSearchResponse`
-- `SearchStatus`
-- `SimilarPatternResult`
+- `ChatThread`
+- `ChatMessage`
+- `ChatAttachment`
+- `ChatMessageInput`
+
+Current main functions:
+- `fetchChatThreads()`
+- `fetchChatMessages()`
+- `createChatThread()`
+- `createChatMessage()`
+- `chatAttachmentUrl()`
 
 ### `src/lib/api/marketData.ts`
 Handles market catalog and candle APIs for `/charts`.

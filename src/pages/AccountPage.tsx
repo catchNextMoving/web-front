@@ -10,6 +10,7 @@ type AccountPageProps = {
   onLocaleChange: (locale: Locale) => void
   onLogout: () => void
   onStartPhoneVerification: () => void
+  onWorkspaceClick: () => void
   t: Translator
   user: AuthUser | null
 }
@@ -20,6 +21,7 @@ export function AccountPage({
   onLocaleChange,
   onLogout,
   onStartPhoneVerification,
+  onWorkspaceClick,
   t,
   user,
 }: AccountPageProps) {
@@ -31,6 +33,7 @@ export function AccountPage({
           onGoogleLogin={onGoogleLogin}
           onLocaleChange={onLocaleChange}
           onLogout={onLogout}
+          onWorkspaceClick={onWorkspaceClick}
           t={t}
           user={user}
         />
