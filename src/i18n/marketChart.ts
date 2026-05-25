@@ -19,6 +19,7 @@ export type MarketChartMessageKey =
   | 'marketChart.symbol'
   | 'marketChart.symbolPlaceholder'
   | 'marketChart.symbolNoResults'
+  | 'marketChart.symbolToggle'
   | 'marketChart.market'
   | 'marketChart.timeframe'
   | 'marketChart.range'
@@ -61,6 +62,7 @@ export const marketChartMessages: LocalizedMessages<MarketChartMessageKey> = {
     'marketChart.symbol': '심볼',
     'marketChart.symbolPlaceholder': 'BTCUSDT',
     'marketChart.symbolNoResults': '일치하는 심볼이 없습니다.',
+    'marketChart.symbolToggle': '심볼 목록 열기',
     'marketChart.market': '마켓',
     'marketChart.timeframe': '타임프레임',
     'marketChart.range': '조회 개수',
@@ -102,6 +104,7 @@ export const marketChartMessages: LocalizedMessages<MarketChartMessageKey> = {
     'marketChart.symbol': 'Symbol',
     'marketChart.symbolPlaceholder': 'BTCUSDT',
     'marketChart.symbolNoResults': 'No matching symbols.',
+    'marketChart.symbolToggle': 'Open symbol list',
     'marketChart.market': 'Market',
     'marketChart.timeframe': 'Timeframe',
     'marketChart.range': 'Bars',

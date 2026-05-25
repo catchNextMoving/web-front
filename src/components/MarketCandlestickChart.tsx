@@ -11,6 +11,7 @@ import {
   type ISeriesApi,
   type LineData,
   type LogicalRange,
+  type PriceFormat,
   type Time,
   type UTCTimestamp,
 } from 'lightweight-charts'
@@ -44,6 +45,7 @@ export function MarketCandlestickChart({
   const candleData = useMemo(() => toCandlestickData(candles), [candles])
   const volumeData = useMemo(() => toVolumeData(candles), [candles])
   const movingAverageData = useMemo(() => toMovingAverageData(candles, 20), [candles])
+  const priceFormat = useMemo(() => getPriceFormat(candles), [candles])
 
   useEffect(() => {
     const container = containerRef.current
@@ -92,6 +94,7 @@ export function MarketCandlestickChart({
       borderDownColor: '#ef5350',
       borderUpColor: '#16c79a',
       downColor: '#ef5350',
+      priceFormat,
       wickDownColor: '#ef5350',
       wickUpColor: '#16c79a',
       upColor: '#16c79a',
@@ -116,6 +119,7 @@ export function MarketCandlestickChart({
       color: '#f4b860',
       lastValueVisible: false,
       lineWidth: 2,
+      priceFormat,
       priceLineVisible: false,
     })
 
@@ -162,7 +166,7 @@ export function MarketCandlestickChart({
       movingAverageSeriesRef.current = null
       previousFirstTimeRef.current = null
     }
-  }, [onLoadMoreAfter, onLoadMoreBefore, resetKey])
+  }, [onLoadMoreAfter, onLoadMoreBefore, priceFormat, resetKey])
 
   useEffect(() => {
     if (!chartRef.current || !candleSeriesRef.current || !volumeSeriesRef.current || !movingAverageSeriesRef.current) {
@@ -208,6 +212,32 @@ function toCandlestickData(candles: MarketCandle[]): CandlestickData<Time>[] {
     open: candle.open,
     time: candle.time as UTCTimestamp,
   }))
+}
+
+function getPriceFormat(candles: MarketCandle[]): PriceFormat {
+  const hasSubUnitPrice = candles.some((candle) =>
+    [candle.open, candle.high, candle.low, candle.close].some((price) => price > 0 && Math.abs(price) < 1),
+  )
+
+  if (hasSubUnitPrice) {
+    return {
+      formatter: (price) => formatPriceTick(price, 3),
+      minMove: 0.001,
+      tickmarksFormatter: (prices) => prices.map((price) => formatPriceTick(price, 3)),
+      type: 'custom',
+    }
+  }
+
+  return {
+    formatter: (price) => formatPriceTick(price, 2),
+    minMove: 0.01,
+    tickmarksFormatter: (prices) => prices.map((price) => formatPriceTick(price, 2)),
+    type: 'custom',
+  }
+}
+
+function formatPriceTick(value: number, maxFractionDigits: number) {
+  return value.toFixed(maxFractionDigits).replace(/\.?0+$/, '')
 }
 
 function toVolumeData(candles: MarketCandle[]): HistogramData<Time>[] {

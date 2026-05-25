@@ -393,6 +393,14 @@ export function MarketChartPage({
     setIsSymbolComboboxOpen(true)
   }
 
+  function handleSymbolToggle() {
+    if (catalogStatus !== 'success') {
+      return
+    }
+
+    setIsSymbolComboboxOpen((isOpen) => !isOpen)
+  }
+
   function handleSymbolKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (catalogStatus !== 'success') {
       return
@@ -556,6 +564,14 @@ export function MarketChartPage({
                     placeholder={t('marketChart.symbolPlaceholder')}
                     role="combobox"
                     value={symbolQuery}
+                  />
+                  <button
+                    aria-label={t('marketChart.symbolToggle')}
+                    className={styles.symbolToggleButton}
+                    disabled={catalogStatus !== 'success'}
+                    onClick={handleSymbolToggle}
+                    onMouseDown={(event) => event.preventDefault()}
+                    type="button"
                   />
                   {isSymbolComboboxOpen && catalogStatus === 'success' ? (
                     <div className={styles.symbolOptions} id="market-symbol-options" role="listbox">
