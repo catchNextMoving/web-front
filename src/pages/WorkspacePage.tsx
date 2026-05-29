@@ -22,6 +22,7 @@ import styles from './WorkspacePage.module.css'
 
 type WorkspacePageProps = {
   canSubmit: boolean
+  deletingThreadIds: number[]
   file: File | null
   isFileAttaching: boolean
   messageListErrorMessage: string | null
@@ -43,11 +44,13 @@ type WorkspacePageProps = {
   setSearchPreferences: (preferences: SearchPreferences) => void
   t: Translator
   threadListStatus: ChatFlowStatus
+  threadListErrorMessage: string | null
   threads: ChatThread[]
 }
 
 export function WorkspacePage({
   canSubmit,
+  deletingThreadIds,
   file,
   isFileAttaching,
   messageListErrorMessage,
@@ -69,6 +72,7 @@ export function WorkspacePage({
   setSearchPreferences,
   t,
   threadListStatus,
+  threadListErrorMessage,
   threads,
 }: WorkspacePageProps) {
   return (
@@ -86,11 +90,13 @@ export function WorkspacePage({
             </button>
           </div>
           <ThreadList
+            deletingThreadIds={deletingThreadIds}
             onThreadDelete={onThreadDelete}
             onThreadSelect={onThreadSelect}
             selectedThreadId={selectedThreadId}
             status={threadListStatus}
             t={t}
+            threadListErrorMessage={threadListErrorMessage}
             threads={threads}
           />
         </aside>
@@ -375,18 +381,22 @@ function SearchResultCard({ result }: { result: ChartSearchResult }) {
 }
 
 function ThreadList({
+  deletingThreadIds,
   onThreadDelete,
   onThreadSelect,
   selectedThreadId,
   status,
   t,
+  threadListErrorMessage,
   threads,
 }: {
+  deletingThreadIds: number[]
   onThreadDelete: (thread: ChatThread) => void
   onThreadSelect: (thread: ChatThread) => void
   selectedThreadId: number | null
   status: ChatFlowStatus
   t: Translator
+  threadListErrorMessage: string | null
   threads: ChatThread[]
 }) {
   const [openThreadMenuId, setOpenThreadMenuId] = useState<number | null>(null)
@@ -396,64 +406,80 @@ function ThreadList({
   }
 
   if (status === 'error' && threads.length === 0) {
-    return <div className={styles.historyList}><p>{t('workspace.historyError')}</p></div>
+    return (
+      <div className={styles.historyList}>
+        <p className={styles.historyError}>{t('workspace.historyError')}</p>
+        {threadListErrorMessage ? <small className={styles.historyErrorDetail}>{threadListErrorMessage}</small> : null}
+      </div>
+    )
   }
 
   return (
     <div className={styles.historyList}>
-      {status === 'error' ? <p>{t('workspace.historyError')}</p> : null}
+      {status === 'error' ? (
+        <>
+          <p className={styles.historyError}>{t('workspace.historyError')}</p>
+          {threadListErrorMessage ? <small className={styles.historyErrorDetail}>{threadListErrorMessage}</small> : null}
+        </>
+      ) : null}
       {status === 'loading' ? <p>{t('workspace.historyLoading')}</p> : null}
-      {threads.length === 0 ? <p>{t('workspace.noHistory')}</p> : null}
-      {threads.map((thread) => (
-        <div
-          className={
-            thread.id === selectedThreadId
-              ? `${styles.historyItem} ${styles.historyItemActive}`
-              : styles.historyItem
-          }
-          key={thread.id}
-        >
-          <button
-            className={styles.historyItemButton}
-            onClick={() => onThreadSelect(thread)}
-            type="button"
+      {status !== 'error' && status !== 'loading' && threads.length === 0 ? <p>{t('workspace.noHistory')}</p> : null}
+      {threads.map((thread) => {
+        const isDeleting = deletingThreadIds.includes(thread.id)
+
+        return (
+          <div
+            className={
+              thread.id === selectedThreadId
+                ? `${styles.historyItem} ${styles.historyItemActive}`
+                : styles.historyItem
+            }
+            key={thread.id}
           >
-            <strong>{thread.title}</strong>
-            <span>{thread.lastMessagePreview}</span>
-            <small>
-              {formatTimestamp(thread.lastMessageAt)} / {thread.messageCount}
-            </small>
-          </button>
-          <div className={styles.historyMenu}>
             <button
-              aria-expanded={openThreadMenuId === thread.id}
-              aria-label={t('workspace.threadActions')}
-              className={styles.historyMenuButton}
-              onClick={() => setOpenThreadMenuId(openThreadMenuId === thread.id ? null : thread.id)}
+              className={styles.historyItemButton}
+              onClick={() => onThreadSelect(thread)}
               type="button"
             >
-              ...
+              <strong>{thread.title}</strong>
+              <span>{thread.lastMessagePreview}</span>
+              <small>
+                {formatTimestamp(thread.lastMessageAt)} / {thread.messageCount}
+              </small>
             </button>
-            {openThreadMenuId === thread.id ? (
-              <div className={styles.historyMenuPanel}>
-                <button disabled type="button">
-                  {t('workspace.threadSave')}
-                </button>
-                <button
-                  className={styles.historyMenuDanger}
-                  onClick={() => {
-                    setOpenThreadMenuId(null)
-                    onThreadDelete(thread)
-                  }}
-                  type="button"
-                >
-                  {t('workspace.threadDelete')}
-                </button>
-              </div>
-            ) : null}
+            <div className={styles.historyMenu}>
+              <button
+                aria-expanded={openThreadMenuId === thread.id}
+                aria-label={t('workspace.threadActions')}
+                className={styles.historyMenuButton}
+                disabled={isDeleting}
+                onClick={() => setOpenThreadMenuId(openThreadMenuId === thread.id ? null : thread.id)}
+                type="button"
+              >
+                ...
+              </button>
+              {openThreadMenuId === thread.id ? (
+                <div className={styles.historyMenuPanel}>
+                  <button disabled type="button">
+                    {t('workspace.threadSave')}
+                  </button>
+                  <button
+                    className={styles.historyMenuDanger}
+                    disabled={isDeleting}
+                    onClick={() => {
+                      setOpenThreadMenuId(null)
+                      onThreadDelete(thread)
+                    }}
+                    type="button"
+                  >
+                    {t('workspace.threadDelete')}
+                  </button>
+                </div>
+              ) : null}
+            </div>
           </div>
-        </div>
-      ))}
+        )
+      })}
     </div>
   )
 }

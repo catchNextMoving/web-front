@@ -13,6 +13,7 @@ import {
   type ChartSearchEvent,
   type ChatMessage,
   type ChatThread,
+  type ChatThreadListResponse,
 } from '../../lib/api/chat'
 import { pushAnalyticsEvent } from '../../lib/analytics'
 import type { Page } from '../../types'
@@ -34,9 +35,15 @@ export type SearchPreferences = {
 
 type UseChartSearchFlowOptions = {
   isAuthenticated: boolean
+  onQuestionLimitExceeded: () => void
+  onThreadLimitExceeded: () => void
   page: Page
   onNavigateWorkspace: () => void
 }
+
+const chatMessagePageSize = 50
+const maxQuestionsPerThread = 40
+const maxThreadCount = 40
 
 const defaultSearchPreferences: SearchPreferences = {
   assetScope: 'SAME_ASSET_CLASS',
@@ -48,6 +55,8 @@ const defaultSearchPreferences: SearchPreferences = {
 
 export function useChartSearchFlow({
   isAuthenticated,
+  onQuestionLimitExceeded,
+  onThreadLimitExceeded,
   page,
   onNavigateWorkspace,
 }: UseChartSearchFlowOptions) {
@@ -55,10 +64,12 @@ export function useChartSearchFlow({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [sendStatus, setSendStatus] = useState<ChatFlowStatus>('idle')
   const [sendErrorMessage, setSendErrorMessage] = useState<string | null>(null)
+  const [threadListErrorMessage, setThreadListErrorMessage] = useState<string | null>(null)
   const [messageListErrorMessage, setMessageListErrorMessage] = useState<string | null>(null)
   const [threadListStatus, setThreadListStatus] = useState<ChatFlowStatus>('idle')
   const [messageListStatus, setMessageListStatus] = useState<ChatFlowStatus>('idle')
   const [threads, setThreads] = useState<ChatThread[]>([])
+  const [deletingThreadIds, setDeletingThreadIds] = useState<number[]>([])
   const [selectedThreadId, setSelectedThreadId] = useState<number | null>(null)
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [nextBeforeMessageId, setNextBeforeMessageId] = useState<number | null>(null)
@@ -68,6 +79,7 @@ export function useChartSearchFlow({
   const [isSearchStatusFallbackEnabled, setIsSearchStatusFallbackEnabled] = useState(false)
   const attachRequestIdRef = useRef(0)
   const messagesRef = useRef<ChatMessage[]>([])
+  const previousPageRef = useRef<Page>(page)
   const previewUrlRef = useRef<string | null>(null)
 
   const selectedThread = useMemo(() => {
@@ -98,14 +110,29 @@ export function useChartSearchFlow({
     setPreviewUrl(null)
   }, [])
 
+  useEffect(() => {
+    const previousPage = previousPageRef.current
+
+    if (previousPage === 'workspace' && page !== 'workspace') {
+      setSearchPrompt('')
+      setSendErrorMessage(null)
+      setSendStatus('idle')
+      clearSelectedFile()
+    }
+
+    previousPageRef.current = page
+  }, [clearSelectedFile, page])
+
   const loadThreads = useCallback(async (preserveThread?: ChatThread) => {
     setThreadListStatus('loading')
 
     try {
       const result = await fetchChatThreads()
       setThreads(preserveThread ? mergeThreads([preserveThread, ...result.threads]) : result.threads)
+      setThreadListErrorMessage(null)
       setThreadListStatus('success')
-    } catch {
+    } catch (error) {
+      setThreadListErrorMessage(formatSendError(error))
       setThreadListStatus('error')
     }
   }, [])
@@ -116,7 +143,7 @@ export function useChartSearchFlow({
     }
 
     try {
-      const result = await fetchChatMessages(threadId)
+      const result = await fetchChatMessages(threadId, chatMessagePageSize)
       setMessages(result.messages)
       setNextBeforeMessageId(result.nextBeforeMessageId)
       setIsSearchStatusFallbackEnabled(hasRunningAssistantMessage(result.messages))
@@ -303,6 +330,11 @@ export function useChartSearchFlow({
       return
     }
 
+    if (selectedThreadId && getThreadQuestionCount(selectedThread, messages) >= maxQuestionsPerThread) {
+      onQuestionLimitExceeded()
+      return
+    }
+
     const content = searchPrompt.trim()
     const images = selectedFile ? [selectedFile] : []
     const {
@@ -316,6 +348,26 @@ export function useChartSearchFlow({
 
     setSendStatus('loading')
     setSendErrorMessage(null)
+
+    let threadListSnapshot: ChatThreadListResponse | null
+
+    if (!selectedThreadId) {
+      try {
+        threadListSnapshot = await fetchChatThreads(maxThreadCount)
+        setThreads(threadListSnapshot.threads)
+        setThreadListErrorMessage(null)
+        setThreadListStatus('success')
+      } catch {
+        threadListSnapshot = null
+      }
+
+      if (isThreadLimitReached(threadListSnapshot, threads)) {
+        onThreadLimitExceeded()
+        setSendStatus('idle')
+        return
+      }
+    }
+
     pushAnalyticsEvent('chart_search_start', {
       file_size_bucket: selectedFile ? fileSizeBucket(selectedFile.size) : 'none',
       file_type: selectedFile?.type || 'none',
@@ -348,6 +400,18 @@ export function useChartSearchFlow({
       clearSelectedFile()
       setSendStatus('success')
     } catch (error) {
+      if (isThreadLimitError(error)) {
+        onThreadLimitExceeded()
+        setSendStatus('idle')
+        return
+      }
+
+      if (isQuestionLimitError(error)) {
+        onQuestionLimitExceeded()
+        setSendStatus('idle')
+        return
+      }
+
       pushAnalyticsEvent('chart_search_failure', {
         reason: 'request_failed',
       })
@@ -371,23 +435,31 @@ export function useChartSearchFlow({
   }
 
   async function handleThreadDelete(thread: ChatThread) {
-    setThreads((items) => items.filter((item) => item.id !== thread.id))
-
-    if (selectedThreadId === thread.id) {
-      setSelectedThreadId(null)
-      setMessages([])
-      setNextBeforeMessageId(null)
-      setMessageListErrorMessage(null)
-      setMessageListStatus('idle')
-      setIsSearchStatusFallbackEnabled(false)
+    if (deletingThreadIds.includes(thread.id)) {
+      return
     }
+
+    setDeletingThreadIds((items) => [...items, thread.id])
 
     try {
       await deleteChatThread(thread.id)
+      setThreads((items) => items.filter((item) => item.id !== thread.id))
+
+      if (selectedThreadId === thread.id) {
+        setSelectedThreadId(null)
+        setMessages([])
+        setNextBeforeMessageId(null)
+        setMessageListErrorMessage(null)
+        setMessageListStatus('idle')
+        setIsSearchStatusFallbackEnabled(false)
+      }
+
       await loadThreads()
-    } catch {
+    } catch (error) {
+      setThreadListErrorMessage(formatSendError(error))
       setThreadListStatus('error')
-      await loadThreads(thread)
+    } finally {
+      setDeletingThreadIds((items) => items.filter((id) => id !== thread.id))
     }
   }
 
@@ -405,6 +477,7 @@ export function useChartSearchFlow({
     canSearch: Boolean(selectedFile) && !isFileAttaching && sendStatus !== 'loading',
     canSubmit,
     clearFile: clearSelectedFile,
+    deletingThreadIds,
     handleComposerSubmit,
     handleDrop,
     handleFileChange,
@@ -428,6 +501,7 @@ export function useChartSearchFlow({
     setSearchPreferences,
     setSearchPrompt,
     threadListStatus,
+    threadListErrorMessage,
     threads,
   }
 }
@@ -443,6 +517,36 @@ function formatSendError(error: unknown) {
   }
 
   return null
+}
+
+function getThreadQuestionCount(thread: ChatThread | null, messages: ChatMessage[]) {
+  const userMessageCount = messages.filter((message) => message.role === 'USER').length
+  const estimatedQuestionCount = thread ? Math.ceil(thread.messageCount / 2) : 0
+
+  return Math.max(userMessageCount, estimatedQuestionCount)
+}
+
+function isThreadLimitReached(
+  snapshot: ChatThreadListResponse | null,
+  currentThreads: ChatThread[],
+) {
+  if (!snapshot) {
+    return currentThreads.length >= maxThreadCount
+  }
+
+  return (
+    snapshot.threads.length >= maxThreadCount ||
+    snapshot.nextBeforeLastMessageAt !== null ||
+    snapshot.nextBeforeThreadId !== null
+  )
+}
+
+function isThreadLimitError(error: unknown) {
+  return error instanceof ChatApiError && error.code === 'CHAT_THREAD_LIMIT_EXCEEDED'
+}
+
+function isQuestionLimitError(error: unknown) {
+  return error instanceof ChatApiError && error.code === 'CHAT_THREAD_PROCESS_LIMIT_EXCEEDED'
 }
 
 function waitForImageReady(url: string) {

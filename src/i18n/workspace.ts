@@ -26,6 +26,8 @@ export type WorkspaceMessageKey =
   | 'workspace.threadActions'
   | 'workspace.threadSave'
   | 'workspace.threadDelete'
+  | 'workspace.questionLimitExceeded'
+  | 'workspace.threadLimitExceeded'
   | 'workspace.preferences.title'
   | 'workspace.preferences.description'
   | 'workspace.preferences.resultLimit'
@@ -57,7 +59,7 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.subtitle': '이미지와 요청을 함께 보내고, 검색 이력과 결과를 한 화면에서 확인합니다.',
     'workspace.history': '분석 세션',
     'workspace.newSearch': '새 분석',
-    'workspace.noHistory': '아직 저장된 분석 세션이 없습니다.',
+    'workspace.noHistory': '저장된 분석 세션이 없습니다.',
     'workspace.historyLoading': '분석 세션을 불러오는 중입니다.',
     'workspace.historyError': '분석 세션을 불러오지 못했습니다.',
     'workspace.messagesLoading': '메시지를 불러오는 중입니다.',
@@ -78,6 +80,8 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.threadActions': '세션 작업',
     'workspace.threadSave': '저장하기',
     'workspace.threadDelete': '삭제하기',
+    'workspace.questionLimitExceeded': '한 세션 내 최대 질문 가능 수는 40개입니다. 새 세션을 열어 작업을 시작해 주세요.',
+    'workspace.threadLimitExceeded': '세션은 최대 40개까지만 저장됩니다. 세션 수를 정리해 주세요.',
     'workspace.preferences.title': '검색 환경설정',
     'workspace.preferences.description': '검색 범위와 결과 수 조정',
     'workspace.preferences.resultLimit': '검색 결과',
@@ -108,7 +112,7 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.subtitle': 'Send images and notes together, then review search history and results in one place.',
     'workspace.history': 'Analysis sessions',
     'workspace.newSearch': 'New analysis',
-    'workspace.noHistory': 'No saved analysis sessions yet.',
+    'workspace.noHistory': 'No saved analysis sessions.',
     'workspace.historyLoading': 'Loading analysis sessions.',
     'workspace.historyError': 'Could not load analysis sessions.',
     'workspace.messagesLoading': 'Loading messages.',
@@ -129,6 +133,8 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.threadActions': 'Session actions',
     'workspace.threadSave': 'Save',
     'workspace.threadDelete': 'Delete',
+    'workspace.questionLimitExceeded': 'A session can contain up to 40 questions. Start a new session to continue.',
+    'workspace.threadLimitExceeded': 'Up to 40 sessions can be saved. Please delete a session before starting a new one.',
     'workspace.preferences.title': 'Search preferences',
     'workspace.preferences.description': 'Adjust scope and result count',
     'workspace.preferences.resultLimit': 'Result count',

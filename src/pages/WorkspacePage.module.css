@@ -96,6 +96,19 @@
   margin: 10px 0 0;
 }
 
+.historyError {
+  color: #ff7777 !important;
+}
+
+.historyErrorDetail {
+  color: #71717a;
+  display: block;
+  font-size: 12px;
+  line-height: 1.5;
+  margin-top: -2px;
+  overflow-wrap: anywhere;
+}
+
 .historyItem {
   background: transparent;
   border: 1px solid transparent;

@@ -110,7 +110,7 @@ export function chartSearchStreamUrl(threadId: number) {
   return `${apiBaseUrl}/api/v1/chart-search/stream?${params.toString()}`
 }
 
-export async function fetchChatThreads(limit = 20): Promise<ChatThreadListResponse> {
+export async function fetchChatThreads(limit = 40): Promise<ChatThreadListResponse> {
   const params = new URLSearchParams({ limit: String(limit) })
   const response = await fetchWithTimeout(`${apiBaseUrl}/api/v1/chat/threads?${params.toString()}`)
 

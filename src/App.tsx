@@ -64,6 +64,8 @@ function App() {
   })
   const chartSearch = useChartSearchFlow({
     isAuthenticated: Boolean(authUser),
+    onQuestionLimitExceeded: () => showToast(t('workspace.questionLimitExceeded'), 'info'),
+    onThreadLimitExceeded: () => showToast(t('workspace.threadLimitExceeded'), 'info'),
     onNavigateWorkspace: () => navigate('workspace'),
     page,
   })
@@ -106,6 +108,7 @@ function App() {
       <AppRoutes
         canSearch={chartSearch.canSearch}
         canSubmit={chartSearch.canSubmit}
+        deletingThreadIds={chartSearch.deletingThreadIds}
         file={chartSearch.selectedFile}
         isFileAttaching={chartSearch.isFileAttaching}
         locale={locale}
@@ -136,6 +139,7 @@ function App() {
         setSearchPreferences={chartSearch.setSearchPreferences}
         t={t}
         threadListStatus={chartSearch.threadListStatus}
+        threadListErrorMessage={chartSearch.threadListErrorMessage}
         threads={chartSearch.threads}
         user={authUser}
       />

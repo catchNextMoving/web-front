@@ -16,6 +16,7 @@ import type { Page, Translator } from './types'
 type AppRoutesProps = {
   canSearch: boolean
   canSubmit: boolean
+  deletingThreadIds: number[]
   file: File | null
   isFileAttaching: boolean
   locale: Locale
@@ -46,6 +47,7 @@ type AppRoutesProps = {
   setSearchPreferences: (preferences: SearchPreferences) => void
   t: Translator
   threadListStatus: ChatFlowStatus
+  threadListErrorMessage: string | null
   threads: ChatThread[]
   user: AuthUser | null
 }
@@ -53,6 +55,7 @@ type AppRoutesProps = {
 export function AppRoutes({
   canSearch,
   canSubmit,
+  deletingThreadIds,
   file,
   isFileAttaching,
   locale,
@@ -83,6 +86,7 @@ export function AppRoutes({
   setSearchPreferences,
   t,
   threadListStatus,
+  threadListErrorMessage,
   threads,
   user,
 }: AppRoutesProps) {
@@ -131,6 +135,7 @@ export function AppRoutes({
   const workspacePage = (
     <WorkspacePage
       canSubmit={canSubmit}
+      deletingThreadIds={deletingThreadIds}
       file={file}
       isFileAttaching={isFileAttaching}
       messageListStatus={messageListStatus}
@@ -152,6 +157,7 @@ export function AppRoutes({
       setSearchPreferences={setSearchPreferences}
       t={t}
       threadListStatus={threadListStatus}
+      threadListErrorMessage={threadListErrorMessage}
       threads={threads}
     />
   )
