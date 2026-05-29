@@ -52,6 +52,7 @@ export function AppHeader({
         <RouterNavLink end to="/">
           {t('nav.research')}
         </RouterNavLink>
+        <RouterNavLink to="/pricing">{t('nav.pricing')}</RouterNavLink>
         <RouterNavLink to="/charts">{t('nav.marketChart')}</RouterNavLink>
         <RouterNavLink onClick={handleWorkspaceClick} to="/workspace">{t('nav.analysis')}</RouterNavLink>
       </nav>

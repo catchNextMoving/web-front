@@ -13,6 +13,10 @@ export function pageFromPath(pathname: string): Page {
     return 'marketChart'
   }
 
+  if (pathname === '/pricing') {
+    return 'pricing'
+  }
+
   if (pathname === '/legal') {
     return 'legal'
   }
@@ -47,6 +51,10 @@ export function pathFromPage(page: Page) {
 
   if (page === 'marketChart') {
     return '/charts'
+  }
+
+  if (page === 'pricing') {
+    return '/pricing'
   }
 
   if (page === 'legal') {

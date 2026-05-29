@@ -10,6 +10,7 @@ import { AccountPage } from './pages/AccountPage'
 import { HomePage } from './pages/HomePage'
 import { LegalPage } from './pages/LegalPage'
 import { MarketChartPage } from './pages/MarketChartPage'
+import { PricingPage } from './pages/PricingPage'
 import { WorkspacePage } from './pages/WorkspacePage'
 import type { Page, Translator } from './types'
 
@@ -132,6 +133,17 @@ export function AppRoutes({
       user={user}
     />
   )
+  const pricingPage = (
+    <PricingPage
+      locale={locale}
+      onGoogleLogin={onGoogleLogin}
+      onLocaleChange={onLocaleChange}
+      onLogout={onLogout}
+      onWorkspaceClick={onWorkspaceClick}
+      t={t}
+      user={user}
+    />
+  )
   const workspacePage = (
     <WorkspacePage
       canSubmit={canSubmit}
@@ -194,6 +206,7 @@ export function AppRoutes({
       <Route path="/account" element={accountPage} />
       <Route path="/auth/callback" element={<AuthCallbackPage t={t} />} />
       <Route path="/charts" element={marketChartPage} />
+      <Route path="/pricing" element={pricingPage} />
       <Route path="/legal" element={legalPage('legal')} />
       <Route path="/terms" element={legalPage('terms')} />
       <Route path="/privacy" element={legalPage('privacy')} />

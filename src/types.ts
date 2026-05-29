@@ -11,6 +11,7 @@ export type Page =
   | 'home'
   | 'legal'
   | 'marketChart'
+  | 'pricing'
   | 'privacy'
   | 'refundPolicy'
   | 'terms'
