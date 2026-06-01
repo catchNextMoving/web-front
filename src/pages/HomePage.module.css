@@ -54,7 +54,7 @@
 
 .copy h1 {
   color: #ffffff;
-  font-size: clamp(44px, 5.4vw, 72px);
+  font-size: clamp(44px, 4.4vw, 68px);
   letter-spacing: 0;
   line-height: 1.04;
   margin: 0 0 22px;
@@ -72,6 +72,7 @@
   margin: 0 auto;
   max-width: 760px;
   white-space: pre-line;
+  word-break: keep-all;
 }
 
 .english .copy h1 {
@@ -234,10 +235,24 @@
   opacity: 0.48;
 }
 
+@media (max-width: 1600px) {
+  .copy h1,
+  .korean .copy h1 {
+    font-size: clamp(48px, 4vw, 64px);
+    max-width: 1320px;
+  }
+}
+
 @media (max-width: 1280px) {
   .copy h1,
   .korean .copy h1 {
+    font-size: clamp(44px, 4.6vw, 56px);
     white-space: normal;
+  }
+
+  .copy p:not(:global(.eyebrow)) {
+    font-size: 18px;
+    line-height: 1.58;
   }
 }
 
@@ -264,12 +279,19 @@
     width: min(100% - 20px, 1180px);
   }
 
-  .copy h1 {
-    font-size: clamp(40px, 14vw, 62px);
+  .copy h1,
+  .korean .copy h1 {
+    font-size: clamp(32px, 9vw, 40px);
+    line-height: 1.12;
+    max-width: 340px;
+    text-wrap: balance;
     white-space: normal;
+    word-break: keep-all;
   }
 
   .copy p:not(:global(.eyebrow)) {
-    font-size: 17px;
+    font-size: 15px;
+    line-height: 1.55;
+    max-width: 340px;
   }
 }

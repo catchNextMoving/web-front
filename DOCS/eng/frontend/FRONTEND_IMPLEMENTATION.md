@@ -116,6 +116,7 @@ The service landing and upload screen.
 
 Responsibilities:
 - Renders the app header
+- Renders responsive hero copy
 - Shows the chart image upload UI
 - Provides the analysis start action
 - Displays business/footer information
@@ -177,10 +178,11 @@ The global header component.
 
 Responsibilities:
 - Brand logo
-- Primary navigation
+- Primary navigation. The header currently exposes Pricing, Charts, and Workspace links.
+- On mobile, primary navigation is shown as a single-row horizontal scroll list.
 - Google login button
 - Logout button
-- Locale switcher
+- Locale switcher. On mobile, the locale switcher and Google login area share one row.
 
 ### `src/components/PhoneVerificationPromptModal.tsx`
 The post-sign-up identity verification prompt modal.

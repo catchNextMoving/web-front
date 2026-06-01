@@ -7,7 +7,7 @@ export const homeMessages: LocalizedMessages<HomeMessageKey> = {
     'home.slogan': '과거를 보고, 다음을 잡다',
     'app.title': '업로드한 차트와 닮은 과거 흐름을 찾습니다',
     'app.description':
-      '차트 스크린샷을 올리면 패턴을 추출하고 과거 시장 데이터에서 유사 구간을 찾아\n이후 움직임을 비교합니다.',
+      '차트 스크린샷을 올리면 패턴을 추출하고 과거 시장 데이터에서 유사 구간을 찾아 이후 움직임을 비교합니다.',
   },
   en: {
     'home.slogan': 'Look Back. Catch Next.',

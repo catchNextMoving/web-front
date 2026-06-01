@@ -225,9 +225,36 @@
     min-width: 0;
   }
 
+  .nav {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-start;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+    scroll-snap-type: x proximity;
+    width: 100%;
+  }
+
+  .nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .nav a {
+    background: rgba(255, 255, 255, 0.06);
+    flex: 0 0 auto;
+    font-size: 13px;
+    min-width: 86px;
+    padding: 9px 10px;
+    scroll-snap-align: start;
+    text-align: center;
+  }
+
   .actions {
     align-items: stretch;
-    flex-direction: column-reverse;
+    display: grid;
+    gap: 8px;
+    grid-template-columns: minmax(145px, 0.9fr) minmax(155px, 1.1fr);
     width: 100%;
   }
 
@@ -236,6 +263,10 @@
   .localeSwitcher {
     justify-items: stretch;
     width: 100%;
+  }
+
+  .localeSwitcher {
+    order: -1;
   }
 
   .authMenuTrigger {
@@ -249,11 +280,14 @@
   }
 
   .googleButton {
+    font-size: 15px;
     justify-content: center;
+    padding: 0 10px;
     width: 100%;
   }
 
   .localeSwitcher button {
     flex: 1 1 0;
+    padding: 7px 8px;
   }
 }

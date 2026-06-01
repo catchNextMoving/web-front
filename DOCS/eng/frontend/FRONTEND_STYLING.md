@@ -147,6 +147,10 @@ Extract when:
 - Make sure text does not overflow buttons or cards.
 - Use `min/max`, `aspect-ratio`, and grid tracks for fixed-format UI.
 - Avoid font sizes that scale directly with viewport width.
+- Scale the home hero title and supporting description together across notebook and mobile breakpoints.
+- For Korean copy, keep `word-break: keep-all` in the owning module when needed to avoid awkward syllable-level wrapping.
+- On mobile, keep the header's primary navigation available as a single-row horizontal scroll list instead of hiding it.
+- Keep the mobile locale switcher and login controls on one row when space allows.
 
 ## Colors and Palette
 
