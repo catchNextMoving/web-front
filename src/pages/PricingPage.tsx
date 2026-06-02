@@ -150,8 +150,8 @@ export function PricingPage({
           <h1>{locale === 'en' ? 'Choose the right plan.' : '필요에 맞는 이용권을 선택하세요.'}</h1>
           <p>
             {locale === 'en'
-              ? 'Monthly Plus plans are prepared for regular use, with a one-time token product available for payment testing.'
-              : '정기적으로 사용할 수 있는 Plus 이용권 2종과 결제 테스트용 단건 토큰 상품을 준비했습니다.'}
+              ? 'Monthly Plus plans are prepared for regular use, with a one-time token product available when needed.'
+              : '정기적으로 사용할 수 있는 Plus 이용권 2종과 필요할 때 구매하는 단건 토큰 상품을 준비했습니다.'}
           </p>
         </section>
 
