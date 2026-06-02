@@ -31,7 +31,7 @@ export const chartSearchMessages: LocalizedMessages<ChartSearchMessageKey> = {
     'upload.drop': '이미지를 여기에 놓거나',
     'upload.browse': '파일 선택',
     'upload.selected': '선택된 파일',
-    'upload.requirement': 'PNG, JPG, WEBP 최대 8MB',
+    'upload.requirement': 'PNG, JPG 최대 8MB',
     'upload.remove': '제거',
     'search.cta': '유사 패턴 검색',
     'search.loading': '차트 패턴 분석 중',
@@ -55,7 +55,7 @@ export const chartSearchMessages: LocalizedMessages<ChartSearchMessageKey> = {
     'upload.drop': 'Drop an image here or',
     'upload.browse': 'choose file',
     'upload.selected': 'Selected file',
-    'upload.requirement': 'PNG, JPG, WEBP up to 8MB',
+    'upload.requirement': 'PNG, JPG up to 8MB',
     'upload.remove': 'Remove',
     'search.cta': 'Search similar patterns',
     'search.loading': 'Analyzing chart pattern',
@@ -74,4 +74,3 @@ export const chartSearchMessages: LocalizedMessages<ChartSearchMessageKey> = {
     'metric.average': 'Avg. forward return',
   },
 }
-

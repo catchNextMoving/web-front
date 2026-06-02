@@ -166,7 +166,6 @@ Allowed upload types:
 ```ts
 image/png
 image/jpeg
-image/webp
 ```
 
 ## Workspace Result Selection

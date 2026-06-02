@@ -1,7 +1,7 @@
 import type { ChangeEvent } from 'react'
 import type { createTranslator } from './i18n/messages'
 
-export const acceptedImageTypes = ['image/png', 'image/jpeg', 'image/webp']
+export const acceptedImageTypes = ['image/png', 'image/jpeg']
 
 export type Translator = ReturnType<typeof createTranslator>
 

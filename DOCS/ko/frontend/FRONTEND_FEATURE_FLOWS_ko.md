@@ -166,7 +166,6 @@ prepare API -> PortOne SDK -> complete API -> /me 재조회
 ```ts
 image/png
 image/jpeg
-image/webp
 ```
 
 ## 워크스페이스 결과 선택
