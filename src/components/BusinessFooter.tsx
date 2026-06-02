@@ -25,7 +25,7 @@ export function BusinessFooter() {
         ))}
       </dl>
       <p className={styles.disclaimer}>
-        본 서비스의 시장 데이터와 분석 결과는 투자 참고용이며, 투자 판단의 책임은 이용자에게 있습니다.
+        본 서비스는 사용자가 업로드한 차트 이미지와 유사한 과거 차트 구간을 검색하는 데이터 도구입니다. 특정 자산의 매수·매도 추천, 투자 자문, 수익 예측을 제공하지 않습니다.
       </p>
       <div className={styles.bottomBar}>
         <p className={styles.copyright}>
