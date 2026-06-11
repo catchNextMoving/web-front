@@ -37,7 +37,8 @@ const koPlans: PricingPlan[] = [
     description: '정기결제가 아닌 개별 토큰 단건 결제 상품입니다.',
     features: [
       '필요할 때만 구매하는 단건 결제',
-      '정기 갱신 없음',
+      '유효기간 1년',
+      '미사용 시 결제일로부터 7일 이내 전액 환불 가능',
       '결제 완료 후 계정에 토큰 반영 예정',
     ],
     kind: 'oneTime',
@@ -83,7 +84,8 @@ const enPlans: PricingPlan[] = [
     description: 'A one-time individual token payment product without renewal.',
     features: [
       'Buy only when needed',
-      'No recurring renewal',
+      'Valid for 1 year',
+      'Full refund within 7 days if unused',
       'Token balance updates after payment',
     ],
     kind: 'oneTime',
