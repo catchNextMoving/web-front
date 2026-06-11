@@ -21,6 +21,7 @@
   min-width: 300px;
   padding: 0;
   text-align: left;
+  text-decoration: none;
 }
 
 .brand > span {
@@ -38,6 +39,7 @@
 .topbar strong {
   color: #ffffff;
   font-size: 18px;
+  text-decoration: none;
 }
 
 .nav {
