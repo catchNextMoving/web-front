@@ -59,7 +59,7 @@
 }
 
 .tabs a:hover,
-.tabActive {
+.tabs a.tabActive {
   background: #ffffff;
   color: #101827;
 }
