@@ -38,44 +38,67 @@
   max-width: 980px;
 }
 
+.planChooser {
+  display: grid;
+  gap: 22px;
+}
+
+.categoryTabs {
+  align-items: center;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(213, 226, 245, 0.14);
+  border-radius: 8px;
+  display: inline-flex;
+  gap: 4px;
+  justify-self: start;
+  padding: 4px;
+}
+
+.categoryTabs button {
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: rgba(244, 249, 255, 0.74);
+  cursor: pointer;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 900;
+  min-width: 136px;
+  padding: 11px 16px;
+}
+
+.categoryTabs button:hover,
+.categoryTabs .categoryTabActive {
+  background: #ffffff;
+  color: #101827;
+}
+
+.planGroup {
+  display: grid;
+  gap: 16px;
+}
+
+.groupHeader {
+  display: grid;
+  gap: 6px;
+}
+
+.groupHeader p {
+  color: rgba(231, 240, 252, 0.76);
+  line-height: 1.65;
+  margin: 0;
+  max-width: 900px;
+}
+
 .planGrid {
   display: grid;
   gap: 16px;
-  grid-template-columns: minmax(0, 1fr) 42px minmax(0, 1fr) minmax(0, 1fr);
-  position: relative;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-.subscriptionDivider {
-  align-items: center;
-  display: flex;
-  justify-content: center;
-  pointer-events: none;
-  position: relative;
-  width: auto;
-  z-index: 8;
-}
-
-.subscriptionDivider::before {
-  background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.24), #ffffff, rgba(255, 255, 255, 0.24), transparent);
-  content: '';
-  height: calc(100% - 36px);
-  left: 50%;
-  position: absolute;
-  top: 18px;
-  transform: translateX(-50%);
-  width: 2px;
-}
-
-.subscriptionDivider span {
-  background: #07111f;
-  border: 1px solid rgba(213, 226, 245, 0.38);
-  border-radius: 999px;
-  color: rgba(244, 249, 255, 0.92);
-  font-size: 12px;
-  font-weight: 900;
-  padding: 6px 8px;
-  position: relative;
-  writing-mode: vertical-rl;
+.subscriptionGrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 880px;
 }
 
 .planCard {
@@ -145,6 +168,13 @@
   font-size: 28px;
   line-height: 1.1;
   margin: 0;
+}
+
+.valueNote {
+  color: #0a8de8;
+  font-size: 14px;
+  font-weight: 900;
+  line-height: 1.35;
 }
 
 .planTop p {
@@ -275,25 +305,8 @@
     grid-template-columns: 1fr;
   }
 
-  .subscriptionDivider {
-    height: 36px;
-    inset: auto;
-    position: relative;
-    transform: none;
-    width: auto;
-  }
-
-  .subscriptionDivider::before {
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.24), #ffffff, rgba(255, 255, 255, 0.24), transparent);
-    height: 2px;
-    left: 0;
-    top: 50%;
-    transform: translateY(-50%);
-    width: 100%;
-  }
-
-  .subscriptionDivider span {
-    writing-mode: horizontal-tb;
+  .subscriptionGrid {
+    max-width: none;
   }
 
   .planCard {
@@ -318,6 +331,15 @@
 
   .hero {
     padding: 64px 0 34px;
+  }
+
+  .categoryTabs {
+    display: grid;
+    width: 100%;
+  }
+
+  .categoryTabs button {
+    min-width: 0;
   }
 
   .notice {

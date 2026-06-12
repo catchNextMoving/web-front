@@ -164,21 +164,31 @@ function TermsOfService() {
         </p>
       </LegalSectionBlock>
 
-      <LegalSectionBlock title="제5조 서비스 이용 제한">
+      <LegalSectionBlock title="제5조 월정액 이용권의 자동결제">
+        <p>
+          월정액 이용권은 최초 결제일과 같은 날짜에 매월 자동 결제됩니다. 다만
+          해당 월에 같은 날짜가 없는 경우에는 그 달의 마지막 날에 결제되며,
+          다음 달부터는 다시 최초 결제일과 같은 날짜를 기준으로 결제됩니다.
+          예를 들어 30일에 결제한 경우 2월에는 28일 또는 29일에 결제되고,
+          이후에는 다시 매월 30일에 결제됩니다.
+        </p>
+      </LegalSectionBlock>
+
+      <LegalSectionBlock title="제6조 서비스 이용 제한">
         <p>
           회원이 관계 법령, 본 약관, 서비스 운영 정책을 위반하거나 타인의
           권리를 침해하는 경우 회사는 서비스 이용을 제한할 수 있습니다.
         </p>
       </LegalSectionBlock>
 
-      <LegalSectionBlock title="제6조 책임의 제한">
+      <LegalSectionBlock title="제7조 책임의 제한">
         <p>
           회사는 서비스 결과의 정확성, 완전성, 수익성 또는 투자 성과를 보장하지
           않습니다. 투자 판단과 그 결과에 대한 책임은 이용자 본인에게 있습니다.
         </p>
       </LegalSectionBlock>
 
-      <LegalSectionBlock title="제7조 약관의 변경">
+      <LegalSectionBlock title="제8조 약관의 변경">
         <p>
           회사는 필요한 경우 관련 법령을 위반하지 않는 범위에서 본 약관을
           변경할 수 있습니다. 중요한 변경 사항은 서비스 내 공지 또는 이메일 등
