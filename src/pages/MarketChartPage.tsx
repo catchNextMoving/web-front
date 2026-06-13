@@ -1,15 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { KeyboardEvent, ReactNode } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import type { KeyboardEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { AppHeader } from '../components/AppHeader'
 import { BusinessFooter } from '../components/BusinessFooter'
 import { MarketCandlestickChart } from '../components/MarketCandlestickChart'
+import { getInstrumentTypeLabel } from '../features/market/marketLabels'
+import { useMarketCandles, type ChartTargetRange } from '../features/market/useMarketCandles'
 import type { Locale } from '../i18n/messages'
 import type { AuthUser } from '../lib/api/auth'
 import {
   fetchMarketCatalog,
-  fetchMarketCandles,
-  timeframeStepSeconds,
   type AssetClass,
   type MarketCandle,
   type MarketCatalog,
@@ -19,6 +19,7 @@ import {
 } from '../lib/api/marketData'
 import type { Translator } from '../types'
 import styles from './MarketChartPage.module.css'
+import { MarketChartControls } from './MarketChartControls'
 
 type MarketChartPageProps = {
   locale: Locale
@@ -30,13 +31,7 @@ type MarketChartPageProps = {
   user: AuthUser | null
 }
 
-type ChartStatus = 'empty' | 'error' | 'loading' | 'success'
 type CatalogStatus = 'empty' | 'error' | 'loading' | 'success'
-type LoadDirection = 'after' | 'before'
-type LoadedCandleRange = {
-  endTime: number
-  startTime: number
-}
 
 const timeframeGroups: Array<{ items: MarketTimeframe[]; label: string }> = [
   { label: 'm', items: ['5m', '15m', '30m'] },
@@ -69,15 +64,6 @@ export function MarketChartPage({
   const [limit, setLimit] = useState(180)
   const [showVolume, setShowVolume] = useState(true)
   const [showMovingAverage, setShowMovingAverage] = useState(true)
-  const [status, setStatus] = useState<ChartStatus>('loading')
-  const [candles, setCandles] = useState<MarketCandle[]>([])
-  const loadedRangeRef = useRef<LoadedCandleRange | null>(null)
-  const requestedRangeKeysRef = useRef<Set<string>>(new Set())
-  const isLoadingMoreBeforeRef = useRef(false)
-  const isLoadingMoreAfterRef = useRef(false)
-  const hasMoreBeforeRef = useRef(true)
-  const hasMoreAfterRef = useRef(true)
-  const activeSeriesKeyRef = useRef('')
   const chartTargetRange = useMemo(() => {
     const listingIdParam = searchParams.get('listingId')
     const timeframeParam = searchParams.get('timeframe')
@@ -99,7 +85,7 @@ export function MarketChartPage({
       listingId: listingIdParam,
       startTime: startTimeParam,
       timeframe: timeframeParam as MarketTimeframe,
-    }
+    } satisfies ChartTargetRange
   }, [searchParams])
 
   const formatPrice = useMemo(
@@ -114,7 +100,6 @@ export function MarketChartPage({
     () => new Intl.NumberFormat(locale === 'ko' ? 'ko-KR' : 'en-US', { notation: 'compact' }),
     [locale],
   )
-  const metrics = useMemo(() => getMetrics(candles), [candles])
   const assetClassOptions = useMemo(
     () => catalog?.assetClasses ?? [],
     [catalog],
@@ -162,6 +147,18 @@ export function MarketChartPage({
     },
     [selectedListing],
   )
+  const {
+    candles,
+    handleLoadMoreAfter,
+    handleLoadMoreBefore,
+    status,
+  } = useMarketCandles({
+    chartTargetRange,
+    limit,
+    selectedListing,
+    timeframe,
+  })
+  const metrics = useMemo(() => getMetrics(candles), [candles])
 
   useEffect(() => {
     let isMounted = true
@@ -193,12 +190,9 @@ export function MarketChartPage({
               ? requestedTimeframe
               : getDefaultTimeframe(firstListing),
           )
-          setStatus('loading')
         } else {
           setCatalogStatus('empty')
-          setCandles([])
           setSymbolQuery('')
-          setStatus('empty')
         }
       })
       .catch(() => {
@@ -213,9 +207,7 @@ export function MarketChartPage({
         setInstrumentType('')
         setListingId('')
         setSymbolQuery('')
-        setCandles([])
         setTimeframe('1d')
-        setStatus('error')
       })
 
     return () => {
@@ -223,161 +215,10 @@ export function MarketChartPage({
     }
   }, [searchParams])
 
-  useEffect(() => {
-    let isMounted = true
-
-    if (!selectedListing) {
-      return
-    }
-
-    const isChartTargetActive =
-      chartTargetRange &&
-      chartTargetRange.listingId === selectedListing.id &&
-      chartTargetRange.timeframe === timeframe
-    const { endTime, startTime } = isChartTargetActive
-      ? chartTargetRange
-      : getCandleRange(timeframe, limit)
-    activeSeriesKeyRef.current = `${selectedListing.id}:${timeframe}`
-    loadedRangeRef.current = null
-    requestedRangeKeysRef.current.clear()
-    isLoadingMoreBeforeRef.current = false
-    isLoadingMoreAfterRef.current = false
-    hasMoreBeforeRef.current = true
-    hasMoreAfterRef.current = true
-
-    fetchMarketCandles({
-      endTime,
-      listingId: selectedListing.id,
-      startTime,
-      timeframe,
-    })
-      .then((response) => {
-        if (!isMounted) {
-          return
-        }
-
-        const nextCandles = sortCandles(response.candles)
-        loadedRangeRef.current = getLoadedCandleRange(nextCandles)
-        setCandles(nextCandles)
-        setStatus(nextCandles.length > 0 ? 'success' : 'empty')
-      })
-      .catch(() => {
-        if (!isMounted) {
-          return
-        }
-
-        setCandles([])
-        setStatus('error')
-      })
-
-    return () => {
-      isMounted = false
-    }
-  }, [chartTargetRange, limit, selectedListing, timeframe])
-
-  const loadMoreCandles = useCallback(
-    (direction: LoadDirection) => {
-      if (!selectedListing || status !== 'success') {
-        return
-      }
-
-      const loadedRange = loadedRangeRef.current
-
-      if (!loadedRange) {
-        return
-      }
-
-      if (direction === 'before') {
-        if (isLoadingMoreBeforeRef.current || !hasMoreBeforeRef.current) {
-          return
-        }
-        isLoadingMoreBeforeRef.current = true
-      } else {
-        if (isLoadingMoreAfterRef.current || !hasMoreAfterRef.current) {
-          return
-        }
-        isLoadingMoreAfterRef.current = true
-      }
-
-      const stepSeconds = timeframeStepSeconds[timeframe]
-      const startTime =
-        direction === 'before'
-          ? loadedRange.startTime - stepSeconds * limit
-          : loadedRange.endTime + stepSeconds
-      const endTime =
-        direction === 'before'
-          ? loadedRange.startTime - stepSeconds
-          : loadedRange.endTime + stepSeconds * limit
-      const seriesKey = `${selectedListing.id}:${timeframe}`
-      const requestKey = `${selectedListing.id}:${timeframe}:${startTime}:${endTime}`
-
-      if (requestedRangeKeysRef.current.has(requestKey)) {
-        if (direction === 'before') {
-          isLoadingMoreBeforeRef.current = false
-        } else {
-          isLoadingMoreAfterRef.current = false
-        }
-        return
-      }
-
-      requestedRangeKeysRef.current.add(requestKey)
-
-      fetchMarketCandles({
-        endTime,
-        listingId: selectedListing.id,
-        startTime,
-        timeframe,
-      })
-        .then((response) => {
-          if (activeSeriesKeyRef.current !== seriesKey) {
-            return
-          }
-
-          const nextCandles = sortCandles(response.candles)
-
-          if (nextCandles.length === 0) {
-            if (direction === 'before') {
-              hasMoreBeforeRef.current = false
-            } else {
-              hasMoreAfterRef.current = false
-            }
-            return
-          }
-
-          setCandles((currentCandles) => {
-            const mergedCandles = mergeCandles(currentCandles, nextCandles)
-            loadedRangeRef.current = getLoadedCandleRange(mergedCandles)
-            return mergedCandles
-          })
-        })
-        .catch(() => {
-          requestedRangeKeysRef.current.delete(requestKey)
-        })
-        .finally(() => {
-          if (direction === 'before') {
-            isLoadingMoreBeforeRef.current = false
-          } else {
-            isLoadingMoreAfterRef.current = false
-          }
-        })
-    },
-    [limit, selectedListing, status, timeframe],
-  )
-
-  const handleLoadMoreBefore = useCallback(() => {
-    loadMoreCandles('before')
-  }, [loadMoreCandles])
-
-  const handleLoadMoreAfter = useCallback(() => {
-    loadMoreCandles('after')
-  }, [loadMoreCandles])
-
   function selectListing(nextListing: MarketListing | undefined) {
     if (!nextListing) {
-      setCandles([])
       setSymbolQuery('')
       setActiveSymbolIndex(0)
-      setStatus('empty')
       return
     }
 
@@ -390,7 +231,6 @@ export function MarketChartPage({
     setTimeframe((current) =>
       nextListing.supportedTimeframes.includes(current) ? current : getDefaultTimeframe(nextListing),
     )
-    setStatus('loading')
   }
 
   function handleAssetClassChange(nextAssetClass: AssetClass) {
@@ -546,158 +386,38 @@ export function MarketChartPage({
               />
             ) : null}
 
-            <div className={styles.form}>
-              <label className={styles.field}>
-                <span>{t('marketChart.assetClass')}</span>
-                <select
-                  onChange={(event) => handleAssetClassChange(event.target.value as AssetClass)}
-                  value={assetClass}
-                  disabled={catalogStatus !== 'success'}
-                >
-                  {assetClassOptions.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {getAssetClassLabel(item.id, t)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label className={styles.field}>
-                <span>{t('marketChart.exchange')}</span>
-                <select
-                  onChange={(event) => handleExchangeChange(event.target.value)}
-                  value={exchange}
-                  disabled={catalogStatus !== 'success'}
-                >
-                  {exchangeOptions.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label className={styles.field}>
-                <span>{t('marketChart.instrumentType')}</span>
-                <select
-                  onChange={(event) => handleInstrumentTypeChange(event.target.value as MarketInstrumentType)}
-                  value={instrumentType}
-                  disabled={catalogStatus !== 'success'}
-                >
-                  {instrumentTypeOptions.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {getInstrumentTypeLabel(item.id, t)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label className={styles.field}>
-                <span>
-                  {t('marketChart.symbol')}
-                  <small className={styles.optionCount}>({formatSymbolCount(symbolOptions.length, locale)})</small>
-                </span>
-                <div className={styles.symbolCombobox}>
-                  <input
-                    aria-activedescendant={
-                      isSymbolComboboxOpen && filteredSymbolOptions[activeSymbolIndex]
-                        ? `market-symbol-${filteredSymbolOptions[activeSymbolIndex].id}`
-                        : undefined
-                    }
-                    aria-autocomplete="list"
-                    aria-controls="market-symbol-options"
-                    aria-expanded={isSymbolComboboxOpen}
-                    disabled={catalogStatus !== 'success'}
-                    onBlur={() => setIsSymbolComboboxOpen(false)}
-                    onChange={(event) => handleSymbolInputChange(event.target.value)}
-                    onFocus={() => setIsSymbolComboboxOpen(true)}
-                    onKeyDown={handleSymbolKeyDown}
-                    placeholder={catalogStatus === 'success' ? t('marketChart.symbolPlaceholder') : ''}
-                    role="combobox"
-                    value={symbolQuery}
-                  />
-                  <button
-                    aria-label={t('marketChart.symbolToggle')}
-                    className={styles.symbolToggleButton}
-                    disabled={catalogStatus !== 'success'}
-                    onClick={handleSymbolToggle}
-                    onMouseDown={(event) => event.preventDefault()}
-                    type="button"
-                  />
-                  {isSymbolComboboxOpen && catalogStatus === 'success' ? (
-                    <div className={styles.symbolOptions} id="market-symbol-options" role="listbox">
-                      {filteredSymbolOptions.length > 0 ? (
-                        filteredSymbolOptions.map((listing, index) => (
-                          <button
-                            aria-selected={listing.id === listingId}
-                            className={
-                              index === activeSymbolIndex
-                                ? `${styles.symbolOption} ${styles.activeSymbolOption}`
-                                : styles.symbolOption
-                            }
-                            id={`market-symbol-${listing.id}`}
-                            key={listing.id}
-                            onMouseDown={(event) => {
-                              event.preventDefault()
-                              handleListingChange(listing.id)
-                            }}
-                            role="option"
-                            type="button"
-                          >
-                            <strong>{listing.displayName}</strong>
-                            <span>{listing.symbol}</span>
-                          </button>
-                        ))
-                      ) : (
-                        <p className={styles.emptySymbolOptions}>{t('marketChart.symbolNoResults')}</p>
-                      )}
-                    </div>
-                  ) : null}
-                </div>
-              </label>
-
-              <div className={styles.timeframeGroup}>
-                <span>{t('marketChart.timeframe')}</span>
-              {availableTimeframeGroups.map((group) => (
-                  <div className={styles.timeframeRow} key={group.label}>
-                    <small>{group.label}</small>
-                    <div>
-                      {group.items.map((item) => (
-                        <button
-                          className={timeframe === item ? `${styles.segment} ${styles.active}` : styles.segment}
-                          key={item}
-                          onClick={() => {
-                            setStatus('loading')
-                            setTimeframe(item)
-                          }}
-                          type="button"
-                        >
-                          {item.replace(group.label, '')}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <ControlGroup label={t('marketChart.range')}>
-                {limits.map((item) => (
-                  <button
-                    className={limit === item ? `${styles.segment} ${styles.active}` : styles.segment}
-                    key={item}
-                    onClick={() => {
-                      setStatus('loading')
-                      setLimit(item)
-                    }}
-                    disabled={catalogStatus !== 'success'}
-                    type="button"
-                  >
-                    {item}
-                  </button>
-                ))}
-              </ControlGroup>
-
-            </div>
+            <MarketChartControls
+              activeSymbolIndex={activeSymbolIndex}
+              assetClass={assetClass}
+              assetClassOptions={assetClassOptions}
+              availableTimeframeGroups={availableTimeframeGroups}
+              catalogStatus={catalogStatus}
+              exchange={exchange}
+              exchangeOptions={exchangeOptions}
+              filteredSymbolOptions={filteredSymbolOptions}
+              instrumentType={instrumentType}
+              instrumentTypeOptions={instrumentTypeOptions}
+              isSymbolComboboxOpen={isSymbolComboboxOpen}
+              limit={limit}
+              limits={limits}
+              listingId={listingId}
+              locale={locale}
+              onAssetClassChange={handleAssetClassChange}
+              onExchangeChange={handleExchangeChange}
+              onInstrumentTypeChange={handleInstrumentTypeChange}
+              onLimitChange={setLimit}
+              onListingChange={handleListingChange}
+              onSymbolBlur={() => setIsSymbolComboboxOpen(false)}
+              onSymbolFocus={() => setIsSymbolComboboxOpen(true)}
+              onSymbolInputChange={handleSymbolInputChange}
+              onSymbolKeyDown={handleSymbolKeyDown}
+              onSymbolToggle={handleSymbolToggle}
+              onTimeframeChange={setTimeframe}
+              symbolOptionsCount={symbolOptions.length}
+              symbolQuery={symbolQuery}
+              t={t}
+              timeframe={timeframe}
+            />
           </aside>
 
           <section className={styles.chartArea}>
@@ -771,15 +491,6 @@ export function MarketChartPage({
         <BusinessFooter />
       </div>
     </section>
-  )
-}
-
-function ControlGroup({ children, label }: { children: ReactNode; label: string }) {
-  return (
-    <div className={styles.controlGroup}>
-      <span>{label}</span>
-      <div>{children}</div>
-    </div>
   )
 }
 
@@ -878,92 +589,10 @@ function normalizeSymbolSearchValue(value: string) {
   return value.toLowerCase().replace(/[^a-z0-9]/g, '')
 }
 
-function formatSymbolCount(count: number, locale: Locale) {
-  if (locale === 'ko') {
-    return `${count} 개`
-  }
-
-  return String(count)
-}
-
-function getCandleRange(timeframe: MarketTimeframe, limit: number) {
-  const endTime = Math.floor(Date.now() / 1000)
-  const startTime = endTime - timeframeStepSeconds[timeframe] * limit
-
-  return {
-    endTime,
-    startTime,
-  }
-}
-
-function getLoadedCandleRange(candles: MarketCandle[]): LoadedCandleRange | null {
-  if (candles.length === 0) {
-    return null
-  }
-
-  return {
-    endTime: candles[candles.length - 1].time,
-    startTime: candles[0].time,
-  }
-}
-
-function mergeCandles(currentCandles: MarketCandle[], nextCandles: MarketCandle[]) {
-  const candlesByTime = new Map<number, MarketCandle>()
-
-  currentCandles.forEach((candle) => {
-    candlesByTime.set(candle.time, candle)
-  })
-  nextCandles.forEach((candle) => {
-    candlesByTime.set(candle.time, candle)
-  })
-
-  return sortCandles(Array.from(candlesByTime.values()))
-}
-
-function sortCandles(candles: MarketCandle[]) {
-  return [...candles].sort((a, b) => a.time - b.time)
-}
-
 function getDefaultTimeframe(listing: MarketListing) {
   if (listing.supportedTimeframes.includes('1d')) {
     return '1d'
   }
 
   return listing.supportedTimeframes[0] ?? '1d'
-}
-
-function getAssetClassLabel(assetClass: AssetClass, t: Translator) {
-  if (assetClass === 'crypto') {
-    return t('marketChart.assetClassCrypto')
-  }
-
-  if (assetClass === 'equity') {
-    return t('marketChart.assetClassEquity')
-  }
-
-  if (assetClass === 'etf') {
-    return t('marketChart.assetClassEtf')
-  }
-
-  if (assetClass === 'forex') {
-    return t('marketChart.assetClassForex')
-  }
-
-  return t('marketChart.assetClassIndex')
-}
-
-function getInstrumentTypeLabel(instrumentType: MarketInstrumentType, t: Translator) {
-  if (instrumentType === 'spot') {
-    return t('marketChart.instrumentTypeSpot')
-  }
-
-  if (instrumentType === 'perpetual') {
-    return t('marketChart.instrumentTypePerpetual')
-  }
-
-  if (instrumentType === 'coinm_perpetual') {
-    return t('marketChart.instrumentTypeCoinmPerpetual')
-  }
-
-  return t('marketChart.instrumentTypeCommonStock')
 }

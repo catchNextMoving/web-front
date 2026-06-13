@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { ChangeEvent, DragEvent } from 'react'
 import {
   chartSearchStreamUrl,
   ChatApiError,
@@ -17,6 +16,11 @@ import {
 } from '../../lib/api/chat'
 import { pushAnalyticsEvent } from '../../lib/analytics'
 import type { Page } from '../../types'
+import {
+  fileSizeBucket,
+  useChartAttachment,
+  type UploadFileRejectionReason,
+} from './useChartAttachment'
 
 export type ChatFlowStatus = 'error' | 'idle' | 'loading' | 'success'
 
@@ -35,6 +39,7 @@ export type SearchPreferences = {
 
 type UseChartSearchFlowOptions = {
   isAuthenticated: boolean
+  onFileRejected: (reason: UploadFileRejectionReason) => void
   onQuestionLimitExceeded: () => void
   onThreadLimitExceeded: () => void
   page: Page
@@ -55,13 +60,12 @@ const defaultSearchPreferences: SearchPreferences = {
 
 export function useChartSearchFlow({
   isAuthenticated,
+  onFileRejected,
   onQuestionLimitExceeded,
   onThreadLimitExceeded,
   page,
   onNavigateWorkspace,
 }: UseChartSearchFlowOptions) {
-  const [selectedFile, setSelectedFile] = useState<File | null>(null)
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [sendStatus, setSendStatus] = useState<ChatFlowStatus>('idle')
   const [sendErrorMessage, setSendErrorMessage] = useState<string | null>(null)
   const [threadListErrorMessage, setThreadListErrorMessage] = useState<string | null>(null)
@@ -75,12 +79,17 @@ export function useChartSearchFlow({
   const [nextBeforeMessageId, setNextBeforeMessageId] = useState<number | null>(null)
   const [searchPrompt, setSearchPrompt] = useState('')
   const [searchPreferences, setSearchPreferences] = useState<SearchPreferences>(defaultSearchPreferences)
-  const [isFileAttaching, setIsFileAttaching] = useState(false)
   const [isSearchStatusFallbackEnabled, setIsSearchStatusFallbackEnabled] = useState(false)
-  const attachRequestIdRef = useRef(0)
   const messagesRef = useRef<ChatMessage[]>([])
   const previousPageRef = useRef<Page>(page)
-  const previewUrlRef = useRef<string | null>(null)
+  const {
+    clearFile,
+    handleDrop,
+    handleFileChange,
+    isFileAttaching,
+    previewUrl,
+    selectedFile,
+  } = useChartAttachment({ onFileRejected })
 
   const selectedThread = useMemo(() => {
     return threads.find((thread) => thread.id === selectedThreadId) ?? null
@@ -97,19 +106,6 @@ export function useChartSearchFlow({
     !isFileAttaching &&
     sendStatus !== 'loading'
 
-  const clearSelectedFile = useCallback(() => {
-    attachRequestIdRef.current += 1
-
-    if (previewUrlRef.current) {
-      URL.revokeObjectURL(previewUrlRef.current)
-      previewUrlRef.current = null
-    }
-
-    setIsFileAttaching(false)
-    setSelectedFile(null)
-    setPreviewUrl(null)
-  }, [])
-
   useEffect(() => {
     const previousPage = previousPageRef.current
 
@@ -117,11 +113,11 @@ export function useChartSearchFlow({
       setSearchPrompt('')
       setSendErrorMessage(null)
       setSendStatus('idle')
-      clearSelectedFile()
+      clearFile()
     }
 
     previousPageRef.current = page
-  }, [clearSelectedFile, page])
+  }, [clearFile, page])
 
   const loadThreads = useCallback(async (preserveThread?: ChatThread) => {
     setThreadListStatus('loading')
@@ -186,14 +182,6 @@ export function useChartSearchFlow({
       void loadMessages(event.threadId, false)
     }
   }, [loadMessages, loadThreads, selectedThreadId])
-
-  useEffect(() => {
-    return () => {
-      if (previewUrlRef.current) {
-        URL.revokeObjectURL(previewUrlRef.current)
-      }
-    }
-  }, [])
 
   useEffect(() => {
     messagesRef.current = messages
@@ -282,49 +270,6 @@ export function useChartSearchFlow({
     selectedThreadId,
   ])
 
-  function applyFile(file: File | undefined) {
-    attachRequestIdRef.current += 1
-    const attachRequestId = attachRequestIdRef.current
-
-    if (previewUrlRef.current) {
-      URL.revokeObjectURL(previewUrlRef.current)
-      previewUrlRef.current = null
-    }
-
-    if (!file) {
-      setIsFileAttaching(false)
-      setSelectedFile(null)
-      setPreviewUrl(null)
-      return
-    }
-
-    setIsFileAttaching(true)
-    const nextPreviewUrl = URL.createObjectURL(file)
-    previewUrlRef.current = nextPreviewUrl
-    pushAnalyticsEvent('chart_image_selected', {
-      file_size_bucket: fileSizeBucket(file.size),
-      file_type: file.type || 'unknown',
-    })
-    setSelectedFile(file)
-    setPreviewUrl(nextPreviewUrl)
-
-    void waitForImageReady(nextPreviewUrl).finally(() => {
-      if (attachRequestIdRef.current === attachRequestId) {
-        setIsFileAttaching(false)
-      }
-    })
-  }
-
-  function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
-    applyFile(event.target.files?.[0])
-    event.target.value = ''
-  }
-
-  function handleDrop(event: DragEvent<HTMLLabelElement>) {
-    event.preventDefault()
-    applyFile(event.dataTransfer.files[0])
-  }
-
   async function submitMessage() {
     if (!canSubmit) {
       return
@@ -397,7 +342,7 @@ export function useChartSearchFlow({
         top_similarity: null,
       })
       setSearchPrompt('')
-      clearSelectedFile()
+      clearFile()
       setSendStatus('success')
     } catch (error) {
       if (isThreadLimitError(error)) {
@@ -476,7 +421,7 @@ export function useChartSearchFlow({
   return {
     canSearch: Boolean(selectedFile) && !isFileAttaching && sendStatus !== 'loading',
     canSubmit,
-    clearFile: clearSelectedFile,
+    clearFile,
     deletingThreadIds,
     handleComposerSubmit,
     handleDrop,
@@ -549,23 +494,6 @@ function isQuestionLimitError(error: unknown) {
   return error instanceof ChatApiError && error.code === 'CHAT_THREAD_PROCESS_LIMIT_EXCEEDED'
 }
 
-function waitForImageReady(url: string) {
-  return new Promise<void>((resolve) => {
-    const image = new Image()
-
-    image.onload = () => {
-      if (typeof image.decode !== 'function') {
-        resolve()
-        return
-      }
-
-      void image.decode().then(resolve, resolve)
-    }
-    image.onerror = () => resolve()
-    image.src = url
-  })
-}
-
 function hasRunningAssistantMessage(messages: ChatMessage[]) {
   return messages.some((message) => {
     if (message.role !== 'ASSISTANT') {
@@ -600,20 +528,4 @@ function mergeThreads(threads: ChatThread[]) {
     seen.add(thread.id)
     return true
   })
-}
-
-function fileSizeBucket(size: number) {
-  if (size < 1024 * 1024) {
-    return 'under_1mb'
-  }
-
-  if (size < 4 * 1024 * 1024) {
-    return '1mb_to_4mb'
-  }
-
-  if (size < 8 * 1024 * 1024) {
-    return '4mb_to_8mb'
-  }
-
-  return 'over_8mb'
 }

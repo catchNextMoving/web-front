@@ -90,6 +90,32 @@
   max-width: 900px;
 }
 
+.agreementBox {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(213, 226, 245, 0.14);
+  border-radius: 8px;
+  display: grid;
+  gap: 9px;
+  padding: 14px;
+}
+
+.agreementBox label {
+  align-items: start;
+  color: rgba(244, 249, 255, 0.84);
+  display: grid;
+  font-size: 14px;
+  gap: 9px;
+  grid-template-columns: 18px 1fr;
+  line-height: 1.45;
+}
+
+.agreementBox input {
+  accent-color: #ffb224;
+  height: 16px;
+  margin-top: 2px;
+  width: 16px;
+}
+
 .planGrid {
   display: grid;
   gap: 16px;
@@ -237,13 +263,17 @@
   border: 0;
   border-radius: 8px;
   color: #ffffff;
-  cursor: not-allowed;
+  cursor: pointer;
   font: inherit;
   font-weight: 900;
   min-height: 48px;
-  opacity: 0.58;
   padding: 0 14px;
   width: 100%;
+}
+
+.planButton:disabled {
+  cursor: wait;
+  opacity: 0.62;
 }
 
 .oneTime .planButton {

@@ -1,0 +1,250 @@
+import type { KeyboardEvent, ReactNode } from 'react'
+import type { Locale } from '../i18n/messages'
+import type {
+  AssetClass,
+  MarketCatalogAssetClass,
+  MarketCatalogExchange,
+  MarketCatalogInstrumentType,
+  MarketInstrumentType,
+  MarketListing,
+  MarketTimeframe,
+} from '../lib/api/marketData'
+import type { Translator } from '../types'
+import { getAssetClassLabel, getInstrumentTypeLabel } from '../features/market/marketLabels'
+import styles from './MarketChartPage.module.css'
+
+type TimeframeGroup = {
+  items: MarketTimeframe[]
+  label: string
+}
+
+type MarketChartControlsProps = {
+  activeSymbolIndex: number
+  assetClass: AssetClass | ''
+  assetClassOptions: MarketCatalogAssetClass[]
+  availableTimeframeGroups: TimeframeGroup[]
+  catalogStatus: 'empty' | 'error' | 'loading' | 'success'
+  exchange: string
+  exchangeOptions: MarketCatalogExchange[]
+  filteredSymbolOptions: MarketListing[]
+  instrumentType: MarketInstrumentType | ''
+  instrumentTypeOptions: MarketCatalogInstrumentType[]
+  isSymbolComboboxOpen: boolean
+  limit: number
+  limits: number[]
+  listingId: string
+  locale: Locale
+  onAssetClassChange: (assetClass: AssetClass) => void
+  onExchangeChange: (exchange: string) => void
+  onInstrumentTypeChange: (instrumentType: MarketInstrumentType) => void
+  onListingChange: (listingId: string) => void
+  onSymbolBlur: () => void
+  onSymbolFocus: () => void
+  onSymbolInputChange: (query: string) => void
+  onSymbolKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void
+  onSymbolToggle: () => void
+  onLimitChange: (limit: number) => void
+  onTimeframeChange: (timeframe: MarketTimeframe) => void
+  symbolOptionsCount: number
+  symbolQuery: string
+  t: Translator
+  timeframe: MarketTimeframe
+}
+
+export function MarketChartControls({
+  activeSymbolIndex,
+  assetClass,
+  assetClassOptions,
+  availableTimeframeGroups,
+  catalogStatus,
+  exchange,
+  exchangeOptions,
+  filteredSymbolOptions,
+  instrumentType,
+  instrumentTypeOptions,
+  isSymbolComboboxOpen,
+  limit,
+  limits,
+  listingId,
+  locale,
+  onAssetClassChange,
+  onExchangeChange,
+  onInstrumentTypeChange,
+  onListingChange,
+  onLimitChange,
+  onSymbolBlur,
+  onSymbolFocus,
+  onSymbolInputChange,
+  onSymbolKeyDown,
+  onSymbolToggle,
+  onTimeframeChange,
+  symbolOptionsCount,
+  symbolQuery,
+  t,
+  timeframe,
+}: MarketChartControlsProps) {
+  return (
+    <div className={styles.form}>
+      <label className={styles.field}>
+        <span>{t('marketChart.assetClass')}</span>
+        <select
+          disabled={catalogStatus !== 'success'}
+          onChange={(event) => onAssetClassChange(event.target.value as AssetClass)}
+          value={assetClass}
+        >
+          {assetClassOptions.map((item) => (
+            <option key={item.id} value={item.id}>
+              {getAssetClassLabel(item.id, t)}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <label className={styles.field}>
+        <span>{t('marketChart.exchange')}</span>
+        <select
+          disabled={catalogStatus !== 'success'}
+          onChange={(event) => onExchangeChange(event.target.value)}
+          value={exchange}
+        >
+          {exchangeOptions.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.label}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <label className={styles.field}>
+        <span>{t('marketChart.instrumentType')}</span>
+        <select
+          disabled={catalogStatus !== 'success'}
+          onChange={(event) => onInstrumentTypeChange(event.target.value as MarketInstrumentType)}
+          value={instrumentType}
+        >
+          {instrumentTypeOptions.map((item) => (
+            <option key={item.id} value={item.id}>
+              {getInstrumentTypeLabel(item.id, t)}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <label className={styles.field}>
+        <span>
+          {t('marketChart.symbol')}
+          <small className={styles.optionCount}>({formatSymbolCount(symbolOptionsCount, locale)})</small>
+        </span>
+        <div className={styles.symbolCombobox}>
+          <input
+            aria-activedescendant={
+              isSymbolComboboxOpen && filteredSymbolOptions[activeSymbolIndex]
+                ? `market-symbol-${filteredSymbolOptions[activeSymbolIndex].id}`
+                : undefined
+            }
+            aria-autocomplete="list"
+            aria-controls="market-symbol-options"
+            aria-expanded={isSymbolComboboxOpen}
+            disabled={catalogStatus !== 'success'}
+            onBlur={onSymbolBlur}
+            onChange={(event) => onSymbolInputChange(event.target.value)}
+            onFocus={onSymbolFocus}
+            onKeyDown={onSymbolKeyDown}
+            placeholder={catalogStatus === 'success' ? t('marketChart.symbolPlaceholder') : ''}
+            role="combobox"
+            value={symbolQuery}
+          />
+          <button
+            aria-label={t('marketChart.symbolToggle')}
+            className={styles.symbolToggleButton}
+            disabled={catalogStatus !== 'success'}
+            onClick={onSymbolToggle}
+            onMouseDown={(event) => event.preventDefault()}
+            type="button"
+          />
+          {isSymbolComboboxOpen && catalogStatus === 'success' ? (
+            <div className={styles.symbolOptions} id="market-symbol-options" role="listbox">
+              {filteredSymbolOptions.length > 0 ? (
+                filteredSymbolOptions.map((listing, index) => (
+                  <button
+                    aria-selected={listing.id === listingId}
+                    className={
+                      index === activeSymbolIndex
+                        ? `${styles.symbolOption} ${styles.activeSymbolOption}`
+                        : styles.symbolOption
+                    }
+                    id={`market-symbol-${listing.id}`}
+                    key={listing.id}
+                    onMouseDown={(event) => {
+                      event.preventDefault()
+                      onListingChange(listing.id)
+                    }}
+                    role="option"
+                    type="button"
+                  >
+                    <strong>{listing.displayName}</strong>
+                    <span>{listing.symbol}</span>
+                  </button>
+                ))
+              ) : (
+                <p className={styles.emptySymbolOptions}>{t('marketChart.symbolNoResults')}</p>
+              )}
+            </div>
+          ) : null}
+        </div>
+      </label>
+
+      <div className={styles.timeframeGroup}>
+        <span>{t('marketChart.timeframe')}</span>
+        {availableTimeframeGroups.map((group) => (
+          <div className={styles.timeframeRow} key={group.label}>
+            <small>{group.label}</small>
+            <div>
+              {group.items.map((item) => (
+                <button
+                  className={timeframe === item ? `${styles.segment} ${styles.active}` : styles.segment}
+                  key={item}
+                  onClick={() => onTimeframeChange(item)}
+                  type="button"
+                >
+                  {item.replace(group.label, '')}
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <ControlGroup label={t('marketChart.range')}>
+        {limits.map((item) => (
+          <button
+            className={limit === item ? `${styles.segment} ${styles.active}` : styles.segment}
+            disabled={catalogStatus !== 'success'}
+            key={item}
+            onClick={() => onLimitChange(item)}
+            type="button"
+          >
+            {item}
+          </button>
+        ))}
+      </ControlGroup>
+    </div>
+  )
+}
+
+function ControlGroup({ children, label }: { children: ReactNode; label: string }) {
+  return (
+    <div className={styles.controlGroup}>
+      <span>{label}</span>
+      <div>{children}</div>
+    </div>
+  )
+}
+
+function formatSymbolCount(count: number, locale: Locale) {
+  if (locale === 'ko') {
+    return `${count} 개`
+  }
+
+  return String(count)
+}

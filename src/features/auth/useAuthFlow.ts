@@ -128,6 +128,12 @@ export function useAuthFlow({
     }
   }
 
+  async function refreshCurrentUser() {
+    const user = await getCurrentUser()
+    setAuthUser(user)
+    return user
+  }
+
   function dismissPhoneVerificationPrompt() {
     if (authUser) {
       markPhoneVerificationPromptSeen(authUser.id)
@@ -168,6 +174,7 @@ export function useAuthFlow({
     handleGoogleLogin,
     handleLogout,
     handleStartPhoneVerification,
+    refreshCurrentUser,
     showPhoneVerificationPrompt,
   }
 }

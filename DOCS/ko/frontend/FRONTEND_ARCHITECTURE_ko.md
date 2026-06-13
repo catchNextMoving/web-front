@@ -48,6 +48,8 @@ src
 /account               account
 /auth/callback         authCallback
 /charts                marketChart
+/payment/redirect      paymentRedirect
+/pricing               pricing
 /legal                 legal
 /terms                 terms
 /privacy               privacy
@@ -76,7 +78,12 @@ try_files $uri $uri/ /index.html;
 
 - `App.tsx`: locale, 토스트 메시지, 전역 모달 조립, 라우터/analytics 연결
 - `src/features/auth/useAuthFlow.ts`: 로그인 사용자, 인증 콜백 처리, 로그아웃, 본인인증 유도 모달 상태
-- `src/features/search/useChartSearchFlow.ts`: 업로드한 차트 이미지, 미리보기 URL, chat thread/message 상태, 검색 환경설정, ASSISTANT 검색 SSE 갱신, request polling fallback
+- `src/features/search/useChartAttachment.ts`: 업로드 파일 검증, 미리보기 URL, 이미지 첨부 준비 상태
+- `src/features/search/useChartSearchFlow.ts`: chat thread/message 상태, 검색 환경설정, ASSISTANT 검색 SSE 갱신, request polling fallback
+- `src/features/market/useMarketCandles.ts`: `/charts` candle range 조회, 과거/미래 lazy loading, stale response 방지
+- `src/features/payment/usePricingPayment.ts`: `/pricing` 결제 준비, PortOne SDK 호출, confirm/start, 사용자 상태 갱신
+- `src/features/payment/useAccountPayment.ts`: `/account` 구독/결제 내역 조회, 구독 해지/변경, 단건 환불 처리
+- `src/features/payment/usePaymentRedirectResult.ts`: `/payment/redirect` 복귀 결과 확인, confirm/start, pending 상태 정리
 
 규칙:
 
@@ -94,11 +101,11 @@ API 호출은 `src/lib/api` 아래 도메인 파일에 둔다.
 - `auth.ts`: 로그인 URL, 현재 사용자 조회, 로그아웃, 임시 본인인증 시작
 - `marketData.ts`: `/charts` 시장 catalog와 candle range 조회
 - `chat.ts`: 작업실 chat thread, message, multipart 이미지 검색 요청, 첨부 URL
+- `payment.ts`: 단건 토큰 결제, 구독, 환불/해지, 결제 내역
 
 추가 예정:
 
 - `identity.ts`: PortOne 본인인증 prepare/complete
-- `payment.ts` 또는 `billing.ts`: 토큰 상품, 결제 prepare/complete, 결제 내역
 - `credit.ts` 또는 `token.ts`: 토큰 원장, 사용/지급 내역
 
 규칙:
@@ -123,7 +130,7 @@ API 호출은 `src/lib/api` 아래 도메인 파일에 둔다.
 - 현재 이미지와 프롬프트 입력
 - 검색 환경설정 컨트롤
 - USER/ASSISTANT 메시지 타임라인
-- ASSISTANT 결과 카드와 접히는 결과 목록 표시
+- ASSISTANT 결과 렌더링은 `WorkspaceSearchResults`가 담당
 
 ### `AccountPage`
 
@@ -131,15 +138,34 @@ API 호출은 `src/lib/api` 아래 도메인 파일에 둔다.
 - 프로필 정보
 - 본인인증 상태
 - 토큰 잔액
-- 결제/토큰 사용 내역 자리
+- 현재 구독 상태
+- 구독 해지와 플랜 변경
+- 결제 내역
+- 단건 결제 환불 요청
+
+토큰 원장 조회는 아직 연결되어 있지 않다.
 
 ### `MarketChartPage`
 
 - 시장 catalog 조회
-- 자산군, 거래소, 상품 유형, 심볼, 타임프레임, 조회 개수 선택
+- 자산군, 거래소, 상품 유형, 심볼, 타임프레임, 조회 개수 선택은 `MarketChartControls`가 담당
 - market data API 기반 캔들 차트 표시
 - 거래량과 20 이동평균 표시 토글
-- 과거/미래 candle lazy loading
+- 과거/미래 candle lazy loading은 `useMarketCandles`가 담당
+
+### `PricingPage`
+
+- 요금제와 토큰 충전 안내
+- 단건 토큰 결제 시작
+- 월정액 구독 결제수단 등록과 구독 시작
+- 단건 결제 전 유효기간, 환불 기준, 즉시 지급 안내 동의 확인
+
+### `PaymentRedirectPage`
+
+- PortOne 모바일/redirect 결제 복귀 처리
+- 단건 결제 confirm 호출
+- 구독 빌링키 수신 후 subscription start 호출
+- 결제 결과 확인 후 마이페이지/요금제 이동 제공
 
 ### `LegalPage`
 
@@ -170,15 +196,19 @@ src/features
 |   |-- useIdentityVerification.ts
 |   `-- IdentityRedirectPage.tsx
 |-- payment
-|   |-- paymentApi.ts
-|   |-- TokenProductSelector.tsx
-|   `-- PaymentRedirectPage.tsx
+|   |-- portone.ts
+|   |-- pricingPlans.ts
+|   |-- useAccountPayment.ts
+|   |-- usePaymentRedirectResult.ts
+|   `-- usePricingPayment.ts
 `-- token
     |-- tokenApi.ts
     `-- TokenLedger.tsx
 ```
 
-현재 feature 폴더에는 인증 흐름과 차트 검색 흐름 훅이 있다. 결제, 본인인증 redirect, 토큰 원장처럼 화면과 상태가 커지는 기능은 같은 경계로 확장한다.
+현재 feature 폴더에는 인증 흐름, 차트 검색 흐름, 시장 데이터 흐름, 결제 SDK 래퍼와 결제 화면 흐름 훅이 있다. 결제 화면 자체는 `src/pages`에 있고, 요금제 카탈로그와 결제/구독/redirect 동작은 `src/features/payment`가 담당한다. 본인인증 redirect와 토큰 원장처럼 화면과 상태가 커지는 기능은 같은 경계로 확장한다.
+
+현재 페이지 내부 보조 컴포넌트가 커지는 경우에도 같은 원칙을 적용한다. 예를 들어 워크스페이스의 검색 결과 렌더링은 `src/pages/WorkspaceSearchResults.tsx`, 시장 차트 컨트롤은 `src/pages/MarketChartControls.tsx`로 분리해 라우트 페이지가 데이터 조립과 화면 배치에 집중하도록 한다.
 
 ## 작업 전 체크리스트
 

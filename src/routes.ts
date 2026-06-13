@@ -17,6 +17,10 @@ export function pageFromPath(pathname: string): Page {
     return 'pricing'
   }
 
+  if (pathname === '/payment/redirect') {
+    return 'paymentRedirect'
+  }
+
   if (pathname === '/legal') {
     return 'legal'
   }
@@ -55,6 +59,10 @@ export function pathFromPage(page: Page) {
 
   if (page === 'pricing') {
     return '/pricing'
+  }
+
+  if (page === 'paymentRedirect') {
+    return '/payment/redirect'
   }
 
   if (page === 'legal') {

@@ -1,7 +1,8 @@
 import type { ChangeEvent } from 'react'
 import type { createTranslator } from './i18n/messages'
 
-export const acceptedImageTypes = ['image/png', 'image/jpeg']
+export const acceptedImageTypes = ['image/png', 'image/jpeg'] as const
+export const maxImageFileBytes = 8 * 1024 * 1024
 
 export type Translator = ReturnType<typeof createTranslator>
 
@@ -11,6 +12,7 @@ export type Page =
   | 'home'
   | 'legal'
   | 'marketChart'
+  | 'paymentRedirect'
   | 'pricing'
   | 'privacy'
   | 'refundPolicy'

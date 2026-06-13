@@ -56,6 +56,13 @@ Responsibilities:
 ### `src/AppRoutes.tsx`
 Defines the React Router `<Routes>` and `<Route>` table. It connects route paths to page components and passes the app-level props they need.
 
+Route props are grouped by responsibility:
+- `chrome`: shared header/chrome props such as user, locale, login, and logout handlers
+- `homeSearch`: home upload/search-start state and handlers
+- `workspace`: workspace thread/message/search-composer state and handlers
+
+`HomePage` is statically imported for the initial route. `AccountPage`, `LegalPage`, `MarketChartPage`, `PricingPage`, and `WorkspacePage` are split with `React.lazy()` and `Suspense`.
+
 ### `src/routes.ts`
 Maps between the shared `Page` type and URL paths.
 
@@ -68,6 +75,7 @@ export type Page =
   | 'home'
   | 'legal'
   | 'marketChart'
+  | 'pricing'
   | 'privacy'
   | 'refundPolicy'
   | 'terms'
@@ -80,6 +88,7 @@ Current route mapping:
 - `/account` -> `account`
 - `/auth/callback` -> `authCallback`
 - `/charts` -> `marketChart`
+- `/pricing` -> `pricing`
 - `/legal` -> `legal`
 - `/terms` -> `terms`
 - `/privacy` -> `privacy`
@@ -101,14 +110,35 @@ Responsibilities:
 Owns the chart upload and backend chat/search flow.
 
 Responsibilities:
-- Manage uploaded file and preview URL
-- Disable submit while an image attachment is still being prepared
+- Uses `useChartAttachment()` for upload file, preview URL, and image attachment readiness
 - Manage chat thread and message list loading state
 - Submit multipart chat messages with `contentJson` search preferences
 - Subscribe to `chart-search` SSE events for the selected thread
 - Update assistant message `contentJson` by `assistantMessageId`
 - Fall back to `GET /api/v1/chart-search/requests/{requestId}` polling for running requests when SSE is unavailable or errors
 - Send upload/search analytics events
+
+### `src/features/search/useChartAttachment.ts`
+Owns chart image attachment state.
+
+Responsibilities:
+- Allows only `image/png` and `image/jpeg`
+- Rejects files larger than `maxImageFileBytes` currently 8MB
+- Creates and revokes preview object URLs
+- Prevents search submission before image decoding is ready
+- Exposes `fileSizeBucket()` for upload analytics
+
+### `src/features/market/useMarketCandles.ts`
+Owns candle data loading for the market chart page.
+
+Responsibilities:
+- Loads the initial candle range for the selected `listingId`, `timeframe`, range size, and query range
+- Lazy-loads older/newer ranges while the chart is panned
+- Deduplicates identical range requests
+- Prevents stale responses from a previous symbol/timeframe from entering the active chart
+
+### `src/features/market/marketLabels.ts`
+Provides market chart labels for asset classes and instrument types.
 
 ## Pages
 ### `src/pages/HomePage.tsx`
@@ -130,7 +160,16 @@ Responsibilities:
 - Lets the user configure search preferences
 - Submits image-required search requests through the chat API
 - Shows user messages and assistant search states
-- Renders the top search results as chart cards and the remaining results as a collapsible list
+- Delegates assistant result rendering to `WorkspaceSearchResults`
+
+### `src/pages/WorkspaceSearchResults.tsx`
+Renders assistant search results inside the workspace.
+
+Responsibilities:
+- Parses search result `contentJson`
+- Shows top results as small chart cards
+- Shows remaining results as a collapsible list
+- Navigates to `/charts` with `chartTarget` query params when a result is clicked
 
 ### `src/pages/AccountPage.tsx`
 The user account page.
@@ -149,11 +188,29 @@ The market chart viewer.
 
 Responsibilities:
 - Loads the market catalog from the backend
-- Builds asset class, exchange, instrument type, searchable symbol, timeframe, and range controls from the catalog
+- Composes asset class, exchange, instrument type, searchable symbol, timeframe, and range state from the catalog
 - Reads search result query params such as `listingId`, `timeframe`, `startTime`, and `endTime`
 - Queries OHLCV candle ranges through the market data API
 - Shows candles, volume, and 20 moving average with Lightweight Charts
 - Loads older/newer candle ranges while the chart is panned
+
+### `src/pages/MarketChartControls.tsx`
+Owns the control area for the market chart viewer.
+
+Responsibilities:
+- Asset class, exchange, and instrument type selects
+- Searchable symbol combobox
+- Timeframe buttons
+- Range-size buttons
+- Selected listing metadata display
+
+### `src/pages/PricingPage.tsx`
+The pricing page.
+
+Responsibilities:
+- Shows the planned pricing/token top-up products
+- Provides product structure and CTA space before payment API integration is finalized
+- Renders as an independent route page with header/footer
 
 Search result navigation uses this URL contract:
 
@@ -330,6 +387,7 @@ User-facing messages are managed under `src/i18n`.
 
 Current files:
 - `common.ts`
+- `account.ts`
 - `auth.ts`
 - `home.ts`
 - `marketChart.ts`
@@ -358,5 +416,4 @@ Current styling approach:
 - Align identity verification API calls with the backend PortOne prepare/complete flow
 - Add `src/lib/api/payment.ts` or `src/lib/api/billing.ts` when payment APIs are finalized
 - Add `src/lib/api/credit.ts` when token ledger APIs are finalized
-- Move all account page copy into i18n
 - When adding payment or identity redirect pages, update `src/AppRoutes.tsx` and `src/routes.ts` together

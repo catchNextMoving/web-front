@@ -140,6 +140,77 @@
   color: var(--text-muted);
 }
 
+.paymentStack {
+  display: grid;
+  gap: 14px;
+}
+
+.compactDataList {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.compactDataList div {
+  border-top: 1px solid rgba(16, 24, 39, 0.1);
+  display: grid;
+  gap: 4px;
+  padding-top: 10px;
+}
+
+.compactDataList dt {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.compactDataList dd {
+  color: var(--text-strong);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.inlineActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.paymentList {
+  display: grid;
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.paymentList li {
+  align-items: center;
+  border-top: 1px solid rgba(16, 24, 39, 0.1);
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  padding-top: 10px;
+}
+
+.paymentList strong,
+.paymentList span {
+  display: block;
+}
+
+.paymentList strong {
+  color: var(--text-strong);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.paymentList span {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.45;
+  margin-top: 3px;
+}
+
 .emptyState {
   margin-top: 48px;
   max-width: 560px;
@@ -169,6 +240,25 @@
   border-radius: 6px;
   color: var(--text-strong);
   padding: 7px 10px;
+}
+
+.ghostButton:disabled {
+  cursor: wait;
+  opacity: 0.58;
+}
+
+.ghostLink {
+  align-items: center;
+  background: rgba(16, 24, 39, 0.07);
+  border: 1px solid rgba(16, 24, 39, 0.1);
+  border-radius: 6px;
+  color: var(--text-strong);
+  display: inline-flex;
+  font-weight: 900;
+  justify-self: start;
+  min-height: 34px;
+  padding: 0 10px;
+  text-decoration: none;
 }
 
 .googleButton {
@@ -212,5 +302,10 @@
 
   .grid {
     grid-template-columns: 1fr;
+  }
+
+  .paymentList li {
+    align-items: stretch;
+    flex-direction: column;
   }
 }

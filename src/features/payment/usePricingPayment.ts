@@ -1,0 +1,174 @@
+import { useState } from 'react'
+import type { AuthUser } from '../../lib/api/auth'
+import {
+  confirmOneTimePayment,
+  PaymentApiError,
+  prepareOneTimePayment,
+  prepareSubscription,
+  startSubscription,
+} from '../../lib/api/payment'
+import type { Translator } from '../../types'
+import {
+  clearPendingOneTimePayment,
+  clearPendingSubscription,
+  PortOneClientError,
+  requestOneTimePayment,
+  requestSubscriptionBillingKey,
+} from './portone'
+import type { PricingPlan } from './pricingPlans'
+
+type ToastTone = 'error' | 'info' | 'success'
+
+type OneTimeAgreements = {
+  expiration: boolean
+  immediateGrant: boolean
+  refund: boolean
+}
+
+type UsePricingPaymentOptions = {
+  onAuthUserRefresh: () => Promise<void>
+  showToast: (message: string, tone?: ToastTone) => void
+  t: Translator
+  user: AuthUser | null
+}
+
+export function usePricingPayment({
+  onAuthUserRefresh,
+  showToast,
+  t,
+  user,
+}: UsePricingPaymentOptions) {
+  const [oneTimeAgreements, setOneTimeAgreements] = useState<OneTimeAgreements>({
+    expiration: false,
+    immediateGrant: false,
+    refund: false,
+  })
+  const [processingCode, setProcessingCode] = useState<string | null>(null)
+
+  function setOneTimeAgreement(key: keyof OneTimeAgreements, value: boolean) {
+    setOneTimeAgreements((current) => ({
+      ...current,
+      [key]: value,
+    }))
+  }
+
+  async function handlePlanSelect(plan: PricingPlan) {
+    if (!user) {
+      showToast(t('auth.loginRequired'), 'info')
+      return
+    }
+
+    const code = plan.productCode ?? plan.planCode
+
+    if (!code) {
+      return
+    }
+
+    setProcessingCode(code)
+
+    try {
+      if (plan.kind === 'oneTime' && plan.productCode) {
+        await runOneTimePayment(plan)
+        return
+      }
+
+      if (plan.kind === 'subscription' && plan.planCode) {
+        await runSubscriptionPayment(plan)
+      }
+    } catch (error) {
+      showToast(getPaymentErrorMessage(error, t), 'error')
+    } finally {
+      setProcessingCode(null)
+    }
+  }
+
+  async function runOneTimePayment(plan: PricingPlan) {
+    if (!plan.productCode) {
+      return
+    }
+
+    if (!hasRequiredOneTimeAgreements(oneTimeAgreements)) {
+      showToast(t('payment.pricing.agreementRequired'), 'info')
+      return
+    }
+
+    const preparedPayment = await prepareOneTimePayment({
+      payMethod: 'CARD',
+      productCode: plan.productCode,
+    })
+    const portOneResult = await requestOneTimePayment(preparedPayment)
+
+    if (!portOneResult) {
+      showToast(t('payment.pricing.paymentWindowPending'), 'info')
+      return
+    }
+
+    const confirmResult = await confirmOneTimePayment(portOneResult.paymentId || preparedPayment.paymentId)
+    clearPendingOneTimePayment()
+    await onAuthUserRefresh()
+
+    if (confirmResult.paymentStatus === 'PAID' || confirmResult.paid) {
+      showToast(t('payment.pricing.paymentCompleted'), 'success')
+      return
+    }
+
+    showToast(t('payment.pricing.paymentConfirmPending'), 'info')
+  }
+
+  async function runSubscriptionPayment(plan: PricingPlan) {
+    if (!plan.planCode) {
+      return
+    }
+
+    const preparedSubscription = await prepareSubscription({
+      planCode: plan.planCode,
+    })
+    const billingKeyResult = await requestSubscriptionBillingKey(preparedSubscription, plan.planCode)
+
+    if (!billingKeyResult) {
+      showToast(t('payment.pricing.billingWindowPending'), 'info')
+      return
+    }
+
+    const startResult = await startSubscription({
+      billingKey: billingKeyResult.billingKey,
+      planCode: plan.planCode,
+    })
+    clearPendingSubscription()
+    await onAuthUserRefresh()
+
+    if (startResult.subscriptionActivated) {
+      showToast(t('payment.pricing.subscriptionActive'), 'success')
+      return
+    }
+
+    showToast(t('payment.pricing.subscriptionPending'), 'info')
+  }
+
+  return {
+    handlePlanSelect,
+    oneTimeAgreements,
+    processingCode,
+    setOneTimeAgreement,
+  }
+}
+
+function getPaymentErrorMessage(error: unknown, t: Translator) {
+  if (error instanceof PaymentApiError) {
+    return error.message
+  }
+
+  if (error instanceof PortOneClientError) {
+    return error.message || t('payment.pricing.errorFallback')
+  }
+
+  if (error instanceof Error) {
+    return error.message
+  }
+
+  return t('payment.pricing.errorFallback')
+}
+
+function hasRequiredOneTimeAgreements(agreements: OneTimeAgreements) {
+  return agreements.expiration && agreements.immediateGrant && agreements.refund
+}

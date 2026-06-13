@@ -1,4 +1,4 @@
-import type { ChangeEvent, DragEvent } from 'react'
+import { lazy, Suspense, type ChangeEvent, type DragEvent } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import styles from './App.module.css'
 import { AppHeader } from './components/AppHeader'
@@ -6,39 +6,73 @@ import type { ChatFlowStatus, SearchPreferences } from './features/search/useCha
 import type { Locale } from './i18n/messages'
 import type { AuthUser } from './lib/api/auth'
 import type { ChatMessage, ChatThread } from './lib/api/chat'
-import { AccountPage } from './pages/AccountPage'
 import { HomePage } from './pages/HomePage'
-import { LegalPage } from './pages/LegalPage'
-import { MarketChartPage } from './pages/MarketChartPage'
-import { PricingPage } from './pages/PricingPage'
-import { WorkspacePage } from './pages/WorkspacePage'
 import type { Page, Translator } from './types'
 
+const AccountPage = lazy(() =>
+  import('./pages/AccountPage').then(({ AccountPage }) => ({ default: AccountPage })),
+)
+const LegalPage = lazy(() =>
+  import('./pages/LegalPage').then(({ LegalPage }) => ({ default: LegalPage })),
+)
+const MarketChartPage = lazy(() =>
+  import('./pages/MarketChartPage').then(({ MarketChartPage }) => ({ default: MarketChartPage })),
+)
+const PricingPage = lazy(() =>
+  import('./pages/PricingPage').then(({ PricingPage }) => ({ default: PricingPage })),
+)
+const PaymentRedirectPage = lazy(() =>
+  import('./pages/PaymentRedirectPage').then(({ PaymentRedirectPage }) => ({ default: PaymentRedirectPage })),
+)
+const WorkspacePage = lazy(() =>
+  import('./pages/WorkspacePage').then(({ WorkspacePage }) => ({ default: WorkspacePage })),
+)
+
 type AppRoutesProps = {
+  chrome: RouteChromeProps
+  homeSearch: HomeSearchRouteProps
+  onAuthUserRefresh: () => Promise<void>
+  onNavigate: (page: Page) => void
+  onStartPhoneVerification: () => void
+  showToast: (message: string, tone?: 'error' | 'info' | 'success') => void
+  workspace: WorkspaceRouteProps
+}
+
+type RouteChromeProps = {
+  locale: Locale
+  onGoogleLogin: () => void
+  onLocaleChange: (locale: Locale) => void
+  onLogout: () => void
+  onWorkspaceClick: () => void
+  t: Translator
+  user: AuthUser | null
+}
+
+type HomeSearchRouteProps = {
   canSearch: boolean
+  file: File | null
+  onDrop: (event: DragEvent<HTMLLabelElement>) => void
+  onFileChange: (event: ChangeEvent<HTMLInputElement>) => void
+  onRemoveFile: () => void
+  onSearch: () => void
+  previewUrl: string | null
+  sendStatus: ChatFlowStatus
+}
+
+type WorkspaceRouteProps = {
   canSubmit: boolean
   deletingThreadIds: number[]
   file: File | null
   isFileAttaching: boolean
-  locale: Locale
   messageListStatus: ChatFlowStatus
   messageListErrorMessage: string | null
   messages: ChatMessage[]
-  onDrop: (event: DragEvent<HTMLLabelElement>) => void
   onFileChange: (event: ChangeEvent<HTMLInputElement>) => void
-  onGoogleLogin: () => void
-  onLocaleChange: (locale: Locale) => void
-  onLogout: () => void
-  onNavigate: (page: Page) => void
   onNewAnalysis: () => void
   onPromptChange: (prompt: string) => void
-  onRemoveFile: () => void
-  onSearch: () => void
-  onStartPhoneVerification: () => void
   onSubmit: () => void
   onThreadDelete: (thread: ChatThread) => void
   onThreadSelect: (thread: ChatThread) => void
-  onWorkspaceClick: () => void
   previewUrl: string | null
   prompt: string
   searchPreferences: SearchPreferences
@@ -46,174 +80,116 @@ type AppRoutesProps = {
   sendErrorMessage: string | null
   sendStatus: ChatFlowStatus
   setSearchPreferences: (preferences: SearchPreferences) => void
-  t: Translator
   threadListStatus: ChatFlowStatus
   threadListErrorMessage: string | null
   threads: ChatThread[]
-  user: AuthUser | null
 }
 
 export function AppRoutes({
-  canSearch,
-  canSubmit,
-  deletingThreadIds,
-  file,
-  isFileAttaching,
-  locale,
-  messageListStatus,
-  messageListErrorMessage,
-  messages,
-  onDrop,
-  onFileChange,
-  onGoogleLogin,
-  onLocaleChange,
-  onLogout,
+  chrome,
+  homeSearch,
+  onAuthUserRefresh,
   onNavigate,
-  onNewAnalysis,
-  onPromptChange,
-  onRemoveFile,
-  onSearch,
   onStartPhoneVerification,
-  onSubmit,
-  onThreadDelete,
-  onThreadSelect,
-  onWorkspaceClick,
-  previewUrl,
-  prompt,
-  searchPreferences,
-  selectedThreadId,
-  sendErrorMessage,
-  sendStatus,
-  setSearchPreferences,
-  t,
-  threadListStatus,
-  threadListErrorMessage,
-  threads,
-  user,
+  showToast,
+  workspace,
 }: AppRoutesProps) {
   const homePage = (
     <HomePage
-      canSearch={canSearch}
-      file={file}
-      locale={locale}
-      onDrop={onDrop}
-      onFileChange={onFileChange}
-      onGoogleLogin={onGoogleLogin}
-      onLocaleChange={onLocaleChange}
-      onLogout={onLogout}
-      onRemoveFile={onRemoveFile}
-      onSearch={onSearch}
-      onWorkspaceClick={onWorkspaceClick}
-      previewUrl={previewUrl}
-      status={sendStatus}
-      t={t}
-      user={user}
+      canSearch={homeSearch.canSearch}
+      file={homeSearch.file}
+      onDrop={homeSearch.onDrop}
+      onFileChange={homeSearch.onFileChange}
+      onRemoveFile={homeSearch.onRemoveFile}
+      onSearch={homeSearch.onSearch}
+      previewUrl={homeSearch.previewUrl}
+      status={homeSearch.sendStatus}
+      {...chrome}
     />
   )
   const accountPage = (
     <AccountPage
-      locale={locale}
-      onGoogleLogin={onGoogleLogin}
-      onLocaleChange={onLocaleChange}
-      onLogout={onLogout}
+      onAuthUserRefresh={onAuthUserRefresh}
       onStartPhoneVerification={onStartPhoneVerification}
-      onWorkspaceClick={onWorkspaceClick}
-      t={t}
-      user={user}
+      showToast={showToast}
+      {...chrome}
     />
   )
   const marketChartPage = (
-    <MarketChartPage
-      locale={locale}
-      onGoogleLogin={onGoogleLogin}
-      onLocaleChange={onLocaleChange}
-      onLogout={onLogout}
-      onWorkspaceClick={onWorkspaceClick}
-      t={t}
-      user={user}
-    />
+    <MarketChartPage {...chrome} />
   )
   const pricingPage = (
     <PricingPage
-      locale={locale}
-      onGoogleLogin={onGoogleLogin}
-      onLocaleChange={onLocaleChange}
-      onLogout={onLogout}
-      onWorkspaceClick={onWorkspaceClick}
-      t={t}
-      user={user}
+      onAuthUserRefresh={onAuthUserRefresh}
+      showToast={showToast}
+      {...chrome}
+    />
+  )
+  const paymentRedirectPage = (
+    <PaymentRedirectPage
+      onAuthUserRefresh={onAuthUserRefresh}
+      {...chrome}
     />
   )
   const workspacePage = (
     <WorkspacePage
-      canSubmit={canSubmit}
-      deletingThreadIds={deletingThreadIds}
-      file={file}
-      isFileAttaching={isFileAttaching}
-      messageListStatus={messageListStatus}
-      messageListErrorMessage={messageListErrorMessage}
-      messages={messages}
-      onFileChange={onFileChange}
+      canSubmit={workspace.canSubmit}
+      deletingThreadIds={workspace.deletingThreadIds}
+      file={workspace.file}
+      isFileAttaching={workspace.isFileAttaching}
+      messageListStatus={workspace.messageListStatus}
+      messageListErrorMessage={workspace.messageListErrorMessage}
+      messages={workspace.messages}
+      onFileChange={workspace.onFileChange}
       onNavigateHome={() => onNavigate('home')}
-      onNewAnalysis={onNewAnalysis}
-      onPromptChange={onPromptChange}
-      onSubmit={onSubmit}
-      onThreadDelete={onThreadDelete}
-      onThreadSelect={onThreadSelect}
-      prompt={prompt}
-      previewUrl={previewUrl}
-      selectedThreadId={selectedThreadId}
-      sendErrorMessage={sendErrorMessage}
-      sendStatus={sendStatus}
-      searchPreferences={searchPreferences}
-      setSearchPreferences={setSearchPreferences}
-      t={t}
-      threadListStatus={threadListStatus}
-      threadListErrorMessage={threadListErrorMessage}
-      threads={threads}
+      onNewAnalysis={workspace.onNewAnalysis}
+      onPromptChange={workspace.onPromptChange}
+      onSubmit={workspace.onSubmit}
+      onThreadDelete={workspace.onThreadDelete}
+      onThreadSelect={workspace.onThreadSelect}
+      prompt={workspace.prompt}
+      previewUrl={workspace.previewUrl}
+      selectedThreadId={workspace.selectedThreadId}
+      sendErrorMessage={workspace.sendErrorMessage}
+      sendStatus={workspace.sendStatus}
+      searchPreferences={workspace.searchPreferences}
+      setSearchPreferences={workspace.setSearchPreferences}
+      t={chrome.t}
+      threadListStatus={workspace.threadListStatus}
+      threadListErrorMessage={workspace.threadListErrorMessage}
+      threads={workspace.threads}
     />
   )
-  const protectedWorkspacePage = user ? workspacePage : (
-    <WorkspaceLoginRequiredPage
-      locale={locale}
-      onGoogleLogin={onGoogleLogin}
-      onLocaleChange={onLocaleChange}
-      onLogout={onLogout}
-      onWorkspaceClick={onWorkspaceClick}
-      t={t}
-      user={user}
-    />
+  const protectedWorkspacePage = chrome.user ? workspacePage : (
+    <WorkspaceLoginRequiredPage {...chrome} />
   )
 
   function legalPage(activePage: Page) {
     return (
       <LegalPage
         activePage={activePage}
-        locale={locale}
-        onGoogleLogin={onGoogleLogin}
-        onLocaleChange={onLocaleChange}
-        onLogout={onLogout}
-        onWorkspaceClick={onWorkspaceClick}
-        t={t}
-        user={user}
+        {...chrome}
       />
     )
   }
 
   return (
-    <Routes>
-      <Route path="/" element={homePage} />
-      <Route path="/account" element={accountPage} />
-      <Route path="/auth/callback" element={<AuthCallbackPage t={t} />} />
-      <Route path="/charts" element={marketChartPage} />
-      <Route path="/pricing" element={pricingPage} />
-      <Route path="/legal" element={legalPage('legal')} />
-      <Route path="/terms" element={legalPage('terms')} />
-      <Route path="/privacy" element={legalPage('privacy')} />
-      <Route path="/refund-policy" element={legalPage('refundPolicy')} />
-      <Route path="/workspace" element={protectedWorkspacePage} />
-      <Route path="*" element={homePage} />
-    </Routes>
+    <Suspense fallback={<RouteLoadingPage t={chrome.t} />}>
+      <Routes>
+        <Route path="/" element={homePage} />
+        <Route path="/account" element={accountPage} />
+        <Route path="/auth/callback" element={<AuthCallbackPage t={chrome.t} />} />
+        <Route path="/charts" element={marketChartPage} />
+        <Route path="/payment/redirect" element={paymentRedirectPage} />
+        <Route path="/pricing" element={pricingPage} />
+        <Route path="/legal" element={legalPage('legal')} />
+        <Route path="/terms" element={legalPage('terms')} />
+        <Route path="/privacy" element={legalPage('privacy')} />
+        <Route path="/refund-policy" element={legalPage('refundPolicy')} />
+        <Route path="/workspace" element={protectedWorkspacePage} />
+        <Route path="*" element={homePage} />
+      </Routes>
+    </Suspense>
   )
 }
 
@@ -265,6 +241,17 @@ function AuthCallbackPage({ t }: { t: Translator }) {
       <div className={styles.authCallbackCard}>
         <img alt="" src="/catchnexttrading_logo.png" />
         <p>{t('auth.callbackLoading')}</p>
+      </div>
+    </section>
+  )
+}
+
+function RouteLoadingPage({ t }: { t: Translator }) {
+  return (
+    <section className={styles.authCallbackPage}>
+      <div className={styles.authCallbackCard}>
+        <img alt="" src="/catchnexttrading_logo.png" />
+        <p>{t('app.routeLoading')}</p>
       </div>
     </section>
   )

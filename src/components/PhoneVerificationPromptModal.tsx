@@ -1,14 +1,17 @@
 import styles from './PhoneVerificationPromptModal.module.css'
+import type { Translator } from '../types'
 
 type PhoneVerificationPromptModalProps = {
   onClose: () => void
   onStart: () => void
+  t: Translator
   userName: string
 }
 
 export function PhoneVerificationPromptModal({
   onClose,
   onStart,
+  t,
   userName,
 }: PhoneVerificationPromptModalProps) {
   return (
@@ -20,29 +23,27 @@ export function PhoneVerificationPromptModal({
         role="dialog"
       >
         <button
-          aria-label="닫기"
+          aria-label={t('auth.phoneVerificationPromptClose')}
           className={styles.closeButton}
           onClick={onClose}
           type="button"
         >
           <span aria-hidden="true" />
         </button>
-        <p className="eyebrow">Welcome reward</p>
+        <p className="eyebrow">{t('auth.phoneVerificationPromptBadge')}</p>
         <h2 id="phone-verification-title">
-          {userName}님, 본인인증하고 무료 토큰 3개를 받으세요.
+          {userName}
+          {t('auth.phoneVerificationPromptTitleSuffix')}
         </h2>
         <p>
-          휴대폰 본인인증을 완료하면 차트 검색에 사용할 수 있는 무료 토큰을 지급해 드립니다.
-          <br />
-          지금 하지 않아도 마이페이지에서 언제든 다시 진행할 수
-          있어요.
+          {t('auth.phoneVerificationPromptDescription')}
         </p>
         <div className={styles.actions}>
           <button className={styles.primaryButton} onClick={onStart} type="button">
-            지금 인증하기
+            {t('auth.phoneVerificationPromptStart')}
           </button>
           <button className={styles.ghostButton} onClick={onClose} type="button">
-            나중에 하기
+            {t('auth.phoneVerificationPromptLater')}
           </button>
         </div>
       </section>

@@ -129,23 +129,26 @@ prepare API -> PortOne SDK -> complete API -> /me 재조회
 
 - `src/pages/HomePage.tsx`
 - `src/pages/WorkspacePage.tsx`
+- `src/features/search/useChartAttachment.ts`
 - `src/features/search/useChartSearchFlow.ts`
+- `src/types.ts`
 - `src/lib/api/chat.ts`
 - `src/lib/api/marketData.ts`
 
 흐름:
 
 1. 사용자가 홈에서 이미지 선택 또는 드래그 앤 드롭
-2. `useChartSearchFlow()`가 파일과 미리보기 URL을 저장하고, 이미지 첨부 준비가 끝날 때까지 전송을 비활성화
-3. 사용자가 분석 시작. 이미지는 필수이고 자연어 프롬프트는 optional
-4. `/workspace`로 이동
-5. `submitMessage()`가 `POST /api/v1/chat/threads` 또는 `POST /api/v1/chat/threads/{threadId}/messages`로 `multipart/form-data` 전송
-6. `contentJson`에는 `resultLimit`과 `searchPreferences`를 담음
-7. 백엔드는 USER 메시지 저장, 비동기 차트 검색 요청 생성 후 빠르게 응답
-8. 워크스페이스는 메시지를 다시 조회하고 `GET /api/v1/chart-search/stream?threadId={threadId}`를 `EventSource`로 구독
-9. `chart-search` SSE 이벤트는 `assistantMessageId`로 기존 ASSISTANT 메시지를 찾아 갱신
-10. SSE를 사용할 수 없거나 연결 에러가 나면 RUNNING 요청에 대해 `GET /api/v1/chart-search/requests/{requestId}` polling fallback 사용
-11. 검색이 `SUCCEEDED`가 되면 ASSISTANT 메시지의 `contentJson.resultSet`을 렌더링
+2. `useChartAttachment()`가 파일 타입과 용량을 검증하고 미리보기 URL을 생성
+3. 이미지 첨부 준비가 끝날 때까지 전송을 비활성화
+4. 사용자가 분석 시작. 이미지는 필수이고 자연어 프롬프트는 optional
+5. `/workspace`로 이동
+6. `submitMessage()`가 `POST /api/v1/chat/threads` 또는 `POST /api/v1/chat/threads/{threadId}/messages`로 `multipart/form-data` 전송
+7. `contentJson`에는 `resultLimit`과 `searchPreferences`를 담음
+8. 백엔드는 USER 메시지 저장, 비동기 차트 검색 요청 생성 후 빠르게 응답
+9. 워크스페이스는 메시지를 다시 조회하고 `GET /api/v1/chart-search/stream?threadId={threadId}`를 `EventSource`로 구독
+10. `chart-search` SSE 이벤트는 `assistantMessageId`로 기존 ASSISTANT 메시지를 찾아 갱신
+11. SSE를 사용할 수 없거나 연결 에러가 나면 RUNNING 요청에 대해 `GET /api/v1/chart-search/requests/{requestId}` polling fallback 사용
+12. 검색이 `SUCCEEDED`가 되면 ASSISTANT 메시지의 `contentJson.resultSet`을 렌더링
 
 현재 검색 환경설정 payload:
 
@@ -168,11 +171,18 @@ image/png
 image/jpeg
 ```
 
+업로드 용량 제한:
+
+```ts
+8MB
+```
+
 ## 워크스페이스 결과 선택
 
 관련 파일:
 
 - `src/pages/WorkspacePage.tsx`
+- `src/pages/WorkspaceSearchResults.tsx`
 - `src/lib/api/chat.ts`
 - `src/lib/api/marketData.ts`
 
@@ -193,6 +203,8 @@ image/jpeg
 관련 파일:
 
 - `src/pages/MarketChartPage.tsx`
+- `src/pages/MarketChartControls.tsx`
+- `src/features/market/useMarketCandles.ts`
 - `src/components/MarketCandlestickChart.tsx`
 - `src/lib/api/marketData.ts`
 
@@ -218,6 +230,7 @@ image/jpeg
 6. 사용자는 이후에도 자산군, 거래소, 상품 유형, 심볼, 타임프레임, 조회 개수를 직접 변경 가능
 7. `fetchMarketCandles()`로 선택된 `listingId`, `timeframe`, `startTime`, `endTime`의 OHLCV 캔들 데이터 조회
 8. Lightweight Charts로 캔들, 거래량, 20 이동평균 표시
+9. 차트를 과거/미래 끝에 가깝게 이동하면 `useMarketCandles()`가 추가 range를 조회하고 기존 candle 목록에 병합
 
 `highlightStartTime`, `highlightEndTime`은 검색 결과 이동 URL 계약에는 포함되어 있지만, 차트에서 강조 구간 overlay 렌더링은 아직 구현하지 않았다.
 
@@ -228,7 +241,9 @@ image/jpeg
 관련 파일:
 
 - `src/pages/AccountPage.tsx`
+- `src/features/payment/useAccountPayment.ts`
 - `src/lib/api/auth.ts`
+- `src/lib/api/payment.ts`
 
 로그아웃 상태:
 
@@ -240,10 +255,97 @@ image/jpeg
 - 사용자 이름/이메일/상태
 - 본인인증 상태
 - 보유 토큰
-- 결제 정보 placeholder
-- 토큰 사용 내역 placeholder
+- 현재 구독 상태
+- 다음 결제일
+- 기간 토큰 잔여량
+- 구독 해지
+- 구독 플랜 변경
+- 결제 내역
+- 단건 결제 환불 요청
 
-결제/토큰 API가 확정되면 AccountPage를 중심으로 상품 선택, 결제 내역, 토큰 원장을 연결한다.
+마이페이지 진입 시:
+
+1. `GET /api/v1/subscriptions/me`로 현재 구독 상태 조회
+2. `GET /api/v1/payments`로 결제 내역 조회
+3. 구독이 있으면 플랜, 기간 토큰, 다음 결제일 표시
+4. 구독 해지 버튼은 `POST /api/v1/subscriptions/cancel` 호출
+5. 플랜 변경 버튼은 `POST /api/v1/subscriptions/change-plan` 호출
+6. 환불 가능한 단건 결제는 `POST /api/v1/payments/one-time/refund` 호출
+7. 구독/환불 동작 후 `/api/v1/auth/me`를 다시 조회해 보유 토큰 갱신
+
+토큰 원장 조회는 아직 연결되어 있지 않다. 추후 `GET /api/v1/token-ledger`를 별도 목록으로 표시한다.
+
+## 단건 토큰 결제
+
+관련 파일:
+
+- `src/pages/PricingPage.tsx`
+- `src/pages/PaymentRedirectPage.tsx`
+- `src/features/payment/portone.ts`
+- `src/features/payment/pricingPlans.ts`
+- `src/features/payment/usePaymentRedirectResult.ts`
+- `src/features/payment/usePricingPayment.ts`
+- `src/lib/api/payment.ts`
+
+경로:
+
+```text
+/pricing
+/payment/redirect
+```
+
+흐름:
+
+1. 사용자가 `/pricing`에서 단건 토큰 상품 선택
+2. 프론트가 토큰 유효기간, 환불 기준, 즉시 지급 안내 동의 여부 확인
+3. `POST /api/v1/payments/one-time/prepare` 호출
+4. 응답의 `storeId`, `channelKey`, `paymentId`, `orderName`, `amount`, `currency`로 `PortOne.requestPayment()` 실행
+5. SDK가 오류 `code`를 반환하면 실패 toast 표시
+6. SDK가 결제 결과를 반환하면 `POST /api/v1/payments/one-time/confirm` 호출
+7. confirm 후 `/api/v1/auth/me` 재조회
+8. 모바일/redirect 방식에서는 `/payment/redirect`가 pending `paymentId` 또는 query의 `paymentId`로 confirm 호출
+
+상품 코드:
+
+```text
+token_500
+token_plus
+token_max
+```
+
+## 월정액 구독 결제
+
+관련 파일:
+
+- `src/pages/PricingPage.tsx`
+- `src/pages/PaymentRedirectPage.tsx`
+- `src/pages/AccountPage.tsx`
+- `src/features/payment/portone.ts`
+- `src/features/payment/pricingPlans.ts`
+- `src/features/payment/useAccountPayment.ts`
+- `src/features/payment/usePaymentRedirectResult.ts`
+- `src/features/payment/usePricingPayment.ts`
+- `src/lib/api/payment.ts`
+
+흐름:
+
+1. 사용자가 `/pricing`에서 월정액 플랜 선택
+2. `POST /api/v1/subscriptions/prepare` 호출
+3. 응답의 `storeId`, `channelKey`, `billingKeyMethod`로 `PortOne.requestIssueBillingKey()` 실행
+4. SDK가 오류 `code`를 반환하면 실패 toast 표시
+5. SDK가 `billingKey`를 반환하면 `POST /api/v1/subscriptions/start` 호출
+6. `subscriptionActivated=true`이면 구독 활성화 안내
+7. start 후 `/api/v1/auth/me` 재조회
+8. 모바일/redirect 방식에서는 `/payment/redirect`가 query의 `billingKey`와 pending `planCode`로 start 호출
+
+플랜 코드:
+
+```text
+plus
+plus_x2
+```
+
+구독 관리는 `/account`에서 처리한다.
 
 ## 약관 및 정책 페이지
 

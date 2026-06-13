@@ -48,6 +48,7 @@ Current major paths:
 /account               account
 /auth/callback         authCallback
 /charts                marketChart
+/pricing               pricing
 /legal                 legal
 /terms                 terms
 /privacy               privacy
@@ -76,7 +77,9 @@ Current state ownership:
 
 - `App.tsx`: locale, toast message, global modal composition, router/analytics wiring
 - `src/features/auth/useAuthFlow.ts`: authenticated user, auth callback handling, logout, identity verification prompt state
-- `src/features/search/useChartSearchFlow.ts`: uploaded chart image, preview URL, chat thread/message state, search preferences, assistant search SSE updates, request polling fallback
+- `src/features/search/useChartAttachment.ts`: upload validation, preview URL, image attachment readiness
+- `src/features/search/useChartSearchFlow.ts`: chat thread/message state, search preferences, assistant search SSE updates, request polling fallback
+- `src/features/market/useMarketCandles.ts`: `/charts` candle range loading, older/newer lazy loading, stale response protection
 
 Rules:
 
@@ -123,7 +126,7 @@ Rules:
 - Current image and prompt input
 - Search preference controls
 - USER and ASSISTANT message timeline
-- Assistant result cards and collapsible result list
+- Assistant result rendering through `WorkspaceSearchResults`
 
 ### `AccountPage`
 
@@ -136,10 +139,15 @@ Rules:
 ### `MarketChartPage`
 
 - Market catalog loading
-- Asset class, exchange, instrument type, symbol, timeframe, and range controls
+- Asset class, exchange, instrument type, symbol, timeframe, and range controls through `MarketChartControls`
 - Candle chart rendering through the market data API
 - Volume and 20 moving average display toggles
-- Past/future candle lazy loading
+- Past/future candle lazy loading through `useMarketCandles`
+
+### `PricingPage`
+
+- Pricing and token top-up information
+- Product/benefit structure before payment integration is finalized
 
 ### `LegalPage`
 
@@ -179,6 +187,8 @@ src/features
 ```
 
 The `features` directory currently contains auth and chart search flow hooks. Larger flows such as payment, identity redirect handling, and token ledger screens should grow within the same boundary.
+
+When route pages become too large, split page-owned helpers without moving route ownership. Current examples are `src/pages/WorkspaceSearchResults.tsx` for workspace result rendering and `src/pages/MarketChartControls.tsx` for chart controls.
 
 ## Pre-Work Checklist
 

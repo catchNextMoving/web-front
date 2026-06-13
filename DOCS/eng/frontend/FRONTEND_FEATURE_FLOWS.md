@@ -129,23 +129,26 @@ Related files:
 
 - `src/pages/HomePage.tsx`
 - `src/pages/WorkspacePage.tsx`
+- `src/features/search/useChartAttachment.ts`
 - `src/features/search/useChartSearchFlow.ts`
+- `src/types.ts`
 - `src/lib/api/chat.ts`
 - `src/lib/api/marketData.ts`
 
 Flow:
 
 1. User selects or drags a chart image on home.
-2. `useChartSearchFlow()` stores the file and preview URL, then disables submit until the image attachment is ready.
-3. User starts analysis. The image is required, while the natural-language prompt is optional.
-4. App navigates to `/workspace`.
-5. `submitMessage()` sends `multipart/form-data` through `POST /api/v1/chat/threads` or `POST /api/v1/chat/threads/{threadId}/messages`.
-6. `contentJson` includes `resultLimit` and `searchPreferences`.
-7. The backend stores the user message, creates an async chart search request, and returns quickly.
-8. The workspace reloads messages and subscribes to `GET /api/v1/chart-search/stream?threadId={threadId}` with `EventSource`.
-9. `chart-search` SSE events update the matching assistant message by `assistantMessageId`.
-10. If SSE is unavailable or errors, the workspace falls back to polling `GET /api/v1/chart-search/requests/{requestId}` for running requests.
-11. `ASSISTANT` messages render `contentJson.resultSet` when the backend marks the search as `SUCCEEDED`.
+2. `useChartAttachment()` validates file type and size, then creates the preview URL.
+3. Submit stays disabled until the image attachment is ready.
+4. User starts analysis. The image is required, while the natural-language prompt is optional.
+5. App navigates to `/workspace`.
+6. `submitMessage()` sends `multipart/form-data` through `POST /api/v1/chat/threads` or `POST /api/v1/chat/threads/{threadId}/messages`.
+7. `contentJson` includes `resultLimit` and `searchPreferences`.
+8. The backend stores the user message, creates an async chart search request, and returns quickly.
+9. The workspace reloads messages and subscribes to `GET /api/v1/chart-search/stream?threadId={threadId}` with `EventSource`.
+10. `chart-search` SSE events update the matching assistant message by `assistantMessageId`.
+11. If SSE is unavailable or errors, the workspace falls back to polling `GET /api/v1/chart-search/requests/{requestId}` for running requests.
+12. `ASSISTANT` messages render `contentJson.resultSet` when the backend marks the search as `SUCCEEDED`.
 
 Current search preference payload:
 
@@ -168,11 +171,18 @@ image/png
 image/jpeg
 ```
 
+Upload size limit:
+
+```ts
+8MB
+```
+
 ## Workspace Result Selection
 
 Related files:
 
 - `src/pages/WorkspacePage.tsx`
+- `src/pages/WorkspaceSearchResults.tsx`
 - `src/lib/api/chat.ts`
 - `src/lib/api/marketData.ts`
 
@@ -193,6 +203,8 @@ Flow:
 Related files:
 
 - `src/pages/MarketChartPage.tsx`
+- `src/pages/MarketChartControls.tsx`
+- `src/features/market/useMarketCandles.ts`
 - `src/components/MarketCandlestickChart.tsx`
 - `src/lib/api/marketData.ts`
 

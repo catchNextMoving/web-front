@@ -56,6 +56,13 @@ React 앱을 마운트하고 `BrowserRouter`를 적용하는 진입점이다.
 ### `src/AppRoutes.tsx`
 React Router의 `<Routes>`와 `<Route>`를 정의한다. 각 route에 page 컴포넌트를 연결하고, 필요한 상위 상태와 핸들러를 props로 전달한다.
 
+props는 역할별로 묶어서 받는다.
+- `chrome`: 헤더/공통 chrome에 필요한 사용자, 언어, 로그인/로그아웃 핸들러
+- `homeSearch`: 홈 업로드/검색 시작에 필요한 상태와 핸들러
+- `workspace`: 워크스페이스 thread/message/search composer에 필요한 상태와 핸들러
+
+초기 화면인 `HomePage`는 정적으로 import하고, `AccountPage`, `LegalPage`, `MarketChartPage`, `PricingPage`, `PaymentRedirectPage`, `WorkspacePage`는 `React.lazy()`와 `Suspense`로 route 단위 분리한다.
+
 ### `src/routes.ts`
 `Page` 타입과 실제 URL 경로 사이의 변환을 담당한다.
 
@@ -68,6 +75,8 @@ export type Page =
   | 'home'
   | 'legal'
   | 'marketChart'
+  | 'paymentRedirect'
+  | 'pricing'
   | 'privacy'
   | 'refundPolicy'
   | 'terms'
@@ -80,6 +89,8 @@ export type Page =
 - `/account` -> `account`
 - `/auth/callback` -> `authCallback`
 - `/charts` -> `marketChart`
+- `/payment/redirect` -> `paymentRedirect`
+- `/pricing` -> `pricing`
 - `/legal` -> `legal`
 - `/terms` -> `terms`
 - `/privacy` -> `privacy`
@@ -101,14 +112,83 @@ export type Page =
 차트 이미지 업로드와 백엔드 chat/search 흐름을 담당한다.
 
 주요 역할:
-- 업로드 파일과 미리보기 URL 관리
-- 이미지 첨부 준비 중 전송 비활성화
+- `useChartAttachment()`를 통해 업로드 파일, 미리보기 URL, 이미지 첨부 준비 상태를 사용
 - chat thread와 message 목록 로딩 상태 관리
 - 검색 환경설정을 담은 `contentJson`과 이미지를 multipart 메시지로 전송
 - 선택 thread의 `chart-search` SSE 이벤트 구독
 - `assistantMessageId` 기준으로 ASSISTANT 메시지 `contentJson` 갱신
 - SSE를 사용할 수 없거나 연결 에러가 나면 RUNNING 요청에 대해 `GET /api/v1/chart-search/requests/{requestId}` polling fallback 사용
 - 업로드/검색 analytics 이벤트 전송
+
+### `src/features/search/useChartAttachment.ts`
+차트 이미지 첨부 상태를 담당한다.
+
+주요 역할:
+- `image/png`, `image/jpeg`만 허용
+- `maxImageFileBytes` 기준으로 8MB 초과 파일 거절
+- preview object URL 생성과 해제
+- 이미지 decode 준비 전 검색 제출 방지
+- 파일 선택 analytics에 사용할 `fileSizeBucket()` 제공
+
+### `src/features/market/useMarketCandles.ts`
+시장 차트의 candle 데이터 로딩을 담당한다.
+
+주요 역할:
+- 선택된 `listingId`, `timeframe`, 조회 개수, query range를 기준으로 초기 candle range 조회
+- 차트 이동 시 과거/미래 range lazy loading
+- 동일 range 중복 요청 방지
+- 선택 종목/타임프레임 변경 직후 이전 응답이 새 차트에 섞이지 않도록 stale response 방지
+
+### `src/features/market/marketLabels.ts`
+시장 차트 UI의 자산군/상품 유형 라벨을 관리한다.
+
+### `src/features/payment/portone.ts`
+PortOne 브라우저 SDK 실행과 redirect 복귀용 pending 상태를 담당한다.
+
+주요 역할:
+- 단건 결제 `PortOne.requestPayment()` 호출
+- 구독 결제수단 등록 `PortOne.requestIssueBillingKey()` 호출
+- PortOne 응답의 `code`를 프론트 오류로 변환
+- redirect 방식 복귀를 위해 `sessionStorage`에 pending `paymentId`와 `planCode` 저장
+- 백엔드가 `CURRENCY_KRW`를 반환하는 경우 SDK 요청에는 `KRW`로 정규화
+
+### `src/features/payment/pricingPlans.ts`
+요금제 화면에 표시할 단건 상품과 구독 플랜 카탈로그를 담당한다.
+
+주요 역할:
+- i18n translator를 받아 한국어/영어 상품명, 설명, 정책 문구 생성
+- 단건 상품 코드 `token_500`, `token_plus`, `token_max` 관리
+- 구독 플랜 코드 `plus`, `plus_x2` 관리
+- 페이지 컴포넌트가 상품 배열을 직접 하드코딩하지 않도록 분리
+
+### `src/features/payment/usePricingPayment.ts`
+요금제 화면의 결제 시작 흐름을 담당한다.
+
+주요 역할:
+- 단건 결제 전 필수 동의 상태 관리
+- 단건 결제 prepare, PortOne 결제창 실행, confirm 호출
+- 구독 prepare, PortOne 빌링키 발급창 실행, subscription start 호출
+- 결제/구독 성공 후 `/api/v1/auth/me` 재조회 트리거
+- 결제 처리 중인 상품 코드 관리와 toast 처리
+
+### `src/features/payment/useAccountPayment.ts`
+마이페이지의 결제/구독 관리 흐름을 담당한다.
+
+주요 역할:
+- 현재 구독 상태와 결제 내역 조회
+- 로딩/오류/성공 상태 관리
+- 구독 해지, 플랜 변경, 단건 결제 환불 요청 처리
+- 결제 관리 동작 후 `/api/v1/auth/me` 재조회 트리거
+
+### `src/features/payment/usePaymentRedirectResult.ts`
+PortOne redirect 복귀 결과 확인 흐름을 담당한다.
+
+주요 역할:
+- query parameter의 `code`, `message`, `paymentId`, `billingKey` 확인
+- 단건 결제 복귀 시 confirm 호출
+- 구독 빌링키 복귀 시 subscription start 호출
+- pending `sessionStorage` 상태 정리
+- 처리 결과 상태와 화면 메시지 제공
 
 ## 페이지 구성
 ### `src/pages/HomePage.tsx`
@@ -130,7 +210,16 @@ export type Page =
 - 검색 환경설정 구성
 - chat API를 통해 이미지 필수 검색 요청 제출
 - USER 메시지와 ASSISTANT 검색 상태 표시
-- 상위 검색 결과는 차트 카드로, 나머지 결과는 접히는 목록으로 표시
+- `WorkspaceSearchResults`로 ASSISTANT 검색 결과 표시
+
+### `src/pages/WorkspaceSearchResults.tsx`
+워크스페이스의 ASSISTANT 검색 결과 렌더링을 담당한다.
+
+주요 역할:
+- 검색 결과 `contentJson` 파싱
+- 상위 검색 결과를 작은 차트 카드로 표시
+- 나머지 결과를 접히는 목록으로 표시
+- 결과 클릭 시 `chartTarget` query params로 `/charts` 이동
 
 ### `src/pages/AccountPage.tsx`
 마이페이지 화면이다.
@@ -140,20 +229,55 @@ export type Page =
 - 사용자 기본 정보 표시
 - 휴대폰 본인인증 상태 표시
 - 보유 토큰 표시
-- 결제 정보와 토큰 사용 내역이 들어갈 영역 제공
+- 현재 구독 상태 표시
+- 다음 결제일과 기간 토큰 표시
+- `useAccountPayment()`를 통한 구독 해지
+- `useAccountPayment()`를 통한 구독 플랜 변경
+- `useAccountPayment()`를 통한 결제 내역 조회
+- `useAccountPayment()`를 통한 단건 결제 환불 요청
 
-현재 결제 내역과 토큰 사용 내역은 백엔드 API가 확정되면 실제 데이터로 교체할 수 있도록 자리만 잡혀 있다.
+토큰 원장 조회는 아직 연결되어 있지 않다.
 
 ### `src/pages/MarketChartPage.tsx`
 시장 차트 조회 화면이다.
 
 주요 역할:
 - 백엔드에서 market catalog 조회
-- catalog 기반 자산군, 거래소, 상품 유형, 검색형 심볼, 타임프레임, 조회 개수 컨트롤 구성
+- catalog 기반 자산군, 거래소, 상품 유형, 검색형 심볼, 타임프레임, 조회 개수 상태 조립
 - 검색 결과 이동 query params인 `listingId`, `timeframe`, `startTime`, `endTime` 조회
 - market data API로 OHLCV candle range 조회
 - Lightweight Charts로 캔들, 거래량, 20 이동평균 표시
 - 차트 이동 시 과거/미래 candle range 추가 조회
+
+### `src/pages/MarketChartControls.tsx`
+시장 차트 조회 화면의 컨트롤 영역을 담당한다.
+
+주요 역할:
+- 자산군, 거래소, 상품 유형 select
+- 검색형 심볼 combobox
+- 타임프레임 버튼
+- 조회 개수 버튼
+- 선택된 listing 메타데이터 표시
+
+### `src/pages/PricingPage.tsx`
+요금제 화면이다.
+
+주요 역할:
+- 단건 토큰 상품 안내와 결제 시작
+- 월정액 구독 플랜 안내와 구독 시작
+- 단건 결제 전 토큰 유효기간, 환불 기준, 즉시 지급 안내 동의 확인
+- `pricingPlans.ts`의 상품/플랜 카탈로그 렌더링
+- `usePricingPayment()`를 통한 PortOne 결제창/빌링키 발급창 실행
+- `usePricingPayment()`를 통한 백엔드 결제 confirm 또는 구독 start 호출
+- 헤더/푸터가 포함된 독립 라우트 화면 구성
+
+### `src/pages/PaymentRedirectPage.tsx`
+PortOne 모바일/redirect 결제 복귀 화면이다.
+
+주요 역할:
+- `usePaymentRedirectResult()`가 제공하는 처리 상태 표시
+- PortOne 실패/성공/처리 중/대기 상태 안내
+- 마이페이지와 요금제 링크 제공
 
 검색 결과 이동 URL 계약:
 
@@ -245,6 +369,48 @@ POST /api/v1/identity-verifications/kr/portone/complete
 
 따라서 실제 PortOne SDK 연동 시에는 프론트 API 함수명을 유지하되 내부 호출을 `prepare -> PortOne SDK 실행 -> complete -> /me 재조회` 흐름으로 정리하는 것이 좋다.
 
+### `src/lib/api/payment.ts`
+PortOne 기반 단건 결제, 구독, 환불/해지 API를 담당한다.
+
+현재 주요 타입:
+- `OneTimeProductCode`
+- `SubscriptionPlanCode`
+- `OneTimePaymentPrepareResponse`
+- `OneTimePaymentConfirmResponse`
+- `OneTimePaymentRefundResponse`
+- `SubscriptionPrepareResponse`
+- `SubscriptionStartResponse`
+- `SubscriptionStatus`
+- `PaymentHistoryItem`
+- `PaymentApiError`
+
+현재 주요 함수:
+- `prepareOneTimePayment()`
+- `confirmOneTimePayment()`
+- `refundOneTimePayment()`
+- `getPaymentHistory()`
+- `getMySubscription()`
+- `prepareSubscription()`
+- `startSubscription()`
+- `cancelSubscription()`
+- `changeSubscriptionPlan()`
+
+현재 API:
+
+```text
+POST /api/v1/payments/one-time/prepare
+POST /api/v1/payments/one-time/confirm
+POST /api/v1/payments/one-time/refund
+GET /api/v1/payments
+GET /api/v1/subscriptions/me
+POST /api/v1/subscriptions/prepare
+POST /api/v1/subscriptions/start
+POST /api/v1/subscriptions/cancel
+POST /api/v1/subscriptions/change-plan
+```
+
+단건 상품 코드는 `token_500`, `token_plus`, `token_max`이고 구독 플랜 코드는 `plus`, `plus_x2`다.
+
 ### `src/lib/api/chat.ts`
 작업실 이미지 검색 흐름의 백엔드 chat thread와 message API를 담당한다.
 
@@ -306,32 +472,38 @@ API origin은 `VITE_API_BASE_URL`을 사용한다. 이 API 파일에는 localhos
 7. 프론트가 `/me`를 다시 조회해 `identityVerified`, `tokenBalance` 갱신
 
 ## 토큰과 결제 화면 정책
-현재 마이페이지는 다음 정보를 담도록 설계되어 있다.
+현재 마이페이지는 다음 정보를 표시한다.
 
 - 보유 토큰
 - 휴대폰 본인인증 상태
 - 기본 계정 정보
-- 결제 정보
-- 토큰 사용 내역
-
-결제/충전 기능이 확정되면 다음 화면 단위가 추가될 수 있다.
-
-- 토큰 상품 선택
-- PortOne 결제 요청
-- 결제 완료 후 토큰 지급 결과
+- 현재 구독 상태
+- 다음 결제일
+- 기간 토큰
 - 결제 내역
-- 환불/취소 상태
+- 환불 요청 동작
 
-백엔드 정책상 결제 거래 기록과 토큰 원장은 분리되어야 하므로, 프론트에서도 결제 내역과 토큰 사용/지급 내역을 같은 목록으로 섞지 않는 편이 좋다.
+현재 요금제 화면은 다음 결제 시작 동작을 담당한다.
+
+- 단건 토큰 상품 선택
+- 단건 결제 전 정책 동의 확인
+- PortOne 단건 결제 요청
+- 구독 플랜 선택
+- PortOne 빌링키 발급 요청
+- 결제/구독 성공 후 `/api/v1/auth/me` 재조회
+
+아직 토큰 원장 API는 연결되어 있지 않다. 백엔드 정책상 결제 거래 기록과 토큰 원장은 분리되어야 하므로, 추후 `GET /api/v1/token-ledger`를 연결할 때도 결제 내역과 토큰 사용/지급 내역을 같은 목록으로 섞지 않는다.
 
 ## i18n
 문구는 `src/i18n` 아래에서 관리한다.
 
 현재 구조:
 - `common.ts`
+- `account.ts`
 - `auth.ts`
 - `home.ts`
 - `marketChart.ts`
+- `payment.ts`
 - `workspace.ts`
 - `chartSearch.ts`
 - `messages.ts`
@@ -355,7 +527,6 @@ API origin은 `VITE_API_BASE_URL`을 사용한다. 이 API 파일에는 localhos
 
 ## 앞으로 정리하면 좋은 지점
 - 본인인증 API를 백엔드의 PortOne prepare/complete 흐름에 맞춰 확정
-- 결제 API가 확정되면 `src/lib/api/payment.ts` 또는 `src/lib/api/billing.ts` 추가
-- 토큰 원장 API가 확정되면 `src/lib/api/credit.ts` 추가
-- 마이페이지 문구를 i18n으로 완전히 이전
-- 결제/본인인증 redirect 화면을 추가할 때 `src/AppRoutes.tsx`와 `src/routes.ts`를 함께 갱신
+- 본인인증 redirect 화면을 추가할 때 `src/AppRoutes.tsx`와 `src/routes.ts`를 함께 갱신
+- 토큰 원장 API가 확정되면 `src/lib/api/credit.ts` 또는 `src/lib/api/token.ts` 추가
+- 실제 PortOne/KG이니시스 환경값이 채워지면 단건 결제, 구독 시작, redirect 복귀, 환불, 구독 해지를 수동 QA

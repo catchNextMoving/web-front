@@ -8,6 +8,8 @@ export type ChartSearchMessageKey =
   | 'upload.selected'
   | 'upload.requirement'
   | 'upload.remove'
+  | 'upload.errorInvalidType'
+  | 'upload.errorFileTooLarge'
   | 'search.cta'
   | 'search.loading'
   | 'state.errorTitle'
@@ -33,6 +35,8 @@ export const chartSearchMessages: LocalizedMessages<ChartSearchMessageKey> = {
     'upload.selected': '선택된 파일',
     'upload.requirement': 'PNG, JPG 최대 8MB',
     'upload.remove': '제거',
+    'upload.errorInvalidType': 'PNG 또는 JPG 이미지만 업로드할 수 있습니다.',
+    'upload.errorFileTooLarge': '8MB 이하의 이미지를 업로드해 주세요.',
     'search.cta': '유사 패턴 검색',
     'search.loading': '차트 패턴 분석 중',
     'state.errorTitle': '검색을 완료하지 못했습니다',
@@ -57,6 +61,8 @@ export const chartSearchMessages: LocalizedMessages<ChartSearchMessageKey> = {
     'upload.selected': 'Selected file',
     'upload.requirement': 'PNG, JPG up to 8MB',
     'upload.remove': 'Remove',
+    'upload.errorInvalidType': 'Upload a PNG or JPG image.',
+    'upload.errorFileTooLarge': 'Upload an image up to 8MB.',
     'search.cta': 'Search similar patterns',
     'search.loading': 'Analyzing chart pattern',
     'state.errorTitle': 'Search could not be completed',

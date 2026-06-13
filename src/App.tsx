@@ -55,6 +55,7 @@ function App() {
     handleGoogleLogin,
     handleLogout,
     handleStartPhoneVerification,
+    refreshCurrentUser,
     showPhoneVerificationPrompt,
   } = useAuthFlow({
     page,
@@ -64,6 +65,12 @@ function App() {
   })
   const chartSearch = useChartSearchFlow({
     isAuthenticated: Boolean(authUser),
+    onFileRejected: (reason) => {
+      showToast(
+        t(reason === 'invalidType' ? 'upload.errorInvalidType' : 'upload.errorFileTooLarge'),
+        'error',
+      )
+    },
     onQuestionLimitExceeded: () => showToast(t('workspace.questionLimitExceeded'), 'info'),
     onThreadLimitExceeded: () => showToast(t('workspace.threadLimitExceeded'), 'info'),
     onNavigateWorkspace: () => navigate('workspace'),
@@ -102,46 +109,61 @@ function App() {
         <PhoneVerificationPromptModal
           onClose={dismissPhoneVerificationPrompt}
           onStart={handleStartPhoneVerification}
+          t={t}
           userName={authUser.name}
         />
       ) : null}
       <AppRoutes
-        canSearch={chartSearch.canSearch}
-        canSubmit={chartSearch.canSubmit}
-        deletingThreadIds={chartSearch.deletingThreadIds}
-        file={chartSearch.selectedFile}
-        isFileAttaching={chartSearch.isFileAttaching}
-        locale={locale}
-        messageListErrorMessage={chartSearch.messageListErrorMessage}
-        messageListStatus={chartSearch.messageListStatus}
-        messages={chartSearch.messages}
-        onDrop={chartSearch.handleDrop}
-        onFileChange={chartSearch.handleFileChange}
-        onGoogleLogin={handleGoogleLogin}
-        onLocaleChange={setLocale}
-        onLogout={handleLogout}
+        chrome={{
+          locale,
+          onGoogleLogin: handleGoogleLogin,
+          onLocaleChange: setLocale,
+          onLogout: handleLogout,
+          onWorkspaceClick: requireAuth,
+          t,
+          user: authUser,
+        }}
+        homeSearch={{
+          canSearch: chartSearch.canSearch,
+          file: chartSearch.selectedFile,
+          onDrop: chartSearch.handleDrop,
+          onFileChange: chartSearch.handleFileChange,
+          onRemoveFile: chartSearch.clearFile,
+          onSearch: handleProtectedSearch,
+          previewUrl: chartSearch.previewUrl,
+          sendStatus: chartSearch.sendStatus,
+        }}
         onNavigate={navigate}
-        onNewAnalysis={chartSearch.handleNewAnalysis}
-        onPromptChange={chartSearch.setSearchPrompt}
-        onRemoveFile={chartSearch.clearFile}
-        onSearch={handleProtectedSearch}
+        onAuthUserRefresh={async () => {
+          await refreshCurrentUser()
+        }}
         onStartPhoneVerification={handleStartPhoneVerification}
-        onSubmit={handleProtectedSubmit}
-        onThreadDelete={chartSearch.handleThreadDelete}
-        onThreadSelect={chartSearch.handleThreadSelect}
-        onWorkspaceClick={requireAuth}
-        previewUrl={chartSearch.previewUrl}
-        prompt={chartSearch.searchPrompt}
-        searchPreferences={chartSearch.searchPreferences}
-        selectedThreadId={chartSearch.selectedThreadId}
-        sendErrorMessage={chartSearch.sendErrorMessage}
-        sendStatus={chartSearch.sendStatus}
-        setSearchPreferences={chartSearch.setSearchPreferences}
-        t={t}
-        threadListStatus={chartSearch.threadListStatus}
-        threadListErrorMessage={chartSearch.threadListErrorMessage}
-        threads={chartSearch.threads}
-        user={authUser}
+        showToast={showToast}
+        workspace={{
+          canSubmit: chartSearch.canSubmit,
+          deletingThreadIds: chartSearch.deletingThreadIds,
+          file: chartSearch.selectedFile,
+          isFileAttaching: chartSearch.isFileAttaching,
+          messageListErrorMessage: chartSearch.messageListErrorMessage,
+          messageListStatus: chartSearch.messageListStatus,
+          messages: chartSearch.messages,
+          onFileChange: chartSearch.handleFileChange,
+          onNewAnalysis: chartSearch.handleNewAnalysis,
+          onPromptChange: chartSearch.setSearchPrompt,
+          onSubmit: handleProtectedSubmit,
+          onThreadDelete: chartSearch.handleThreadDelete,
+          onThreadSelect: chartSearch.handleThreadSelect,
+          previewUrl: chartSearch.previewUrl,
+          prompt: chartSearch.searchPrompt,
+          searchPreferences: chartSearch.searchPreferences,
+          selectedThreadId: chartSearch.selectedThreadId,
+          sendErrorMessage: chartSearch.sendErrorMessage,
+          sendStatus: chartSearch.sendStatus,
+          setSearchPreferences: chartSearch.setSearchPreferences,
+          threadListErrorMessage: chartSearch.threadListErrorMessage,
+          threadListStatus: chartSearch.threadListStatus,
+          threads: chartSearch.threads,
+        }}
       />
     </main>
   )
