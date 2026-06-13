@@ -19,6 +19,12 @@ import type { PricingPlan } from './pricingPlans'
 
 type ToastTone = 'error' | 'info' | 'success'
 
+const emptyOneTimeAgreements = {
+  expiration: false,
+  immediateGrant: false,
+  refund: false,
+}
+
 type OneTimeAgreements = {
   expiration: boolean
   immediateGrant: boolean
@@ -38,11 +44,8 @@ export function usePricingPayment({
   t,
   user,
 }: UsePricingPaymentOptions) {
-  const [oneTimeAgreements, setOneTimeAgreements] = useState<OneTimeAgreements>({
-    expiration: false,
-    immediateGrant: false,
-    refund: false,
-  })
+  const [oneTimeAgreements, setOneTimeAgreements] = useState<OneTimeAgreements>(emptyOneTimeAgreements)
+  const [pendingOneTimePlan, setPendingOneTimePlan] = useState<PricingPlan | null>(null)
   const [processingCode, setProcessingCode] = useState<string | null>(null)
 
   function setOneTimeAgreement(key: keyof OneTimeAgreements, value: boolean) {
@@ -52,9 +55,24 @@ export function usePricingPayment({
     }))
   }
 
+  function closeOneTimeAgreementDialog() {
+    if (processingCode) {
+      return
+    }
+
+    setPendingOneTimePlan(null)
+    setOneTimeAgreements(emptyOneTimeAgreements)
+  }
+
   async function handlePlanSelect(plan: PricingPlan) {
     if (!user) {
       showToast(t('auth.loginRequired'), 'info')
+      return
+    }
+
+    if (plan.kind === 'oneTime' && plan.productCode) {
+      setOneTimeAgreements(emptyOneTimeAgreements)
+      setPendingOneTimePlan(plan)
       return
     }
 
@@ -67,11 +85,6 @@ export function usePricingPayment({
     setProcessingCode(code)
 
     try {
-      if (plan.kind === 'oneTime' && plan.productCode) {
-        await runOneTimePayment(plan)
-        return
-      }
-
       if (plan.kind === 'subscription' && plan.planCode) {
         await runSubscriptionPayment(plan)
       }
@@ -82,13 +95,31 @@ export function usePricingPayment({
     }
   }
 
-  async function runOneTimePayment(plan: PricingPlan) {
-    if (!plan.productCode) {
+  async function confirmOneTimePaymentAgreement() {
+    if (!pendingOneTimePlan?.productCode) {
       return
     }
 
     if (!hasRequiredOneTimeAgreements(oneTimeAgreements)) {
       showToast(t('payment.pricing.agreementRequired'), 'info')
+      return
+    }
+
+    setProcessingCode(pendingOneTimePlan.productCode)
+
+    try {
+      await runOneTimePayment(pendingOneTimePlan)
+      setPendingOneTimePlan(null)
+      setOneTimeAgreements(emptyOneTimeAgreements)
+    } catch (error) {
+      showToast(getPaymentErrorMessage(error, t), 'error')
+    } finally {
+      setProcessingCode(null)
+    }
+  }
+
+  async function runOneTimePayment(plan: PricingPlan) {
+    if (!plan.productCode) {
       return
     }
 
@@ -146,8 +177,11 @@ export function usePricingPayment({
   }
 
   return {
+    closeOneTimeAgreementDialog,
+    confirmOneTimePaymentAgreement,
     handlePlanSelect,
     oneTimeAgreements,
+    pendingOneTimePlan,
     processingCode,
     setOneTimeAgreement,
   }

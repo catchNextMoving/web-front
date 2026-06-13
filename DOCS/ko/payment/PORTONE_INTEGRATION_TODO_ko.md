@@ -17,7 +17,7 @@
 - `src/features/payment/pricingPlans.ts`가 요금제/상품 카탈로그를 i18n 기반으로 제공한다.
 - `src/i18n/payment.ts`가 결제 관련 사용자 노출 문구를 한국어/영어로 관리한다.
 - `/pricing`에서 단건 토큰 결제와 월정액 구독 시작을 실행한다.
-- 단건 결제 전 토큰 유효기간, 환불 기준, 즉시 지급 안내 동의를 받는다.
+- 단건 상품 선택 후 결제 직전 확인 모달에서 토큰 유효기간, 환불 기준, 즉시 지급 안내 동의를 받는다.
 - `/payment/redirect` 라우트와 `PaymentRedirectPage`가 추가되어 모바일/redirect 결제 복귀를 처리한다.
 - `/account`에서 현재 구독 상태, 다음 결제일, 구독 해지, 플랜 변경, 결제 내역, 단건 결제 환불 요청을 처리한다.
 - 결제/구독/환불 후 `/api/v1/auth/me`를 다시 조회해 사용자 토큰 잔액 상태를 갱신한다.
@@ -54,7 +54,7 @@ PortOne V2 브라우저 SDK는 `PortOne.requestIdentityVerification()`로 본인
 현재 구현 흐름:
 
 1. 사용자가 `/pricing`에서 단건 토큰 상품 선택
-2. 프론트가 토큰 유효기간, 환불 기준, 즉시 지급 안내 동의를 확인
+2. 프론트가 결제 직전 확인 모달에서 토큰 유효기간, 환불 기준, 즉시 지급 안내 동의를 확인
 3. 프론트가 `POST /api/v1/payments/one-time/prepare` 호출
 4. 백엔드가 `storeId`, `channelKey`, `paymentId`, `orderName`, `amount`, `currency`, 필요 시 `redirectUrl`, `customer`를 반환
 5. 프론트가 `PortOne.requestPayment()` 실행

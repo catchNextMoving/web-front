@@ -165,7 +165,7 @@ PortOne 브라우저 SDK 실행과 redirect 복귀용 pending 상태를 담당�
 요금제 화면의 결제 시작 흐름을 담당한다.
 
 주요 역할:
-- 단건 결제 전 필수 동의 상태 관리
+- 단건 상품 선택 후 결제 직전 필수 동의 상태 관리
 - 단건 결제 prepare, PortOne 결제창 실행, confirm 호출
 - 구독 prepare, PortOne 빌링키 발급창 실행, subscription start 호출
 - 결제/구독 성공 후 `/api/v1/auth/me` 재조회 트리거
@@ -265,7 +265,7 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 주요 역할:
 - 단건 토큰 상품 안내와 결제 시작
 - 월정액 구독 플랜 안내와 구독 시작
-- 단건 결제 전 토큰 유효기간, 환불 기준, 즉시 지급 안내 동의 확인
+- 단건 상품 선택 후 결제 직전 토큰 유효기간, 환불 기준, 즉시 지급 안내 동의 확인
 - `pricingPlans.ts`의 상품/플랜 카탈로그 렌더링
 - `usePricingPayment()`를 통한 PortOne 결제창/빌링키 발급창 실행
 - `usePricingPayment()`를 통한 백엔드 결제 confirm 또는 구독 start 호출
@@ -486,7 +486,7 @@ API origin은 `VITE_API_BASE_URL`을 사용한다. 이 API 파일에는 localhos
 현재 요금제 화면은 다음 결제 시작 동작을 담당한다.
 
 - 단건 토큰 상품 선택
-- 단건 결제 전 정책 동의 확인
+- 단건 상품 선택 후 결제 직전 정책 동의 확인
 - PortOne 단건 결제 요청
 - 구독 플랜 선택
 - PortOne 빌링키 발급 요청

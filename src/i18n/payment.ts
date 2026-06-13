@@ -22,6 +22,10 @@ export type PaymentMessageKey =
   | 'payment.pricing.errorFallback'
   | 'payment.pricing.agreementRequired'
   | 'payment.pricing.agreementLabel'
+  | 'payment.pricing.agreementDialogTitle'
+  | 'payment.pricing.agreementDialogDescription'
+  | 'payment.pricing.agreementDialogCancel'
+  | 'payment.pricing.agreementDialogConfirm'
   | 'payment.pricing.agreementExpiration'
   | 'payment.pricing.agreementRefund'
   | 'payment.pricing.agreementImmediateGrant'
@@ -144,6 +148,10 @@ export const paymentMessages: LocalizedMessages<PaymentMessageKey> = {
     'payment.pricing.errorFallback': '결제에 실패했습니다. 다시 시도해 주세요.',
     'payment.pricing.agreementRequired': '토큰 유효기간, 환불 기준, 즉시 지급 안내에 동의해 주세요.',
     'payment.pricing.agreementLabel': '단건 결제 안내 동의',
+    'payment.pricing.agreementDialogTitle': '결제 전 확인',
+    'payment.pricing.agreementDialogDescription': '단건 토큰 결제 전에 유효기간, 환불 기준, 토큰 지급 시점을 확인해 주세요.',
+    'payment.pricing.agreementDialogCancel': '돌아가기',
+    'payment.pricing.agreementDialogConfirm': '동의하고 결제하기',
     'payment.pricing.agreementExpiration': '단건 토큰 유효기간이 1년임을 확인했습니다.',
     'payment.pricing.agreementRefund': '미사용 시 결제일로부터 7일 이내 환불 가능함을 확인했습니다.',
     'payment.pricing.agreementImmediateGrant': '결제 확인 후 토큰이 즉시 지급되는 데 동의합니다.',
@@ -265,6 +273,10 @@ export const paymentMessages: LocalizedMessages<PaymentMessageKey> = {
     'payment.pricing.errorFallback': 'Payment failed. Please try again.',
     'payment.pricing.agreementRequired': 'Please accept the token expiration, refund, and immediate grant notices.',
     'payment.pricing.agreementLabel': 'One-time payment notices',
+    'payment.pricing.agreementDialogTitle': 'Review before payment',
+    'payment.pricing.agreementDialogDescription': 'Confirm the token expiration, refund policy, and grant timing before paying for one-time tokens.',
+    'payment.pricing.agreementDialogCancel': 'Go back',
+    'payment.pricing.agreementDialogConfirm': 'Agree and pay',
     'payment.pricing.agreementExpiration': 'I understand one-time tokens are valid for 1 year.',
     'payment.pricing.agreementRefund': 'I understand unused tokens are refundable within 7 days.',
     'payment.pricing.agreementImmediateGrant': 'I agree tokens are granted immediately after payment confirmation.',

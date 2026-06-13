@@ -297,7 +297,7 @@ image/jpeg
 흐름:
 
 1. 사용자가 `/pricing`에서 단건 토큰 상품 선택
-2. 프론트가 토큰 유효기간, 환불 기준, 즉시 지급 안내 동의 여부 확인
+2. 프론트가 결제 직전 확인 모달에서 토큰 유효기간, 환불 기준, 즉시 지급 안내 동의 여부 확인
 3. `POST /api/v1/payments/one-time/prepare` 호출
 4. 응답의 `storeId`, `channelKey`, `paymentId`, `orderName`, `amount`, `currency`로 `PortOne.requestPayment()` 실행
 5. SDK가 오류 `code`를 반환하면 실패 toast 표시

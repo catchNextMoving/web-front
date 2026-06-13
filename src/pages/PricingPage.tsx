@@ -71,6 +71,92 @@ function PricingPlanCard({
   )
 }
 
+function OneTimeAgreementDialog({
+  agreements,
+  isProcessing,
+  onClose,
+  onConfirm,
+  onToggleAgreement,
+  plan,
+  t,
+}: {
+  agreements: {
+    expiration: boolean
+    immediateGrant: boolean
+    refund: boolean
+  }
+  isProcessing: boolean
+  onClose: () => void
+  onConfirm: () => void
+  onToggleAgreement: (key: 'expiration' | 'immediateGrant' | 'refund', value: boolean) => void
+  plan: PricingPlan
+  t: Translator
+}) {
+  return (
+    <div className={styles.dialogBackdrop}>
+      <section
+        aria-labelledby="one-time-agreement-title"
+        aria-modal="true"
+        className={styles.agreementDialog}
+        role="dialog"
+      >
+        <div className={styles.dialogHeader}>
+          <span className={styles.badge}>{plan.badge}</span>
+          <h2 id="one-time-agreement-title">{t('payment.pricing.agreementDialogTitle')}</h2>
+          <p>{t('payment.pricing.agreementDialogDescription')}</p>
+        </div>
+        <div className={styles.agreementBox} aria-label={t('payment.pricing.agreementLabel')}>
+          <label>
+            <input
+              checked={agreements.expiration}
+              disabled={isProcessing}
+              onChange={(event) => onToggleAgreement('expiration', event.target.checked)}
+              type="checkbox"
+            />
+            <span>{t('payment.pricing.agreementExpiration')}</span>
+          </label>
+          <label>
+            <input
+              checked={agreements.refund}
+              disabled={isProcessing}
+              onChange={(event) => onToggleAgreement('refund', event.target.checked)}
+              type="checkbox"
+            />
+            <span>{t('payment.pricing.agreementRefund')}</span>
+          </label>
+          <label>
+            <input
+              checked={agreements.immediateGrant}
+              disabled={isProcessing}
+              onChange={(event) => onToggleAgreement('immediateGrant', event.target.checked)}
+              type="checkbox"
+            />
+            <span>{t('payment.pricing.agreementImmediateGrant')}</span>
+          </label>
+        </div>
+        <div className={styles.dialogActions}>
+          <button
+            className={styles.secondaryButton}
+            disabled={isProcessing}
+            onClick={onClose}
+            type="button"
+          >
+            {t('payment.pricing.agreementDialogCancel')}
+          </button>
+          <button
+            className={styles.planButton}
+            disabled={isProcessing}
+            onClick={onConfirm}
+            type="button"
+          >
+            {isProcessing ? t('payment.common.processing') : t('payment.pricing.agreementDialogConfirm')}
+          </button>
+        </div>
+      </section>
+    </div>
+  )
+}
+
 export function PricingPage({
   locale,
   onAuthUserRefresh,
@@ -87,8 +173,11 @@ export function PricingPage({
   const isOneTimeActive = activeCategory === 'oneTime'
   const activePlans = isOneTimeActive ? oneTimePlans : subscriptionPlans
   const {
+    closeOneTimeAgreementDialog,
+    confirmOneTimePaymentAgreement,
     handlePlanSelect,
     oneTimeAgreements,
+    pendingOneTimePlan,
     processingCode,
     setOneTimeAgreement,
   } = usePricingPayment({
@@ -143,34 +232,6 @@ export function PricingPage({
             <div className={styles.groupHeader}>
               <p>{t(isOneTimeActive ? 'payment.pricing.oneTimeDescription' : 'payment.pricing.subscriptionDescription')}</p>
             </div>
-            {isOneTimeActive ? (
-              <div className={styles.agreementBox} aria-label={t('payment.pricing.agreementLabel')}>
-                <label>
-                  <input
-                    checked={oneTimeAgreements.expiration}
-                    onChange={(event) => setOneTimeAgreement('expiration', event.target.checked)}
-                    type="checkbox"
-                  />
-                  <span>{t('payment.pricing.agreementExpiration')}</span>
-                </label>
-                <label>
-                  <input
-                    checked={oneTimeAgreements.refund}
-                    onChange={(event) => setOneTimeAgreement('refund', event.target.checked)}
-                    type="checkbox"
-                  />
-                  <span>{t('payment.pricing.agreementRefund')}</span>
-                </label>
-                <label>
-                  <input
-                    checked={oneTimeAgreements.immediateGrant}
-                    onChange={(event) => setOneTimeAgreement('immediateGrant', event.target.checked)}
-                    type="checkbox"
-                  />
-                  <span>{t('payment.pricing.agreementImmediateGrant')}</span>
-                </label>
-              </div>
-            ) : null}
             <div className={`${styles.planGrid} ${isOneTimeActive ? '' : styles.subscriptionGrid}`}>
               {activePlans.map((plan) => (
                 <PricingPlanCard
@@ -185,6 +246,18 @@ export function PricingPage({
             </div>
           </div>
         </section>
+
+        {pendingOneTimePlan ? (
+          <OneTimeAgreementDialog
+            agreements={oneTimeAgreements}
+            isProcessing={processingCode === pendingOneTimePlan.productCode}
+            onClose={closeOneTimeAgreementDialog}
+            onConfirm={confirmOneTimePaymentAgreement}
+            onToggleAgreement={setOneTimeAgreement}
+            plan={pendingOneTimePlan}
+            t={t}
+          />
+        ) : null}
 
         <section className={styles.notice}>
           <div>
