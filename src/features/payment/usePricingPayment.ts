@@ -3,6 +3,7 @@ import type { AuthUser } from '../../lib/api/auth'
 import {
   confirmOneTimePayment,
   PaymentApiError,
+  type PaymentCustomer,
   prepareOneTimePayment,
   prepareSubscription,
   startSubscription,
@@ -130,7 +131,7 @@ export function usePricingPayment({
       refundPolicyAgreed: Boolean(oneTimeAgreements.refund),
       tokenExpirationAgreed: Boolean(oneTimeAgreements.expiration),
     })
-    const portOneResult = await requestOneTimePayment(preparedPayment)
+    const portOneResult = await requestOneTimePayment(preparedPayment, authUserToPaymentCustomer(user))
 
     if (!portOneResult) {
       showToast(t('payment.pricing.paymentWindowPending'), 'info')
@@ -157,7 +158,11 @@ export function usePricingPayment({
     const preparedSubscription = await prepareSubscription({
       planCode: plan.planCode,
     })
-    const billingKeyResult = await requestSubscriptionBillingKey(preparedSubscription, plan.planCode)
+    const billingKeyResult = await requestSubscriptionBillingKey(
+      preparedSubscription,
+      plan.planCode,
+      authUserToPaymentCustomer(user),
+    )
 
     if (!billingKeyResult) {
       showToast(t('payment.pricing.billingWindowPending'), 'info')
@@ -208,4 +213,16 @@ function getPaymentErrorMessage(error: unknown, t: Translator) {
 
 function hasRequiredOneTimeAgreements(agreements: OneTimeAgreements) {
   return agreements.expiration && agreements.immediateGrant && agreements.refund
+}
+
+function authUserToPaymentCustomer(user: AuthUser | null): PaymentCustomer | undefined {
+  if (!user) {
+    return undefined
+  }
+
+  return {
+    customerId: user.id,
+    email: user.email,
+    fullName: user.name,
+  }
 }

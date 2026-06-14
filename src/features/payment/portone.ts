@@ -7,6 +7,7 @@ import PortOne, {
 import type {
   OneTimePaymentPrepareResponse,
   PaymentCurrency,
+  PaymentCustomer,
   SubscriptionPlanCode,
   SubscriptionPrepareResponse,
 } from '../../lib/api/payment'
@@ -34,6 +35,7 @@ export class PortOneClientError extends Error {
 
 export async function requestOneTimePayment(
   preparedPayment: OneTimePaymentPrepareResponse,
+  fallbackCustomer?: PaymentCustomer,
 ): Promise<PaymentResponse | null> {
   savePendingOneTimePayment({
     paymentId: preparedPayment.paymentId,
@@ -42,7 +44,7 @@ export async function requestOneTimePayment(
   const response = await PortOne.requestPayment({
     channelKey: preparedPayment.channelKey,
     currency: normalizeCurrency(preparedPayment.currency),
-    customer: preparedPayment.customer,
+    customer: mergePaymentCustomer(preparedPayment.customer, fallbackCustomer),
     orderName: preparedPayment.orderName,
     payMethod: preparedPayment.payMethod ?? 'CARD',
     paymentId: preparedPayment.paymentId,
@@ -61,6 +63,7 @@ export async function requestOneTimePayment(
 export async function requestSubscriptionBillingKey(
   preparedSubscription: SubscriptionPrepareResponse,
   planCode: SubscriptionPlanCode,
+  fallbackCustomer?: PaymentCustomer,
 ): Promise<IssueBillingKeyResponse | null> {
   savePendingSubscription({
     planCode,
@@ -70,7 +73,7 @@ export async function requestSubscriptionBillingKey(
     billingKeyMethod: preparedSubscription.billingKeyMethod,
     channelKey: preparedSubscription.channelKey,
     currency: normalizeCurrency(preparedSubscription.currency ?? 'KRW'),
-    customer: preparedSubscription.customer,
+    customer: mergePaymentCustomer(preparedSubscription.customer, fallbackCustomer),
     displayAmount: preparedSubscription.displayAmount ?? preparedSubscription.amount,
     issueId: preparedSubscription.issueId,
     issueName: preparedSubscription.issueName,
@@ -111,6 +114,24 @@ export function clearPendingSubscription() {
 
 function normalizeCurrency(currency: PaymentCurrency) {
   return currency === 'CURRENCY_KRW' ? 'KRW' : currency
+}
+
+function mergePaymentCustomer(
+  preparedCustomer?: PaymentCustomer,
+  fallbackCustomer?: PaymentCustomer,
+): PaymentCustomer | undefined {
+  const customer = {
+    customerId: preparedCustomer?.customerId || fallbackCustomer?.customerId,
+    email: preparedCustomer?.email || fallbackCustomer?.email,
+    fullName: preparedCustomer?.fullName || fallbackCustomer?.fullName,
+    phoneNumber: preparedCustomer?.phoneNumber || fallbackCustomer?.phoneNumber,
+  }
+
+  if (!customer.customerId && !customer.email && !customer.fullName && !customer.phoneNumber) {
+    return undefined
+  }
+
+  return customer
 }
 
 function readSessionJson<T>(key: string): T | null {
