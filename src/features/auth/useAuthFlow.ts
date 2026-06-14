@@ -4,9 +4,13 @@ import {
   getCurrentUser,
   getGoogleLoginUrl,
   logout,
-  startPhoneVerification,
   type AuthUser,
 } from '../../lib/api/auth'
+import {
+  getIdentityVerificationErrorMessage,
+  runKrIdentityVerification,
+} from '../identity/identityVerificationFlow'
+import type { KrIdentityVerificationCompleteResponse } from '../../lib/api/identity'
 import { pushAnalyticsEvent } from '../../lib/analytics'
 import type { Page, Translator } from '../../types'
 
@@ -152,19 +156,20 @@ export function useAuthFlow({
     })
 
     try {
-      const result = await startPhoneVerification()
+      const result = await runKrIdentityVerification()
 
-      if (result.redirectUrl) {
-        window.location.assign(result.redirectUrl)
+      if (!result) {
+        showToast(t('identity.toast.windowPending'), 'info')
         return
       }
 
-      showToast(t('auth.phoneVerificationStartPending'), 'info')
-    } catch {
+      await refreshCurrentUser()
+      showToast(identityVerificationToastMessage(result, t), result.verified ? 'success' : 'error')
+    } catch (error) {
       pushAnalyticsEvent('phone_verification_start_failed', {
         reason: 'request_failed',
       })
-      showToast(t('auth.phoneVerificationStartFailed'), 'error')
+      showToast(getIdentityVerificationErrorMessage(error, t('identity.toast.failed')), 'error')
     }
   }
 
@@ -189,4 +194,23 @@ function shouldShowPhoneVerificationPrompt(user: AuthUser) {
 
 function markPhoneVerificationPromptSeen(userId: string) {
   window.localStorage.setItem(phoneVerificationPromptKey(userId), 'true')
+}
+
+function identityVerificationToastMessage(
+  result: KrIdentityVerificationCompleteResponse,
+  t: Translator,
+) {
+  if (!result.verified) {
+    return t('identity.toast.failed')
+  }
+
+  if (result.trialGranted) {
+    return t('identity.toast.completedWithTrial')
+  }
+
+  if (result.duplicateIdentity) {
+    return t('identity.toast.completedDuplicate')
+  }
+
+  return t('identity.toast.completed')
 }

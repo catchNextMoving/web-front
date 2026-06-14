@@ -48,6 +48,7 @@ src
 /account               account
 /auth/callback         authCallback
 /charts                marketChart
+/identity-verification/redirect identityVerificationRedirect
 /payment/redirect      paymentRedirect
 /pricing               pricing
 /legal                 legal
@@ -78,6 +79,8 @@ try_files $uri $uri/ /index.html;
 
 - `App.tsx`: locale, 토스트 메시지, 전역 모달 조립, 라우터/analytics 연결
 - `src/features/auth/useAuthFlow.ts`: 로그인 사용자, 인증 콜백 처리, 로그아웃, 본인인증 유도 모달 상태
+- `src/features/identity/identityVerificationFlow.ts`: 한국 다날 본인인증 prepare, PortOne SDK 실행, complete 처리
+- `src/features/identity/useIdentityVerificationRedirectResult.ts`: `/identity-verification/redirect` 복귀 결과 확인, complete, 사용자 상태 갱신
 - `src/features/search/useChartAttachment.ts`: 업로드 파일 검증, 미리보기 URL, 이미지 첨부 준비 상태
 - `src/features/search/useChartSearchFlow.ts`: chat thread/message 상태, 검색 환경설정, ASSISTANT 검색 SSE 갱신, request polling fallback
 - `src/features/market/useMarketCandles.ts`: `/charts` candle range 조회, 과거/미래 lazy loading, stale response 방지
@@ -98,14 +101,14 @@ API 호출은 `src/lib/api` 아래 도메인 파일에 둔다.
 
 현재 파일:
 
-- `auth.ts`: 로그인 URL, 현재 사용자 조회, 로그아웃, 임시 본인인증 시작
+- `auth.ts`: 로그인 URL, 현재 사용자 조회, 로그아웃
+- `identity.ts`: PortOne 다날 한국 본인인증 prepare/complete
 - `marketData.ts`: `/charts` 시장 catalog와 candle range 조회
 - `chat.ts`: 작업실 chat thread, message, multipart 이미지 검색 요청, 첨부 URL
 - `payment.ts`: 단건 토큰 결제, 구독, 환불/해지, 결제 내역
 
 추가 예정:
 
-- `identity.ts`: PortOne 본인인증 prepare/complete
 - `credit.ts` 또는 `token.ts`: 토큰 원장, 사용/지급 내역
 
 규칙:
@@ -167,6 +170,13 @@ API 호출은 `src/lib/api` 아래 도메인 파일에 둔다.
 - 구독 빌링키 수신 후 subscription start 호출
 - 결제 결과 확인 후 마이페이지/요금제 이동 제공
 
+### `IdentityVerificationRedirectPage`
+
+- PortOne 다날 본인인증 모바일/redirect 복귀 처리
+- 본인인증 complete 호출
+- 인증 완료 후 `/api/v1/auth/me` 재조회
+- 결과 확인 후 마이페이지/홈 이동 제공
+
 ### `LegalPage`
 
 - 이용약관
@@ -192,9 +202,9 @@ API 호출은 `src/lib/api` 아래 도메인 파일에 둔다.
 ```text
 src/features
 |-- identity
-|   |-- identityApi.ts
-|   |-- useIdentityVerification.ts
-|   `-- IdentityRedirectPage.tsx
+|   |-- identityVerificationFlow.ts
+|   |-- portone.ts
+|   `-- useIdentityVerificationRedirectResult.ts
 |-- payment
 |   |-- portone.ts
 |   |-- pricingPlans.ts

@@ -1,14 +1,21 @@
 # PortOne 본인인증 및 결제 프론트 연동 상태
 
-작성 기준일: 2026-06-13
+작성 기준일: 2026-06-15
 
-이 문서는 PortOne V2 기반 본인인증과 KG이니시스 결제 기능의 프론트엔드 구현 상태를 정리한다. 결제 API는 백엔드의 `payment_frontend_contract_ko.md` 계약을 기준으로 반영되어 있다.
+이 문서는 PortOne V2 기반 다날 한국 본인인증과 KG이니시스 결제 기능의 프론트엔드 구현 상태를 정리한다. 결제 API는 백엔드의 `payment_frontend_contract_ko.md` 계약을 기준으로 반영되어 있다.
 
 ## 현재 프론트 상태
 
 ### 구현됨
 
 - `@portone/browser-sdk` 의존성이 `package.json`에 추가되어 있다.
+- `src/lib/api/identity.ts`가 추가되어 한국 본인인증 prepare/complete API를 호출한다.
+- `src/features/identity/portone.ts`가 추가되어 PortOne V2 본인인증 SDK 호출과 redirect pending 상태를 관리한다.
+- `src/features/identity/identityVerificationFlow.ts`가 본인인증 prepare, SDK 실행, complete 흐름을 담당한다.
+- `src/features/identity/useIdentityVerificationRedirectResult.ts`가 `/identity-verification/redirect` 복귀 처리를 담당한다.
+- `/identity-verification/redirect` 라우트와 `IdentityVerificationRedirectPage`가 추가되어 모바일/redirect 본인인증 복귀를 처리한다.
+- `src/features/auth/useAuthFlow.ts`의 본인인증 시작 동작은 기존 임시 API 대신 PortOne 본인인증 prepare/SDK/complete 흐름을 사용한다.
+- 본인인증 완료 후 `/api/v1/auth/me`를 다시 조회해 `identityVerified`, `tokenBalance`를 갱신한다.
 - `src/lib/api/payment.ts`가 추가되어 단건 결제, 구독, 환불/해지 API를 호출한다.
 - `src/features/payment/portone.ts`가 추가되어 PortOne V2 SDK 호출을 감싼다.
 - `src/features/payment/usePricingPayment.ts`가 `/pricing`의 결제 시작 흐름을 담당한다.
@@ -24,12 +31,8 @@
 
 ### 아직 남음
 
-- 본인인증은 아직 PortOne prepare/SDK/complete 흐름으로 전환되지 않았다.
-- `src/lib/api/auth.ts`의 `startPhoneVerification()`는 여전히 임시 API인 `POST /api/v1/auth/phone-verification/start`를 호출한다.
-- `src/lib/api/identity.ts`는 아직 없다.
-- `/identity-verification/redirect` 라우트는 아직 없다.
 - `GET /api/v1/token-ledger` 기반 토큰 원장 API 모듈과 UI는 아직 없다.
-- 실제 PortOne/KG이니시스 결제창 QA는 백엔드 환경값과 PortOne 콘솔 설정이 채워진 뒤 수행해야 한다.
+- 실제 PortOne 다날 본인인증창과 KG이니시스 결제창 QA는 백엔드 환경값과 PortOne 콘솔 설정이 채워진 뒤 수행해야 한다.
 
 ## 공식 문서 기준 핵심 흐름
 
@@ -37,17 +40,18 @@
 
 PortOne V2 브라우저 SDK는 `PortOne.requestIdentityVerification()`로 본인인증창을 연다. 요청에는 최소한 `storeId`, `identityVerificationId`, `channelKey` 또는 채널 그룹 정보가 필요하다.
 
-권장 최종 프론트 흐름:
+현재 구현 흐름:
 
 1. 프론트가 백엔드 prepare API 호출
-2. 백엔드가 `storeId`, `channelKey`, `identityVerificationId`, 필요 시 `redirectUrl`, `customer`를 반환
+2. 백엔드가 `storeId`, `channelKey`, `identityVerificationId`를 반환
 3. 프론트가 `PortOne.requestIdentityVerification()` 실행
 4. SDK 응답에 `code`가 있으면 실패로 처리
 5. 성공 시 프론트가 complete API에 `identityVerificationId` 전달
 6. 백엔드가 PortOne REST API로 인증 결과를 검증하고, 신규 CI면 무료 토큰 지급
 7. 프론트가 `/api/v1/auth/me` 재조회 후 화면 상태 갱신
+8. 모바일/redirect 방식에서는 `/identity-verification/redirect`가 복귀 후 complete를 수행
 
-현재 코드는 이 흐름이 아니라 기존 임시 본인인증 시작 API를 사용한다.
+프론트는 다날 secret이나 채널 설정값을 직접 보관하지 않는다. 다날 채널 연결값은 백엔드 환경값과 PortOne 콘솔 설정으로 관리하고, 프론트는 백엔드 prepare 응답의 `storeId`, `channelKey`, `identityVerificationId`만 SDK에 전달한다.
 
 ### 단건 토큰 결제
 
@@ -103,6 +107,42 @@ plus_x2
 - `POST /api/v1/payments/one-time/refund`: 단건 결제 환불 요청
 
 토큰 원장 조회는 아직 연결되어 있지 않다.
+
+## 현재 본인인증 API 계약
+
+```text
+POST /api/v1/identity-verifications/kr/portone/prepare
+POST /api/v1/identity-verifications/kr/portone/complete
+```
+
+prepare 응답:
+
+```ts
+type KrIdentityVerificationPrepareResponse = {
+  storeId: string
+  channelKey: string
+  identityVerificationId: string
+}
+```
+
+complete 요청:
+
+```ts
+type KrIdentityVerificationCompleteRequest = {
+  identityVerificationId: string
+}
+```
+
+complete 응답:
+
+```ts
+type KrIdentityVerificationCompleteResponse = {
+  verified: boolean
+  trialGranted: boolean
+  duplicateIdentity: boolean
+  tokenBalance: number
+}
+```
 
 ## 현재 결제 API 계약
 
@@ -200,13 +240,20 @@ type SubscriptionChangePlanRequest = {
 ## 현재 파일 위치
 
 ```text
+src/lib/api/identity.ts
 src/lib/api/payment.ts
+src/features/identity/identityVerificationFlow.ts
+src/features/identity/portone.ts
+src/features/identity/useIdentityVerificationRedirectResult.ts
 src/features/payment/portone.ts
 src/features/payment/pricingPlans.ts
 src/features/payment/useAccountPayment.ts
 src/features/payment/usePaymentRedirectResult.ts
 src/features/payment/usePricingPayment.ts
+src/i18n/identity.ts
 src/i18n/payment.ts
+src/pages/IdentityVerificationRedirectPage.tsx
+src/pages/IdentityVerificationRedirectPage.module.css
 src/pages/PricingPage.tsx
 src/pages/AccountPage.tsx
 src/pages/PaymentRedirectPage.tsx
@@ -218,32 +265,22 @@ src/types.ts
 
 ## 남은 구현 체크리스트
 
-### 1. 본인인증 PortOne 전환
-
-- `src/lib/api/identity.ts` 추가
-- `prepareIdentityVerification()`
-- `completeIdentityVerification()`
-- PortOne SDK 실행 래퍼 추가
-- `src/features/auth/useAuthFlow.ts`의 `handleStartPhoneVerification()`를 prepare, SDK, complete 흐름으로 교체
-- 성공 후 `/api/v1/auth/me` 재조회
-- `/identity-verification/redirect` 라우트 추가
-
-### 2. 토큰 원장 연결
+### 1. 토큰 원장 연결
 
 - `src/lib/api/credit.ts` 또는 `src/lib/api/token.ts` 추가
 - `GET /api/v1/token-ledger` 조회
 - 마이페이지에서 결제 내역과 토큰 원장을 분리 표시
 - 환불 후 토큰 회수 내역을 원장 기준으로 표시
 
-### 3. 결제 UI 정리
+### 2. 결제 UI 정리
 
 - 결제 실패, 사용자 취소, PortOne API 오류, 백엔드 검증 실패 메시지 세분화
 - 결제 수단 선택 UI가 필요하면 `CARD`, `EASY_PAY`, `MOBILE` 선택을 노출
 
-### 4. 운영 QA
+### 3. 운영 QA
 
-- 백엔드 PortOne 환경값 설정 확인
-- PortOne 콘솔 운영 도메인과 redirect URL 허용 목록 확인
+- 백엔드 PortOne 다날 본인인증 환경값과 KG이니시스 결제 환경값 설정 확인
+- PortOne 콘솔 운영 도메인과 본인인증/결제 redirect URL 허용 목록 확인
 - 팝업 차단, 모바일 redirect, Safari 브라우저 수동 QA
 - 웹훅과 confirm/start 동시 처리 시 멱등성 확인
 

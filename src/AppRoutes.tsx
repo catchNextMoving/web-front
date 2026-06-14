@@ -18,6 +18,10 @@ const LegalPage = lazy(() =>
 const MarketChartPage = lazy(() =>
   import('./pages/MarketChartPage').then(({ MarketChartPage }) => ({ default: MarketChartPage })),
 )
+const IdentityVerificationRedirectPage = lazy(() =>
+  import('./pages/IdentityVerificationRedirectPage')
+    .then(({ IdentityVerificationRedirectPage }) => ({ default: IdentityVerificationRedirectPage })),
+)
 const PricingPage = lazy(() =>
   import('./pages/PricingPage').then(({ PricingPage }) => ({ default: PricingPage })),
 )
@@ -131,6 +135,12 @@ export function AppRoutes({
       {...chrome}
     />
   )
+  const identityVerificationRedirectPage = (
+    <IdentityVerificationRedirectPage
+      onAuthUserRefresh={onAuthUserRefresh}
+      {...chrome}
+    />
+  )
   const workspacePage = (
     <WorkspacePage
       canSubmit={workspace.canSubmit}
@@ -180,6 +190,7 @@ export function AppRoutes({
         <Route path="/account" element={accountPage} />
         <Route path="/auth/callback" element={<AuthCallbackPage t={chrome.t} />} />
         <Route path="/charts" element={marketChartPage} />
+        <Route path="/identity-verification/redirect" element={identityVerificationRedirectPage} />
         <Route path="/payment/redirect" element={paymentRedirectPage} />
         <Route path="/pricing" element={pricingPage} />
         <Route path="/legal" element={legalPage('legal')} />

@@ -21,6 +21,10 @@ export function pageFromPath(pathname: string): Page {
     return 'paymentRedirect'
   }
 
+  if (pathname === '/identity-verification/redirect') {
+    return 'identityVerificationRedirect'
+  }
+
   if (pathname === '/legal') {
     return 'legal'
   }
@@ -63,6 +67,10 @@ export function pathFromPage(page: Page) {
 
   if (page === 'paymentRedirect') {
     return '/payment/redirect'
+  }
+
+  if (page === 'identityVerificationRedirect') {
+    return '/identity-verification/redirect'
   }
 
   if (page === 'legal') {

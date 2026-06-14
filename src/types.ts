@@ -10,6 +10,7 @@ export type Page =
   | 'account'
   | 'authCallback'
   | 'home'
+  | 'identityVerificationRedirect'
   | 'legal'
   | 'marketChart'
   | 'paymentRedirect'

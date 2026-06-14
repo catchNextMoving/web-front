@@ -94,8 +94,13 @@ POST /api/v1/auth/logout
 관련 파일:
 
 - `src/features/auth/useAuthFlow.ts`
+- `src/features/identity/identityVerificationFlow.ts`
+- `src/features/identity/portone.ts`
+- `src/features/identity/useIdentityVerificationRedirectResult.ts`
 - `src/components/PhoneVerificationPromptModal.tsx`
+- `src/pages/IdentityVerificationRedirectPage.tsx`
 - `src/lib/api/auth.ts`
+- `src/lib/api/identity.ts`
 
 노출 조건:
 
@@ -109,19 +114,20 @@ localStorage 키:
 catchnexttrading:phone-verification-prompt-seen:{userId}
 ```
 
-현재 인증 시작 API:
+현재 인증 API:
 
 ```text
-POST /api/v1/auth/phone-verification/start
+POST /api/v1/identity-verifications/kr/portone/prepare
+POST /api/v1/identity-verifications/kr/portone/complete
 ```
 
-향후 PortOne 최종 흐름:
+현재 다날/PortOne 본인인증 흐름:
 
 ```text
-prepare API -> PortOne SDK -> complete API -> /me 재조회
+prepare API -> PortOne requestIdentityVerification -> complete API -> /me 재조회
 ```
 
-자세한 구현 TODO는 `DOCS/ko/payment/PORTONE_INTEGRATION_TODO_ko.md`를 본다.
+모바일/redirect 흐름에서는 `/identity-verification/redirect`가 pending `identityVerificationId` 또는 query의 `identityVerificationId`로 complete API를 호출한다.
 
 ## 차트 업로드와 검색
 

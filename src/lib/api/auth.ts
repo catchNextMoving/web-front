@@ -28,10 +28,6 @@ export type AuthUser = {
   tokenBalance?: number
 }
 
-export type PhoneVerificationStartResponse = {
-  redirectUrl?: string
-}
-
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? ''
 
 export function getGoogleLoginUrl() {
@@ -64,23 +60,6 @@ export async function logout(): Promise<void> {
   if (!response.ok && !response.redirected) {
     throw new Error('Failed to log out')
   }
-}
-
-export async function startPhoneVerification(): Promise<PhoneVerificationStartResponse> {
-  const response = await fetch(`${apiBaseUrl}/api/v1/auth/phone-verification/start`, {
-    credentials: 'include',
-    method: 'POST',
-  })
-
-  if (!response.ok) {
-    throw new Error('Failed to start phone verification')
-  }
-
-  if (response.status === 204) {
-    return {}
-  }
-
-  return (await response.json()) as PhoneVerificationStartResponse
 }
 
 function toAuthUser(user: AuthMeResponse): AuthUser {

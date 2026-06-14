@@ -61,7 +61,7 @@ props는 역할별로 묶어서 받는다.
 - `homeSearch`: 홈 업로드/검색 시작에 필요한 상태와 핸들러
 - `workspace`: 워크스페이스 thread/message/search composer에 필요한 상태와 핸들러
 
-초기 화면인 `HomePage`는 정적으로 import하고, `AccountPage`, `LegalPage`, `MarketChartPage`, `PricingPage`, `PaymentRedirectPage`, `WorkspacePage`는 `React.lazy()`와 `Suspense`로 route 단위 분리한다.
+초기 화면인 `HomePage`는 정적으로 import하고, `AccountPage`, `IdentityVerificationRedirectPage`, `LegalPage`, `MarketChartPage`, `PricingPage`, `PaymentRedirectPage`, `WorkspacePage`는 `React.lazy()`와 `Suspense`로 route 단위 분리한다.
 
 ### `src/routes.ts`
 `Page` 타입과 실제 URL 경로 사이의 변환을 담당한다.
@@ -73,6 +73,7 @@ export type Page =
   | 'account'
   | 'authCallback'
   | 'home'
+  | 'identityVerificationRedirect'
   | 'legal'
   | 'marketChart'
   | 'paymentRedirect'
@@ -89,6 +90,7 @@ export type Page =
 - `/account` -> `account`
 - `/auth/callback` -> `authCallback`
 - `/charts` -> `marketChart`
+- `/identity-verification/redirect` -> `identityVerificationRedirect`
 - `/payment/redirect` -> `paymentRedirect`
 - `/pricing` -> `pricing`
 - `/legal` -> `legal`
@@ -106,7 +108,35 @@ export type Page =
 - `/auth/callback` 진입 시 사용자 조회 후 `/`로 replace 이동
 - 로그인 시작, 로그인 완료/실패, 로그아웃 analytics 이벤트 전송
 - 본인인증 유도 모달 노출 상태 관리
-- 본인인증 시작 API 호출과 toast 처리
+- PortOne 다날 본인인증 prepare, SDK 실행, complete 호출과 toast 처리
+
+### `src/features/identity/identityVerificationFlow.ts`
+한국 다날 본인인증 시작 흐름을 담당한다.
+
+주요 역할:
+- `prepareKrIdentityVerification()` 호출
+- PortOne V2 `requestIdentityVerification()` 실행
+- SDK 응답의 `identityVerificationId`로 `completeKrIdentityVerification()` 호출
+- 본인인증 오류 메시지 정규화
+
+### `src/features/identity/portone.ts`
+PortOne 본인인증 SDK 실행과 redirect 복귀용 pending 상태를 담당한다.
+
+주요 역할:
+- `PortOne.requestIdentityVerification()` 호출
+- 백엔드 prepare 응답의 `storeId`, `channelKey`, `identityVerificationId`를 SDK 요청으로 전달
+- redirect 방식 복귀를 위해 `sessionStorage`에 pending `identityVerificationId` 저장
+- 백엔드가 `redirectUrl`을 내려주지 않으면 `/identity-verification/redirect`를 기본 redirect URL로 사용
+
+### `src/features/identity/useIdentityVerificationRedirectResult.ts`
+PortOne 다날 본인인증 redirect 복귀 결과 확인 흐름을 담당한다.
+
+주요 역할:
+- query parameter의 `code`, `message`, `identityVerificationId` 확인
+- pending `identityVerificationId` 또는 query의 `identityVerificationId`로 complete 호출
+- pending `sessionStorage` 상태 정리
+- 완료 후 `/api/v1/auth/me` 재조회 트리거
+- 처리 결과 상태와 화면 메시지 제공
 
 ### `src/features/search/useChartSearchFlow.ts`
 차트 이미지 업로드와 백엔드 chat/search 흐름을 담당한다.
@@ -279,6 +309,14 @@ PortOne 모바일/redirect 결제 복귀 화면이다.
 - PortOne 실패/성공/처리 중/대기 상태 안내
 - 마이페이지와 요금제 링크 제공
 
+### `src/pages/IdentityVerificationRedirectPage.tsx`
+PortOne 다날 본인인증 모바일/redirect 복귀 화면이다.
+
+주요 역할:
+- `useIdentityVerificationRedirectResult()`가 제공하는 처리 상태 표시
+- 본인인증 실패/성공/처리 중 상태 안내
+- 마이페이지와 홈 링크 제공
+
 검색 결과 이동 URL 계약:
 
 ```text
@@ -340,13 +378,11 @@ API 호출은 `src/lib/api` 아래에 둔다.
 현재 주요 타입:
 - `AuthProvider`
 - `AuthUser`
-- `PhoneVerificationStartResponse`
 
 현재 주요 함수:
 - `getGoogleLoginUrl()`
 - `getCurrentUser()`
 - `logout()`
-- `startPhoneVerification()`
 
 `getCurrentUser()`는 다음 백엔드 API를 호출한다.
 
@@ -354,20 +390,26 @@ API 호출은 `src/lib/api` 아래에 둔다.
 GET /api/v1/auth/me
 ```
 
-`startPhoneVerification()`는 현재 다음 API를 호출하도록 연결되어 있다.
+### `src/lib/api/identity.ts`
+PortOne 다날 한국 본인인증 API를 담당한다.
 
-```text
-POST /api/v1/auth/phone-verification/start
-```
+현재 주요 타입:
+- `KrIdentityVerificationPrepareResponse`
+- `KrIdentityVerificationCompleteResponse`
+- `IdentityVerificationApiError`
 
-다만 백엔드 문서 기준으로 한국 PortOne 본인인증은 아래 API 형태가 준비되어 있다.
+현재 주요 함수:
+- `prepareKrIdentityVerification()`
+- `completeKrIdentityVerification()`
+
+현재 API:
 
 ```text
 POST /api/v1/identity-verifications/kr/portone/prepare
 POST /api/v1/identity-verifications/kr/portone/complete
 ```
 
-따라서 실제 PortOne SDK 연동 시에는 프론트 API 함수명을 유지하되 내부 호출을 `prepare -> PortOne SDK 실행 -> complete -> /me 재조회` 흐름으로 정리하는 것이 좋다.
+프론트는 다날 secret이나 채널 설정값을 보관하지 않는다. 백엔드 prepare 응답의 `storeId`, `channelKey`, `identityVerificationId`를 PortOne SDK에 전달하고, complete API 결과를 받은 뒤 `/api/v1/auth/me`를 다시 조회한다.
 
 ### `src/lib/api/payment.ts`
 PortOne 기반 단건 결제, 구독, 환불/해지 API를 담당한다.
@@ -457,19 +499,14 @@ API origin은 `VITE_API_BASE_URL`을 사용한다. 이 API 파일에는 localhos
 1. Google 로그인 완료 후 `/auth/callback` 진입
 2. `getCurrentUser()`로 현재 사용자 조회
 3. `identityVerified`가 false이고 사용자별 모달 노출 기록이 없으면 본인인증 유도 모달 표시
-4. 사용자가 `지금 인증하기`를 누르면 `startPhoneVerification()` 실행
-5. 백엔드가 `redirectUrl`을 반환하면 해당 URL로 이동
-6. `redirectUrl`이 없으면 임시 안내 토스트 표시
-
-권장 최종 플로우:
-
-1. 프론트가 prepare API 호출
-2. 백엔드가 `storeId`, `channelKey`, `identityVerificationId` 반환
-3. 프론트가 PortOne 본인인증 SDK 실행
-4. 프론트가 complete API에 `identityVerificationId` 전달
-5. 백엔드가 PortOne REST API로 결과를 검증
-6. 신규 CI이면 무료 토큰 3개 지급
-7. 프론트가 `/me`를 다시 조회해 `identityVerified`, `tokenBalance` 갱신
+4. 사용자가 `지금 인증하기`를 누르면 `prepareKrIdentityVerification()` 실행
+5. 백엔드가 `storeId`, `channelKey`, `identityVerificationId` 반환
+6. 프론트가 PortOne V2 `requestIdentityVerification()` 실행
+7. 팝업/iframe 흐름에서 SDK 응답을 받으면 `completeKrIdentityVerification()` 호출
+8. 모바일/redirect 흐름에서는 `/identity-verification/redirect`가 pending `identityVerificationId` 또는 query의 `identityVerificationId`로 complete 호출
+9. 백엔드가 PortOne REST API로 결과를 검증
+10. 신규 CI이면 무료 토큰 3개 지급
+11. 프론트가 `/me`를 다시 조회해 `identityVerified`, `tokenBalance` 갱신
 
 ## 토큰과 결제 화면 정책
 현재 마이페이지는 다음 정보를 표시한다.
@@ -502,6 +539,7 @@ API origin은 `VITE_API_BASE_URL`을 사용한다. 이 API 파일에는 localhos
 - `account.ts`
 - `auth.ts`
 - `home.ts`
+- `identity.ts`
 - `marketChart.ts`
 - `payment.ts`
 - `workspace.ts`
@@ -526,7 +564,5 @@ API origin은 `VITE_API_BASE_URL`을 사용한다. 이 API 파일에는 localhos
 - 마이페이지는 계정/결제 정보를 스캔하기 쉬운 패널형 레이아웃
 
 ## 앞으로 정리하면 좋은 지점
-- 본인인증 API를 백엔드의 PortOne prepare/complete 흐름에 맞춰 확정
-- 본인인증 redirect 화면을 추가할 때 `src/AppRoutes.tsx`와 `src/routes.ts`를 함께 갱신
 - 토큰 원장 API가 확정되면 `src/lib/api/credit.ts` 또는 `src/lib/api/token.ts` 추가
-- 실제 PortOne/KG이니시스 환경값이 채워지면 단건 결제, 구독 시작, redirect 복귀, 환불, 구독 해지를 수동 QA
+- 실제 PortOne 다날 본인인증과 KG이니시스 환경값이 채워지면 본인인증, 단건 결제, 구독 시작, redirect 복귀, 환불, 구독 해지를 수동 QA

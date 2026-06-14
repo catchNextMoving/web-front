@@ -1,0 +1,74 @@
+.page {
+  align-items: center;
+  background:
+    linear-gradient(180deg, rgba(7, 17, 31, 0.88), rgba(7, 17, 31, 0.96)),
+    linear-gradient(135deg, #07111f, #0e2a25 62%, #15141d);
+  color: #ffffff;
+  display: flex;
+  justify-content: center;
+  min-height: 100svh;
+  padding: 32px;
+}
+
+.card {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(213, 226, 245, 0.14);
+  border-radius: 8px;
+  display: grid;
+  gap: 18px;
+  max-width: 560px;
+  padding: 28px;
+  width: min(100%, 560px);
+}
+
+.card h1,
+.card p {
+  margin: 0;
+}
+
+.card h1 {
+  color: #ffffff;
+  font-size: 34px;
+  line-height: 1.12;
+}
+
+.card p:not(:global(.eyebrow)) {
+  color: rgba(231, 240, 252, 0.78);
+  line-height: 1.65;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.actions a {
+  background: #ffffff;
+  border-radius: 8px;
+  color: #101827;
+  font-size: 14px;
+  font-weight: 900;
+  padding: 10px 13px;
+  text-decoration: none;
+}
+
+.actions a + a {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(213, 226, 245, 0.16);
+  color: #ffffff;
+}
+
+@media (max-width: 640px) {
+  .page {
+    padding: 18px;
+  }
+
+  .card {
+    padding: 22px;
+  }
+
+  .card h1 {
+    font-size: 28px;
+  }
+}
