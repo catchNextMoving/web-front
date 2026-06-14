@@ -19,7 +19,7 @@ import type { PricingPlan } from './pricingPlans'
 
 type ToastTone = 'error' | 'info' | 'success'
 
-const emptyOneTimeAgreements = {
+const emptyOneTimeAgreements: OneTimeAgreements = {
   expiration: false,
   immediateGrant: false,
   refund: false,
@@ -124,8 +124,11 @@ export function usePricingPayment({
     }
 
     const preparedPayment = await prepareOneTimePayment({
+      immediateSupplyAgreed: Boolean(oneTimeAgreements.immediateGrant),
       payMethod: 'CARD',
       productCode: plan.productCode,
+      refundPolicyAgreed: Boolean(oneTimeAgreements.refund),
+      tokenExpirationAgreed: Boolean(oneTimeAgreements.expiration),
     })
     const portOneResult = await requestOneTimePayment(preparedPayment)
 

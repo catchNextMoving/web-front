@@ -20,8 +20,11 @@ export type PaymentCustomer = {
 }
 
 export type OneTimePaymentPrepareRequest = {
+  immediateSupplyAgreed: boolean
   productCode: OneTimeProductCode
   payMethod?: PaymentPayMethod
+  refundPolicyAgreed: boolean
+  tokenExpirationAgreed: boolean
 }
 
 export type OneTimePaymentPrepareResponse = {

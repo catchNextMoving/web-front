@@ -161,6 +161,9 @@ prepare 요청:
 type OneTimePaymentPrepareRequest = {
   productCode: 'token_500' | 'token_plus' | 'token_max'
   payMethod?: 'CARD' | 'EASY_PAY' | 'MOBILE'
+  tokenExpirationAgreed: boolean
+  refundPolicyAgreed: boolean
+  immediateSupplyAgreed: boolean
 }
 ```
 
