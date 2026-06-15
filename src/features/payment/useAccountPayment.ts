@@ -12,7 +12,7 @@ import {
 import type { Translator } from '../../types'
 
 type ToastTone = 'error' | 'info' | 'success'
-type AsyncStatus = 'idle' | 'loading' | 'error'
+type AsyncStatus = 'idle' | 'loading' | 'success' | 'error'
 
 type UseAccountPaymentOptions = {
   onAuthUserRefresh: () => Promise<void>
@@ -34,14 +34,14 @@ export function useAccountPayment({
   function applyPaymentState(result: Awaited<ReturnType<typeof fetchPaymentState>>) {
     if (result.subscription.status === 'fulfilled') {
       setSubscription(result.subscription.value)
-      setSubscriptionStateStatus('idle')
+      setSubscriptionStateStatus('success')
     } else {
       setSubscriptionStateStatus('error')
     }
 
     if (result.paymentHistory.status === 'fulfilled') {
       setPayments(result.paymentHistory.value)
-      setPaymentStateStatus('idle')
+      setPaymentStateStatus('success')
     } else {
       setPaymentStateStatus('error')
     }

@@ -87,6 +87,7 @@ export type PaymentMessageKey =
   | 'payment.account.historyTitle'
   | 'payment.account.subscriptionLoading'
   | 'payment.account.subscriptionError'
+  | 'payment.account.noData'
   | 'payment.account.noActiveSubscription'
   | 'payment.account.choosePlan'
   | 'payment.account.plan'
@@ -213,7 +214,8 @@ export const paymentMessages: LocalizedMessages<PaymentMessageKey> = {
     'payment.account.historyTitle': '결제 내역',
     'payment.account.subscriptionLoading': '구독 상태를 불러오는 중입니다.',
     'payment.account.subscriptionError': '구독 상태를 불러오지 못했습니다.',
-    'payment.account.noActiveSubscription': '활성 구독이 없습니다.',
+    'payment.account.noData': '데이터가 없습니다.',
+    'payment.account.noActiveSubscription': '데이터가 없습니다.',
     'payment.account.choosePlan': '요금제 선택',
     'payment.account.plan': '플랜',
     'payment.account.periodTokens': '이번 기간 토큰',
@@ -228,7 +230,7 @@ export const paymentMessages: LocalizedMessages<PaymentMessageKey> = {
     'payment.account.canceled': '해지됨',
     'payment.account.historyLoading': '결제 내역을 불러오는 중입니다.',
     'payment.account.historyError': '결제 내역을 불러오지 못했습니다.',
-    'payment.account.historyEmpty': '아직 결제 내역이 없습니다.',
+    'payment.account.historyEmpty': '데이터가 없습니다.',
     'payment.account.refund': '환불',
     'payment.account.refundConfirm': '이 결제의 환불을 요청할까요?',
     'payment.account.refundCompleted': '환불이 완료되었습니다.',
@@ -338,7 +340,8 @@ export const paymentMessages: LocalizedMessages<PaymentMessageKey> = {
     'payment.account.historyTitle': 'Payment history',
     'payment.account.subscriptionLoading': 'Loading subscription status.',
     'payment.account.subscriptionError': 'Subscription status could not be loaded.',
-    'payment.account.noActiveSubscription': 'No active subscription.',
+    'payment.account.noData': 'No data.',
+    'payment.account.noActiveSubscription': 'No data.',
     'payment.account.choosePlan': 'Choose a plan',
     'payment.account.plan': 'Plan',
     'payment.account.periodTokens': 'Period tokens',
@@ -353,7 +356,7 @@ export const paymentMessages: LocalizedMessages<PaymentMessageKey> = {
     'payment.account.canceled': 'Canceled',
     'payment.account.historyLoading': 'Loading payment history.',
     'payment.account.historyError': 'Payment history could not be loaded.',
-    'payment.account.historyEmpty': 'No payments yet.',
+    'payment.account.historyEmpty': 'No data.',
     'payment.account.refund': 'Refund',
     'payment.account.refundConfirm': 'Request a refund for this payment?',
     'payment.account.refundCompleted': 'Refund completed.',

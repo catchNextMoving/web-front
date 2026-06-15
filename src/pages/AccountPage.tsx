@@ -155,6 +155,10 @@ function AccountDashboard({
               <dd>{user.email}</dd>
             </div>
             <div>
+              <dt>{t('account.phoneNumber')}</dt>
+              <dd>{user.phoneNumber ?? t('account.noData')}</dd>
+            </div>
+            <div>
               <dt>{t('account.status')}</dt>
               <dd>{user.status ?? t('account.defaultStatus')}</dd>
             </div>
@@ -208,7 +212,7 @@ function SubscriptionSummary({
   onChangePlan: (planCode: SubscriptionPlanCode) => void
   processingAction: string | null
   status: SubscriptionStatus | null
-  statusLoadState: 'idle' | 'loading' | 'error'
+  statusLoadState: 'idle' | 'loading' | 'success' | 'error'
   t: Translator
   targetPlanCode: SubscriptionPlanCode
 }) {
@@ -216,8 +220,12 @@ function SubscriptionSummary({
     return <p className={styles.muted}>{t('payment.account.subscriptionError')}</p>
   }
 
-  if (!status) {
+  if (statusLoadState === 'loading' || statusLoadState === 'idle') {
     return <p className={styles.muted}>{t('payment.account.subscriptionLoading')}</p>
+  }
+
+  if (!status) {
+    return <p className={styles.muted}>{t('payment.account.noData')}</p>
   }
 
   if (!status.subscribed) {
@@ -297,10 +305,10 @@ function PaymentHistory({
   onRefund: (payment: PaymentHistoryItem) => void
   payments: PaymentHistoryItem[]
   processingAction: string | null
-  status: 'idle' | 'loading' | 'error'
+  status: 'idle' | 'loading' | 'success' | 'error'
   t: Translator
 }) {
-  if (status === 'loading') {
+  if (status === 'loading' || status === 'idle') {
     return <p className={styles.muted}>{t('payment.account.historyLoading')}</p>
   }
 

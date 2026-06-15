@@ -17,6 +17,8 @@ export type AccountMessageKey =
   | 'account.profileTitle'
   | 'account.name'
   | 'account.email'
+  | 'account.phoneNumber'
+  | 'account.noData'
   | 'account.status'
   | 'account.defaultStatus'
   | 'account.paymentEyebrow'
@@ -45,6 +47,8 @@ export const accountMessages: LocalizedMessages<AccountMessageKey> = {
     'account.profileTitle': '기본 정보',
     'account.name': '이름',
     'account.email': '이메일',
+    'account.phoneNumber': '휴대전화번호',
+    'account.noData': '데이터가 없습니다.',
     'account.status': '계정 상태',
     'account.defaultStatus': 'active',
     'account.paymentEyebrow': 'Payment',
@@ -72,6 +76,8 @@ export const accountMessages: LocalizedMessages<AccountMessageKey> = {
     'account.profileTitle': 'Profile',
     'account.name': 'Name',
     'account.email': 'Email',
+    'account.phoneNumber': 'Phone number',
+    'account.noData': 'No data.',
     'account.status': 'Account status',
     'account.defaultStatus': 'active',
     'account.paymentEyebrow': 'Payment',

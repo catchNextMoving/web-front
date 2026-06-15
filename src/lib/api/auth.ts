@@ -5,6 +5,7 @@ type AuthMeResponse = {
   sub: string
   email: string
   emailVerified?: boolean
+  phoneNumber?: string | null
   nickname?: string | null
   name?: string | null
   picture?: string | null
@@ -18,6 +19,7 @@ export type AuthUser = {
   id: string
   email: string
   emailVerified: boolean
+  phoneNumber?: string
   name: string
   nickname?: string
   avatarUrl?: string
@@ -69,6 +71,7 @@ function toAuthUser(user: AuthMeResponse): AuthUser {
     id: user.sub,
     email: user.email,
     emailVerified: Boolean(user.emailVerified),
+    phoneNumber: user.phoneNumber ?? undefined,
     name: displayName,
     nickname: user.nickname ?? undefined,
     avatarUrl: user.picture ?? undefined,

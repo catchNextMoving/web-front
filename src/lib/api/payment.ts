@@ -192,11 +192,20 @@ export async function refundOneTimePayment(
 }
 
 export async function getPaymentHistory(): Promise<PaymentHistoryItem[]> {
-  return getJson('/api/v1/payments')
+  const paymentHistory = await getJson<PaymentHistoryItem[] | null>('/api/v1/payments')
+  return paymentHistory ?? []
 }
 
-export async function getMySubscription(): Promise<SubscriptionStatus> {
-  return getJson('/api/v1/subscriptions/me')
+export async function getMySubscription(): Promise<SubscriptionStatus | null> {
+  try {
+    return await getJson<SubscriptionStatus | null>('/api/v1/subscriptions/me')
+  } catch (error) {
+    if (error instanceof PaymentApiError && error.status === 404) {
+      return null
+    }
+
+    throw error
+  }
 }
 
 export async function prepareSubscription(
@@ -248,7 +257,13 @@ async function handleJsonResponse<T>(response: Response): Promise<T> {
       return undefined as T
     }
 
-    return (await response.json()) as T
+    const text = await response.text()
+
+    if (!text) {
+      return undefined as T
+    }
+
+    return JSON.parse(text) as T
   }
 
   let body: PaymentDomainErrorBody | null = null
