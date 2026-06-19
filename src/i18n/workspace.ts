@@ -32,24 +32,45 @@ export type WorkspaceMessageKey =
   | 'workspace.preferences.description'
   | 'workspace.preferences.resultLimit'
   | 'workspace.preferences.resultLimit.description'
+  | 'workspace.preferences.resultLimit.summary'
   | 'workspace.preferences.timeframe'
   | 'workspace.preferences.timeframe.description'
   | 'workspace.preferences.timeframe.exact'
+  | 'workspace.preferences.timeframe.exact.summary'
   | 'workspace.preferences.timeframe.sameUnit'
+  | 'workspace.preferences.timeframe.sameUnit.summary'
+  | 'workspace.preferences.timeframe.any.summary'
   | 'workspace.preferences.symbol'
   | 'workspace.preferences.symbol.description'
   | 'workspace.preferences.symbol.same'
+  | 'workspace.preferences.symbol.same.summary'
+  | 'workspace.preferences.symbol.any.summary'
   | 'workspace.preferences.assetClass'
   | 'workspace.preferences.assetClass.description'
   | 'workspace.preferences.assetClass.same'
+  | 'workspace.preferences.assetClass.same.summary'
+  | 'workspace.preferences.assetClass.any.summary'
   | 'workspace.preferences.instrumentType'
   | 'workspace.preferences.instrumentType.description'
   | 'workspace.preferences.instrumentType.same'
+  | 'workspace.preferences.instrumentType.same.summary'
+  | 'workspace.preferences.instrumentType.any.summary'
+  | 'workspace.preferences.patternScale'
+  | 'workspace.preferences.patternScale.description'
+  | 'workspace.preferences.patternScale.fixed'
+  | 'workspace.preferences.patternScale.fixed.summary'
+  | 'workspace.preferences.patternScale.multiScale'
+  | 'workspace.preferences.patternScale.multiScale.summary'
   | 'workspace.preferences.any'
   | 'workspace.results.title'
   | 'workspace.results.countSuffix'
   | 'workspace.results.more'
   | 'workspace.results.running'
+  | 'workspace.results.needsInput'
+  | 'workspace.results.needsInputDescription'
+  | 'workspace.results.missingFields'
+  | 'workspace.results.empty'
+  | 'workspace.results.emptyDescription'
   | 'workspace.results.failed'
   | 'workspace.results.failedDescription'
 
@@ -86,24 +107,45 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.preferences.description': '검색 범위와 결과 수 조정',
     'workspace.preferences.resultLimit': '검색 결과',
     'workspace.preferences.resultLimit.description': '반환할 결과 차트 수입니다.',
+    'workspace.preferences.resultLimit.summary': '최대 {count}개의 결과를 표시합니다.',
     'workspace.preferences.timeframe': '봉 단위',
     'workspace.preferences.timeframe.description': '업로드한 차트와 비교할 봉 단위 범위입니다.',
     'workspace.preferences.timeframe.exact': '완전 동일',
+    'workspace.preferences.timeframe.exact.summary': '동일한 봉 사이즈 안에서만 검색합니다.',
     'workspace.preferences.timeframe.sameUnit': '같은 단위',
+    'workspace.preferences.timeframe.sameUnit.summary': '같은 분/시간/일 단위 안에서 검색합니다.',
+    'workspace.preferences.timeframe.any.summary': '모든 봉 단위를 함께 비교합니다.',
     'workspace.preferences.symbol': '심볼',
     'workspace.preferences.symbol.description': '같은 종목 안에서만 찾을지 정합니다.',
     'workspace.preferences.symbol.same': '같은 심볼',
+    'workspace.preferences.symbol.same.summary': '같은 종목 안에서만 검색합니다.',
+    'workspace.preferences.symbol.any.summary': '모든 심볼을 비교합니다.',
     'workspace.preferences.assetClass': '자산군',
     'workspace.preferences.assetClass.description': '주식, 코인 같은 자산군 범위를 정합니다.',
     'workspace.preferences.assetClass.same': '같은 자산군',
+    'workspace.preferences.assetClass.same.summary': '같은 자산군 안에서만 검색합니다.',
+    'workspace.preferences.assetClass.any.summary': '모든 자산군을 비교합니다.',
     'workspace.preferences.instrumentType': '상품 유형',
     'workspace.preferences.instrumentType.description': '현물 차트는 현물, 선물 차트는 선물 안에서 찾을지 정합니다.',
     'workspace.preferences.instrumentType.same': '현물/선물 동일',
+    'workspace.preferences.instrumentType.same.summary': '현물/선물 유형이 같은 차트만 검색합니다.',
+    'workspace.preferences.instrumentType.any.summary': '상품 유형을 제한하지 않습니다.',
+    'workspace.preferences.patternScale': '스케일 방식',
+    'workspace.preferences.patternScale.description': '업로드 차트와 비교할 패턴 크기 기준입니다.',
+    'workspace.preferences.patternScale.fixed': 'Fixed',
+    'workspace.preferences.patternScale.fixed.summary': '현재는 같은 크기의 패턴만 비교합니다.',
+    'workspace.preferences.patternScale.multiScale': 'Multi-scale',
+    'workspace.preferences.patternScale.multiScale.summary': '여러 크기의 패턴을 함께 비교합니다.',
     'workspace.preferences.any': '상관없음',
     'workspace.results.title': '유사 구간 검색 결과',
     'workspace.results.countSuffix': '개',
     'workspace.results.more': '5위 이후 결과 보기',
     'workspace.results.running': '유사 구간을 검색 중입니다.',
+    'workspace.results.needsInput': '추가 정보가 필요합니다.',
+    'workspace.results.needsInputDescription': '심볼, 봉 단위, 기간 정보를 보완한 뒤 다시 검색하세요.',
+    'workspace.results.missingFields': '필요한 항목',
+    'workspace.results.empty': '검색 결과가 없습니다.',
+    'workspace.results.emptyDescription': '검색 범위를 넓히거나 다른 차트 이미지로 다시 시도하세요.',
     'workspace.results.failed': '검색에 실패했습니다.',
     'workspace.results.failedDescription': '잠시 후 다시 시도하세요.',
   },
@@ -139,24 +181,45 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.preferences.description': 'Adjust scope and result count',
     'workspace.preferences.resultLimit': 'Result count',
     'workspace.preferences.resultLimit.description': 'Number of result charts to return.',
+    'workspace.preferences.resultLimit.summary': 'Shows up to {count} results.',
     'workspace.preferences.timeframe': 'Timeframe',
     'workspace.preferences.timeframe.description': 'Controls which timeframes are compared with the uploaded chart.',
     'workspace.preferences.timeframe.exact': 'Exact',
+    'workspace.preferences.timeframe.exact.summary': 'Searches only matching candle sizes.',
     'workspace.preferences.timeframe.sameUnit': 'Same unit',
+    'workspace.preferences.timeframe.sameUnit.summary': 'Searches within the same minute/hour/day unit.',
+    'workspace.preferences.timeframe.any.summary': 'Compares all timeframes together.',
     'workspace.preferences.symbol': 'Symbol',
     'workspace.preferences.symbol.description': 'Choose whether to search only within the same symbol.',
     'workspace.preferences.symbol.same': 'Same symbol',
+    'workspace.preferences.symbol.same.summary': 'Searches only within the same symbol.',
+    'workspace.preferences.symbol.any.summary': 'Compares all symbols.',
     'workspace.preferences.assetClass': 'Asset class',
     'workspace.preferences.assetClass.description': 'Controls whether results stay within the same asset class.',
     'workspace.preferences.assetClass.same': 'Same asset class',
+    'workspace.preferences.assetClass.same.summary': 'Searches only within the same asset class.',
+    'workspace.preferences.assetClass.any.summary': 'Compares all asset classes.',
     'workspace.preferences.instrumentType': 'Instrument type',
     'workspace.preferences.instrumentType.description': 'Controls whether spot/futures type must match.',
     'workspace.preferences.instrumentType.same': 'Same spot/futures',
+    'workspace.preferences.instrumentType.same.summary': 'Searches only matching spot/futures type.',
+    'workspace.preferences.instrumentType.any.summary': 'Does not restrict instrument type.',
+    'workspace.preferences.patternScale': 'Scale mode',
+    'workspace.preferences.patternScale.description': 'Controls the pattern size used for comparison.',
+    'workspace.preferences.patternScale.fixed': 'Fixed',
+    'workspace.preferences.patternScale.fixed.summary': 'Currently compares only same-size patterns.',
+    'workspace.preferences.patternScale.multiScale': 'Multi-scale',
+    'workspace.preferences.patternScale.multiScale.summary': 'Compares patterns across multiple sizes.',
     'workspace.preferences.any': 'Any',
     'workspace.results.title': 'Similar chart results',
     'workspace.results.countSuffix': 'results',
     'workspace.results.more': 'Show results after rank 4',
     'workspace.results.running': 'Searching similar chart windows.',
+    'workspace.results.needsInput': 'More information is needed.',
+    'workspace.results.needsInputDescription': 'Add the symbol, timeframe, or date range and search again.',
+    'workspace.results.missingFields': 'Required fields',
+    'workspace.results.empty': 'No search results.',
+    'workspace.results.emptyDescription': 'Try a wider scope or another chart image.',
     'workspace.results.failed': 'Search failed.',
     'workspace.results.failedDescription': 'Try again in a moment.',
   },

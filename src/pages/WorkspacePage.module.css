@@ -543,10 +543,75 @@
 }
 
 .preferenceGroup legend {
+  align-items: center;
   color: #d4d4d8;
+  display: inline-flex;
   font-size: 12px;
   font-weight: 900;
+  gap: 6px;
   padding: 0;
+}
+
+.preferenceInfo {
+  align-items: center;
+  background: #202024;
+  border: 1px solid #34343a;
+  border-radius: 999px;
+  color: #a1a1aa;
+  cursor: help;
+  display: inline-flex;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 900;
+  height: 16px;
+  justify-content: center;
+  line-height: 1;
+  padding: 0;
+  position: relative;
+  width: 16px;
+}
+
+.preferenceInfo:focus-visible {
+  outline: 2px solid #1677ff;
+  outline-offset: 2px;
+}
+
+.preferenceInfo:hover,
+.preferenceInfo:focus-visible {
+  background: #2a2a30;
+  color: #ffffff;
+}
+
+.preferenceInfo::after {
+  background: #f4f4f5;
+  border: 1px solid #ffffff;
+  border-radius: 6px;
+  bottom: calc(100% + 8px);
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.34);
+  color: #18181b;
+  content: attr(data-tooltip);
+  font-size: 12px;
+  font-weight: 800;
+  left: 50%;
+  line-height: 1.4;
+  max-width: min(280px, 70vw);
+  opacity: 0;
+  padding: 7px 9px;
+  pointer-events: none;
+  position: absolute;
+  text-align: left;
+  transform: translate(-50%, 3px);
+  transition: opacity 0.12s ease, transform 0.12s ease;
+  visibility: hidden;
+  width: max-content;
+  z-index: 30;
+}
+
+.preferenceInfo:hover::after,
+.preferenceInfo:focus-visible::after {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  visibility: visible;
 }
 
 .preferenceGroup small {
@@ -591,6 +656,11 @@
 .segmentedOptionActive {
   background: #2f2f31;
   color: #ffffff;
+}
+
+.segmentedOptionDisabled {
+  cursor: not-allowed;
+  opacity: 0.45;
 }
 
 .composer textarea {

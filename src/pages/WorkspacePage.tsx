@@ -171,6 +171,31 @@ function SearchPreferencePanel({
   setPreferences: (preferences: SearchPreferences) => void
   t: Translator
 }) {
+  const resultLimitSummary = formatMessage(t('workspace.preferences.resultLimit.summary'), {
+    count: preferences.resultLimit,
+  })
+  const timeframeSummaryKey = {
+    ANY_TIMEFRAME: 'workspace.preferences.timeframe.any.summary',
+    EXACT_TIMEFRAME: 'workspace.preferences.timeframe.exact.summary',
+    SAME_TIME_UNIT: 'workspace.preferences.timeframe.sameUnit.summary',
+  } as const
+  const symbolSummaryKey = {
+    ANY_SYMBOL: 'workspace.preferences.symbol.any.summary',
+    SAME_SYMBOL_ONLY: 'workspace.preferences.symbol.same.summary',
+  } as const
+  const assetClassSummaryKey = {
+    ANY_ASSET_CLASS: 'workspace.preferences.assetClass.any.summary',
+    SAME_ASSET_CLASS: 'workspace.preferences.assetClass.same.summary',
+  } as const
+  const instrumentTypeSummaryKey = {
+    ANY: 'workspace.preferences.instrumentType.any.summary',
+    SAME_INSTRUMENT_TYPE: 'workspace.preferences.instrumentType.same.summary',
+  } as const
+  const patternScaleSummaryKey = {
+    FIXED: 'workspace.preferences.patternScale.fixed.summary',
+    MULTI_SCALE: 'workspace.preferences.patternScale.multiScale.summary',
+  } as const
+
   return (
     <details className={styles.preferencePanel}>
       <summary className={styles.preferenceHeader}>
@@ -188,6 +213,7 @@ function SearchPreferencePanel({
             { label: '20', value: 20 },
             { label: '30', value: 30 },
           ]}
+          summary={resultLimitSummary}
           value={preferences.resultLimit}
         />
         <PreferenceGroup
@@ -200,6 +226,7 @@ function SearchPreferencePanel({
             { label: t('workspace.preferences.timeframe.sameUnit'), value: 'SAME_TIME_UNIT' },
             { label: t('workspace.preferences.any'), value: 'ANY_TIMEFRAME' },
           ]}
+          summary={t(timeframeSummaryKey[preferences.timeframeMode])}
           value={preferences.timeframeMode}
         />
         <PreferenceGroup
@@ -211,6 +238,7 @@ function SearchPreferencePanel({
             { label: t('workspace.preferences.symbol.same'), value: 'SAME_SYMBOL_ONLY' },
             { label: t('workspace.preferences.any'), value: 'ANY_SYMBOL' },
           ]}
+          summary={t(symbolSummaryKey[preferences.symbolMode])}
           value={preferences.symbolMode}
         />
         <PreferenceGroup
@@ -222,6 +250,7 @@ function SearchPreferencePanel({
             { label: t('workspace.preferences.assetClass.same'), value: 'SAME_ASSET_CLASS' },
             { label: t('workspace.preferences.any'), value: 'ANY_ASSET_CLASS' },
           ]}
+          summary={t(assetClassSummaryKey[preferences.assetScope])}
           value={preferences.assetScope}
         />
         <PreferenceGroup
@@ -233,7 +262,20 @@ function SearchPreferencePanel({
             { label: t('workspace.preferences.instrumentType.same'), value: 'SAME_INSTRUMENT_TYPE' },
             { label: t('workspace.preferences.any'), value: 'ANY' },
           ]}
+          summary={t(instrumentTypeSummaryKey[preferences.instrumentTypeScope])}
           value={preferences.instrumentTypeScope}
+        />
+        <PreferenceGroup
+          description={t('workspace.preferences.patternScale.description')}
+          label={t('workspace.preferences.patternScale')}
+          name="patternScaleMode"
+          onChange={(patternScaleMode) => setPreferences({ ...preferences, patternScaleMode })}
+          options={[
+            { label: t('workspace.preferences.patternScale.fixed'), value: 'FIXED' },
+            { disabled: true, label: t('workspace.preferences.patternScale.multiScale'), value: 'MULTI_SCALE' },
+          ]}
+          summary={t(patternScaleSummaryKey[preferences.patternScaleMode])}
+          value={preferences.patternScaleMode}
         />
       </div>
     </details>
@@ -246,30 +288,45 @@ function PreferenceGroup<TValue extends number | string>({
   name,
   onChange,
   options,
+  summary,
   value,
 }: {
   description: string
   label: string
   name: string
   onChange: (value: TValue) => void
-  options: Array<{ label: string; value: TValue }>
+  options: Array<{ disabled?: boolean; label: string; value: TValue }>
+  summary: string
   value: TValue
 }) {
   return (
     <fieldset className={styles.preferenceGroup}>
-      <legend>{label}</legend>
+      <legend>
+        <span>{label}</span>
+        <button
+          aria-label={description}
+          className={styles.preferenceInfo}
+          data-tooltip={description}
+          type="button"
+        >
+          !
+        </button>
+      </legend>
       <div className={styles.segmentedControl}>
         {options.map((option) => (
           <label
             className={
-              option.value === value
-                ? `${styles.segmentedOption} ${styles.segmentedOptionActive}`
-                : styles.segmentedOption
+              [
+                styles.segmentedOption,
+                option.value === value ? styles.segmentedOptionActive : '',
+                option.disabled ? styles.segmentedOptionDisabled : '',
+              ].filter(Boolean).join(' ')
             }
             key={option.value}
           >
             <input
               checked={option.value === value}
+              disabled={option.disabled}
               name={name}
               onChange={() => onChange(option.value)}
               type="radio"
@@ -279,8 +336,15 @@ function PreferenceGroup<TValue extends number | string>({
           </label>
         ))}
       </div>
-      <small>{description}</small>
+      <small>{summary}</small>
     </fieldset>
+  )
+}
+
+function formatMessage(template: string, values: Record<string, string | number>) {
+  return Object.entries(values).reduce(
+    (message, [key, value]) => message.replace(`{${key}}`, String(value)),
+    template,
   )
 }
 

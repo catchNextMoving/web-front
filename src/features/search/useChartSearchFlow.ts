@@ -28,10 +28,13 @@ export type TimeframeMode = 'ANY_TIMEFRAME' | 'EXACT_TIMEFRAME' | 'SAME_TIME_UNI
 export type SymbolMode = 'ANY_SYMBOL' | 'SAME_SYMBOL_ONLY'
 export type AssetScope = 'ANY_ASSET_CLASS' | 'SAME_ASSET_CLASS'
 export type InstrumentTypeScope = 'ANY' | 'SAME_INSTRUMENT_TYPE'
+export type PatternScaleMode = 'FIXED' | 'MULTI_SCALE'
+export type SearchProfile = 'fixed_window' | 'multi_scale'
 
 export type SearchPreferences = {
   assetScope: AssetScope
   instrumentTypeScope: InstrumentTypeScope
+  patternScaleMode: PatternScaleMode
   resultLimit: number
   symbolMode: SymbolMode
   timeframeMode: TimeframeMode
@@ -53,6 +56,7 @@ const maxThreadCount = 40
 const defaultSearchPreferences: SearchPreferences = {
   assetScope: 'SAME_ASSET_CLASS',
   instrumentTypeScope: 'SAME_INSTRUMENT_TYPE',
+  patternScaleMode: 'FIXED',
   resultLimit: 10,
   symbolMode: 'ANY_SYMBOL',
   timeframeMode: 'EXACT_TIMEFRAME',
@@ -283,12 +287,16 @@ export function useChartSearchFlow({
     const content = searchPrompt.trim()
     const images = selectedFile ? [selectedFile] : []
     const {
+      patternScaleMode,
       resultLimit,
       ...searchPreferencePayload
     } = searchPreferences
     const contentJson = {
       resultLimit,
-      searchPreferences: searchPreferencePayload,
+      searchPreferences: {
+        ...searchPreferencePayload,
+        searchProfile: getSearchProfile(patternScaleMode),
+      },
     }
 
     setSendStatus('loading')
@@ -462,6 +470,10 @@ function formatSendError(error: unknown) {
   }
 
   return null
+}
+
+function getSearchProfile(patternScaleMode: PatternScaleMode): SearchProfile {
+  return patternScaleMode === 'MULTI_SCALE' ? 'multi_scale' : 'fixed_window'
 }
 
 function getThreadQuestionCount(thread: ChatThread | null, messages: ChatMessage[]) {

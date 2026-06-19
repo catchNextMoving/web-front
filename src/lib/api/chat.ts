@@ -199,7 +199,12 @@ function toMessageFormData(input: ChatMessageInput) {
   }
 
   if (input.contentJson) {
-    formData.append('contentJson', JSON.stringify(input.contentJson))
+    formData.append(
+      'contentJson',
+      new Blob([JSON.stringify(input.contentJson)], {
+        type: 'application/json',
+      }),
+    )
   }
 
   for (const image of input.images) {

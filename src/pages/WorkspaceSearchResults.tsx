@@ -51,9 +51,10 @@ export function AssistantSearchContent({
   t: Translator
 }) {
   const status = readString(contentJson.status)
+  const normalizedStatus = status?.toUpperCase()
   const message = readString(contentJson.message)
 
-  if (status === 'RUNNING') {
+  if (normalizedStatus === 'RUNNING') {
     return (
       <div className={styles.searchState}>
         <strong>{t('workspace.results.running')}</strong>
@@ -62,7 +63,33 @@ export function AssistantSearchContent({
     )
   }
 
-  if (status === 'FAILED') {
+  if (normalizedStatus === 'NEEDS_INPUT' || normalizedStatus === 'NEEDS_CLARIFICATION') {
+    const missingFields = readStringList(contentJson.missingFields) ?? readStringList(contentJson.missing_fields) ?? []
+    const missingFieldText = missingFields.length > 0 ? missingFields.join(', ') : null
+
+    return (
+      <div className={styles.searchState}>
+        <strong>{t('workspace.results.needsInput')}</strong>
+        <p>{message ?? t('workspace.results.needsInputDescription')}</p>
+        {missingFieldText ? (
+          <small>
+            {t('workspace.results.missingFields')}: {missingFieldText}
+          </small>
+        ) : null}
+      </div>
+    )
+  }
+
+  if (normalizedStatus === 'NOT_FOUND') {
+    return (
+      <div className={styles.searchState}>
+        <strong>{t('workspace.results.empty')}</strong>
+        <p>{message ?? t('workspace.results.emptyDescription')}</p>
+      </div>
+    )
+  }
+
+  if (normalizedStatus === 'FAILED' || normalizedStatus === 'INVALID_REQUEST') {
     return (
       <div className={`${styles.searchState} ${styles.searchStateError}`}>
         <strong>{t('workspace.results.failed')}</strong>
@@ -256,7 +283,9 @@ function MiniCandlestickChart({ candles, resetKey }: { candles: MarketCandle[]; 
 }
 
 function readResultSet(contentJson: Record<string, unknown>): ChartSearchResultSet | null {
-  const resultSet = asRecord(contentJson.resultSet) ?? asRecord(contentJson.searchResults)
+  const resultSet = asRecord(contentJson.resultSet)
+    ?? asRecord(contentJson.searchResults)
+    ?? (Array.isArray(contentJson.results) ? contentJson : null)
   const rawResults = Array.isArray(resultSet?.results) ? resultSet.results : null
 
   if (!resultSet || !rawResults) {
@@ -269,14 +298,16 @@ function readResultSet(contentJson: Record<string, unknown>): ChartSearchResultS
     const window = asRecord(record?.window)
     const chartTarget = asRecord(record?.chartTarget)
 
-    if (!record || !market || !window || !chartTarget) {
+    if (!record) {
       return []
     }
 
-    const listingId = readString(chartTarget.listingId)
-    const timeframe = readString(chartTarget.timeframe)
-    const startTime = readNumber(chartTarget.startTime)
-    const endTime = readNumber(chartTarget.endTime)
+    const listingId = readString(chartTarget?.listingId) ?? readString(market?.listingId) ?? readString(record.listingId)
+    const timeframe = readString(chartTarget?.timeframe)
+      ?? readString(market?.timeframe)
+      ?? readString(record.interval)
+    const startTime = readTimestamp(chartTarget?.startTime) ?? readTimestamp(record.startTime)
+    const endTime = readTimestamp(chartTarget?.endTime) ?? readTimestamp(record.endTime)
 
     if (!listingId || !timeframe || startTime === null || endTime === null) {
       return []
@@ -285,23 +316,23 @@ function readResultSet(contentJson: Record<string, unknown>): ChartSearchResultS
     return [{
       chartTarget: {
         endTime,
-        highlightEndTime: readOptionalNumber(chartTarget.highlightEndTime),
-        highlightStartTime: readOptionalNumber(chartTarget.highlightStartTime),
+        highlightEndTime: readOptionalTimestamp(chartTarget?.highlightEndTime),
+        highlightStartTime: readOptionalTimestamp(chartTarget?.highlightStartTime),
         listingId,
         startTime,
         timeframe,
       },
       market: {
-        displayName: readString(market.displayName) ?? readString(market.symbol) ?? listingId,
-        listingId: readString(market.listingId) ?? listingId,
-        symbol: readString(market.symbol) ?? listingId,
-        timeframe: readString(market.timeframe) ?? timeframe,
+        displayName: readString(market?.displayName) ?? readString(market?.symbol) ?? readString(record.symbol) ?? listingId,
+        listingId: readString(market?.listingId) ?? listingId,
+        symbol: readString(market?.symbol) ?? readString(record.symbol) ?? listingId,
+        timeframe: readString(market?.timeframe) ?? readString(record.interval) ?? timeframe,
       },
       rank: readNumber(record.rank) ?? 0,
-      similarityScore: readNumber(record.similarityScore) ?? 0,
+      similarityScore: readNumber(record.similarityScore) ?? readNumber(record.score) ?? readNumber(asRecord(record.scores)?.total) ?? 0,
       window: {
-        endTime: readNumber(window.endTime) ?? endTime,
-        startTime: readNumber(window.startTime) ?? startTime,
+        endTime: readTimestamp(window?.endTime) ?? endTime,
+        startTime: readTimestamp(window?.startTime) ?? startTime,
       },
     }]
   })
@@ -346,8 +377,30 @@ function readNumber(value: unknown) {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
-function readOptionalNumber(value: unknown) {
-  return typeof value === 'number' && Number.isFinite(value) ? value : undefined
+function readStringList(value: unknown) {
+  if (!Array.isArray(value)) {
+    return null
+  }
+
+  return value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+}
+
+function readTimestamp(value: unknown) {
+  const numericValue = readNumber(value)
+  if (numericValue !== null) {
+    return numericValue
+  }
+
+  if (typeof value !== 'string' || !value.trim()) {
+    return null
+  }
+
+  const parsed = Date.parse(value)
+  return Number.isNaN(parsed) ? null : Math.floor(parsed / 1000)
+}
+
+function readOptionalTimestamp(value: unknown) {
+  return readTimestamp(value) ?? undefined
 }
 
 function formatScore(value: number) {
