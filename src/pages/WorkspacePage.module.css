@@ -507,14 +507,20 @@
 }
 
 .preferenceHeader::after {
+  align-items: center;
   color: #a1a1aa;
-  content: "+";
-  font-size: 16px;
+  content: "▾";
+  display: inline-flex;
+  font-size: 26px;
   font-weight: 900;
+  height: 18px;
+  justify-content: center;
+  line-height: 1;
+  width: 18px;
 }
 
 .preferencePanel[open] .preferenceHeader::after {
-  content: "-";
+  content: "▴";
 }
 
 .preferenceHeader strong {
@@ -536,7 +542,7 @@
 .preferenceGroup {
   border: 0;
   display: grid;
-  gap: 7px;
+  gap: 10px;
   margin: 0;
   min-width: 0;
   padding: 0;
@@ -549,7 +555,13 @@
   font-size: 12px;
   font-weight: 900;
   gap: 6px;
+  line-height: 16px;
+  margin-bottom: 4px;
   padding: 0;
+}
+
+.preferenceGroup legend span {
+  line-height: 16px;
 }
 
 .preferenceInfo {
@@ -561,14 +573,14 @@
   cursor: help;
   display: inline-flex;
   font: inherit;
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 900;
-  height: 16px;
+  height: 15px;
   justify-content: center;
   line-height: 1;
   padding: 0;
   position: relative;
-  width: 16px;
+  width: 15px;
 }
 
 .preferenceInfo:focus-visible {
@@ -618,6 +630,7 @@
   color: #71717a;
   font-size: 12px;
   line-height: 1.45;
+  margin-top: -3px;
 }
 
 .segmentedControl {
