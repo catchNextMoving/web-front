@@ -57,7 +57,7 @@ const defaultSearchPreferences: SearchPreferences = {
   assetScope: 'SAME_ASSET_CLASS',
   instrumentTypeScope: 'SAME_INSTRUMENT_TYPE',
   patternScaleMode: 'FIXED',
-  resultLimit: 10,
+  resultLimit: 20,
   symbolMode: 'ANY_SYMBOL',
   timeframeMode: 'EXACT_TIMEFRAME',
 }
@@ -287,15 +287,22 @@ export function useChartSearchFlow({
     const content = searchPrompt.trim()
     const images = selectedFile ? [selectedFile] : []
     const {
+      assetScope,
+      instrumentTypeScope,
       patternScaleMode,
       resultLimit,
-      ...searchPreferencePayload
+      symbolMode,
+      timeframeMode,
     } = searchPreferences
     const contentJson = {
       resultLimit,
+      resultOffset: 0,
       searchPreferences: {
-        ...searchPreferencePayload,
+        assetScope,
+        instrumentTypeScope,
         searchProfile: getSearchProfile(patternScaleMode),
+        symbolMode,
+        timeframeMode,
       },
     }
 

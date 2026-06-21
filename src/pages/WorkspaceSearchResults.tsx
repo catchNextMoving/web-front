@@ -16,6 +16,7 @@ type ChartSearchResultSet = {
   chartPreviewLimit: number
   resultCount: number
   results: ChartSearchResult[]
+  status: string | null
 }
 
 type ChartSearchResult = {
@@ -66,11 +67,12 @@ export function AssistantSearchContent({
   if (normalizedStatus === 'NEEDS_INPUT' || normalizedStatus === 'NEEDS_CLARIFICATION') {
     const missingFields = readStringList(contentJson.missingFields) ?? readStringList(contentJson.missing_fields) ?? []
     const missingFieldText = missingFields.length > 0 ? missingFields.join(', ') : null
+    const description = readString(contentJson.errorMessage) ?? message ?? t('workspace.results.needsInputDescription')
 
     return (
       <div className={styles.searchState}>
         <strong>{t('workspace.results.needsInput')}</strong>
-        <p>{message ?? t('workspace.results.needsInputDescription')}</p>
+        <p>{description}</p>
         {missingFieldText ? (
           <small>
             {t('workspace.results.missingFields')}: {missingFieldText}
@@ -104,8 +106,17 @@ export function AssistantSearchContent({
 function SearchResultRenderer({ contentJson, t }: { contentJson: Record<string, unknown>; t: Translator }) {
   const resultSet = readResultSet(contentJson)
 
-  if (!resultSet || resultSet.results.length === 0) {
+  if (!resultSet) {
     return null
+  }
+
+  if (resultSet.status === 'not_found' || resultSet.resultCount === 0 || resultSet.results.length === 0) {
+    return (
+      <div className={styles.searchState}>
+        <strong>{t('workspace.results.empty')}</strong>
+        <p>{t('workspace.results.emptyDescription')}</p>
+      </div>
+    )
   }
 
   const previewLimit = Math.max(0, resultSet.chartPreviewLimit || 4)
@@ -341,6 +352,7 @@ function readResultSet(contentJson: Record<string, unknown>): ChartSearchResultS
     chartPreviewLimit: readNumber(resultSet.chartPreviewLimit) ?? 4,
     resultCount: readNumber(resultSet.resultCount) ?? results.length,
     results,
+    status: readString(resultSet.status)?.toLowerCase() ?? null,
   }
 }
 
