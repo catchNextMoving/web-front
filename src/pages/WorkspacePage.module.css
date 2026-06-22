@@ -27,6 +27,30 @@
   min-height: 100svh;
   overflow-y: auto;
   padding: 14px 10px;
+  scrollbar-color: #3f3f46 transparent;
+  scrollbar-width: thin;
+}
+
+.sidebar::-webkit-scrollbar,
+.stream::-webkit-scrollbar {
+  width: 10px;
+}
+
+.sidebar::-webkit-scrollbar-track,
+.stream::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar::-webkit-scrollbar-thumb,
+.stream::-webkit-scrollbar-thumb {
+  background: #3f3f46;
+  border: 3px solid #000000;
+  border-radius: 999px;
+}
+
+.sidebar::-webkit-scrollbar-thumb:hover,
+.stream::-webkit-scrollbar-thumb:hover {
+  background: #52525b;
 }
 
 .brand {
@@ -244,6 +268,8 @@
   gap: 16px;
   overflow-y: auto;
   padding: 32px max(32px, calc((100vw - 270px - 940px) / 2));
+  scrollbar-color: #3f3f46 transparent;
+  scrollbar-width: thin;
 }
 
 .message {
@@ -506,10 +532,14 @@
   display: none;
 }
 
+.preferenceHeader::marker {
+  content: "";
+}
+
 .preferenceHeader::after {
   align-items: center;
   color: #a1a1aa;
-  content: "▾";
+  content: "▴";
   display: inline-flex;
   font-size: 26px;
   font-weight: 900;
@@ -520,7 +550,7 @@
 }
 
 .preferencePanel[open] .preferenceHeader::after {
-  content: "▴";
+  content: "▾";
 }
 
 .preferenceHeader strong {
@@ -676,30 +706,96 @@
   opacity: 0.45;
 }
 
-.composer textarea {
+.composerBox {
+  align-items: center;
   background: #222224;
   border: 1px solid #333337;
-  border-radius: 18px;
+  border-radius: 999px;
+  display: flex;
+  gap: 8px;
+  min-height: 54px;
+  padding: 7px 8px;
+}
+
+.composerBox:hover,
+.composerBox:focus-within {
+  border-color: #4b5563;
+}
+
+.composerBoxActive {
+  border-color: #1677ff;
+}
+
+.composerBox textarea {
+  align-self: center;
+  background: transparent;
+  border: 0;
   color: #f4f4f5;
-  min-height: 72px;
-  padding: 14px 16px;
-  resize: vertical;
+  flex: 1 1 auto;
+  font: inherit;
+  height: 24px;
+  line-height: 24px;
+  min-height: 24px;
+  min-width: 0;
+  outline: 0;
+  padding: 0;
+  resize: none;
   width: 100%;
 }
 
-.composerActions {
-  align-items: center;
-  display: flex;
-  gap: 10px;
+.composerBox textarea::placeholder {
+  color: #8b8b92;
 }
 
 .attachButton {
-  background: #222224;
+  align-items: center;
+  background: transparent;
+  border: 1px solid #4a4a50;
   border-radius: 999px;
-  color: #f4f4f5;
+  color: #ffffff;
+  flex: 0 0 auto;
+  display: inline-flex;
+  height: 38px;
   font-weight: 900;
-  padding: 10px 12px;
+  justify-content: center;
+  line-height: 1;
+  padding: 0;
   position: relative;
+  width: 38px;
+}
+
+.attachButton:hover,
+.attachButton:focus-within {
+  background: #303036;
+  border-color: #6b7280;
+}
+
+.attachButton span {
+  display: block;
+  height: 16px;
+  position: relative;
+  width: 16px;
+}
+
+.attachButton span::before,
+.attachButton span::after {
+  background: currentColor;
+  border-radius: 999px;
+  content: "";
+  left: 50%;
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.attachButton span::before {
+  height: 2px;
+  width: 16px;
+}
+
+.attachButton span::after {
+  height: 16px;
+  width: 2px;
 }
 
 .attachButton input {
@@ -707,35 +803,85 @@
   opacity: 0;
   position: absolute;
   width: 1px;
-}
-
-.attachedFile {
-  color: #a1a1aa;
-  flex: 1 1 auto;
-  font-size: 13px;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  pointer-events: none;
 }
 
 .sendButton {
-  background: linear-gradient(135deg, #1677ff, #12bf96);
+  align-items: center;
+  background: #f4f4f5;
   border-radius: 999px;
-  color: #fff;
+  color: #111113;
+  display: inline-flex;
+  flex: 0 0 auto;
   font-weight: 900;
-  min-height: 42px;
-  padding: 0 18px;
+  height: 38px;
+  justify-content: center;
+  line-height: 1;
+  padding: 0;
+  width: 38px;
+}
+
+.sendButton span {
+  display: block;
+  height: 18px;
+  position: relative;
+  width: 18px;
+}
+
+.sendButton span::before,
+.sendButton span::after {
+  content: "";
+  position: absolute;
+}
+
+.sendButton span::before {
+  background: currentColor;
+  border-radius: 999px;
+  height: 14px;
+  left: 8px;
+  top: 4px;
+  width: 2px;
+}
+
+.sendButton span::after {
+  border-left: 2px solid currentColor;
+  border-top: 2px solid currentColor;
+  height: 8px;
+  left: 4px;
+  top: 3px;
+  transform: rotate(45deg);
+  width: 8px;
+}
+
+.sendButtonLoading span::before {
+  background: transparent;
+  border-radius: 0;
+  box-shadow:
+    4px 9px 0 currentColor,
+    9px 9px 0 currentColor,
+    14px 9px 0 currentColor;
+  height: 3px;
+  left: 0;
+  top: 0;
+  width: 3px;
+}
+
+.sendButtonLoading span::after {
+  display: none;
 }
 
 .sendButton:disabled {
+  background: #4a4a50;
+  color: #a1a1aa;
   cursor: not-allowed;
-  opacity: 0.48;
 }
 
 .pendingPreview {
-  display: flex;
-  justify-content: flex-start;
+  align-items: center;
+  color: #a1a1aa;
+  display: inline-flex;
+  gap: 8px;
+  min-width: 0;
 }
 
 .pendingPreview img {
@@ -744,6 +890,14 @@
   max-height: 120px;
   max-width: 180px;
   object-fit: contain;
+}
+
+.pendingPreview span {
+  font-size: 13px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .composerError {
@@ -857,7 +1011,6 @@
 }
 
 @media (max-width: 680px) {
-  .composerActions,
   .metricRow,
   .preferenceGrid,
   .previewGrid,

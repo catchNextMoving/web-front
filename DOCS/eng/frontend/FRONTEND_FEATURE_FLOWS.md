@@ -137,7 +137,7 @@ Related files:
 
 Flow:
 
-1. User selects or drags a chart image on home.
+1. User selects or drags a chart image on home, or attaches it from the workspace composer `+` button/drop target.
 2. `useChartAttachment()` validates file type and size, then creates the preview URL.
 3. Submit stays disabled until the image attachment is ready.
 4. User starts analysis. The image is required, while the natural-language prompt is optional.

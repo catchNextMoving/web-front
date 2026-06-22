@@ -130,7 +130,8 @@ API 호출은 `src/lib/api` 아래 도메인 파일에 둔다.
 ### `WorkspacePage`
 
 - 백엔드 chat thread 목록 표시
-- 현재 이미지와 프롬프트 입력
+- composer의 `+` 버튼 또는 입력창 드래그 앤 드롭으로 현재 이미지 입력
+- 프롬프트 입력
 - 검색 환경설정 컨트롤
 - USER/ASSISTANT 메시지 타임라인
 - ASSISTANT 결과 렌더링은 `WorkspaceSearchResults`가 담당

@@ -147,6 +147,7 @@ function App() {
           messageListErrorMessage: chartSearch.messageListErrorMessage,
           messageListStatus: chartSearch.messageListStatus,
           messages: chartSearch.messages,
+          onDrop: chartSearch.handleDrop,
           onFileChange: chartSearch.handleFileChange,
           onNewAnalysis: chartSearch.handleNewAnalysis,
           onPromptChange: chartSearch.setSearchPrompt,

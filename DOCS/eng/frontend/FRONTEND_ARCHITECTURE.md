@@ -123,7 +123,8 @@ Rules:
 ### `WorkspacePage`
 
 - Backend chat thread list
-- Current image and prompt input
+- Current image input through the composer `+` button or drag-and-drop onto the input
+- Prompt input
 - Search preference controls
 - USER and ASSISTANT message timeline
 - Assistant result rendering through `WorkspaceSearchResults`

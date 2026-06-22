@@ -143,7 +143,7 @@ prepare API -> PortOne requestIdentityVerification -> complete API -> /me 재조
 
 흐름:
 
-1. 사용자가 홈에서 이미지 선택 또는 드래그 앤 드롭
+1. 사용자가 홈에서 이미지를 선택/드래그 앤 드롭하거나, 워크스페이스 composer의 `+` 버튼/입력창 드롭으로 이미지 첨부
 2. `useChartAttachment()`가 파일 타입과 용량을 검증하고 미리보기 URL을 생성
 3. 이미지 첨부 준비가 끝날 때까지 전송을 비활성화
 4. 사용자가 분석 시작. 이미지는 필수이고 자연어 프롬프트는 optional

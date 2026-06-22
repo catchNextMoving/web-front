@@ -81,7 +81,7 @@ export function useChartAttachment({ onFileRejected }: UseChartAttachmentOptions
     event.target.value = ''
   }
 
-  function handleDrop(event: DragEvent<HTMLLabelElement>) {
+  function handleDrop(event: DragEvent<HTMLElement>) {
     event.preventDefault()
     applyFile(event.dataTransfer.files[0])
   }

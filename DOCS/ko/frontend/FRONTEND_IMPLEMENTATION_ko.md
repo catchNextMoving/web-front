@@ -142,7 +142,7 @@ PortOne 다날 본인인증 redirect 복귀 결과 확인 흐름을 담당한다
 차트 이미지 업로드와 백엔드 chat/search 흐름을 담당한다.
 
 주요 역할:
-- `useChartAttachment()`를 통해 업로드 파일, 미리보기 URL, 이미지 첨부 준비 상태를 사용
+- 홈과 워크스페이스에서 `useChartAttachment()`를 통해 업로드 파일, 드래그 앤 드롭, 미리보기 URL, 이미지 첨부 준비 상태를 사용
 - chat thread와 message 목록 로딩 상태 관리
 - 검색 환경설정을 담은 `contentJson`과 이미지를 multipart 메시지로 전송
 - 선택 thread의 `chart-search` SSE 이벤트 구독
@@ -154,6 +154,7 @@ PortOne 다날 본인인증 redirect 복귀 결과 확인 흐름을 담당한다
 차트 이미지 첨부 상태를 담당한다.
 
 주요 역할:
+- 파일 선택과 드래그 앤 드롭 입력을 같은 검증/미리보기 흐름으로 처리
 - `image/png`, `image/jpeg`만 허용
 - `maxImageFileBytes` 기준으로 8MB 초과 파일 거절
 - preview object URL 생성과 해제
@@ -236,7 +237,8 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 
 주요 역할:
 - 백엔드 chat thread 표시
-- 현재 첨부 이미지와 프롬프트 입력
+- composer 입력창의 `+` 버튼 또는 입력창 드래그 앤 드롭으로 현재 첨부 이미지 입력
+- 프롬프트 입력
 - 검색 환경설정 구성
 - chat API를 통해 이미지 필수 검색 요청 제출
 - USER 메시지와 ASSISTANT 검색 상태 표시

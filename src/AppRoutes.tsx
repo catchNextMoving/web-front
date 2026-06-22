@@ -55,7 +55,7 @@ type RouteChromeProps = {
 type HomeSearchRouteProps = {
   canSearch: boolean
   file: File | null
-  onDrop: (event: DragEvent<HTMLLabelElement>) => void
+  onDrop: (event: DragEvent<HTMLElement>) => void
   onFileChange: (event: ChangeEvent<HTMLInputElement>) => void
   onRemoveFile: () => void
   onSearch: () => void
@@ -71,6 +71,7 @@ type WorkspaceRouteProps = {
   messageListStatus: ChatFlowStatus
   messageListErrorMessage: string | null
   messages: ChatMessage[]
+  onDrop: (event: DragEvent<HTMLElement>) => void
   onFileChange: (event: ChangeEvent<HTMLInputElement>) => void
   onNewAnalysis: () => void
   onPromptChange: (prompt: string) => void
@@ -150,6 +151,7 @@ export function AppRoutes({
       messageListStatus={workspace.messageListStatus}
       messageListErrorMessage={workspace.messageListErrorMessage}
       messages={workspace.messages}
+      onDrop={workspace.onDrop}
       onFileChange={workspace.onFileChange}
       onNavigateHome={() => onNavigate('home')}
       onNewAnalysis={workspace.onNewAnalysis}

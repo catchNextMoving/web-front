@@ -1,4 +1,4 @@
-import type { ChangeEvent } from 'react'
+import type { ChangeEvent, DragEvent } from 'react'
 import { useState } from 'react'
 import type { ChatFlowStatus, SearchPreferences } from '../features/search/useChartSearchFlow'
 import {
@@ -19,6 +19,7 @@ type WorkspacePageProps = {
   messageListErrorMessage: string | null
   messageListStatus: ChatFlowStatus
   messages: ChatMessage[]
+  onDrop: (event: DragEvent<HTMLElement>) => void
   onFileChange: (event: ChangeEvent<HTMLInputElement>) => void
   onNavigateHome: () => void
   onNewAnalysis: () => void
@@ -47,6 +48,7 @@ export function WorkspacePage({
   messageListErrorMessage,
   messageListStatus,
   messages,
+  onDrop,
   onFileChange,
   onNavigateHome,
   onNewAnalysis,
@@ -120,33 +122,44 @@ export function WorkspacePage({
               setPreferences={setSearchPreferences}
               t={t}
             />
-            <textarea
-              onChange={(event) => onPromptChange(event.target.value)}
-              placeholder={t('workspace.composerPlaceholder')}
-              rows={2}
-              value={prompt}
-            />
-            <div className={styles.composerActions}>
-              <label className={styles.attachButton}>
-                {t('workspace.attach')}
+            <div
+              className={previewUrl ? `${styles.composerBox} ${styles.composerBoxActive}` : styles.composerBox}
+              onDragOver={(event) => event.preventDefault()}
+              onDrop={onDrop}
+            >
+              <label className={styles.attachButton} aria-label={t('workspace.attach')}>
+                <span aria-hidden="true" />
                 <input
                   accept={acceptedImageTypes.join(',')}
                   onChange={onFileChange}
                   type="file"
                 />
               </label>
-              {file ? (
-                <span className={styles.attachedFile}>
-                  {isFileAttaching ? t('workspace.filePreparing') : t('workspace.currentFile')}: {file.name}
-                </span>
-              ) : null}
-              <button className={styles.sendButton} disabled={!canSubmit} type="submit">
-                {sendStatus === 'loading' ? t('workspace.sending') : t('workspace.send')}
+              <textarea
+                onChange={(event) => onPromptChange(event.target.value)}
+                placeholder={t('workspace.composerPlaceholder')}
+                rows={1}
+                value={prompt}
+              />
+              <button
+                aria-label={sendStatus === 'loading' ? t('workspace.sending') : t('workspace.send')}
+                className={
+                  sendStatus === 'loading'
+                    ? `${styles.sendButton} ${styles.sendButtonLoading}`
+                    : styles.sendButton
+                }
+                disabled={!canSubmit}
+                type="submit"
+              >
+                <span aria-hidden="true" />
               </button>
             </div>
-            {previewUrl ? (
+            {file ? (
               <div className={styles.pendingPreview}>
-                <img alt="" src={previewUrl} />
+                {previewUrl ? <img alt="" src={previewUrl} /> : null}
+                <span>
+                  {isFileAttaching ? t('workspace.filePreparing') : file.name}
+                </span>
               </div>
             ) : null}
             {sendStatus === 'error' ? (

@@ -12,7 +12,7 @@ type HomePageProps = {
   canSearch: boolean
   file: File | null
   locale: Locale
-  onDrop: (event: DragEvent<HTMLLabelElement>) => void
+  onDrop: (event: DragEvent<HTMLElement>) => void
   onFileChange: FileChangeHandler
   onGoogleLogin: () => void
   onLocaleChange: (locale: Locale) => void
@@ -84,7 +84,7 @@ export function HomePage({
 type UploadProps = {
   canSearch: boolean
   file: File | null
-  onDrop: (event: DragEvent<HTMLLabelElement>) => void
+  onDrop: (event: DragEvent<HTMLElement>) => void
   onFileChange: FileChangeHandler
   onRemove: () => void
   onSearch: () => void

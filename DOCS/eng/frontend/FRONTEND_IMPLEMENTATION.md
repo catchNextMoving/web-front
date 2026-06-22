@@ -110,7 +110,7 @@ Responsibilities:
 Owns the chart upload and backend chat/search flow.
 
 Responsibilities:
-- Uses `useChartAttachment()` for upload file, preview URL, and image attachment readiness
+- Uses `useChartAttachment()` on home and workspace for upload file input, drag-and-drop, preview URL, and image attachment readiness
 - Manage chat thread and message list loading state
 - Submit multipart chat messages with `contentJson` search preferences
 - Subscribe to `chart-search` SSE events for the selected thread
@@ -122,6 +122,7 @@ Responsibilities:
 Owns chart image attachment state.
 
 Responsibilities:
+- Handles file input and drag-and-drop through the same validation and preview flow
 - Allows only `image/png` and `image/jpeg`
 - Rejects files larger than `maxImageFileBytes` currently 8MB
 - Creates and revokes preview object URLs
@@ -156,7 +157,8 @@ The chart analysis workspace.
 
 Responsibilities:
 - Displays backend chat threads
-- Accepts the current image and prompt
+- Accepts the current image through the composer `+` button or drag-and-drop onto the composer input
+- Accepts the prompt
 - Lets the user configure search preferences
 - Submits image-required search requests through the chat API
 - Shows user messages and assistant search states
