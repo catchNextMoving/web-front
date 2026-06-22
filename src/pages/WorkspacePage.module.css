@@ -429,6 +429,7 @@
   height: 150px;
   min-height: 150px;
   overflow: hidden;
+  pointer-events: none;
 }
 
 .miniChartEmpty::after {
@@ -707,10 +708,10 @@
 }
 
 .composerBox {
-  align-items: center;
+  align-items: flex-end;
   background: #222224;
   border: 1px solid #333337;
-  border-radius: 999px;
+  border-radius: 24px;
   display: flex;
   gap: 8px;
   min-height: 54px;
@@ -733,18 +734,39 @@
   color: #f4f4f5;
   flex: 1 1 auto;
   font: inherit;
-  height: 24px;
   line-height: 24px;
+  max-height: 72px;
   min-height: 24px;
   min-width: 0;
   outline: 0;
+  overflow-y: hidden;
   padding: 0;
   resize: none;
+  scrollbar-color: #52525b transparent;
+  scrollbar-width: thin;
   width: 100%;
 }
 
 .composerBox textarea::placeholder {
   color: #8b8b92;
+}
+
+.composerBox textarea::-webkit-scrollbar {
+  width: 8px;
+}
+
+.composerBox textarea::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.composerBox textarea::-webkit-scrollbar-thumb {
+  background: #52525b;
+  border: 2px solid #222224;
+  border-radius: 999px;
+}
+
+.composerBox textarea::-webkit-scrollbar-thumb:hover {
+  background: #71717a;
 }
 
 .attachButton {

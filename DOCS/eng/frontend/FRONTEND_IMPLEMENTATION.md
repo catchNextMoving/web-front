@@ -159,9 +159,11 @@ Responsibilities:
 - Displays backend chat threads
 - Accepts the current image through the composer `+` button or drag-and-drop onto the composer input
 - Accepts the prompt
+- Auto-expands the prompt input up to 3 lines, then switches to internal scrolling
 - Lets the user configure search preferences
 - Submits image-required search requests through the chat API
 - Shows user messages and assistant search states
+- Keeps the message timeline pinned to the latest message when new messages or search states arrive
 - Delegates assistant result rendering to `WorkspaceSearchResults`
 
 ### `src/pages/WorkspaceSearchResults.tsx`

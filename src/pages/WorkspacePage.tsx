@@ -1,5 +1,5 @@
 import type { ChangeEvent, DragEvent } from 'react'
-import { useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ChatFlowStatus, SearchPreferences } from '../features/search/useChartSearchFlow'
 import {
   chatAttachmentUrl,
@@ -68,6 +68,17 @@ export function WorkspacePage({
   threadListErrorMessage,
   threads,
 }: WorkspacePageProps) {
+  const promptTextareaRef = useRef<HTMLTextAreaElement>(null)
+
+  useLayoutEffect(() => {
+    resizePromptTextarea(promptTextareaRef.current)
+  }, [prompt])
+
+  function handlePromptChange(event: ChangeEvent<HTMLTextAreaElement>) {
+    resizePromptTextarea(event.currentTarget)
+    onPromptChange(event.currentTarget.value)
+  }
+
   return (
     <section className={styles.page}>
       <section className={styles.workspace} id="dashboard">
@@ -136,8 +147,9 @@ export function WorkspacePage({
                 />
               </label>
               <textarea
-                onChange={(event) => onPromptChange(event.target.value)}
+                onChange={handlePromptChange}
                 placeholder={t('workspace.composerPlaceholder')}
+                ref={promptTextareaRef}
                 rows={1}
                 value={prompt}
               />
@@ -173,6 +185,20 @@ export function WorkspacePage({
       </section>
     </section>
   )
+}
+
+function resizePromptTextarea(textarea: HTMLTextAreaElement | null) {
+  if (!textarea) {
+    return
+  }
+
+  const lineHeight = Number.parseFloat(window.getComputedStyle(textarea).lineHeight) || 24
+  const maxHeight = lineHeight * 3
+
+  textarea.style.height = 'auto'
+  const nextHeight = Math.min(textarea.scrollHeight, maxHeight)
+  textarea.style.height = `${nextHeight}px`
+  textarea.style.overflowY = textarea.scrollHeight > maxHeight ? 'auto' : 'hidden'
 }
 
 function SearchPreferencePanel({
@@ -478,9 +504,30 @@ function MessageTimeline({
   selectedThreadId: number | null
   t: Translator
 }) {
+  const streamRef = useRef<HTMLDivElement>(null)
+  const latestMessageKey = messages.map((message) => {
+    const status = typeof message.contentJson?.status === 'string' ? message.contentJson.status : ''
+    const requestId = typeof message.contentJson?.requestId === 'number' ? message.contentJson.requestId : ''
+
+    return `${message.id}:${status}:${requestId}:${message.attachments.length}`
+  }).join('|')
+
+  useEffect(() => {
+    const stream = streamRef.current
+    if (!stream) {
+      return
+    }
+
+    const frameId = window.requestAnimationFrame(() => {
+      stream.scrollTop = stream.scrollHeight
+    })
+
+    return () => window.cancelAnimationFrame(frameId)
+  }, [latestMessageKey, messageListStatus, selectedThreadId])
+
   if (selectedThreadId && messageListStatus === 'loading') {
     return (
-      <div className={styles.stream}>
+      <div className={styles.stream} ref={streamRef}>
         <StateMessage body={t('workspace.messagesLoading')} title={t('workspace.assistantResult')} />
       </div>
     )
@@ -488,7 +535,7 @@ function MessageTimeline({
 
   if (selectedThreadId && messageListStatus === 'error') {
     return (
-      <div className={styles.stream}>
+      <div className={styles.stream} ref={streamRef}>
         <StateMessage body={t('workspace.messagesError')} title={t('state.errorTitle')} />
         {messageListErrorMessage ? <p className={styles.composerError}>{messageListErrorMessage}</p> : null}
       </div>
@@ -497,14 +544,14 @@ function MessageTimeline({
 
   if (messages.length === 0) {
     return (
-      <div className={styles.stream}>
+      <div className={styles.stream} ref={streamRef}>
         <StateMessage body={t('workspace.readyDescription')} title={t('workspace.readyTitle')} />
       </div>
     )
   }
 
   return (
-    <div className={styles.stream}>
+    <div className={styles.stream} ref={streamRef}>
       {messages.map((message) => (
         <article
           className={

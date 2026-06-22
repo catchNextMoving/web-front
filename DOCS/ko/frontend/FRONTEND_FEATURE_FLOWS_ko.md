@@ -155,6 +155,9 @@ prepare API -> PortOne requestIdentityVerification -> complete API -> /me 재조
 10. `chart-search` SSE 이벤트는 `assistantMessageId`로 기존 ASSISTANT 메시지를 찾아 갱신
 11. SSE를 사용할 수 없거나 연결 에러가 나면 RUNNING 요청에 대해 `GET /api/v1/chart-search/requests/{requestId}` polling fallback 사용
 12. 검색이 `SUCCEEDED`가 되면 ASSISTANT 메시지의 `contentJson.resultSet`을 렌더링
+13. 워크스페이스 메시지 타임라인은 새 메시지와 검색 상태 갱신 시 최신 메시지 위치로 스크롤 유지
+
+워크스페이스 composer 입력창은 1줄에서 시작해 최대 3줄까지 자동 확장하고, 4번째 줄부터는 입력창 내부 스크롤로 표시한다.
 
 현재 검색 환경설정 payload:
 

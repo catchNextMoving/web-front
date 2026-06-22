@@ -149,6 +149,9 @@ Flow:
 10. `chart-search` SSE events update the matching assistant message by `assistantMessageId`.
 11. If SSE is unavailable or errors, the workspace falls back to polling `GET /api/v1/chart-search/requests/{requestId}` for running requests.
 12. `ASSISTANT` messages render `contentJson.resultSet` when the backend marks the search as `SUCCEEDED`.
+13. The workspace message timeline stays pinned to the latest message when new messages or search states arrive.
+
+The workspace composer starts at 1 line, auto-expands up to 3 lines, and uses internal scrolling from the fourth line onward.
 
 Current search preference payload:
 

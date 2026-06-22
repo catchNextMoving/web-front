@@ -233,6 +233,8 @@ function MiniCandlestickChart({ candles, resetKey }: { candles: MarketCandle[]; 
       crosshair: {
         mode: 1,
       },
+      handleScale: false,
+      handleScroll: false,
       grid: {
         horzLines: { visible: false },
         vertLines: { visible: false },

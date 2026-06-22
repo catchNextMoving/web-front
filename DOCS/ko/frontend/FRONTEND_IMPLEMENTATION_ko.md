@@ -239,9 +239,11 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 - 백엔드 chat thread 표시
 - composer 입력창의 `+` 버튼 또는 입력창 드래그 앤 드롭으로 현재 첨부 이미지 입력
 - 프롬프트 입력
+- 프롬프트 입력창은 최대 3줄까지 자동 확장하고 이후 내부 스크롤로 전환
 - 검색 환경설정 구성
 - chat API를 통해 이미지 필수 검색 요청 제출
 - USER 메시지와 ASSISTANT 검색 상태 표시
+- 새 메시지나 검색 상태 갱신 시 메시지 타임라인을 최신 메시지 위치로 유지
 - `WorkspaceSearchResults`로 ASSISTANT 검색 결과 표시
 
 ### `src/pages/WorkspaceSearchResults.tsx`
