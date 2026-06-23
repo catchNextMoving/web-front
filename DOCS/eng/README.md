@@ -10,6 +10,7 @@ This directory organizes `catchnexttrading` web frontend documents by language a
 
 - `frontend/`: frontend structure, implementation status, feature flows, and styling rules
 - `ga/`: GTM/GA4 integration, event policy, setup status, and verification steps
+- `chart-search/`: chart search progress states, SSE snapshots, and recommended main/search-server contract
 - `market-data/`: market data API integration, backend contract, and TODOs
 - `payment/`: PG review and payment-related preparation documents
 

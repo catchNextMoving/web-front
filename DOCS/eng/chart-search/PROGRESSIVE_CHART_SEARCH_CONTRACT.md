@@ -1,0 +1,305 @@
+# PROGRESSIVE_CHART_SEARCH_CONTRACT
+
+This document describes the recommended contract for progressively rendering chart image search work across the frontend, the main server, and the search/analysis server.
+
+This is a baseline proposal, not an unquestionable rule. Main-server and search-engine implementers should review it critically against failure recovery, persistence, queue design, operating cost, and scalability. If there is a structurally better direction, they should propose it. The external frontend contract should still remain as simple as possible.
+
+## Goals
+
+- The frontend sends one search request.
+- The extracted input pattern can appear before the final result set is ready.
+- Final similar-window results are added to the same assistant message.
+- SSE disconnects and page refreshes can recover through polling.
+- Field names stay market-neutral enough for crypto, stocks, ETFs, indices, forex, and future asset classes.
+
+## Recommended Ownership
+
+### Frontend
+
+- Sends image and prompt once through `POST /api/v1/chat/threads` or `POST /api/v1/chat/threads/{threadId}/messages`.
+- Subscribes to `GET /api/v1/chart-search/stream?threadId={threadId}` with SSE.
+- Replaces the matching assistant message `contentJson` by `assistantMessageId`.
+- Shows the input-pattern card during `RUNNING` when `inputPattern` exists.
+- Shows both `inputPattern` and `resultSet` when status is `SUCCEEDED`.
+- Uses `GET /api/v1/chart-search/requests/{requestId}` polling fallback when SSE fails.
+
+### Main Server
+
+- Owns auth, token/billing policy, chat persistence, search request state, and SSE publication.
+- Stores the USER message and ASSISTANT RUNNING message before returning quickly.
+- Orchestrates calls to the search/analysis server or publishes queue jobs.
+- Persists `inputPattern` before publishing the intermediate SSE snapshot.
+- Persists `resultSet` before publishing the final SSE snapshot.
+- Keeps the polling endpoint aligned with the exact same `assistantContentJson` snapshot.
+
+### Search / Analysis Server
+
+- Owns image analysis, input pattern extraction, and similar-window search computation.
+- Does not own user auth, token charging, chat message persistence, or direct frontend SSE.
+- Returns market-neutral fields such as `assetClass`, `market`, `symbol`, `exchange`, `timeframe`, `dataProvider`, and `instrumentType`.
+
+## Recommended Flow
+
+```text
+Frontend
+  -> Main Server: upload image + request
+
+Main Server
+  -> DB: save USER message
+  -> DB: save ASSISTANT RUNNING message
+  -> DB: save chartSearchRequest RUNNING
+  -> Frontend: quick response
+
+Frontend
+  -> Main Server: subscribe to thread SSE
+
+Main Server
+  -> Search/Analysis Server: request image analysis
+
+Search/Analysis Server
+  -> Main Server: return inputPattern
+
+Main Server
+  -> DB: save inputPattern
+  -> SSE: RUNNING + stage=INPUT_PATTERN_READY + inputPattern
+
+Main Server
+  -> Search/Analysis Server: request similar-window search
+
+Search/Analysis Server
+  -> Main Server: return resultSet
+
+Main Server
+  -> DB: save resultSet
+  -> SSE: SUCCEEDED + stage=COMPLETED + inputPattern + resultSet
+```
+
+For short-running early implementations, the main server may call the search/analysis server sequentially over HTTP. When jobs become slower or concurrency grows, prefer a queue/worker model.
+
+## Queue Or Callback Mode
+
+For long-running asynchronous work, choose one of these patterns:
+
+- Recommended queue: events such as `chart_search_requested`, `input_pattern_ready`, `chart_search_completed`, and `chart_search_failed`.
+- Internal callback: the search/analysis server calls internal main-server endpoints with stage results.
+
+Either way, do not change the frontend contract. The frontend should still know only about one upload request and the thread SSE stream.
+
+## SSE Event Principle
+
+SSE payloads should be full current-state snapshots, not deltas. If an event is missed, the next event or polling response should be enough to restore the UI.
+
+Event name:
+
+```text
+chart-search
+```
+
+Common wrapper:
+
+```json
+{
+  "threadId": 10,
+  "assistantMessageId": 55,
+  "requestId": 123,
+  "status": "RUNNING",
+  "assistantContentJson": {}
+}
+```
+
+`assistantContentJson` should be directly persistable/renderable as the assistant message `contentJson`.
+
+## Status And Stage
+
+`status` is the coarse state. `stage` describes progress.
+
+- `RUNNING`: work in progress
+- `NEEDS_INPUT`: user input needs clarification
+- `NOT_FOUND`: no results
+- `FAILED`: work failed
+- `SUCCEEDED`: work completed
+
+Recommended `stage` values:
+
+- `REQUEST_ACCEPTED`
+- `ANALYZING_IMAGE`
+- `INPUT_PATTERN_READY`
+- `SEARCHING`
+- `COMPLETED`
+- `FAILED`
+
+The frontend should ignore unknown `stage` values and render from `status` plus available data such as `inputPattern` and `resultSet`.
+
+## RUNNING: Request Accepted
+
+```json
+{
+  "status": "RUNNING",
+  "stage": "ANALYZING_IMAGE",
+  "requestId": 123,
+  "message": "Analyzing the chart pattern from the image."
+}
+```
+
+Frontend display:
+
+- Loading state in the assistant response.
+
+## RUNNING: Input Pattern Ready
+
+```json
+{
+  "status": "RUNNING",
+  "stage": "INPUT_PATTERN_READY",
+  "requestId": 123,
+  "message": "Input pattern is ready. Searching similar chart windows.",
+  "inputPattern": {
+    "assetClass": "crypto",
+    "market": "BINANCE_USDT_FUTURES",
+    "symbol": "BTCUSDT",
+    "exchange": "BINANCE",
+    "timeframe": "1w",
+    "instrumentType": "perpetual",
+    "dataProvider": "binance",
+    "pointCount": 64,
+    "extractionConfidence": 0.92,
+    "points": [
+      { "x": 0, "y": 0.22 },
+      { "x": 1, "y": 0.2 },
+      { "x": 2, "y": 0.28 }
+    ]
+  }
+}
+```
+
+Frontend display:
+
+- Input-pattern card
+- Searching state for similar windows
+- Do not display normalization mode or extraction method.
+
+## SUCCEEDED: Search Completed
+
+```json
+{
+  "status": "SUCCEEDED",
+  "stage": "COMPLETED",
+  "requestId": 123,
+  "inputPattern": {
+    "assetClass": "crypto",
+    "symbol": "BTCUSDT",
+    "timeframe": "1w",
+    "instrumentType": "perpetual",
+    "pointCount": 64,
+    "extractionConfidence": 0.92,
+    "points": [0.22, 0.2, 0.28]
+  },
+  "resultSet": {
+    "status": "succeeded",
+    "resultCount": 20,
+    "chartPreviewLimit": 4,
+    "results": []
+  }
+}
+```
+
+Frontend display:
+
+- Input-pattern card
+- Similar-window result cards
+
+## resultSet Contract
+
+Each result must include enough `chartTarget` data to navigate to `/charts`.
+
+```json
+{
+  "rank": 1,
+  "similarityScore": 0.38,
+  "market": {
+    "listingId": "binance:usdt_futures:BTCUSDT",
+    "symbol": "BTCUSDT",
+    "displayName": "BTCUSDT",
+    "timeframe": "1w"
+  },
+  "chartTarget": {
+    "listingId": "binance:usdt_futures:BTCUSDT",
+    "timeframe": "1w",
+    "startTime": 1711929600,
+    "endTime": 1715731200,
+    "highlightStartTime": 1713139200,
+    "highlightEndTime": 1715731200
+  },
+  "window": {
+    "startTime": 1711929600,
+    "endTime": 1715731200
+  }
+}
+```
+
+## Persistence And Recovery
+
+The main server should persist at least:
+
+- `chartSearchRequest.id`
+- `threadId`
+- `assistantMessageId`
+- `status`
+- `stage`
+- `inputPattern`
+- `resultSet`
+- `errorCode`
+- `errorMessage`
+- `createdAt`, `updatedAt`, `completedAt`
+
+Persist before publishing SSE. Then message loading and polling can restore the same state after SSE loss or page refresh.
+
+## Idempotency And Ordering
+
+- Stage updates for the same `requestId` should be idempotent.
+- A late lower-stage event must not overwrite a higher-stage state.
+- After `SUCCEEDED` or `FAILED`, treat the request as terminal and ignore additional RUNNING updates.
+- Callback and queue consumers should assume duplicate messages are possible.
+
+## Failure Handling
+
+Search can fail after the input pattern is ready. In that case, include `inputPattern` in the `FAILED` snapshot when possible.
+
+```json
+{
+  "status": "FAILED",
+  "stage": "FAILED",
+  "requestId": 123,
+  "inputPattern": {},
+  "errorCode": "SEARCH_ENGINE_TIMEOUT",
+  "errorMessage": "The search engine timed out."
+}
+```
+
+The frontend keeps the input-pattern card and shows the failure message.
+
+## Field Naming Policy
+
+Recommended fields:
+
+- `inputPattern`
+- `assetClass`
+- `market`
+- `symbol`
+- `exchange`
+- `timeframe`
+- `instrumentType`
+- `dataProvider`
+- `pointCount`
+- `extractionConfidence`
+- `points`
+- `resultSet`
+
+For transition compatibility, the frontend can read some aliases such as `extractedPattern`, `patternSummary`, `queryPattern`, `confidence`, `imageConfidence`, `values`, and `series`. New server work should prefer the recommended fields.
+
+## Current Frontend Status
+
+- Renders `inputPattern` during `RUNNING` when available.
+- Keeps `inputPattern` visible for `FAILED` and `NOT_FOUND` when available.
+- Renders `inputPattern` and `resultSet` together for `SUCCEEDED`.
+- Keeps the existing polling fallback when SSE fails.

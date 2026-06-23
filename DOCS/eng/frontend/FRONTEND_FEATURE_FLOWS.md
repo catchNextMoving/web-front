@@ -148,8 +148,11 @@ Flow:
 9. The workspace reloads messages and subscribes to `GET /api/v1/chart-search/stream?threadId={threadId}` with `EventSource`.
 10. `chart-search` SSE events update the matching assistant message by `assistantMessageId`.
 11. If SSE is unavailable or errors, the workspace falls back to polling `GET /api/v1/chart-search/requests/{requestId}` for running requests.
-12. `ASSISTANT` messages render `contentJson.resultSet` when the backend marks the search as `SUCCEEDED`.
-13. The workspace message timeline stays pinned to the latest message when new messages or search states arrive.
+12. During `RUNNING`, if `contentJson.inputPattern` exists, the workspace renders the input-pattern card first.
+13. When the search becomes `SUCCEEDED`, the same assistant message renders both `contentJson.inputPattern` and `contentJson.resultSet`.
+14. The workspace message timeline stays pinned to the latest message when new messages or search states arrive.
+
+The recommended chart-search progress contract between frontend, main server, and search server lives in `DOCS/eng/chart-search/PROGRESSIVE_CHART_SEARCH_CONTRACT.md`. It is a baseline proposal; server implementers should review it critically and propose structurally better alternatives when appropriate.
 
 The workspace composer starts at 1 line, auto-expands up to 3 lines, and uses internal scrolling from the fourth line onward.
 
@@ -193,10 +196,10 @@ Flow:
 
 1. `USER` messages are rendered as user requests.
 2. `ASSISTANT` messages are rendered as backend search responses.
-3. `RUNNING` assistant messages show a loading state.
+3. `RUNNING` assistant messages show a loading state and render an input-pattern card first when `inputPattern` exists.
 4. SSE `chart-search` events replace the matching assistant message `contentJson` with `assistantContentJson`.
-5. `FAILED` assistant messages show the backend failure message.
-6. `SUCCEEDED` assistant messages read results from `message.contentJson.resultSet`.
+5. `FAILED` or `NOT_FOUND` assistant messages keep the input-pattern card visible when `inputPattern` exists.
+6. `SUCCEEDED` assistant messages read the input pattern and results from `message.contentJson.inputPattern` and `message.contentJson.resultSet`.
 7. The top `chartPreviewLimit` results, currently 4 by default, are shown as small chart cards.
 8. Remaining results are shown in a collapsible text list.
 9. Clicking a card or text result navigates to `/charts` with the result `chartTarget` query params.

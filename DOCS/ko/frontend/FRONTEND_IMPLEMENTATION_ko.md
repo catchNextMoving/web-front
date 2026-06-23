@@ -147,6 +147,7 @@ PortOne 다날 본인인증 redirect 복귀 결과 확인 흐름을 담당한다
 - 검색 환경설정을 담은 `contentJson`과 이미지를 multipart 메시지로 전송
 - 선택 thread의 `chart-search` SSE 이벤트 구독
 - `assistantMessageId` 기준으로 ASSISTANT 메시지 `contentJson` 갱신
+- `RUNNING` 중에도 `inputPattern`이 준비되면 입력 패턴 카드를 먼저 렌더링할 수 있도록 ASSISTANT 스냅샷을 그대로 반영
 - SSE를 사용할 수 없거나 연결 에러가 나면 RUNNING 요청에 대해 `GET /api/v1/chart-search/requests/{requestId}` polling fallback 사용
 - 업로드/검색 analytics 이벤트 전송
 
@@ -250,10 +251,38 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 워크스페이스의 ASSISTANT 검색 결과 렌더링을 담당한다.
 
 주요 역할:
-- 검색 결과 `contentJson` 파싱
-- 상위 검색 결과를 작은 차트 카드로 표시
+- ASSISTANT 검색 상태별 렌더링 조립
+- `src/features/search/chartSearchResponse.ts`의 파서로 `contentJson.inputPattern`과 `contentJson.resultSet` 조회
+- `RUNNING`, `FAILED`, `NOT_FOUND`, `SUCCEEDED` 상태에서 `inputPattern`이 있으면 `WorkspaceInputPatternCard` 표시
+- 상위 검색 결과를 `WorkspaceSearchResultCard`의 작은 차트 카드로 표시
 - 나머지 결과를 접히는 목록으로 표시
 - 결과 클릭 시 `chartTarget` query params로 `/charts` 이동
+
+차트 검색 진행 상태의 서버 간 권장 계약은 `DOCS/ko/chart-search/PROGRESSIVE_CHART_SEARCH_CONTRACT_ko.md`를 참고한다.
+
+### `src/pages/WorkspaceInputPatternCard.tsx`
+검색에 사용된 입력 패턴 카드를 담당한다.
+
+주요 역할:
+- 자산군, 심볼, 봉 단위, 점 개수, 상품 유형, 추출 신뢰도 표시
+- 추출된 입력 패턴 points를 작은 라인 그래프로 표시
+- 여러 메시지에 같은 카드가 렌더링되어도 SVG gradient id가 충돌하지 않도록 고유 id 사용
+
+### `src/pages/WorkspaceSearchResultCard.tsx`
+워크스페이스 유사 구간 결과 카드와 작은 캔들 차트를 담당한다.
+
+주요 역할:
+- 결과 카드 링크 구성
+- 결과 preview candle 조회
+- Lightweight Charts 기반 작은 캔들 차트 표시
+
+### `src/features/search/chartSearchResponse.ts`
+워크스페이스 차트 검색 응답 파싱과 관련 타입을 담당한다.
+
+주요 역할:
+- `inputPattern`, `resultSet`, `chartTarget` 타입 정의
+- 서버 응답 스냅샷에서 입력 패턴과 결과 목록을 안전하게 파싱
+- 검색 결과에서 `/charts` 이동 URL 생성
 
 ### `src/pages/AccountPage.tsx`
 마이페이지 화면이다.

@@ -62,10 +62,17 @@ export type WorkspaceMessageKey =
   | 'workspace.preferences.patternScale.multiScale'
   | 'workspace.preferences.patternScale.multiScale.summary'
   | 'workspace.preferences.any'
+  | 'workspace.inputPattern.title'
+  | 'workspace.inputPattern.details'
+  | 'workspace.inputPattern.pointCount'
+  | 'workspace.inputPattern.pointUnit'
+  | 'workspace.inputPattern.confidence'
+  | 'workspace.inputPattern.unknown'
   | 'workspace.results.title'
   | 'workspace.results.countSuffix'
   | 'workspace.results.more'
   | 'workspace.results.running'
+  | 'workspace.results.searchingAfterPattern'
   | 'workspace.results.needsInput'
   | 'workspace.results.needsInputDescription'
   | 'workspace.results.missingFields'
@@ -137,10 +144,17 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.preferences.patternScale.multiScale': 'Multi-scale',
     'workspace.preferences.patternScale.multiScale.summary': '캔들 수 규모가 달라도 비슷한 흐름을 함께 검색합니다.',
     'workspace.preferences.any': '상관없음',
+    'workspace.inputPattern.title': '검색에 사용된 입력 패턴',
+    'workspace.inputPattern.details': '자세히 보기',
+    'workspace.inputPattern.pointCount': '점 개수',
+    'workspace.inputPattern.pointUnit': 'points',
+    'workspace.inputPattern.confidence': '추출 신뢰도',
+    'workspace.inputPattern.unknown': '확인 필요',
     'workspace.results.title': '유사 구간 검색 결과',
     'workspace.results.countSuffix': '개',
     'workspace.results.more': '5위 이후 결과 보기',
     'workspace.results.running': '유사 구간을 검색 중입니다.',
+    'workspace.results.searchingAfterPattern': '입력 패턴 분석을 마치고 유사 구간을 검색 중입니다.',
     'workspace.results.needsInput': '추가 정보가 필요합니다.',
     'workspace.results.needsInputDescription': '심볼, 봉 단위, 기간 정보를 보완한 뒤 다시 검색하세요.',
     'workspace.results.missingFields': '필요한 항목',
@@ -211,10 +225,17 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.preferences.patternScale.multiScale': 'Multi-scale',
     'workspace.preferences.patternScale.multiScale.summary': 'Searches similar flows even when candle counts differ.',
     'workspace.preferences.any': 'Any',
+    'workspace.inputPattern.title': 'Input pattern used for search',
+    'workspace.inputPattern.details': 'Details',
+    'workspace.inputPattern.pointCount': 'Points',
+    'workspace.inputPattern.pointUnit': 'points',
+    'workspace.inputPattern.confidence': 'Extraction confidence',
+    'workspace.inputPattern.unknown': 'Needs review',
     'workspace.results.title': 'Similar chart results',
     'workspace.results.countSuffix': 'results',
     'workspace.results.more': 'Show results after rank 4',
     'workspace.results.running': 'Searching similar chart windows.',
+    'workspace.results.searchingAfterPattern': 'Input pattern is ready. Searching similar chart windows.',
     'workspace.results.needsInput': 'More information is needed.',
     'workspace.results.needsInputDescription': 'Add the symbol, timeframe, or date range and search again.',
     'workspace.results.missingFields': 'Required fields',

@@ -154,8 +154,11 @@ prepare API -> PortOne requestIdentityVerification -> complete API -> /me 재조
 9. 워크스페이스는 메시지를 다시 조회하고 `GET /api/v1/chart-search/stream?threadId={threadId}`를 `EventSource`로 구독
 10. `chart-search` SSE 이벤트는 `assistantMessageId`로 기존 ASSISTANT 메시지를 찾아 갱신
 11. SSE를 사용할 수 없거나 연결 에러가 나면 RUNNING 요청에 대해 `GET /api/v1/chart-search/requests/{requestId}` polling fallback 사용
-12. 검색이 `SUCCEEDED`가 되면 ASSISTANT 메시지의 `contentJson.resultSet`을 렌더링
-13. 워크스페이스 메시지 타임라인은 새 메시지와 검색 상태 갱신 시 최신 메시지 위치로 스크롤 유지
+12. `RUNNING` 중에도 `contentJson.inputPattern`이 있으면 검색에 사용된 입력 패턴 카드를 먼저 렌더링
+13. 검색이 `SUCCEEDED`가 되면 같은 ASSISTANT 메시지의 `contentJson.inputPattern`과 `contentJson.resultSet`을 함께 렌더링
+14. 워크스페이스 메시지 타임라인은 새 메시지와 검색 상태 갱신 시 최신 메시지 위치로 스크롤 유지
+
+차트 검색 진행 상태와 메인 서버/검색 서버 간 권장 계약은 `DOCS/ko/chart-search/PROGRESSIVE_CHART_SEARCH_CONTRACT_ko.md`를 기준으로 본다. 단, 해당 문서는 구현 기준안이며 서버 구현자는 더 나은 구조가 있으면 비판적으로 검토하고 대안을 제시할 수 있다.
 
 워크스페이스 composer 입력창은 1줄에서 시작해 최대 3줄까지 자동 확장하고, 4번째 줄부터는 입력창 내부 스크롤로 표시한다.
 
@@ -199,10 +202,10 @@ image/jpeg
 
 1. `USER` 메시지는 사용자 요청으로 렌더링
 2. `ASSISTANT` 메시지는 백엔드 검색 응답으로 렌더링
-3. `RUNNING` ASSISTANT 메시지는 로딩 상태 표시
+3. `RUNNING` ASSISTANT 메시지는 로딩 상태를 표시하고, `inputPattern`이 있으면 입력 패턴 카드를 먼저 표시
 4. SSE `chart-search` 이벤트는 기존 ASSISTANT 메시지의 `contentJson`을 `assistantContentJson`으로 교체
-5. `FAILED` ASSISTANT 메시지는 백엔드 실패 메시지 표시
-6. `SUCCEEDED` ASSISTANT 메시지는 `message.contentJson.resultSet`에서 결과 조회
+5. `FAILED` 또는 `NOT_FOUND` ASSISTANT 메시지도 `inputPattern`이 있으면 카드를 유지하고 상태 메시지를 표시
+6. `SUCCEEDED` ASSISTANT 메시지는 `message.contentJson.inputPattern`과 `message.contentJson.resultSet`에서 입력 패턴과 결과를 조회
 7. 상위 `chartPreviewLimit`개 결과, 기본 4개는 작은 차트 카드로 표시
 8. 나머지 결과는 접히는 텍스트 목록으로 표시
 9. 카드 또는 텍스트 결과 클릭 시 result `chartTarget` query params로 `/charts` 이동

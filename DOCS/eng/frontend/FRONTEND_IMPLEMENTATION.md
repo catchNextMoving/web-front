@@ -115,6 +115,7 @@ Responsibilities:
 - Submit multipart chat messages with `contentJson` search preferences
 - Subscribe to `chart-search` SSE events for the selected thread
 - Update assistant message `contentJson` by `assistantMessageId`
+- Reflect assistant snapshots directly so `inputPattern` can render first while the request is still `RUNNING`
 - Fall back to `GET /api/v1/chart-search/requests/{requestId}` polling for running requests when SSE is unavailable or errors
 - Send upload/search analytics events
 
@@ -170,10 +171,38 @@ Responsibilities:
 Renders assistant search results inside the workspace.
 
 Responsibilities:
-- Parses search result `contentJson`
-- Shows top results as small chart cards
+- Composes assistant search rendering by status
+- Reads `contentJson.inputPattern` and `contentJson.resultSet` through parsers in `src/features/search/chartSearchResponse.ts`
+- Shows `WorkspaceInputPatternCard` for `RUNNING`, `FAILED`, `NOT_FOUND`, and `SUCCEEDED` states when `inputPattern` exists
+- Shows top results as small chart cards through `WorkspaceSearchResultCard`
 - Shows remaining results as a collapsible list
 - Navigates to `/charts` with `chartTarget` query params when a result is clicked
+
+The recommended server-side chart-search progress contract lives in `DOCS/eng/chart-search/PROGRESSIVE_CHART_SEARCH_CONTRACT.md`.
+
+### `src/pages/WorkspaceInputPatternCard.tsx`
+Owns the input-pattern card used by workspace search responses.
+
+Responsibilities:
+- Displays asset class, symbol, timeframe, point count, instrument type, and extraction confidence
+- Renders extracted input-pattern points as a compact line graph
+- Uses a unique SVG gradient id so multiple cards can render in message history without DOM id collisions
+
+### `src/pages/WorkspaceSearchResultCard.tsx`
+Owns similar-window result cards and their mini candlestick chart.
+
+Responsibilities:
+- Builds the result card link
+- Loads preview candles for each result
+- Renders the compact Lightweight Charts candlestick preview
+
+### `src/features/search/chartSearchResponse.ts`
+Owns chart-search response parsing and related types.
+
+Responsibilities:
+- Defines `inputPattern`, `resultSet`, and `chartTarget` types
+- Safely parses input patterns and result lists from server snapshots
+- Builds `/charts` navigation URLs from result targets
 
 ### `src/pages/AccountPage.tsx`
 The user account page.

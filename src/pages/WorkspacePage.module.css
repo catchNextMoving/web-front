@@ -333,6 +333,192 @@
   width: 100%;
 }
 
+.inputPatternCard {
+  background:
+    linear-gradient(135deg, rgba(15, 23, 36, 0.96), rgba(17, 17, 19, 0.98)),
+    #111113;
+  border: 1px solid rgba(47, 135, 255, 0.24);
+  border-radius: 8px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  display: grid;
+  margin-top: 6px;
+  overflow: hidden;
+}
+
+.inputPatternHeader {
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  list-style: none;
+  min-height: 40px;
+  padding: 10px 12px;
+}
+
+.inputPatternHeader::-webkit-details-marker {
+  display: none;
+}
+
+.inputPatternHeader::marker {
+  content: "";
+}
+
+.inputPatternTitle {
+  align-items: center;
+  color: #f4f4f5;
+  display: inline-flex;
+  gap: 8px;
+  min-width: 0;
+}
+
+.inputPatternTitle strong {
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inputPatternTitle small {
+  background: rgba(148, 163, 184, 0.12);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 999px;
+  color: #cbd5e1;
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1;
+  padding: 5px 8px;
+}
+
+.inputPatternIcon {
+  background: #2f87ff;
+  border: 3px solid rgba(47, 135, 255, 0.18);
+  border-radius: 999px;
+  box-shadow: 0 0 0 3px rgba(47, 135, 255, 0.1);
+  flex: 0 0 auto;
+  height: 10px;
+  width: 10px;
+}
+
+.inputPatternToggle {
+  align-items: center;
+  color: #a1a1aa;
+  display: inline-flex;
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 900;
+  gap: 8px;
+}
+
+.inputPatternToggle::after {
+  color: #d4d4d8;
+  content: "▾";
+  font-size: 18px;
+  line-height: 1;
+}
+
+.inputPatternCard[open] .inputPatternToggle::after {
+  content: "▴";
+}
+
+.inputPatternBody {
+  border-top: 1px solid rgba(47, 135, 255, 0.16);
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 300px);
+  padding: 0 12px 12px;
+}
+
+.inputPatternGraph {
+  background: #0f1724;
+  border: 1px solid rgba(47, 135, 255, 0.12);
+  border-radius: 6px;
+  height: 170px;
+  min-height: 170px;
+  overflow: hidden;
+}
+
+.inputPatternGraph svg {
+  display: block;
+  height: 100%;
+  width: 100%;
+}
+
+.inputPatternGridLine {
+  stroke: rgba(47, 135, 255, 0.34);
+  stroke-dasharray: 2 4;
+  stroke-width: 1.5;
+}
+
+.inputPatternLine {
+  fill: none;
+  filter: drop-shadow(0 0 8px rgba(47, 135, 255, 0.34));
+  stroke: #2f87ff;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 3;
+}
+
+.inputPatternGraphEmpty {
+  background:
+    linear-gradient(rgba(47, 135, 255, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(47, 135, 255, 0.08) 1px, transparent 1px),
+    #0f1724;
+  background-size: 28px 28px;
+}
+
+.inputPatternMetrics {
+  align-content: start;
+  display: grid;
+  gap: 7px;
+  margin: 0;
+}
+
+.inputPatternMetrics div {
+  align-items: center;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(74px, 0.7fr) minmax(0, 1fr);
+  min-width: 0;
+}
+
+.inputPatternMetrics dt {
+  color: #a1a1aa;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.inputPatternMetrics dd {
+  color: #f4f4f5;
+  font-size: 12px;
+  font-weight: 900;
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.inputPatternConfidence dd {
+  display: grid;
+  gap: 6px;
+}
+
+.confidenceTrack {
+  background: rgba(148, 163, 184, 0.18);
+  border-radius: 999px;
+  display: block;
+  height: 7px;
+  overflow: hidden;
+  width: 100%;
+}
+
+.confidenceTrack span {
+  background: linear-gradient(90deg, #16c79a, #84cc16);
+  border-radius: inherit;
+  display: block;
+  height: 100%;
+}
+
 .searchResults {
   display: grid;
   gap: 12px;
@@ -1036,9 +1222,23 @@
   .metricRow,
   .preferenceGrid,
   .previewGrid,
+  .inputPatternBody,
   .summaryListCompact {
     display: grid;
     grid-template-columns: 1fr;
+  }
+
+  .inputPatternHeader {
+    align-items: flex-start;
+  }
+
+  .inputPatternTitle {
+    flex-wrap: wrap;
+  }
+
+  .inputPatternGraph {
+    height: 140px;
+    min-height: 140px;
   }
 
   .preferenceHeader {
