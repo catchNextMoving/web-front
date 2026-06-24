@@ -31,6 +31,8 @@ export type InstrumentTypeScope = 'ANY' | 'SAME_INSTRUMENT_TYPE'
 export type PatternScaleMode = 'FIXED' | 'MULTI_SCALE'
 export type SearchProfile = 'fixed_window' | 'multi_scale'
 
+export const authRequiredErrorCode = 'AUTH_REQUIRED'
+
 export type SearchPreferences = {
   assetScope: AssetScope
   instrumentTypeScope: InstrumentTypeScope
@@ -467,6 +469,10 @@ export function useChartSearchFlow({
 }
 
 function formatSendError(error: unknown) {
+  if (isAuthRequiredError(error)) {
+    return authRequiredErrorCode
+  }
+
   if (error instanceof ChatApiError) {
     const code = error.code ? ` / ${error.code}` : ''
     return `${error.status}${code}: ${error.message}`
@@ -511,6 +517,10 @@ function isThreadLimitError(error: unknown) {
 
 function isQuestionLimitError(error: unknown) {
   return error instanceof ChatApiError && error.code === 'CHAT_THREAD_PROCESS_LIMIT_EXCEEDED'
+}
+
+function isAuthRequiredError(error: unknown) {
+  return error instanceof ChatApiError && error.status === 401
 }
 
 function hasRunningAssistantMessage(messages: ChatMessage[]) {

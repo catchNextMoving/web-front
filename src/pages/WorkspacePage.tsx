@@ -1,6 +1,10 @@
 import { Fragment, type ChangeEvent, type DragEvent } from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { ChatFlowStatus, SearchPreferences } from '../features/search/useChartSearchFlow'
+import {
+  authRequiredErrorCode,
+  type ChatFlowStatus,
+  type SearchPreferences,
+} from '../features/search/useChartSearchFlow'
 import { readInputPattern } from '../features/search/chartSearchResponse'
 import {
   chatAttachmentUrl,
@@ -178,8 +182,10 @@ export function WorkspacePage({
             ) : null}
             {sendStatus === 'error' ? (
               <p className={styles.composerError}>
-                {t('workspace.sendError')}
-                {sendErrorMessage ? <small>{sendErrorMessage}</small> : null}
+                {sendErrorMessage === authRequiredErrorCode ? t('workspace.authRequired') : t('workspace.sendError')}
+                {sendErrorMessage && sendErrorMessage !== authRequiredErrorCode ? (
+                  <small>{sendErrorMessage}</small>
+                ) : null}
               </p>
             ) : null}
           </form>
@@ -389,6 +395,10 @@ function formatMessage(template: string, values: Record<string, string | number>
   )
 }
 
+function formatWorkspaceErrorMessage(message: string, t: Translator) {
+  return message === authRequiredErrorCode ? t('workspace.authRequired') : message
+}
+
 function ThreadList({
   deletingThreadIds,
   onThreadDelete,
@@ -418,7 +428,9 @@ function ThreadList({
     return (
       <div className={styles.historyList}>
         <p className={styles.historyError}>{t('workspace.historyError')}</p>
-        {threadListErrorMessage ? <small className={styles.historyErrorDetail}>{threadListErrorMessage}</small> : null}
+        {threadListErrorMessage ? (
+          <small className={styles.historyErrorDetail}>{formatWorkspaceErrorMessage(threadListErrorMessage, t)}</small>
+        ) : null}
       </div>
     )
   }
@@ -428,7 +440,9 @@ function ThreadList({
       {status === 'error' ? (
         <>
           <p className={styles.historyError}>{t('workspace.historyError')}</p>
-          {threadListErrorMessage ? <small className={styles.historyErrorDetail}>{threadListErrorMessage}</small> : null}
+          {threadListErrorMessage ? (
+            <small className={styles.historyErrorDetail}>{formatWorkspaceErrorMessage(threadListErrorMessage, t)}</small>
+          ) : null}
         </>
       ) : null}
       {status === 'loading' ? <p>{t('workspace.historyLoading')}</p> : null}
@@ -539,7 +553,9 @@ function MessageTimeline({
     return (
       <div className={styles.stream} ref={streamRef}>
         <StateMessage body={t('workspace.messagesError')} title={t('state.errorTitle')} />
-        {messageListErrorMessage ? <p className={styles.composerError}>{messageListErrorMessage}</p> : null}
+        {messageListErrorMessage ? (
+          <p className={styles.composerError}>{formatWorkspaceErrorMessage(messageListErrorMessage, t)}</p>
+        ) : null}
       </div>
     )
   }

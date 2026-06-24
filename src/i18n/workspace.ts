@@ -19,6 +19,7 @@ export type WorkspaceMessageKey =
   | 'workspace.send'
   | 'workspace.sending'
   | 'workspace.sendError'
+  | 'workspace.authRequired'
   | 'workspace.currentFile'
   | 'workspace.filePreparing'
   | 'workspace.loginRequiredTitle'
@@ -101,6 +102,7 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.send': '보내기',
     'workspace.sending': '전송 중',
     'workspace.sendError': '전송에 실패했습니다. 입력 내용과 이미지는 유지되니 다시 시도하세요.',
+    'workspace.authRequired': '로그인이 만료되었습니다. 다시 로그인해 주세요.',
     'workspace.currentFile': '첨부 파일',
     'workspace.filePreparing': '첨부 준비 중',
     'workspace.loginRequiredTitle': '작업실은 로그인이 필요합니다',
@@ -182,6 +184,7 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.send': 'Send',
     'workspace.sending': 'Sending',
     'workspace.sendError': 'Send failed. Your text and image are still here so you can retry.',
+    'workspace.authRequired': 'Your session has expired. Please sign in again.',
     'workspace.currentFile': 'Attached file',
     'workspace.filePreparing': 'Preparing attachment',
     'workspace.loginRequiredTitle': 'Sign in to use the workspace',
