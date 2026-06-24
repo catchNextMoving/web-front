@@ -200,7 +200,7 @@ Flow:
 4. SSE `chart-search` events replace the matching assistant message `contentJson` with `assistantContentJson`.
 5. `FAILED` or `NOT_FOUND` assistant messages keep the input-pattern card visible when `inputPattern` exists.
 6. `SUCCEEDED` assistant messages read the input pattern and results from `message.contentJson.inputPattern` and `message.contentJson.resultSet`.
-7. The top `chartPreviewLimit` results, currently 4 by default, are shown as small chart cards.
+7. The frontend shows up to 4 valid results as small chart cards.
 8. Remaining results are shown in a collapsible text list.
 9. Clicking a card or text result navigates to `/charts` with the result `chartTarget` query params.
 

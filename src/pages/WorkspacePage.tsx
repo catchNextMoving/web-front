@@ -1,6 +1,7 @@
-import type { ChangeEvent, DragEvent } from 'react'
+import { Fragment, type ChangeEvent, type DragEvent } from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ChatFlowStatus, SearchPreferences } from '../features/search/useChartSearchFlow'
+import { readInputPattern } from '../features/search/chartSearchResponse'
 import {
   chatAttachmentUrl,
   type ChatMessage,
@@ -9,6 +10,7 @@ import {
 import type { Translator } from '../types'
 import { acceptedImageTypes } from '../types'
 import styles from './WorkspacePage.module.css'
+import { InputPatternCard } from './WorkspaceInputPatternCard'
 import { AssistantSearchContent } from './WorkspaceSearchResults'
 
 type WorkspacePageProps = {
@@ -553,36 +555,67 @@ function MessageTimeline({
   return (
     <div className={styles.stream} ref={streamRef}>
       {messages.map((message) => (
-        <article
-          className={
-            message.role === 'USER'
-              ? `${styles.message} ${styles.userMessage}`
-              : `${styles.message} ${styles.assistantMessage}`
-          }
-          key={message.id}
-        >
-          <span>
-            {message.role === 'USER' ? t('workspace.userRequest') : t('workspace.assistantResult')}
-          </span>
-          {message.content ? <p>{message.content}</p> : null}
+        <Fragment key={message.id}>
           {message.role === 'ASSISTANT' && message.contentJson ? (
-            <AssistantSearchContent contentJson={message.contentJson} t={t} />
+            <InputPatternMessage
+              contentJson={message.contentJson}
+              createdAt={message.createdAt}
+              t={t}
+            />
           ) : null}
-          {message.attachments.length > 0 ? (
-            <div className={styles.messageAttachments}>
-              {message.attachments.map((attachment) => (
-                <img
-                  alt={attachment.originalFilename ?? ''}
-                  key={attachment.id}
-                  src={chatAttachmentUrl(attachment.contentUrl)}
-                />
-              ))}
-            </div>
-          ) : null}
-          <small>{formatTimestamp(message.createdAt)}</small>
-        </article>
+          <article
+            className={
+              message.role === 'USER'
+                ? `${styles.message} ${styles.userMessage}`
+                : `${styles.message} ${styles.assistantMessage}`
+            }
+          >
+            <span>
+              {message.role === 'USER' ? t('workspace.userRequest') : t('workspace.assistantResult')}
+            </span>
+            {message.content ? <p>{message.content}</p> : null}
+            {message.role === 'ASSISTANT' && message.contentJson ? (
+              <AssistantSearchContent contentJson={message.contentJson} t={t} />
+            ) : null}
+            {message.attachments.length > 0 ? (
+              <div className={styles.messageAttachments}>
+                {message.attachments.map((attachment) => (
+                  <img
+                    alt={attachment.originalFilename ?? ''}
+                    key={attachment.id}
+                    src={chatAttachmentUrl(attachment.contentUrl)}
+                  />
+                ))}
+              </div>
+            ) : null}
+            <small>{formatTimestamp(message.createdAt)}</small>
+          </article>
+        </Fragment>
       ))}
     </div>
+  )
+}
+
+function InputPatternMessage({
+  contentJson,
+  createdAt,
+  t,
+}: {
+  contentJson: Record<string, unknown>
+  createdAt: number
+  t: Translator
+}) {
+  const inputPattern = readInputPattern(contentJson)
+
+  if (!inputPattern) {
+    return null
+  }
+
+  return (
+    <article className={`${styles.message} ${styles.inputPatternMessage}`}>
+      <InputPatternCard pattern={inputPattern} t={t} />
+      <small>{formatTimestamp(createdAt)}</small>
+    </article>
   )
 }
 

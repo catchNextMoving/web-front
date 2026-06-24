@@ -254,7 +254,7 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 - ASSISTANT 검색 상태별 렌더링 조립
 - `src/features/search/chartSearchResponse.ts`의 파서로 `contentJson.inputPattern`과 `contentJson.resultSet` 조회
 - `RUNNING`, `FAILED`, `NOT_FOUND`, `SUCCEEDED` 상태에서 `inputPattern`이 있으면 `WorkspaceInputPatternCard` 표시
-- 상위 검색 결과를 `WorkspaceSearchResultCard`의 작은 차트 카드로 표시
+- 유효한 검색 결과 중 최대 4개를 `WorkspaceSearchResultCard`의 작은 차트 카드로 표시
 - 나머지 결과를 접히는 목록으로 표시
 - 결과 클릭 시 `chartTarget` query params로 `/charts` 이동
 

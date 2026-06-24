@@ -206,7 +206,7 @@ image/jpeg
 4. SSE `chart-search` 이벤트는 기존 ASSISTANT 메시지의 `contentJson`을 `assistantContentJson`으로 교체
 5. `FAILED` 또는 `NOT_FOUND` ASSISTANT 메시지도 `inputPattern`이 있으면 카드를 유지하고 상태 메시지를 표시
 6. `SUCCEEDED` ASSISTANT 메시지는 `message.contentJson.inputPattern`과 `message.contentJson.resultSet`에서 입력 패턴과 결과를 조회
-7. 상위 `chartPreviewLimit`개 결과, 기본 4개는 작은 차트 카드로 표시
+7. 프론트는 유효한 결과 중 최대 4개를 작은 차트 카드로 표시
 8. 나머지 결과는 접히는 텍스트 목록으로 표시
 9. 카드 또는 텍스트 결과 클릭 시 result `chartTarget` query params로 `/charts` 이동
 

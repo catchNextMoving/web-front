@@ -319,6 +319,17 @@
   color: #f4f4f5;
 }
 
+.inputPatternMessage {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  width: min(100%, 1080px);
+}
+
+.inputPatternMessage > small {
+  padding-left: 4px;
+}
+
 .messageAttachments {
   display: grid;
   gap: 8px;
