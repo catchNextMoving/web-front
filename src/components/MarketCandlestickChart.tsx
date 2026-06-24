@@ -57,16 +57,30 @@ export function MarketCandlestickChart({
   const movingAverageSeriesRef = useRef<ISeriesApi<'Line'> | null>(null)
   const latestCandlesRef = useRef<MarketCandle[]>([])
   const hasInitialRangeRef = useRef(false)
+  const focusedHighlightKeyRef = useRef<string | null>(null)
+  const onLoadMoreAfterRef = useRef(onLoadMoreAfter)
+  const onLoadMoreBeforeRef = useRef(onLoadMoreBefore)
   const previousFirstTimeRef = useRef<number | null>(null)
+  const updateHighlightOverlayRef = useRef<() => void>(() => undefined)
   const candleData = useMemo(() => toCandlestickData(candles), [candles])
   const volumeData = useMemo(() => toVolumeData(candles), [candles])
   const movingAverageData = useMemo(() => toMovingAverageData(candles, 20), [candles])
   const priceFormat = useMemo(() => getPriceFormat(candles), [candles])
+  const priceFormatRef = useRef(priceFormat)
   const [highlightOverlay, setHighlightOverlay] = useState<HighlightOverlay | null>(null)
 
   useEffect(() => {
     latestCandlesRef.current = candles
   }, [candles])
+
+  useEffect(() => {
+    priceFormatRef.current = priceFormat
+  }, [priceFormat])
+
+  useEffect(() => {
+    onLoadMoreAfterRef.current = onLoadMoreAfter
+    onLoadMoreBeforeRef.current = onLoadMoreBefore
+  }, [onLoadMoreAfter, onLoadMoreBefore])
 
   const updateHighlightOverlay = useCallback(() => {
     const chart = chartRef.current
@@ -75,28 +89,23 @@ export function MarketCandlestickChart({
     const highlightStartTime = highlightRange?.highlightStartTime
     const highlightEndTime = highlightRange?.highlightEndTime
 
-    if (
-      !chart ||
-      !container ||
-      latestCandles.length === 0 ||
-      !highlightStartTime ||
-      !highlightEndTime ||
-      highlightStartTime >= highlightEndTime
-    ) {
+    if (!chart || !container || latestCandles.length === 0 || !isValidHighlightRange(highlightRange)) {
       setHighlightOverlay(null)
       return
     }
 
-    const startIndex = latestCandles.findIndex((candle) => candle.time >= highlightStartTime)
-    const endIndex = findLastCandleIndexAtOrBefore(latestCandles, highlightEndTime)
+    const indexes = getHighlightCandleIndexes(latestCandles, {
+      highlightEndTime,
+      highlightStartTime,
+    })
 
-    if (startIndex < 0 || endIndex < 0 || startIndex > endIndex) {
+    if (!indexes) {
       setHighlightOverlay(null)
       return
     }
 
-    const startCoordinate = chart.timeScale().logicalToCoordinate(startIndex as Logical)
-    const endCoordinate = chart.timeScale().logicalToCoordinate(endIndex as Logical)
+    const startCoordinate = chart.timeScale().logicalToCoordinate(indexes.startIndex as Logical)
+    const endCoordinate = chart.timeScale().logicalToCoordinate(indexes.endIndex as Logical)
 
     if (startCoordinate === null || endCoordinate === null) {
       setHighlightOverlay(null)
@@ -120,6 +129,10 @@ export function MarketCandlestickChart({
       width: Math.max(3, right - left),
     })
   }, [highlightRange])
+
+  useEffect(() => {
+    updateHighlightOverlayRef.current = updateHighlightOverlay
+  }, [updateHighlightOverlay])
 
   useEffect(() => {
     const container = containerRef.current
@@ -168,7 +181,7 @@ export function MarketCandlestickChart({
       borderDownColor: '#ef5350',
       borderUpColor: '#16c79a',
       downColor: '#ef5350',
-      priceFormat,
+      priceFormat: priceFormatRef.current,
       wickDownColor: '#ef5350',
       wickUpColor: '#16c79a',
       upColor: '#16c79a',
@@ -193,7 +206,7 @@ export function MarketCandlestickChart({
       color: '#f4b860',
       lastValueVisible: false,
       lineWidth: 2,
-      priceFormat,
+      priceFormat: priceFormatRef.current,
       priceLineVisible: false,
     })
 
@@ -202,6 +215,7 @@ export function MarketCandlestickChart({
     volumeSeriesRef.current = volumeSeries
     movingAverageSeriesRef.current = averageSeries
     hasInitialRangeRef.current = false
+    focusedHighlightKeyRef.current = null
     previousFirstTimeRef.current = null
 
     const handleVisibleRangeChange = (range: LogicalRange | null) => {
@@ -209,7 +223,7 @@ export function MarketCandlestickChart({
         return
       }
 
-      window.requestAnimationFrame(updateHighlightOverlay)
+      window.requestAnimationFrame(() => updateHighlightOverlayRef.current())
 
       if (!hasInitialRangeRef.current) {
         hasInitialRangeRef.current = true
@@ -223,16 +237,16 @@ export function MarketCandlestickChart({
       }
 
       if (barsInfo.barsBefore < 40) {
-        onLoadMoreBefore?.()
+        onLoadMoreBeforeRef.current?.()
       }
 
       if (barsInfo.barsAfter < 40) {
-        onLoadMoreAfter?.()
+        onLoadMoreAfterRef.current?.()
       }
     }
 
     chart.timeScale().subscribeVisibleLogicalRangeChange(handleVisibleRangeChange)
-    window.requestAnimationFrame(updateHighlightOverlay)
+    window.requestAnimationFrame(() => updateHighlightOverlayRef.current())
 
     return () => {
       chart.timeScale().unsubscribeVisibleLogicalRangeChange(handleVisibleRangeChange)
@@ -241,9 +255,10 @@ export function MarketCandlestickChart({
       candleSeriesRef.current = null
       volumeSeriesRef.current = null
       movingAverageSeriesRef.current = null
+      focusedHighlightKeyRef.current = null
       previousFirstTimeRef.current = null
     }
-  }, [onLoadMoreAfter, onLoadMoreBefore, priceFormat, resetKey, updateHighlightOverlay])
+  }, [resetKey])
 
   useEffect(() => {
     if (!chartRef.current || !candleSeriesRef.current || !volumeSeriesRef.current || !movingAverageSeriesRef.current) {
@@ -262,22 +277,40 @@ export function MarketCandlestickChart({
         top: 0.08,
       },
     })
+    candleSeriesRef.current.applyOptions({ priceFormat })
     candleSeriesRef.current.setData(candleData)
     volumeSeriesRef.current.setData(showVolume ? volumeData : [])
+    movingAverageSeriesRef.current.applyOptions({ priceFormat })
     movingAverageSeriesRef.current.setData(showMovingAverage ? movingAverageData : [])
 
-    if (!hasInitialRangeRef.current && candleData.length > 0) {
-      chart.timeScale().fitContent()
-    } else if (visibleRange && prependedBars > 0) {
+    const highlightKey = getHighlightRangeKey(highlightRange)
+    const highlightIndexes = getHighlightCandleIndexes(candles, highlightRange)
+
+    if (
+      highlightKey &&
+      highlightIndexes &&
+      focusedHighlightKeyRef.current !== highlightKey
+    ) {
+      const highlightLength = highlightIndexes.endIndex - highlightIndexes.startIndex + 1
+      const padding = Math.max(8, Math.ceil(highlightLength * 0.35))
+
       chart.timeScale().setVisibleLogicalRange({
-        from: visibleRange.from + prependedBars,
-        to: visibleRange.to + prependedBars,
+        from: Math.max(0, highlightIndexes.startIndex - padding) as Logical,
+        to: Math.min(candleData.length - 1, highlightIndexes.endIndex + padding) as Logical,
+      })
+      focusedHighlightKeyRef.current = highlightKey
+    } else if (!hasInitialRangeRef.current && candleData.length > 0) {
+      chart.timeScale().fitContent()
+    } else if (visibleRange) {
+      chart.timeScale().setVisibleLogicalRange({
+        from: visibleRange.from + Math.max(0, prependedBars),
+        to: visibleRange.to + Math.max(0, prependedBars),
       })
     }
 
     previousFirstTimeRef.current = typeof candleData[0]?.time === 'number' ? candleData[0].time : null
     window.requestAnimationFrame(updateHighlightOverlay)
-  }, [candleData, movingAverageData, showMovingAverage, showVolume, updateHighlightOverlay, volumeData])
+  }, [candleData, candles, highlightRange, movingAverageData, priceFormat, showMovingAverage, showVolume, updateHighlightOverlay, volumeData])
 
   return (
     <div className={styles.chartShell}>
@@ -306,6 +339,43 @@ function toCandlestickData(candles: MarketCandle[]): CandlestickData<Time>[] {
     open: candle.open,
     time: candle.time as UTCTimestamp,
   }))
+}
+
+function getHighlightRangeKey(range: ChartHighlightRange | null | undefined) {
+  return isValidHighlightRange(range)
+    ? `${range.highlightStartTime}:${range.highlightEndTime}`
+    : null
+}
+
+function getHighlightCandleIndexes(
+  candles: MarketCandle[],
+  range: ChartHighlightRange | null | undefined,
+) {
+  if (!isValidHighlightRange(range)) {
+    return null
+  }
+
+  const startIndex = candles.findIndex((candle) => candle.time >= range.highlightStartTime)
+  const endIndex = findLastCandleIndexAtOrBefore(candles, range.highlightEndTime)
+
+  if (startIndex < 0 || endIndex < 0 || startIndex > endIndex) {
+    return null
+  }
+
+  return {
+    endIndex,
+    startIndex,
+  }
+}
+
+function isValidHighlightRange(
+  range: ChartHighlightRange | null | undefined,
+): range is Required<ChartHighlightRange> {
+  return (
+    typeof range?.highlightStartTime === 'number' &&
+    typeof range.highlightEndTime === 'number' &&
+    range.highlightStartTime < range.highlightEndTime
+  )
 }
 
 function findLastCandleIndexAtOrBefore(candles: MarketCandle[], targetTime: number) {

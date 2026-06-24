@@ -606,7 +606,7 @@ function UserMessageArticle({
   message: ChatMessage
   t: Translator
 }) {
-  const userTurnLabel = message.userTurnIndex === null ? null : `#${message.userTurnIndex}`
+  const userTurnLabel = typeof message.userTurnIndex === 'number' ? `#${message.userTurnIndex}` : null
 
   return (
     <article className={`${styles.message} ${styles.userMessage}`}>
