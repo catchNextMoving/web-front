@@ -165,13 +165,8 @@ export function chartTargetPath(target: ChartTarget) {
     timeframe: target.timeframe,
   })
 
-  if (target.highlightStartTime) {
-    params.set('highlightStartTime', String(target.highlightStartTime))
-  }
-
-  if (target.highlightEndTime) {
-    params.set('highlightEndTime', String(target.highlightEndTime))
-  }
+  params.set('highlightStartTime', String(target.highlightStartTime ?? target.startTime))
+  params.set('highlightEndTime', String(target.highlightEndTime ?? target.endTime))
 
   return `/charts?${params.toString()}`
 }

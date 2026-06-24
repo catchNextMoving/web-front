@@ -554,55 +554,91 @@ function MessageTimeline({
 
   return (
     <div className={styles.stream} ref={streamRef}>
-      {messages.map((message) => (
-        <Fragment key={message.id}>
-          {message.role === 'ASSISTANT' && message.contentJson ? (
-            <InputPatternMessage
-              contentJson={message.contentJson}
-              createdAt={message.createdAt}
-              t={t}
-            />
-          ) : null}
-          <article
-            className={
-              message.role === 'USER'
-                ? `${styles.message} ${styles.userMessage}`
-                : `${styles.message} ${styles.assistantMessage}`
-            }
-          >
-            <span>
-              {message.role === 'USER' ? t('workspace.userRequest') : t('workspace.assistantResult')}
-            </span>
-            {message.content ? <p>{message.content}</p> : null}
-            {message.role === 'ASSISTANT' && message.contentJson ? (
-              <AssistantSearchContent contentJson={message.contentJson} t={t} />
+      {messages.map((message) => {
+        if (message.role === 'USER') {
+          return (
+            <div className={styles.messageRail} key={message.id}>
+              <MessageArticle message={message} t={t} />
+            </div>
+          )
+        }
+
+        return (
+          <Fragment key={message.id}>
+            {message.contentJson ? (
+              <InputPatternMessage contentJson={message.contentJson} t={t} />
             ) : null}
-            {message.attachments.length > 0 ? (
-              <div className={styles.messageAttachments}>
-                {message.attachments.map((attachment) => (
-                  <img
-                    alt={attachment.originalFilename ?? ''}
-                    key={attachment.id}
-                    src={chatAttachmentUrl(attachment.contentUrl)}
-                  />
-                ))}
-              </div>
-            ) : null}
-            <small>{formatTimestamp(message.createdAt)}</small>
-          </article>
-        </Fragment>
-      ))}
+            <MessageArticle message={message} t={t} />
+          </Fragment>
+        )
+      })}
     </div>
+  )
+}
+
+function MessageArticle({
+  message,
+  t,
+}: {
+  message: ChatMessage
+  t: Translator
+}) {
+  if (message.role === 'USER') {
+    return <UserMessageArticle message={message} t={t} />
+  }
+
+  return (
+    <article className={`${styles.message} ${styles.assistantMessage}`}>
+      <span>{t('workspace.assistantResult')}</span>
+      {message.content ? <p>{message.content}</p> : null}
+      {message.contentJson ? (
+        <AssistantSearchContent contentJson={message.contentJson} t={t} />
+      ) : null}
+      <small>{formatTimestamp(message.createdAt)}</small>
+    </article>
+  )
+}
+
+function UserMessageArticle({
+  message,
+  t,
+}: {
+  message: ChatMessage
+  t: Translator
+}) {
+  const userTurnLabel = message.userTurnIndex === null ? null : `#${message.userTurnIndex}`
+
+  return (
+    <article className={`${styles.message} ${styles.userMessage}`}>
+      {message.attachments.length > 0 ? (
+        <div className={styles.userMessageAttachments}>
+          {message.attachments.map((attachment) => (
+            <span className={styles.userMessageAttachmentFrame} key={attachment.id}>
+              <img
+                alt={attachment.originalFilename ?? ''}
+                src={chatAttachmentUrl(attachment.contentUrl)}
+              />
+            </span>
+          ))}
+        </div>
+      ) : null}
+      <div className={styles.userMessageBody}>
+        <div className={styles.userMessageHeader}>
+          <span>{t('workspace.userRequest')}</span>
+          {userTurnLabel ? <span className={styles.userTurnBadge}>{userTurnLabel}</span> : null}
+        </div>
+        {message.content ? <p>{message.content}</p> : null}
+        <small>{formatTimestamp(message.createdAt)}</small>
+      </div>
+    </article>
   )
 }
 
 function InputPatternMessage({
   contentJson,
-  createdAt,
   t,
 }: {
   contentJson: Record<string, unknown>
-  createdAt: number
   t: Translator
 }) {
   const inputPattern = readInputPattern(contentJson)
@@ -614,7 +650,6 @@ function InputPatternMessage({
   return (
     <article className={`${styles.message} ${styles.inputPatternMessage}`}>
       <InputPatternCard pattern={inputPattern} t={t} />
-      <small>{formatTimestamp(createdAt)}</small>
     </article>
   )
 }

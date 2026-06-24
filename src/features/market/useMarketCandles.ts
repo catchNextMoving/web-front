@@ -11,6 +11,8 @@ export type ChartStatus = 'empty' | 'error' | 'loading' | 'success'
 
 export type ChartTargetRange = {
   endTime: number
+  highlightEndTime?: number
+  highlightStartTime?: number
   listingId: string
   startTime: number
   timeframe: MarketTimeframe

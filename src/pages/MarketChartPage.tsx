@@ -69,6 +69,12 @@ export function MarketChartPage({
     const timeframeParam = searchParams.get('timeframe')
     const startTimeParam = Number(searchParams.get('startTime'))
     const endTimeParam = Number(searchParams.get('endTime'))
+    const highlightStartTimeParam = Number(searchParams.get('highlightStartTime'))
+    const highlightEndTimeParam = Number(searchParams.get('highlightEndTime'))
+    const hasHighlightRange =
+      Number.isFinite(highlightStartTimeParam) &&
+      Number.isFinite(highlightEndTimeParam) &&
+      highlightStartTimeParam < highlightEndTimeParam
 
     if (
       !listingIdParam ||
@@ -82,6 +88,8 @@ export function MarketChartPage({
 
     return {
       endTime: endTimeParam,
+      highlightEndTime: hasHighlightRange ? highlightEndTimeParam : undefined,
+      highlightStartTime: hasHighlightRange ? highlightStartTimeParam : undefined,
       listingId: listingIdParam,
       startTime: startTimeParam,
       timeframe: timeframeParam as MarketTimeframe,
@@ -453,9 +461,15 @@ export function MarketChartPage({
               {catalogStatus === 'success' && status === 'success' ? (
                 <MarketCandlestickChart
                   candles={candles}
+                  highlightLabel={t('marketChart.highlightRange')}
+                  highlightRange={chartTargetRange}
                   onLoadMoreAfter={handleLoadMoreAfter}
                   onLoadMoreBefore={handleLoadMoreBefore}
-                  resetKey={`${selectedListing.id}:${timeframe}:${limit}`}
+                  resetKey={
+                    chartTargetRange
+                      ? `${selectedListing.id}:${timeframe}:${chartTargetRange.startTime}:${chartTargetRange.endTime}`
+                      : `${selectedListing.id}:${timeframe}:latest:${limit}`
+                  }
                   showMovingAverage={showMovingAverage}
                   showVolume={showVolume}
                 />

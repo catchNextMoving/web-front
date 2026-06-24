@@ -21,11 +21,9 @@ export function SearchResultCard({ result }: { result: ChartSearchResult }) {
 
   return (
     <Link className={styles.previewCard} to={chartTargetPath(result.chartTarget)}>
-      <div className={styles.previewCardHeader}>
-        <span>#{result.rank}</span>
-        <strong>{formatScore(result.similarityScore)}</strong>
-      </div>
       <MiniCandlestickChart candles={candles} resetKey={`${result.rank}-${result.chartTarget.listingId}`} />
+      <span className={styles.previewRank}>#{result.rank}</span>
+      <span className={styles.previewScore}>{formatScore(result.similarityScore)}</span>
       <div className={styles.previewMeta}>
         <strong>{result.market.displayName || result.market.symbol}</strong>
         <span>{result.market.timeframe}</span>

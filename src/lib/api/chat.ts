@@ -22,6 +22,7 @@ export type ChatMessage = {
   id: number
   threadId: number
   role: ChatMessageRole
+  userTurnIndex: number | null
   content: string
   contentJson: Record<string, unknown> | null
   attachments: ChatAttachment[]

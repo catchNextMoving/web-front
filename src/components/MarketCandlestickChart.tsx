@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   CandlestickSeries,
   ColorType,
@@ -10,6 +10,7 @@ import {
   type IChartApi,
   type ISeriesApi,
   type LineData,
+  type Logical,
   type LogicalRange,
   type PriceFormat,
   type Time,
@@ -20,6 +21,8 @@ import styles from './MarketCandlestickChart.module.css'
 
 type MarketCandlestickChartProps = {
   candles: MarketCandle[]
+  highlightLabel?: string
+  highlightRange?: ChartHighlightRange | null
   onLoadMoreAfter?: () => void
   onLoadMoreBefore?: () => void
   resetKey: string
@@ -27,8 +30,20 @@ type MarketCandlestickChartProps = {
   showVolume: boolean
 }
 
+type ChartHighlightRange = {
+  highlightEndTime?: number
+  highlightStartTime?: number
+}
+
+type HighlightOverlay = {
+  left: number
+  width: number
+}
+
 export function MarketCandlestickChart({
   candles,
+  highlightLabel,
+  highlightRange,
   onLoadMoreAfter,
   onLoadMoreBefore,
   resetKey,
@@ -40,12 +55,71 @@ export function MarketCandlestickChart({
   const candleSeriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null)
   const volumeSeriesRef = useRef<ISeriesApi<'Histogram'> | null>(null)
   const movingAverageSeriesRef = useRef<ISeriesApi<'Line'> | null>(null)
+  const latestCandlesRef = useRef<MarketCandle[]>([])
   const hasInitialRangeRef = useRef(false)
   const previousFirstTimeRef = useRef<number | null>(null)
   const candleData = useMemo(() => toCandlestickData(candles), [candles])
   const volumeData = useMemo(() => toVolumeData(candles), [candles])
   const movingAverageData = useMemo(() => toMovingAverageData(candles, 20), [candles])
   const priceFormat = useMemo(() => getPriceFormat(candles), [candles])
+  const [highlightOverlay, setHighlightOverlay] = useState<HighlightOverlay | null>(null)
+
+  useEffect(() => {
+    latestCandlesRef.current = candles
+  }, [candles])
+
+  const updateHighlightOverlay = useCallback(() => {
+    const chart = chartRef.current
+    const container = containerRef.current
+    const latestCandles = latestCandlesRef.current
+    const highlightStartTime = highlightRange?.highlightStartTime
+    const highlightEndTime = highlightRange?.highlightEndTime
+
+    if (
+      !chart ||
+      !container ||
+      latestCandles.length === 0 ||
+      !highlightStartTime ||
+      !highlightEndTime ||
+      highlightStartTime >= highlightEndTime
+    ) {
+      setHighlightOverlay(null)
+      return
+    }
+
+    const startIndex = latestCandles.findIndex((candle) => candle.time >= highlightStartTime)
+    const endIndex = findLastCandleIndexAtOrBefore(latestCandles, highlightEndTime)
+
+    if (startIndex < 0 || endIndex < 0 || startIndex > endIndex) {
+      setHighlightOverlay(null)
+      return
+    }
+
+    const startCoordinate = chart.timeScale().logicalToCoordinate(startIndex as Logical)
+    const endCoordinate = chart.timeScale().logicalToCoordinate(endIndex as Logical)
+
+    if (startCoordinate === null || endCoordinate === null) {
+      setHighlightOverlay(null)
+      return
+    }
+
+    const halfBarSpacing = chart.timeScale().options().barSpacing / 2
+    const containerWidth = container.clientWidth
+    const start = Math.min(startCoordinate, endCoordinate) - halfBarSpacing
+    const end = Math.max(startCoordinate, endCoordinate) + halfBarSpacing
+    const left = Math.max(0, start)
+    const right = Math.min(containerWidth, end)
+
+    if (right <= 0 || left >= containerWidth || right <= left) {
+      setHighlightOverlay(null)
+      return
+    }
+
+    setHighlightOverlay({
+      left,
+      width: Math.max(3, right - left),
+    })
+  }, [highlightRange])
 
   useEffect(() => {
     const container = containerRef.current
@@ -135,6 +209,8 @@ export function MarketCandlestickChart({
         return
       }
 
+      window.requestAnimationFrame(updateHighlightOverlay)
+
       if (!hasInitialRangeRef.current) {
         hasInitialRangeRef.current = true
         return
@@ -156,6 +232,7 @@ export function MarketCandlestickChart({
     }
 
     chart.timeScale().subscribeVisibleLogicalRangeChange(handleVisibleRangeChange)
+    window.requestAnimationFrame(updateHighlightOverlay)
 
     return () => {
       chart.timeScale().unsubscribeVisibleLogicalRangeChange(handleVisibleRangeChange)
@@ -166,7 +243,7 @@ export function MarketCandlestickChart({
       movingAverageSeriesRef.current = null
       previousFirstTimeRef.current = null
     }
-  }, [onLoadMoreAfter, onLoadMoreBefore, priceFormat, resetKey])
+  }, [onLoadMoreAfter, onLoadMoreBefore, priceFormat, resetKey, updateHighlightOverlay])
 
   useEffect(() => {
     if (!chartRef.current || !candleSeriesRef.current || !volumeSeriesRef.current || !movingAverageSeriesRef.current) {
@@ -199,9 +276,26 @@ export function MarketCandlestickChart({
     }
 
     previousFirstTimeRef.current = typeof candleData[0]?.time === 'number' ? candleData[0].time : null
-  }, [candleData, movingAverageData, showMovingAverage, showVolume, volumeData])
+    window.requestAnimationFrame(updateHighlightOverlay)
+  }, [candleData, movingAverageData, showMovingAverage, showVolume, updateHighlightOverlay, volumeData])
 
-  return <div className={styles.chart} ref={containerRef} />
+  return (
+    <div className={styles.chartShell}>
+      <div className={styles.chart} ref={containerRef} />
+      {highlightOverlay ? (
+        <div
+          aria-hidden="true"
+          className={styles.highlightRange}
+          style={{
+            left: `${highlightOverlay.left}px`,
+            width: `${highlightOverlay.width}px`,
+          }}
+        >
+          {highlightLabel ? <span>{highlightLabel}</span> : null}
+        </div>
+      ) : null}
+    </div>
+  )
 }
 
 function toCandlestickData(candles: MarketCandle[]): CandlestickData<Time>[] {
@@ -212,6 +306,16 @@ function toCandlestickData(candles: MarketCandle[]): CandlestickData<Time>[] {
     open: candle.open,
     time: candle.time as UTCTimestamp,
   }))
+}
+
+function findLastCandleIndexAtOrBefore(candles: MarketCandle[], targetTime: number) {
+  for (let index = candles.length - 1; index >= 0; index -= 1) {
+    if (candles[index].time <= targetTime) {
+      return index
+    }
+  }
+
+  return -1
 }
 
 function getPriceFormat(candles: MarketCandle[]): PriceFormat {

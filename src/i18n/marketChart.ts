@@ -41,6 +41,7 @@ export type MarketChartMessageKey =
   | 'marketChart.high'
   | 'marketChart.low'
   | 'marketChart.volume'
+  | 'marketChart.highlightRange'
 
 export const marketChartMessages: LocalizedMessages<MarketChartMessageKey> = {
   ko: {
@@ -84,6 +85,7 @@ export const marketChartMessages: LocalizedMessages<MarketChartMessageKey> = {
     'marketChart.high': '고가',
     'marketChart.low': '저가',
     'marketChart.volume': '거래량',
+    'marketChart.highlightRange': '검색된 구간',
   },
   en: {
     'marketChart.title': 'Market chart viewer',
@@ -126,5 +128,6 @@ export const marketChartMessages: LocalizedMessages<MarketChartMessageKey> = {
     'marketChart.high': 'High',
     'marketChart.low': 'Low',
     'marketChart.volume': 'Volume',
+    'marketChart.highlightRange': 'Matched range',
   },
 }
