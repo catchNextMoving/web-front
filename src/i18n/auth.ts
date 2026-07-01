@@ -14,6 +14,7 @@ export type AuthMessageKey =
   | 'auth.phoneVerificationPromptStart'
   | 'auth.phoneVerificationPromptTitleSuffix'
   | 'auth.phoneVerificationStartFailed'
+  | 'auth.sessionExpired'
   | 'auth.signedInAs'
 
 export const authMessages: LocalizedMessages<AuthMessageKey> = {
@@ -32,6 +33,7 @@ export const authMessages: LocalizedMessages<AuthMessageKey> = {
     'auth.phoneVerificationPromptStart': '지금 인증하기',
     'auth.phoneVerificationPromptTitleSuffix': '님, 본인인증하고 무료 토큰 3개를 받으세요.',
     'auth.phoneVerificationStartFailed': '본인인증을 시작하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+    'auth.sessionExpired': '로그인 세션이 만료되었습니다. 다시 로그인해 주세요.',
     'auth.signedInAs': '로그인 계정',
   },
   en: {
@@ -49,6 +51,7 @@ export const authMessages: LocalizedMessages<AuthMessageKey> = {
     'auth.phoneVerificationPromptStart': 'Verify now',
     'auth.phoneVerificationPromptTitleSuffix': ', verify your identity and get 3 free tokens.',
     'auth.phoneVerificationStartFailed': 'Could not start identity verification. Please try again shortly.',
+    'auth.sessionExpired': 'Your session has expired. Please sign in again.',
     'auth.signedInAs': 'Signed in as',
   },
 }

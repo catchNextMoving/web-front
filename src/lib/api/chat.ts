@@ -1,3 +1,5 @@
+import { notifySessionExpired } from './session'
+
 export type ChatThreadStatus = 'ACTIVE' | 'ARCHIVED' | 'DELETED'
 
 export type ChatMessageRole = 'ASSISTANT' | 'SYSTEM' | 'USER'
@@ -268,11 +270,17 @@ async function fetchWithTimeout(input: RequestInfo | URL, init: RequestInit = {}
   const timeoutId = window.setTimeout(() => controller.abort(), requestTimeoutMs)
 
   try {
-    return await fetch(input, {
+    const response = await fetch(input, {
       ...init,
       credentials: 'include',
       signal: controller.signal,
     })
+
+    if (response.status === 401) {
+      notifySessionExpired()
+    }
+
+    return response
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') {
       throw new ChatApiError({

@@ -6,6 +6,7 @@ import {
   logout,
   type AuthUser,
 } from '../../lib/api/auth'
+import { listenSessionExpired } from '../../lib/api/session'
 import {
   getIdentityVerificationErrorMessage,
   runKrIdentityVerification,
@@ -32,6 +33,11 @@ export function useAuthFlow({
   const [authUser, setAuthUser] = useState<AuthUser | null>(null)
   const [showPhoneVerificationPrompt, setShowPhoneVerificationPrompt] = useState(false)
   const initialPageRef = useRef(page)
+  const authUserRef = useRef<AuthUser | null>(null)
+
+  useEffect(() => {
+    authUserRef.current = authUser
+  }, [authUser])
 
   useEffect(() => {
     let isMounted = true
@@ -54,6 +60,18 @@ export function useAuthFlow({
       isMounted = false
     }
   }, [])
+
+  useEffect(() => {
+    return listenSessionExpired(() => {
+      if (authUserRef.current) {
+        showToast(t('auth.sessionExpired'), 'info')
+      }
+
+      authUserRef.current = null
+      setAuthUser(null)
+      setShowPhoneVerificationPrompt(false)
+    })
+  }, [showToast, t])
 
   useEffect(() => {
     if (page !== 'authCallback') {

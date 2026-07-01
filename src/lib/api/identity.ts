@@ -1,3 +1,5 @@
+import { notifySessionExpired } from './session'
+
 export type IdentityVerificationCustomer = {
   customerId?: string
   email?: string
@@ -69,6 +71,10 @@ async function postJson<T>(path: string, body: unknown): Promise<T> {
 }
 
 async function handleJsonResponse<T>(response: Response): Promise<T> {
+  if (response.status === 401) {
+    notifySessionExpired()
+  }
+
   if (response.ok) {
     if (response.status === 204) {
       return undefined as T

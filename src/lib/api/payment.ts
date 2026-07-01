@@ -1,3 +1,5 @@
+import { notifySessionExpired } from './session'
+
 export type OneTimeProductCode = 'token_500' | 'token_plus' | 'token_max'
 export type SubscriptionPlanCode = 'plus' | 'plus_x2'
 export type PaymentCurrency = 'KRW' | 'CURRENCY_KRW'
@@ -252,6 +254,10 @@ async function postJson<T>(path: string, body: unknown): Promise<T> {
 }
 
 async function handleJsonResponse<T>(response: Response): Promise<T> {
+  if (response.status === 401) {
+    notifySessionExpired()
+  }
+
   if (response.ok) {
     if (response.status === 204) {
       return undefined as T
