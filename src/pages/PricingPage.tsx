@@ -39,6 +39,7 @@ function PricingPlanCard({
       className={[
         styles.planCard,
         plan.highlighted ? styles.highlighted : '',
+        plan.kind === 'subscription' ? styles.subscription : '',
         plan.kind === 'oneTime' ? styles.oneTime : '',
       ].filter(Boolean).join(' ')}
     >

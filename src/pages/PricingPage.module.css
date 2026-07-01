@@ -226,6 +226,28 @@
   box-shadow: 0 24px 70px rgba(14, 160, 126, 0.22);
 }
 
+.subscription {
+  background:
+    linear-gradient(180deg, rgba(111, 63, 0, 0.12), rgba(255, 255, 255, 0) 170px),
+    #f8fafc;
+  border-color: rgba(111, 63, 0, 0.42);
+  box-shadow: 0 18px 54px rgba(53, 31, 4, 0.2);
+}
+
+.subscription.highlighted {
+  border-color: rgba(95, 57, 5, 0.78);
+  box-shadow: 0 24px 70px rgba(75, 43, 3, 0.28);
+}
+
+.subscription::before {
+  background: #6f3f00;
+  border-radius: 8px 8px 0 0;
+  content: '';
+  height: 5px;
+  inset: 0 0 auto;
+  position: absolute;
+}
+
 .oneTime {
   background:
     linear-gradient(180deg, rgba(255, 178, 36, 0.12), rgba(255, 255, 255, 0) 150px),
@@ -262,6 +284,18 @@
   background: rgba(42, 212, 168, 0.14);
   border-color: rgba(42, 212, 168, 0.34);
   color: #057a61;
+}
+
+.subscription .badge {
+  background: rgba(111, 63, 0, 0.12);
+  border-color: rgba(111, 63, 0, 0.28);
+  color: #5f3905;
+}
+
+.subscription.highlighted .badge {
+  background: rgba(95, 57, 5, 0.14);
+  border-color: rgba(95, 57, 5, 0.34);
+  color: #4d2e04;
 }
 
 .oneTime .badge {
@@ -334,6 +368,10 @@
   width: 8px;
 }
 
+.subscription .featureList li::before {
+  background: #6f3f00;
+}
+
 .oneTime .featureList li::before {
   background: #ffb224;
 }
@@ -355,6 +393,14 @@
 .planButton:disabled {
   cursor: wait;
   opacity: 0.62;
+}
+
+.subscription .planButton {
+  background: #5f3905;
+}
+
+.subscription .planButton:hover:not(:disabled) {
+  background: #74460a;
 }
 
 .oneTime .planButton {
