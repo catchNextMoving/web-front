@@ -10,6 +10,8 @@ export type WorkspaceMessageKey =
   | 'workspace.historyError'
   | 'workspace.messagesLoading'
   | 'workspace.messagesError'
+  | 'workspace.searchPendingTitle'
+  | 'workspace.searchPendingDescription'
   | 'workspace.userRequest'
   | 'workspace.assistantResult'
   | 'workspace.readyTitle'
@@ -93,6 +95,8 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.historyError': '분석 세션을 불러오지 못했습니다.',
     'workspace.messagesLoading': '메시지를 불러오는 중입니다.',
     'workspace.messagesError': '메시지를 불러오지 못했습니다.',
+    'workspace.searchPendingTitle': '분석 중',
+    'workspace.searchPendingDescription': '차트 패턴을 분석하고 유사 구간을 찾고 있습니다.',
     'workspace.userRequest': '사용자 요청',
     'workspace.assistantResult': '분석 응답',
     'workspace.readyTitle': '새 분석을 시작하세요',
@@ -175,6 +179,8 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.historyError': 'Could not load analysis sessions.',
     'workspace.messagesLoading': 'Loading messages.',
     'workspace.messagesError': 'Could not load messages.',
+    'workspace.searchPendingTitle': 'Analyzing',
+    'workspace.searchPendingDescription': 'Analyzing the chart pattern and searching similar windows.',
     'workspace.userRequest': 'User request',
     'workspace.assistantResult': 'Analysis response',
     'workspace.readyTitle': 'Start a new analysis',

@@ -22,6 +22,7 @@ type WorkspacePageProps = {
   deletingThreadIds: number[]
   file: File | null
   isFileAttaching: boolean
+  isResponsePending: boolean
   messageListErrorMessage: string | null
   messageListStatus: ChatFlowStatus
   messages: ChatMessage[]
@@ -51,6 +52,7 @@ export function WorkspacePage({
   deletingThreadIds,
   file,
   isFileAttaching,
+  isResponsePending,
   messageListErrorMessage,
   messageListStatus,
   messages,
@@ -124,6 +126,7 @@ export function WorkspacePage({
             messageListErrorMessage={messageListErrorMessage}
             messages={messages}
             selectedThreadId={selectedThreadId}
+            isSearchPending={isResponsePending}
             t={t}
           />
 
@@ -160,9 +163,9 @@ export function WorkspacePage({
                 value={prompt}
               />
               <button
-                aria-label={sendStatus === 'loading' ? t('workspace.sending') : t('workspace.send')}
+                aria-label={isResponsePending ? t('workspace.sending') : t('workspace.send')}
                 className={
-                  sendStatus === 'loading'
+                  isResponsePending
                     ? `${styles.sendButton} ${styles.sendButtonLoading}`
                     : styles.sendButton
                 }
@@ -508,12 +511,14 @@ function ThreadList({
 }
 
 function MessageTimeline({
+  isSearchPending,
   messageListStatus,
   messageListErrorMessage,
   messages,
   selectedThreadId,
   t,
 }: {
+  isSearchPending: boolean
   messageListStatus: ChatFlowStatus
   messageListErrorMessage: string | null
   messages: ChatMessage[]
@@ -539,7 +544,7 @@ function MessageTimeline({
     })
 
     return () => window.cancelAnimationFrame(frameId)
-  }, [latestMessageKey, messageListStatus, selectedThreadId])
+  }, [isSearchPending, latestMessageKey, messageListStatus, selectedThreadId])
 
   if (selectedThreadId && messageListStatus === 'loading') {
     return (
@@ -563,7 +568,11 @@ function MessageTimeline({
   if (messages.length === 0) {
     return (
       <div className={styles.stream} ref={streamRef}>
-        <StateMessage body={t('workspace.readyDescription')} title={t('workspace.readyTitle')} />
+        {isSearchPending ? (
+          <SearchPendingMessage t={t} />
+        ) : (
+          <StateMessage body={t('workspace.readyDescription')} title={t('workspace.readyTitle')} />
+        )}
       </div>
     )
   }
@@ -588,7 +597,20 @@ function MessageTimeline({
           </Fragment>
         )
       })}
+      {isSearchPending ? <SearchPendingMessage t={t} /> : null}
     </div>
+  )
+}
+
+function SearchPendingMessage({ t }: { t: Translator }) {
+  return (
+    <article className={`${styles.message} ${styles.assistantMessage} ${styles.searchPendingMessage}`}>
+      <span>{t('workspace.searchPendingTitle')}</span>
+      <div className={styles.searchPendingBody}>
+        <span className={styles.searchPendingSpinner} aria-hidden="true" />
+        <p>{t('workspace.searchPendingDescription')}</p>
+      </div>
+    </article>
   )
 }
 

@@ -68,6 +68,7 @@ type WorkspaceRouteProps = {
   deletingThreadIds: number[]
   file: File | null
   isFileAttaching: boolean
+  isResponsePending: boolean
   messageListStatus: ChatFlowStatus
   messageListErrorMessage: string | null
   messages: ChatMessage[]
@@ -148,6 +149,7 @@ export function AppRoutes({
       deletingThreadIds={workspace.deletingThreadIds}
       file={workspace.file}
       isFileAttaching={workspace.isFileAttaching}
+      isResponsePending={workspace.isResponsePending}
       messageListStatus={workspace.messageListStatus}
       messageListErrorMessage={workspace.messageListErrorMessage}
       messages={workspace.messages}

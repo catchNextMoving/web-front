@@ -26,6 +26,7 @@ export function AssistantSearchContent({
   if (normalizedStatus === 'RUNNING') {
     return (
       <SearchProgressState
+        isLoading
         message={message}
         title={inputPattern ? t('workspace.results.searchingAfterPattern') : t('workspace.results.running')}
       />
@@ -74,16 +75,27 @@ export function AssistantSearchContent({
 
 function SearchProgressState({
   isError = false,
+  isLoading = false,
   message,
   title,
 }: {
   isError?: boolean
+  isLoading?: boolean
   message: string | null
   title: string
 }) {
   return (
-    <div className={isError ? `${styles.searchState} ${styles.searchStateError}` : styles.searchState}>
-      <strong>{title}</strong>
+    <div
+      className={[
+        styles.searchState,
+        isError ? styles.searchStateError : '',
+        isLoading ? styles.searchStateLoading : '',
+      ].filter(Boolean).join(' ')}
+    >
+      <div className={styles.searchStateHeader}>
+        {isLoading ? <span className={styles.searchStateSpinner} aria-hidden="true" /> : null}
+        <strong>{title}</strong>
+      </div>
       {message ? <p>{message}</p> : null}
     </div>
   )

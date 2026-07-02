@@ -413,6 +413,32 @@
   color: #f4f4f5;
 }
 
+.searchPendingMessage {
+  border-color: rgba(53, 210, 255, 0.28);
+}
+
+.searchPendingBody {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+  min-height: 28px;
+}
+
+.searchPendingBody p {
+  color: #d4d4d8;
+  line-height: 1.5;
+}
+
+.searchPendingSpinner {
+  animation: workspaceSpin 0.82s linear infinite;
+  border: 2px solid rgba(212, 212, 216, 0.18);
+  border-top-color: #38bdf8;
+  border-radius: 999px;
+  flex: 0 0 auto;
+  height: 18px;
+  width: 18px;
+}
+
 .inputPatternMessage {
   align-self: center;
   background: transparent;
@@ -638,8 +664,28 @@
   padding: 12px;
 }
 
-.searchState strong {
+.searchStateHeader {
+  align-items: center;
+  display: flex;
+  gap: 10px;
+}
+
+.searchStateHeader strong {
   color: #f4f4f5;
+}
+
+.searchStateLoading {
+  border-color: rgba(53, 210, 255, 0.3);
+}
+
+.searchStateSpinner {
+  animation: workspaceSpin 0.82s linear infinite;
+  border: 2px solid rgba(212, 212, 216, 0.18);
+  border-top-color: #38bdf8;
+  border-radius: 999px;
+  flex: 0 0 auto;
+  height: 16px;
+  width: 16px;
 }
 
 .searchState p {
@@ -1345,6 +1391,12 @@
   color: var(--text-strong);
   display: block;
   margin-bottom: 5px;
+}
+
+@keyframes workspaceSpin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 @media (max-width: 980px) {

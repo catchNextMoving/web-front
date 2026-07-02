@@ -144,6 +144,7 @@ function App() {
           deletingThreadIds: chartSearch.deletingThreadIds,
           file: chartSearch.selectedFile,
           isFileAttaching: chartSearch.isFileAttaching,
+          isResponsePending: chartSearch.isResponsePending,
           messageListErrorMessage: chartSearch.messageListErrorMessage,
           messageListStatus: chartSearch.messageListStatus,
           messages: chartSearch.messages,

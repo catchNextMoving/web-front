@@ -106,11 +106,12 @@ export function useChartSearchFlow({
     [messages],
   )
   const runningRequestIdKey = runningRequestIds.join(',')
+  const isResponsePending = sendStatus === 'loading' || hasRunningAssistantMessage(messages)
 
   const canSubmit =
     Boolean(selectedFile) &&
     !isFileAttaching &&
-    sendStatus !== 'loading'
+    !isResponsePending
 
   useEffect(() => {
     const previousPage = previousPageRef.current
@@ -180,7 +181,7 @@ export function useChartSearchFlow({
       return hasMatchingMessage ? nextItems : items
     })
 
-    if (event.status !== 'RUNNING') {
+    if (!isRunningStatus(event.status)) {
       void loadThreads()
     }
 
@@ -436,7 +437,7 @@ export function useChartSearchFlow({
   }
 
   return {
-    canSearch: Boolean(selectedFile) && !isFileAttaching && sendStatus !== 'loading',
+    canSearch: Boolean(selectedFile) && !isFileAttaching && !isResponsePending,
     canSubmit,
     clearFile,
     deletingThreadIds,
@@ -448,6 +449,7 @@ export function useChartSearchFlow({
     handleThreadSelect,
     handleThreadDelete,
     isFileAttaching,
+    isResponsePending,
     messageListStatus,
     messageListErrorMessage,
     messages,
@@ -529,22 +531,27 @@ function hasRunningAssistantMessage(messages: ChatMessage[]) {
       return false
     }
 
-    const status = message.contentJson?.status
-    return status === 'RUNNING'
+    return isRunningStatus(message.contentJson?.status)
   })
 }
 
 function getRunningRequestIds(messages: ChatMessage[]) {
   return messages.flatMap((message) => {
-    if (message.role !== 'ASSISTANT' || message.contentJson?.status !== 'RUNNING') {
+    const contentJson = message.contentJson
+
+    if (message.role !== 'ASSISTANT' || !isRunningStatus(contentJson?.status)) {
       return []
     }
 
-    const requestId = message.contentJson.requestId
+    const requestId = contentJson?.requestId
     return typeof requestId === 'number' && Number.isFinite(requestId)
       ? [requestId]
       : []
   })
+}
+
+function isRunningStatus(status: unknown) {
+  return typeof status === 'string' && status.toUpperCase() === 'RUNNING'
 }
 
 function mergeThreads(threads: ChatThread[]) {
