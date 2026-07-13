@@ -163,6 +163,7 @@ Frontend display:
     "dataProvider": "binance",
     "pointCount": 64,
     "extractionConfidence": 0.92,
+    "extractionMethod": "database_with_image_tail",
     "points": [
       { "x": 0, "y": 0.22 },
       { "x": 1, "y": 0.2 },
@@ -175,8 +176,22 @@ Frontend display:
 Frontend display:
 
 - Input-pattern card
+- Extraction method in the card title area
 - Searching state for similar windows
-- Do not display normalization mode or extraction method.
+- Do not display internal normalization mode.
+
+`inputPattern.extractionMethod` is the frontend-facing field that describes how the input pattern used for search was produced.
+
+| Value | Frontend label |
+| --- | --- |
+| `database` | Based on original DB data |
+| `database_with_image_tail` | DB data + image enhancement |
+| `image_fallback` | Based on image recognition |
+
+- The frontend does not call the search-engine API directly. It reads `contentJson.inputPattern.extractionMethod` from assistant messages and the same path under `assistantContentJson` in SSE and search-status responses.
+- Older persisted results may omit the field or provide `null`; in that case, the extraction-method badge is hidden.
+- If `inputPattern` itself is absent for `NEEDS_INPUT`, extraction failure, or similar states, the input-pattern card is not rendered.
+- Internal `searchContext.querySource` is not a frontend display source.
 
 ## SUCCEEDED: Search Completed
 
@@ -192,6 +207,7 @@ Frontend display:
     "instrumentType": "perpetual",
     "pointCount": 64,
     "extractionConfidence": 0.92,
+    "extractionMethod": "database_with_image_tail",
     "points": [0.22, 0.2, 0.28]
   },
   "resultSet": {
@@ -292,6 +308,7 @@ Recommended fields:
 - `dataProvider`
 - `pointCount`
 - `extractionConfidence`
+- `extractionMethod`
 - `points`
 - `resultSet`
 
@@ -302,4 +319,6 @@ For transition compatibility, the frontend can read some aliases such as `extrac
 - Renders `inputPattern` during `RUNNING` when available.
 - Keeps `inputPattern` visible for `FAILED` and `NOT_FOUND` when available.
 - Renders `inputPattern` and `resultSet` together for `SUCCEEDED`.
+- Shows an extraction-method badge in the input-pattern card title when `inputPattern.extractionMethod` is recognized.
+- Omits the badge when `extractionMethod` is missing, `null`, or unknown.
 - Keeps the existing polling fallback when SSE fails.

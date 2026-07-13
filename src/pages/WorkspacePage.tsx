@@ -1,4 +1,4 @@
-import { Fragment, type ChangeEvent, type DragEvent } from 'react'
+import { Fragment, type ChangeEvent, type DragEvent, useCallback } from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   authRequiredErrorCode,
@@ -8,6 +8,7 @@ import {
 import { readInputPattern } from '../features/search/chartSearchResponse'
 import {
   chatAttachmentUrl,
+  type ChatAttachment,
   type ChatMessage,
   type ChatThread,
 } from '../lib/api/chat'
@@ -645,30 +646,124 @@ function UserMessageArticle({
   t: Translator
 }) {
   const userTurnLabel = typeof message.userTurnIndex === 'number' ? `#${message.userTurnIndex}` : null
+  const [previewAttachment, setPreviewAttachment] = useState<ChatAttachment | null>(null)
+  const closeImagePreview = useCallback(() => setPreviewAttachment(null), [])
 
   return (
-    <article className={`${styles.message} ${styles.userMessage}`}>
-      {message.attachments.length > 0 ? (
-        <div className={styles.userMessageAttachments}>
-          {message.attachments.map((attachment) => (
-            <span className={styles.userMessageAttachmentFrame} key={attachment.id}>
-              <img
-                alt={attachment.originalFilename ?? ''}
-                src={chatAttachmentUrl(attachment.contentUrl)}
-              />
-            </span>
-          ))}
+    <>
+      <article className={`${styles.message} ${styles.userMessage}`}>
+        {message.attachments.length > 0 ? (
+          <div className={styles.userMessageAttachments}>
+            {message.attachments.map((attachment) => (
+              <span
+                className={styles.userMessageAttachmentFrame}
+                key={attachment.id}
+                onClick={() => setPreviewAttachment(attachment)}
+                title={t('workspace.imagePreview.open')}
+              >
+                <img
+                  alt={attachment.originalFilename ?? t('workspace.imagePreview.alt')}
+                  src={chatAttachmentUrl(attachment.contentUrl)}
+                />
+              </span>
+            ))}
+          </div>
+        ) : null}
+        <div className={styles.userMessageBody}>
+          <div className={styles.userMessageHeader}>
+            <span>{t('workspace.userRequest')}</span>
+            {userTurnLabel ? <span className={styles.userTurnBadge}>{userTurnLabel}</span> : null}
+          </div>
+          {message.content ? <p>{message.content}</p> : null}
+          <small>{formatTimestamp(message.createdAt)}</small>
         </div>
+      </article>
+      {previewAttachment ? (
+        <ImagePreviewDialog
+          attachment={previewAttachment}
+          onClose={closeImagePreview}
+          t={t}
+        />
       ) : null}
-      <div className={styles.userMessageBody}>
-        <div className={styles.userMessageHeader}>
-          <span>{t('workspace.userRequest')}</span>
-          {userTurnLabel ? <span className={styles.userTurnBadge}>{userTurnLabel}</span> : null}
-        </div>
-        {message.content ? <p>{message.content}</p> : null}
-        <small>{formatTimestamp(message.createdAt)}</small>
-      </div>
-    </article>
+    </>
+  )
+}
+
+function ImagePreviewDialog({
+  attachment,
+  onClose,
+  t,
+}: {
+  attachment: ChatAttachment
+  onClose: () => void
+  t: Translator
+}) {
+  const closeButtonRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    const previouslyFocusedElement = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    closeButtonRef.current?.focus()
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onClose()
+      }
+
+      if (event.key === 'Tab') {
+        event.preventDefault()
+        closeButtonRef.current?.focus()
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+      document.body.style.overflow = previousOverflow
+      previouslyFocusedElement?.focus()
+    }
+  }, [onClose])
+
+  return (
+    <div
+      className={styles.imagePreviewBackdrop}
+      onClick={(event) => {
+        if (event.currentTarget === event.target) {
+          onClose()
+        }
+      }}
+      role="presentation"
+    >
+      <section
+        aria-label={t('workspace.imagePreview.title')}
+        aria-modal="true"
+        className={styles.imagePreviewDialog}
+        onClick={(event) => {
+          if (event.currentTarget === event.target) {
+            onClose()
+          }
+        }}
+        role="dialog"
+      >
+        <button
+          aria-label={t('workspace.imagePreview.close')}
+          className={styles.imagePreviewClose}
+          onClick={onClose}
+          ref={closeButtonRef}
+          type="button"
+        >
+          <span aria-hidden="true">×</span>
+        </button>
+        <img
+          alt={attachment.originalFilename ?? t('workspace.imagePreview.alt')}
+          src={chatAttachmentUrl(attachment.contentUrl)}
+        />
+      </section>
+    </div>
   )
 }
 

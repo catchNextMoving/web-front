@@ -163,6 +163,7 @@ chart-search
     "dataProvider": "binance",
     "pointCount": 64,
     "extractionConfidence": 0.92,
+    "extractionMethod": "database_with_image_tail",
     "points": [
       { "x": 0, "y": 0.22 },
       { "x": 1, "y": 0.2 },
@@ -175,8 +176,22 @@ chart-search
 프론트 표시:
 
 - 입력 패턴 카드 표시
+- 카드 제목 영역에 추출 방식 표시
 - 유사 구간 검색 중 상태 표시
-- 정규화 방식과 추출 방식은 표시하지 않는다.
+- 내부 정규화 방식은 표시하지 않는다.
+
+`inputPattern.extractionMethod`는 검색에 사용한 입력 패턴의 생성 근거를 나타내는 프론트 표시용 필드다.
+
+| 값 | 프론트 표시 문구 |
+| --- | --- |
+| `database` | DB 원본 데이터 기반 |
+| `database_with_image_tail` | DB 데이터 + 이미지 보강 |
+| `image_fallback` | 이미지 인식 기반 |
+
+- 프론트는 검색엔진 API를 직접 호출하지 않고 ASSISTANT 메시지 `contentJson.inputPattern.extractionMethod`, SSE의 `assistantContentJson.inputPattern.extractionMethod`, 검색 상태 조회 응답의 동일 경로를 사용한다.
+- 과거 저장 결과에는 필드가 없거나 `null`일 수 있으므로 이 경우 추출 방식 배지를 표시하지 않는다.
+- `NEEDS_INPUT`, 추출 실패 등으로 `inputPattern` 자체가 없으면 입력 패턴 카드를 표시하지 않는다.
+- 내부 검색용 `searchContext.querySource`는 프론트 표시 근거로 사용하지 않는다.
 
 ## SUCCEEDED: 검색 완료
 
@@ -192,6 +207,7 @@ chart-search
     "instrumentType": "perpetual",
     "pointCount": 64,
     "extractionConfidence": 0.92,
+    "extractionMethod": "database_with_image_tail",
     "points": [0.22, 0.2, 0.28]
   },
   "resultSet": {
@@ -292,6 +308,7 @@ SSE 이벤트 발행 전에 DB를 먼저 갱신한다. 그래야 SSE 수신 실�
 - `dataProvider`
 - `pointCount`
 - `extractionConfidence`
+- `extractionMethod`
 - `points`
 - `resultSet`
 
@@ -302,4 +319,6 @@ SSE 이벤트 발행 전에 DB를 먼저 갱신한다. 그래야 SSE 수신 실�
 - `RUNNING` 중 `inputPattern`이 있으면 입력 패턴 카드를 먼저 렌더링한다.
 - `FAILED`, `NOT_FOUND`에도 `inputPattern`이 있으면 카드를 유지한다.
 - `SUCCEEDED`에는 `inputPattern`과 `resultSet`을 함께 렌더링한다.
+- 알려진 `inputPattern.extractionMethod`가 있으면 입력 패턴 카드 제목에 추출 방식 배지를 표시한다.
+- `extractionMethod`가 없거나 `null`이거나 알 수 없는 값이면 배지를 생략한다.
 - SSE 실패 시 기존 polling fallback을 유지한다.

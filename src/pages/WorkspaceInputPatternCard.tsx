@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import type { AssetClass, MarketInstrumentType } from '../lib/api/marketData'
 import { getAssetClassLabel, getInstrumentTypeLabel } from '../features/market/marketLabels'
-import type { ChartInputPattern, PatternPoint } from '../features/search/chartSearchResponse'
+import type { ChartInputPattern, ExtractionMethod, PatternPoint } from '../features/search/chartSearchResponse'
 import type { Translator } from '../types'
 import styles from './WorkspacePage.module.css'
 
@@ -21,6 +21,11 @@ export function InputPatternCard({ pattern, t }: { pattern: ChartInputPattern; t
         <span className={styles.inputPatternTitle}>
           <span aria-hidden="true" className={styles.inputPatternIcon} />
           <strong>{t('workspace.inputPattern.title')}</strong>
+          {pattern.extractionMethod ? (
+            <small className={styles.inputPatternMethod}>
+              {formatExtractionMethod(pattern.extractionMethod, t)}
+            </small>
+          ) : null}
           {pattern.pointCount ? <small>{formatPointCount(pattern.pointCount, t)}</small> : null}
         </span>
         <span className={styles.inputPatternToggle}>{t('workspace.inputPattern.details')}</span>
@@ -92,6 +97,16 @@ function InputPatternGraph({ points }: { points: PatternPoint[] }) {
       </svg>
     </div>
   )
+}
+
+function formatExtractionMethod(value: ExtractionMethod, t: Translator) {
+  const messageKey = {
+    database: 'workspace.inputPattern.extractionMethod.database',
+    database_with_image_tail: 'workspace.inputPattern.extractionMethod.databaseWithImageTail',
+    image_fallback: 'workspace.inputPattern.extractionMethod.imageFallback',
+  } as const
+
+  return t(messageKey[value])
 }
 
 function formatAssetClass(value: string | null, t: Translator) {

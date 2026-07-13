@@ -30,9 +30,15 @@ export type ChartTarget = {
   timeframe: string
 }
 
+export type ExtractionMethod =
+  | 'database'
+  | 'database_with_image_tail'
+  | 'image_fallback'
+
 export type ChartInputPattern = {
   assetClass: string | null
   confidence: number | null
+  extractionMethod: ExtractionMethod | null
   instrumentType: string | null
   pointCount: number | null
   points: PatternPoint[]
@@ -75,6 +81,7 @@ export function readInputPattern(contentJson: Record<string, unknown>): ChartInp
     confidence: readNumber(pattern.extractionConfidence)
       ?? readNumber(pattern.confidence)
       ?? readNumber(pattern.imageConfidence),
+    extractionMethod: readExtractionMethod(pattern.extractionMethod),
     instrumentType: readString(pattern.instrumentType) ?? readString(market?.instrumentType),
     pointCount,
     points,
@@ -84,6 +91,7 @@ export function readInputPattern(contentJson: Record<string, unknown>): ChartInp
   const hasDisplayableValue = Boolean(
     inputPattern.assetClass
       || inputPattern.confidence !== null
+      || inputPattern.extractionMethod
       || inputPattern.instrumentType
       || inputPattern.pointCount !== null
       || inputPattern.points.length > 0
@@ -92,6 +100,18 @@ export function readInputPattern(contentJson: Record<string, unknown>): ChartInp
   )
 
   return hasDisplayableValue ? inputPattern : null
+}
+
+function readExtractionMethod(value: unknown): ExtractionMethod | null {
+  if (
+    value === 'database'
+    || value === 'database_with_image_tail'
+    || value === 'image_fallback'
+  ) {
+    return value
+  }
+
+  return null
 }
 
 export function readResultSet(contentJson: Record<string, unknown>): ChartSearchResultSet | null {

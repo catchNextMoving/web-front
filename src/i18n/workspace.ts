@@ -24,6 +24,10 @@ export type WorkspaceMessageKey =
   | 'workspace.authRequired'
   | 'workspace.currentFile'
   | 'workspace.filePreparing'
+  | 'workspace.imagePreview.alt'
+  | 'workspace.imagePreview.close'
+  | 'workspace.imagePreview.open'
+  | 'workspace.imagePreview.title'
   | 'workspace.loginRequiredTitle'
   | 'workspace.loginRequiredDescription'
   | 'workspace.threadActions'
@@ -70,6 +74,9 @@ export type WorkspaceMessageKey =
   | 'workspace.inputPattern.pointCount'
   | 'workspace.inputPattern.pointUnit'
   | 'workspace.inputPattern.confidence'
+  | 'workspace.inputPattern.extractionMethod.database'
+  | 'workspace.inputPattern.extractionMethod.databaseWithImageTail'
+  | 'workspace.inputPattern.extractionMethod.imageFallback'
   | 'workspace.inputPattern.unknown'
   | 'workspace.results.title'
   | 'workspace.results.countSuffix'
@@ -109,6 +116,10 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.authRequired': '로그인이 만료되었습니다. 다시 로그인해 주세요.',
     'workspace.currentFile': '첨부 파일',
     'workspace.filePreparing': '첨부 준비 중',
+    'workspace.imagePreview.alt': '사용자 요청에 첨부된 차트 이미지',
+    'workspace.imagePreview.close': '확대 이미지 닫기',
+    'workspace.imagePreview.open': '첨부 이미지 크게 보기',
+    'workspace.imagePreview.title': '첨부 이미지 미리보기',
     'workspace.loginRequiredTitle': '작업실은 로그인이 필요합니다',
     'workspace.loginRequiredDescription': '차트 이미지 검색 세션과 메시지는 로그인한 계정에 저장됩니다.',
     'workspace.threadActions': '세션 작업',
@@ -155,6 +166,9 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.inputPattern.pointCount': '점 개수',
     'workspace.inputPattern.pointUnit': 'points',
     'workspace.inputPattern.confidence': '추출 신뢰도',
+    'workspace.inputPattern.extractionMethod.database': 'DB 원본 데이터 기반',
+    'workspace.inputPattern.extractionMethod.databaseWithImageTail': 'DB 데이터 + 이미지 보강',
+    'workspace.inputPattern.extractionMethod.imageFallback': '이미지 인식 기반',
     'workspace.inputPattern.unknown': '확인 필요',
     'workspace.results.title': '유사 구간 검색 결과',
     'workspace.results.countSuffix': '개',
@@ -193,6 +207,10 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.authRequired': 'Your session has expired. Please sign in again.',
     'workspace.currentFile': 'Attached file',
     'workspace.filePreparing': 'Preparing attachment',
+    'workspace.imagePreview.alt': 'Chart image attached to the user request',
+    'workspace.imagePreview.close': 'Close enlarged image',
+    'workspace.imagePreview.open': 'View attached image at full size',
+    'workspace.imagePreview.title': 'Attached image preview',
     'workspace.loginRequiredTitle': 'Sign in to use the workspace',
     'workspace.loginRequiredDescription': 'Chart image search sessions and messages are saved to your account.',
     'workspace.threadActions': 'Session actions',
@@ -239,6 +257,9 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.inputPattern.pointCount': 'Points',
     'workspace.inputPattern.pointUnit': 'points',
     'workspace.inputPattern.confidence': 'Extraction confidence',
+    'workspace.inputPattern.extractionMethod.database': 'Based on original DB data',
+    'workspace.inputPattern.extractionMethod.databaseWithImageTail': 'DB data + image enhancement',
+    'workspace.inputPattern.extractionMethod.imageFallback': 'Based on image recognition',
     'workspace.inputPattern.unknown': 'Needs review',
     'workspace.results.title': 'Similar chart results',
     'workspace.results.countSuffix': 'results',

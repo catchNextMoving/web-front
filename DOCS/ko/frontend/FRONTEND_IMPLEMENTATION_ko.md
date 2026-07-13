@@ -244,6 +244,8 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 - 검색 환경설정 구성
 - chat API를 통해 이미지 필수 검색 요청 제출
 - USER 메시지와 ASSISTANT 검색 상태 표시
+- USER 메시지 첨부 이미지를 마우스로 클릭하면 원본 비율을 유지한 확대 미리보기 표시하며, Enter/Space 키로는 열지 않음
+- 확대 미리보기는 닫기 버튼, 배경 클릭, `Escape` 키로 닫고 열기/닫기 후 키보드 포커스 복원
 - 새 메시지나 검색 상태 갱신 시 메시지 타임라인을 최신 메시지 위치로 유지
 - `WorkspaceSearchResults`로 ASSISTANT 검색 결과 표시
 
@@ -265,6 +267,8 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 
 주요 역할:
 - 자산군, 심볼, 봉 단위, 점 개수, 상품 유형, 추출 신뢰도 표시
+- `inputPattern.extractionMethod`를 카드 제목의 추출 방식 배지로 표시
+- `database`, `database_with_image_tail`, `image_fallback`만 사용자 문구로 변환하고 필드가 없거나 알 수 없는 값이면 배지 생략
 - 추출된 입력 패턴 points를 작은 라인 그래프로 표시
 - 여러 메시지에 같은 카드가 렌더링되어도 SVG gradient id가 충돌하지 않도록 고유 id 사용
 
@@ -280,8 +284,9 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 워크스페이스 차트 검색 응답 파싱과 관련 타입을 담당한다.
 
 주요 역할:
-- `inputPattern`, `resultSet`, `chartTarget` 타입 정의
+- `inputPattern`, `ExtractionMethod`, `resultSet`, `chartTarget` 타입 정의
 - 서버 응답 스냅샷에서 입력 패턴과 결과 목록을 안전하게 파싱
+- `inputPattern.extractionMethod`를 알려진 세 값으로 검증하고 과거 응답의 필드 누락 및 `null` 허용
 - 검색 결과에서 `/charts` 이동 URL 생성
 
 ### `src/pages/AccountPage.tsx`

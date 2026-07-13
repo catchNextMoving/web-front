@@ -164,6 +164,8 @@ Responsibilities:
 - Lets the user configure search preferences
 - Submits image-required search requests through the chat API
 - Shows user messages and assistant search states
+- Opens user-message image attachments only by mouse click, not Enter/Space, in a viewport-sized preview that preserves the original aspect ratio
+- Closes the image preview by close button, backdrop click, or `Escape`, with keyboard focus restored after closing
 - Keeps the message timeline pinned to the latest message when new messages or search states arrive
 - Delegates assistant result rendering to `WorkspaceSearchResults`
 
@@ -185,6 +187,8 @@ Owns the input-pattern card used by workspace search responses.
 
 Responsibilities:
 - Displays asset class, symbol, timeframe, point count, instrument type, and extraction confidence
+- Displays `inputPattern.extractionMethod` as an extraction-method badge in the card title
+- Maps only `database`, `database_with_image_tail`, and `image_fallback` to user-facing labels, omitting the badge for missing or unknown values
 - Renders extracted input-pattern points as a compact line graph
 - Uses a unique SVG gradient id so multiple cards can render in message history without DOM id collisions
 
@@ -200,8 +204,9 @@ Responsibilities:
 Owns chart-search response parsing and related types.
 
 Responsibilities:
-- Defines `inputPattern`, `resultSet`, and `chartTarget` types
+- Defines `inputPattern`, `ExtractionMethod`, `resultSet`, and `chartTarget` types
 - Safely parses input patterns and result lists from server snapshots
+- Validates `inputPattern.extractionMethod` against the three known values while allowing missing and `null` fields in older responses
 - Builds `/charts` navigation URLs from result targets
 
 ### `src/pages/AccountPage.tsx`
