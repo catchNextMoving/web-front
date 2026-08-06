@@ -15,10 +15,12 @@ import styles from './WorkspacePage.module.css'
 export function InputPatternCard({ pattern, t }: { pattern: ChartInputPattern; t: Translator }) {
   const sourceChart = pattern.sourceChart
   const confidenceValue = normalizePercent(sourceChart?.confidence ?? pattern.confidence)
+  const dateRange = formatDateRange(sourceChart?.dateRange ?? null)
+  const displayProfile = getInputPatternDisplayProfile(pattern, t)
   const items = [
     {
-      label: t('marketChart.symbol'),
-      value: sourceChart?.symbol ?? pattern.symbol ?? t('workspace.inputPattern.unknown'),
+      label: displayProfile.identityLabel,
+      value: displayProfile.identityValue,
     },
     {
       label: t('marketChart.timeframe'),
@@ -30,12 +32,8 @@ export function InputPatternCard({ pattern, t }: { pattern: ChartInputPattern; t
       value: formatAssetClass(sourceChart?.assetClass ?? pattern.assetClass, t),
     },
     {
-      label: t('marketChart.instrumentType'),
+      label: displayProfile.instrumentTypeLabel,
       value: formatInstrumentType(sourceChart?.instrumentType ?? pattern.instrumentType, t),
-    },
-    {
-      label: t('workspace.inputPattern.dateRange'),
-      value: formatDateRange(sourceChart?.dateRange ?? null, t),
     },
     { label: t('workspace.inputPattern.pointCount'), value: formatPointCount(pattern.pointCount, t) },
   ]
@@ -56,7 +54,7 @@ export function InputPatternCard({ pattern, t }: { pattern: ChartInputPattern; t
         <span className={styles.inputPatternToggle}>{t('workspace.inputPattern.details')}</span>
       </summary>
       <div className={styles.inputPatternBody}>
-        <InputPatternGraph points={pattern.points} />
+        <InputPatternGraph dateRange={dateRange} points={pattern.points} t={t} />
         <dl className={styles.inputPatternMetrics}>
           {items.map((item) => (
             <div key={item.label}>
@@ -79,12 +77,44 @@ export function InputPatternCard({ pattern, t }: { pattern: ChartInputPattern; t
   )
 }
 
-function InputPatternGraph({ points }: { points: PatternPoint[] }) {
+function getInputPatternDisplayProfile(pattern: ChartInputPattern, t: Translator) {
+  const sourceChart = pattern.sourceChart
+  const assetClass = sourceChart?.assetClass ?? pattern.assetClass
+  const unknown = t('workspace.inputPattern.unknown')
+
+  if (assetClass === 'equity') {
+    return {
+      identityLabel: t('workspace.inputPattern.instrument'),
+      identityValue: sourceChart?.instrumentName ?? sourceChart?.symbol ?? pattern.symbol ?? unknown,
+      instrumentTypeLabel: t('workspace.inputPattern.equityInstrumentType'),
+    }
+  }
+
+  return {
+    identityLabel: t('marketChart.symbol'),
+    identityValue: sourceChart?.symbol ?? pattern.symbol ?? unknown,
+    instrumentTypeLabel: t('marketChart.instrumentType'),
+  }
+}
+
+function InputPatternGraph({
+  dateRange,
+  points,
+  t,
+}: {
+  dateRange: string | null
+  points: PatternPoint[]
+  t: Translator
+}) {
   const gradientId = useId()
   const chartPoints = points.length > 1 ? points : []
 
   if (chartPoints.length === 0) {
-    return <div className={`${styles.inputPatternGraph} ${styles.inputPatternGraphEmpty}`} />
+    return (
+      <div className={`${styles.inputPatternGraph} ${styles.inputPatternGraphEmpty}`}>
+        <InputPatternDateRange dateRange={dateRange} t={t} />
+      </div>
+    )
   }
 
   const width = 640
@@ -109,6 +139,7 @@ function InputPatternGraph({ points }: { points: PatternPoint[] }) {
 
   return (
     <div className={styles.inputPatternGraph}>
+      <InputPatternDateRange dateRange={dateRange} t={t} />
       <svg aria-hidden="true" preserveAspectRatio="none" viewBox={`0 0 ${width} ${height}`}>
         <defs>
           <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
@@ -122,6 +153,17 @@ function InputPatternGraph({ points }: { points: PatternPoint[] }) {
       </svg>
     </div>
   )
+}
+
+function InputPatternDateRange({ dateRange, t }: { dateRange: string | null; t: Translator }) {
+  return dateRange ? (
+    <span
+      aria-label={`${t('workspace.inputPattern.dateRange')}: ${dateRange}`}
+      className={styles.inputPatternDateRange}
+    >
+      {dateRange}
+    </span>
+  ) : null
 }
 
 function formatExtractionMethod(value: ExtractionMethod, t: Translator) {
@@ -148,16 +190,16 @@ function formatPointCount(value: number | null, t: Translator) {
     : `${Math.round(value)} ${t('workspace.inputPattern.pointUnit')}`
 }
 
-function formatDateRange(dateRange: ChartSourceDateRange | null, t: Translator) {
+function formatDateRange(dateRange: ChartSourceDateRange | null) {
   if (!dateRange) {
-    return t('workspace.inputPattern.unknown')
+    return null
   }
 
   const start = formatSourceDate(dateRange.startTime)
   const end = formatSourceDate(dateRange.endTime)
 
   if (!start && !end) {
-    return t('workspace.inputPattern.unknown')
+    return null
   }
 
   return [start ?? '?', end ?? '?'].join(' – ')
