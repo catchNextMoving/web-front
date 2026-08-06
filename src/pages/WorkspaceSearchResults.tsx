@@ -1,12 +1,16 @@
 import { Link } from 'react-router-dom'
 import {
+  candidateListingDisplayName,
+  chartTargetKey,
   chartTargetPath,
   formatScore,
-  readInputPattern,
-  readResultSet,
+} from '../features/search/chartSearchPresentation'
+import { readInputPattern } from '../features/search/chartInputPattern'
+import { readResultSet } from '../features/search/chartSearchResponse'
+import {
   readString,
   readStringList,
-} from '../features/search/chartSearchResponse'
+} from '../features/search/searchResponseParsing'
 import type { Translator } from '../types'
 import styles from './WorkspacePage.module.css'
 import { SearchResultCard } from './WorkspaceSearchResultCard'
@@ -123,7 +127,7 @@ function SearchResultRenderer({
     )
   }
 
-  const previewLimit = Math.min(4, resultSet.results.length)
+  const previewLimit = Math.min(resultSet.chartPreviewLimit, 4, resultSet.results.length)
   const previewResults = resultSet.results.slice(0, previewLimit)
   const listResults = resultSet.results.slice(previewLimit)
 
@@ -137,7 +141,10 @@ function SearchResultRenderer({
       </div>
       <div className={styles.previewGrid}>
         {previewResults.map((result) => (
-          <SearchResultCard key={`${result.rank}-${result.chartTarget.listingId}`} result={result} />
+          <SearchResultCard
+            key={`${result.rank}:${chartTargetKey(result.chartTarget)}`}
+            result={result}
+          />
         ))}
       </div>
       {listResults.length > 0 ? (
@@ -145,11 +152,15 @@ function SearchResultRenderer({
           <summary>{t('workspace.results.more')}</summary>
           <div className={styles.textResultList}>
             {listResults.map((result) => (
-              <Link className={styles.textResultItem} key={result.rank} to={chartTargetPath(result.chartTarget)}>
+              <Link
+                className={styles.textResultItem}
+                key={`${result.rank}:${chartTargetKey(result.chartTarget)}`}
+                to={chartTargetPath(result.chartTarget)}
+              >
                 <strong>#{result.rank}</strong>
-                <span>{result.market.displayName || result.market.symbol}</span>
+                <span>{candidateListingDisplayName(result.candidateListing)}</span>
                 <small>
-                  {result.market.timeframe} / {formatScore(result.similarityScore)}
+                  {result.candidateListing.symbol} · {result.chartTarget.timeframe} / {formatScore(result.similarityScore)}
                 </small>
               </Link>
             ))}

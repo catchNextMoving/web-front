@@ -1,3 +1,11 @@
+import {
+  asRecord,
+  readNumber,
+  readOptionalTimestamp,
+  readString,
+  readTimestamp,
+} from './searchResponseParsing.ts'
+
 export type ChartSearchResultSet = {
   chartPreviewLimit: number
   resultCount: number
@@ -5,20 +13,24 @@ export type ChartSearchResultSet = {
   status: string | null
 }
 
+export type CandidateListing = {
+  assetClass: string | null
+  currency: string | null
+  dataProvider: string | null
+  displayName: string | null
+  exchange: string | null
+  instrumentType: string | null
+  listingId: string
+  marketType: string | null
+  productForm: string | null
+  symbol: string
+}
+
 export type ChartSearchResult = {
+  candidateListing: CandidateListing
   chartTarget: ChartTarget
-  market: {
-    displayName: string
-    listingId: string
-    symbol: string
-    timeframe: string
-  }
   rank: number
   similarityScore: number
-  window: {
-    endTime: number
-    startTime: number
-  }
 }
 
 export type ChartTarget = {
@@ -28,90 +40,6 @@ export type ChartTarget = {
   listingId: string
   startTime: number
   timeframe: string
-}
-
-export type ExtractionMethod =
-  | 'database'
-  | 'database_with_image_tail'
-  | 'image_fallback'
-
-export type ChartInputPattern = {
-  assetClass: string | null
-  confidence: number | null
-  extractionMethod: ExtractionMethod | null
-  instrumentType: string | null
-  pointCount: number | null
-  points: PatternPoint[]
-  symbol: string | null
-  timeframe: string | null
-}
-
-export type PatternPoint = {
-  x: number
-  y: number
-}
-
-export function readInputPattern(contentJson: Record<string, unknown>): ChartInputPattern | null {
-  const analysis = asRecord(contentJson.analysis)
-  const pattern = asRecord(contentJson.inputPattern)
-    ?? asRecord(contentJson.extractedPattern)
-    ?? asRecord(contentJson.patternSummary)
-    ?? asRecord(contentJson.queryPattern)
-    ?? asRecord(analysis?.inputPattern)
-    ?? asRecord(analysis?.extractedPattern)
-  const market = asRecord(pattern?.market)
-
-  if (!pattern) {
-    return null
-  }
-
-  const points = readPatternPoints(pattern.points)
-    ?? readPatternPoints(pattern.normalizedPoints)
-    ?? readPatternPoints(pattern.values)
-    ?? readPatternPoints(pattern.series)
-    ?? readPatternPoints(pattern.chartValues)
-    ?? []
-  const pointCount = readNumber(pattern.pointCount)
-    ?? readNumber(pattern.pointsCount)
-    ?? readNumber(pattern.candleCount)
-    ?? readNumber(pattern.windowSize)
-    ?? (points.length > 0 ? points.length : null)
-  const inputPattern = {
-    assetClass: readString(pattern.assetClass) ?? readString(market?.assetClass),
-    confidence: readNumber(pattern.extractionConfidence)
-      ?? readNumber(pattern.confidence)
-      ?? readNumber(pattern.imageConfidence),
-    extractionMethod: readExtractionMethod(pattern.extractionMethod),
-    instrumentType: readString(pattern.instrumentType) ?? readString(market?.instrumentType),
-    pointCount,
-    points,
-    symbol: readString(pattern.symbol) ?? readString(market?.symbol),
-    timeframe: readString(pattern.timeframe) ?? readString(pattern.interval) ?? readString(market?.timeframe),
-  }
-  const hasDisplayableValue = Boolean(
-    inputPattern.assetClass
-      || inputPattern.confidence !== null
-      || inputPattern.extractionMethod
-      || inputPattern.instrumentType
-      || inputPattern.pointCount !== null
-      || inputPattern.points.length > 0
-      || inputPattern.symbol
-      || inputPattern.timeframe,
-  )
-
-  return hasDisplayableValue ? inputPattern : null
-}
-
-function readExtractionMethod(value: unknown): ExtractionMethod | null {
-  if (
-    value === 'database'
-    || value === 'database_with_image_tail'
-    || value === 'image_fallback'
-  ) {
-    return value
-  }
-
-  return null
 }
 
 export function readResultSet(contentJson: Record<string, unknown>): ChartSearchResultSet | null {
@@ -126,153 +54,160 @@ export function readResultSet(contentJson: Record<string, unknown>): ChartSearch
 
   const results = rawResults.flatMap((item): ChartSearchResult[] => {
     const record = asRecord(item)
-    const market = asRecord(record?.market)
-    const window = asRecord(record?.window)
-    const chartTarget = asRecord(record?.chartTarget)
 
     if (!record) {
       return []
     }
 
-    const listingId = readString(chartTarget?.listingId) ?? readString(market?.listingId) ?? readString(record.listingId)
-    const timeframe = readString(chartTarget?.timeframe)
-      ?? readString(market?.timeframe)
-      ?? readString(record.interval)
-    const startTime = readTimestamp(chartTarget?.startTime) ?? readTimestamp(record.startTime)
-    const endTime = readTimestamp(chartTarget?.endTime) ?? readTimestamp(record.endTime)
+    const result = record.candidateListing === undefined || record.candidateListing === null
+      ? readLegacySearchResult(record)
+      : readCurrentSearchResult(record)
 
-    if (!listingId || !timeframe || startTime === null || endTime === null) {
-      return []
-    }
-
-    return [{
-      chartTarget: {
-        endTime,
-        highlightEndTime: readOptionalTimestamp(chartTarget?.highlightEndTime),
-        highlightStartTime: readOptionalTimestamp(chartTarget?.highlightStartTime),
-        listingId,
-        startTime,
-        timeframe,
-      },
-      market: {
-        displayName: readString(market?.displayName) ?? readString(market?.symbol) ?? readString(record.symbol) ?? listingId,
-        listingId: readString(market?.listingId) ?? listingId,
-        symbol: readString(market?.symbol) ?? readString(record.symbol) ?? listingId,
-        timeframe: readString(market?.timeframe) ?? readString(record.interval) ?? timeframe,
-      },
-      rank: readNumber(record.rank) ?? 0,
-      similarityScore: readNumber(record.similarityScore) ?? readNumber(record.score) ?? readNumber(asRecord(record.scores)?.total) ?? 0,
-      window: {
-        endTime: readTimestamp(window?.endTime) ?? endTime,
-        startTime: readTimestamp(window?.startTime) ?? startTime,
-      },
-    }]
+    return result ? [result] : []
   })
 
   return {
-    chartPreviewLimit: readNumber(resultSet.chartPreviewLimit) ?? 4,
-    resultCount: readNumber(resultSet.resultCount) ?? results.length,
+    chartPreviewLimit: normalizePreviewLimit(readNumber(resultSet.chartPreviewLimit)),
+    resultCount: results.length,
     results,
     status: readString(resultSet.status)?.toLowerCase() ?? null,
   }
 }
 
-export function chartTargetPath(target: ChartTarget) {
-  const params = new URLSearchParams({
-    endTime: String(target.endTime),
-    listingId: target.listingId,
-    startTime: String(target.startTime),
-    timeframe: target.timeframe,
-  })
+function readCurrentSearchResult(record: Record<string, unknown>): ChartSearchResult | null {
+  const candidateListing = readCandidateListing(record.candidateListing)
+  const chartTarget = readChartTarget(record.chartTarget)
+  const similarityScore = readNumber(record.similarityScore)
 
-  params.set('highlightStartTime', String(target.highlightStartTime ?? target.startTime))
-  params.set('highlightEndTime', String(target.highlightEndTime ?? target.endTime))
-
-  return `/charts?${params.toString()}`
-}
-
-export function formatScore(value: number) {
-  return `${Math.round(value * 100)}%`
-}
-
-export function readString(value: unknown) {
-  return typeof value === 'string' && value.trim() ? value : null
-}
-
-export function readStringList(value: unknown) {
-  if (!Array.isArray(value)) {
+  if (
+    !candidateListing
+    || !chartTarget
+    || similarityScore === null
+    || candidateListing.listingId !== chartTarget.listingId
+  ) {
     return null
   }
 
-  return value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
-}
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null
-}
-
-function readNumber(value: unknown) {
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    return value
+  return {
+    candidateListing,
+    chartTarget,
+    rank: readNumber(record.rank) ?? 0,
+    similarityScore,
   }
+}
 
-  if (typeof value !== 'string' || !value.trim()) {
+function readCandidateListing(value: unknown): CandidateListing | null {
+  const candidate = asRecord(value)
+
+  if (!candidate) {
     return null
   }
 
-  const parsed = Number(value)
-  return Number.isFinite(parsed) ? parsed : null
-}
+  const listingId = readString(candidate.listingId)
+  const symbol = readString(candidate.symbol)
 
-function readTimestamp(value: unknown) {
-  const numericValue = readNumber(value)
-  if (numericValue !== null) {
-    return numericValue
-  }
-
-  if (typeof value !== 'string' || !value.trim()) {
+  if (!listingId || !symbol) {
     return null
   }
 
-  const parsed = Date.parse(value)
-  return Number.isNaN(parsed) ? null : Math.floor(parsed / 1000)
+  return {
+    assetClass: readString(candidate.assetClass),
+    currency: readString(candidate.currency),
+    dataProvider: readString(candidate.dataProvider),
+    displayName: readString(candidate.displayName),
+    exchange: readString(candidate.exchange),
+    instrumentType: readString(candidate.instrumentType),
+    listingId,
+    marketType: readString(candidate.marketType),
+    productForm: readString(candidate.productForm),
+    symbol,
+  }
 }
 
-function readOptionalTimestamp(value: unknown) {
-  return readTimestamp(value) ?? undefined
-}
+function readChartTarget(value: unknown): ChartTarget | null {
+  const target = asRecord(value)
 
-function readPatternPoints(value: unknown): PatternPoint[] | null {
-  if (!Array.isArray(value)) {
+  if (!target) {
     return null
   }
 
-  const points = value.flatMap((item, index): PatternPoint[] => {
-    const numericValue = readNumber(item)
+  const listingId = readString(target.listingId)
+  const timeframe = readString(target.timeframe)
+  const startTime = readTimestamp(target.startTime)
+  const endTime = readTimestamp(target.endTime)
 
-    if (numericValue !== null) {
-      return [{ x: index, y: numericValue }]
-    }
+  if (!listingId || !timeframe || startTime === null || endTime === null || startTime >= endTime) {
+    return null
+  }
 
-    const record = asRecord(item)
-    if (!record) {
-      return []
-    }
+  return {
+    endTime,
+    highlightEndTime: readOptionalTimestamp(target.highlightEndTime),
+    highlightStartTime: readOptionalTimestamp(target.highlightStartTime),
+    listingId,
+    startTime,
+    timeframe,
+  }
+}
 
-    const y = readNumber(record.y)
-      ?? readNumber(record.value)
-      ?? readNumber(record.close)
-      ?? readNumber(record.price)
-      ?? readNumber(record.normalizedValue)
+// Stored assistant messages created before candidateListing existed are adapted here only.
+// Current-contract parsing above never reads result.market or top-level candidate fields.
+function readLegacySearchResult(record: Record<string, unknown>): ChartSearchResult | null {
+  const market = asRecord(record.market)
+  const window = asRecord(record.window)
+  const legacyTarget = asRecord(record.chartTarget)
+  const listingId = readString(legacyTarget?.listingId)
+    ?? readString(market?.listingId)
+    ?? readString(record.listingId)
+  const timeframe = readString(legacyTarget?.timeframe)
+    ?? readString(market?.timeframe)
+    ?? readString(record.interval)
+  const startTime = readTimestamp(legacyTarget?.startTime)
+    ?? readTimestamp(window?.startTime)
+    ?? readTimestamp(record.startTime)
+  const endTime = readTimestamp(legacyTarget?.endTime)
+    ?? readTimestamp(window?.endTime)
+    ?? readTimestamp(record.endTime)
 
-    if (y === null) {
-      return []
-    }
+  if (!listingId || !timeframe || startTime === null || endTime === null || startTime >= endTime) {
+    return null
+  }
 
-    return [{ x: readNumber(record.x) ?? index, y }]
-  })
+  const symbol = readString(market?.symbol) ?? readString(record.symbol) ?? listingId
 
-  return points.length > 0 ? points : null
+  return {
+    candidateListing: {
+      assetClass: readString(market?.assetClass),
+      currency: readString(market?.currency),
+      dataProvider: readString(market?.dataProvider),
+      displayName: readString(market?.displayName),
+      exchange: readString(market?.exchange),
+      instrumentType: readString(market?.instrumentType),
+      listingId,
+      marketType: readString(market?.marketType),
+      productForm: readString(market?.productForm),
+      symbol,
+    },
+    chartTarget: {
+      endTime,
+      highlightEndTime: readOptionalTimestamp(legacyTarget?.highlightEndTime),
+      highlightStartTime: readOptionalTimestamp(legacyTarget?.highlightStartTime),
+      listingId,
+      startTime,
+      timeframe,
+    },
+    rank: readNumber(record.rank) ?? 0,
+    similarityScore: readLegacySimilarityScore(record),
+  }
+}
+
+function readLegacySimilarityScore(record: Record<string, unknown>) {
+  return readNumber(record.similarityScore)
+    ?? readNumber(record.score)
+    ?? readNumber(asRecord(record.scores)?.total)
+    ?? 0
+}
+
+function normalizePreviewLimit(value: number | null) {
+  return value === null ? 4 : Math.max(0, Math.floor(value))
 }

@@ -21,26 +21,24 @@ import {
   useChartAttachment,
   type UploadFileRejectionReason,
 } from './useChartAttachment'
+import {
+  createSearchContentJson,
+  defaultSearchPreferences,
+  type SearchPreferences,
+} from './searchPreferences'
+
+export type {
+  AssetScope,
+  InstrumentTypeScope,
+  ProductFormScope,
+  SearchPreferences,
+  SymbolMode,
+  TimeframeMode,
+} from './searchPreferences'
 
 export type ChatFlowStatus = 'error' | 'idle' | 'loading' | 'success'
 
-export type TimeframeMode = 'ANY_TIMEFRAME' | 'EXACT_TIMEFRAME' | 'SAME_TIME_UNIT'
-export type SymbolMode = 'ANY_SYMBOL' | 'SAME_SYMBOL_ONLY'
-export type AssetScope = 'ANY_ASSET_CLASS' | 'SAME_ASSET_CLASS'
-export type InstrumentTypeScope = 'ANY' | 'SAME_INSTRUMENT_TYPE'
-export type PatternScaleMode = 'FIXED' | 'MULTI_SCALE'
-export type SearchProfile = 'fixed_window' | 'multi_scale'
-
 export const authRequiredErrorCode = 'AUTH_REQUIRED'
-
-export type SearchPreferences = {
-  assetScope: AssetScope
-  instrumentTypeScope: InstrumentTypeScope
-  patternScaleMode: PatternScaleMode
-  resultLimit: number
-  symbolMode: SymbolMode
-  timeframeMode: TimeframeMode
-}
 
 type UseChartSearchFlowOptions = {
   isAuthenticated: boolean
@@ -54,15 +52,6 @@ type UseChartSearchFlowOptions = {
 const chatMessagePageSize = 50
 const maxQuestionsPerThread = 40
 const maxThreadCount = 40
-
-const defaultSearchPreferences: SearchPreferences = {
-  assetScope: 'SAME_ASSET_CLASS',
-  instrumentTypeScope: 'SAME_INSTRUMENT_TYPE',
-  patternScaleMode: 'FIXED',
-  resultLimit: 20,
-  symbolMode: 'ANY_SYMBOL',
-  timeframeMode: 'EXACT_TIMEFRAME',
-}
 
 export function useChartSearchFlow({
   isAuthenticated,
@@ -289,25 +278,7 @@ export function useChartSearchFlow({
 
     const content = searchPrompt.trim()
     const images = selectedFile ? [selectedFile] : []
-    const {
-      assetScope,
-      instrumentTypeScope,
-      patternScaleMode,
-      resultLimit,
-      symbolMode,
-      timeframeMode,
-    } = searchPreferences
-    const contentJson = {
-      resultLimit,
-      resultOffset: 0,
-      searchPreferences: {
-        assetScope,
-        instrumentTypeScope,
-        searchProfile: getSearchProfile(patternScaleMode),
-        symbolMode,
-        timeframeMode,
-      },
-    }
+    const contentJson = createSearchContentJson(searchPreferences)
 
     setSendStatus('loading')
     setSendErrorMessage(null)
@@ -485,10 +456,6 @@ function formatSendError(error: unknown) {
   }
 
   return null
-}
-
-function getSearchProfile(patternScaleMode: PatternScaleMode): SearchProfile {
-  return patternScaleMode === 'MULTI_SCALE' ? 'multi_scale' : 'fixed_window'
 }
 
 function getThreadQuestionCount(thread: ChatThread | null, messages: ChatMessage[]) {

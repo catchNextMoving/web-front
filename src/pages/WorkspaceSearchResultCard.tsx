@@ -9,72 +9,121 @@ import {
   type UTCTimestamp,
 } from 'lightweight-charts'
 import {
+  candidateListingDisplayName,
+  chartTargetKey,
   chartTargetPath,
   formatScore,
-  type ChartSearchResult,
-} from '../features/search/chartSearchResponse'
+} from '../features/search/chartSearchPresentation'
+import type { ChartSearchResult } from '../features/search/chartSearchResponse'
 import { fetchMarketCandles, type MarketCandle, type MarketTimeframe } from '../lib/api/marketData'
 import styles from './WorkspacePage.module.css'
 
 export function SearchResultCard({ result }: { result: ChartSearchResult }) {
-  const candles = usePreviewCandles(result)
+  const targetKey = chartTargetKey(result.chartTarget)
+  const { candles, status } = usePreviewCandles(result)
+  const isPreviewLoading = status === 'loading'
 
   return (
-    <Link className={styles.previewCard} to={chartTargetPath(result.chartTarget)}>
-      <MiniCandlestickChart candles={candles} resetKey={`${result.rank}-${result.chartTarget.listingId}`} />
+    <Link
+      className={styles.previewCard}
+      to={chartTargetPath(result.chartTarget)}
+    >
+      <MiniCandlestickChart
+        candles={candles}
+        isLoading={isPreviewLoading}
+        resetKey={targetKey}
+      />
       <span className={styles.previewRank}>#{result.rank}</span>
       <span className={styles.previewScore}>{formatScore(result.similarityScore)}</span>
       <div className={styles.previewMeta}>
-        <strong>{result.market.displayName || result.market.symbol}</strong>
-        <span>{result.market.timeframe}</span>
+        <strong>{candidateListingDisplayName(result.candidateListing)}</strong>
+        <span>{result.candidateListing.symbol} · {result.chartTarget.timeframe}</span>
       </div>
     </Link>
   )
 }
 
+type PreviewStatus = 'empty' | 'error' | 'loading' | 'success'
+
+type PreviewCandleState = {
+  candles: MarketCandle[]
+  requestKey: string
+  status: PreviewStatus
+}
+
 function usePreviewCandles(result: ChartSearchResult) {
-  const [candles, setCandles] = useState<MarketCandle[]>([])
   const {
     endTime,
     listingId,
     startTime,
     timeframe,
   } = result.chartTarget
+  const targetKey = chartTargetKey(result.chartTarget)
+  const [state, setState] = useState<PreviewCandleState>({
+    candles: [],
+    requestKey: '',
+    status: 'loading',
+  })
 
   useEffect(() => {
     let isMounted = true
+    const abortController = new AbortController()
 
     fetchMarketCandles({
       endTime,
       listingId,
       startTime,
       timeframe: timeframe as MarketTimeframe,
+    }, {
+      signal: abortController.signal,
     })
       .then((response) => {
         if (isMounted) {
-          setCandles(response.candles)
+          setState({
+            candles: response.candles,
+            requestKey: targetKey,
+            status: response.candles.length > 0 ? 'success' : 'empty',
+          })
         }
       })
       .catch(() => {
         if (isMounted) {
-          setCandles([])
+          setState({
+            candles: [],
+            requestKey: targetKey,
+            status: 'error',
+          })
         }
       })
 
     return () => {
       isMounted = false
+      abortController.abort()
     }
   }, [
     endTime,
     listingId,
     startTime,
+    targetKey,
     timeframe,
   ])
 
-  return candles
+  if (state.requestKey !== targetKey) {
+    return { candles: [], status: 'loading' as const }
+  }
+
+  return { candles: state.candles, status: state.status }
 }
 
-function MiniCandlestickChart({ candles, resetKey }: { candles: MarketCandle[]; resetKey: string }) {
+function MiniCandlestickChart({
+  candles,
+  isLoading,
+  resetKey,
+}: {
+  candles: MarketCandle[]
+  isLoading: boolean
+  resetKey: string
+}) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const chartRef = useRef<IChartApi | null>(null)
   const seriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null)
@@ -147,7 +196,9 @@ function MiniCandlestickChart({ candles, resetKey }: { candles: MarketCandle[]; 
 
   return (
     <div
-      className={candles.length === 0 ? `${styles.miniChart} ${styles.miniChartEmpty}` : styles.miniChart}
+      className={`${styles.miniChart} ${
+        candles.length === 0 ? styles.miniChartEmpty : ''
+      } ${isLoading ? styles.miniChartLoading : ''}`}
       ref={containerRef}
     />
   )

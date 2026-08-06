@@ -1,19 +1,19 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { AppHeader } from '../components/AppHeader'
 import { BusinessFooter } from '../components/BusinessFooter'
 import { MarketCandlestickChart } from '../components/MarketCandlestickChart'
 import { getInstrumentTypeLabel } from '../features/market/marketLabels'
+import {
+  createTimeframeGroups,
+} from '../features/market/marketTimeframes'
+import { useMarketCatalogSelection } from '../features/market/useMarketCatalogSelection'
 import { useMarketCandles, type ChartTargetRange } from '../features/market/useMarketCandles'
 import type { Locale } from '../i18n/messages'
 import type { AuthUser } from '../lib/api/auth'
 import {
-  fetchMarketCatalog,
-  type AssetClass,
   type MarketCandle,
-  type MarketCatalog,
-  type MarketInstrumentType,
   type MarketListing,
   type MarketTimeframe,
 } from '../lib/api/marketData'
@@ -31,14 +31,6 @@ type MarketChartPageProps = {
   user: AuthUser | null
 }
 
-type CatalogStatus = 'empty' | 'error' | 'loading' | 'success'
-
-const timeframeGroups: Array<{ items: MarketTimeframe[]; label: string }> = [
-  { label: 'm', items: ['5m', '15m', '30m'] },
-  { label: 'h', items: ['1h', '2h', '4h', '6h', '8h', '12h'] },
-  { label: 'd', items: ['1d', '3d'] },
-  { label: 'w', items: ['1w'] },
-]
 const limits = [90, 180, 300]
 
 export function MarketChartPage({
@@ -51,19 +43,36 @@ export function MarketChartPage({
   user,
 }: MarketChartPageProps) {
   const [searchParams] = useSearchParams()
-  const [catalog, setCatalog] = useState<MarketCatalog | null>(null)
-  const [catalogStatus, setCatalogStatus] = useState<CatalogStatus>('loading')
-  const [assetClass, setAssetClass] = useState<AssetClass | ''>('')
-  const [exchange, setExchange] = useState('')
-  const [instrumentType, setInstrumentType] = useState<MarketInstrumentType | ''>('')
-  const [listingId, setListingId] = useState('')
-  const [symbolQuery, setSymbolQuery] = useState('')
+  const [symbolQuery, setSymbolQuery] = useState<string | null>(null)
   const [isSymbolComboboxOpen, setIsSymbolComboboxOpen] = useState(false)
   const [activeSymbolIndex, setActiveSymbolIndex] = useState(0)
-  const [timeframe, setTimeframe] = useState<MarketTimeframe>('1d')
   const [limit, setLimit] = useState(180)
   const [showVolume, setShowVolume] = useState(true)
   const [showMovingAverage, setShowMovingAverage] = useState(true)
+  const {
+    assetClass,
+    assetClassOptions,
+    catalogStatus,
+    exchange,
+    exchangeOptions,
+    instrumentType,
+    instrumentTypeOptions,
+    listingId,
+    productForm,
+    productFormOptions,
+    selectAssetClass,
+    selectExchange,
+    selectInstrumentType,
+    selectListing,
+    selectProductForm,
+    selectedListing,
+    setTimeframe,
+    symbolOptions,
+    timeframe,
+  } = useMarketCatalogSelection({
+    requestedListingId: searchParams.get('listingId'),
+    requestedTimeframe: searchParams.get('timeframe'),
+  })
   const chartTargetRange = useMemo(() => {
     const listingIdParam = searchParams.get('listingId')
     const timeframeParam = searchParams.get('timeframe')
@@ -108,51 +117,14 @@ export function MarketChartPage({
     () => new Intl.NumberFormat(locale === 'ko' ? 'ko-KR' : 'en-US', { notation: 'compact' }),
     [locale],
   )
-  const assetClassOptions = useMemo(
-    () => catalog?.assetClasses ?? [],
-    [catalog],
-  )
-  const exchangeOptions = useMemo(
-    () => catalog?.exchanges.filter((item) => item.assetClasses.includes(assetClass as AssetClass)) ?? [],
-    [assetClass, catalog],
-  )
-  const instrumentTypeOptions = useMemo(
-    () =>
-      catalog?.instrumentTypes.filter(
-        (item) => item.assetClass === assetClass && item.exchange === exchange,
-      ) ?? [],
-    [assetClass, catalog, exchange],
-  )
-  const symbolOptions = useMemo(
-    () =>
-      catalog?.symbols.filter(
-        (listing) =>
-          listing.assetClass === assetClass &&
-          listing.exchange === exchange &&
-          listing.instrumentType === instrumentType,
-      ) ?? [],
-    [assetClass, catalog, exchange, instrumentType],
-  )
-  const selectedListing = useMemo(
-    () => symbolOptions.find((listing) => listing.id === listingId) ?? symbolOptions[0] ?? null,
-    [listingId, symbolOptions],
-  )
-  const symbolSearchQuery = symbolQuery === selectedListing?.displayName ? '' : symbolQuery
+  const symbolSearchQuery = symbolQuery ?? ''
+  const symbolInputValue = symbolQuery ?? selectedListing?.displayName ?? ''
   const filteredSymbolOptions = useMemo(
     () => filterSymbolOptions(symbolOptions, symbolSearchQuery),
     [symbolOptions, symbolSearchQuery],
   )
   const availableTimeframeGroups = useMemo(
-    () => {
-      const supportedTimeframes = selectedListing?.supportedTimeframes ?? []
-
-      return timeframeGroups
-        .map((group) => ({
-          ...group,
-          items: group.items.filter((item) => supportedTimeframes.includes(item)),
-        }))
-        .filter((group) => group.items.length > 0)
-    },
+    () => createTimeframeGroups(selectedListing?.supportedTimeframes ?? []),
     [selectedListing],
   )
   const {
@@ -168,121 +140,10 @@ export function MarketChartPage({
   })
   const metrics = useMemo(() => getMetrics(candles), [candles])
 
-  useEffect(() => {
-    let isMounted = true
-
-    fetchMarketCatalog()
-      .then((nextCatalog) => {
-        if (!isMounted) {
-          return
-        }
-
-        const requestedListingId = searchParams.get('listingId')
-        const requestedSymbol = searchParams.get('symbol')
-        const firstListing =
-          nextCatalog.symbols.find((listing) => listing.id === requestedListingId) ??
-          nextCatalog.symbols.find((listing) => listing.symbol === requestedSymbol) ??
-          nextCatalog.symbols[0]
-        setCatalog(nextCatalog)
-
-        if (firstListing) {
-          setCatalogStatus('success')
-          setAssetClass(firstListing.assetClass)
-          setExchange(firstListing.exchange)
-          setInstrumentType(firstListing.instrumentType)
-          setListingId(firstListing.id)
-          setSymbolQuery(firstListing.displayName)
-          const requestedTimeframe = searchParams.get('timeframe') as MarketTimeframe | null
-          setTimeframe(
-            requestedTimeframe && firstListing.supportedTimeframes.includes(requestedTimeframe)
-              ? requestedTimeframe
-              : getDefaultTimeframe(firstListing),
-          )
-        } else {
-          setCatalogStatus('empty')
-          setSymbolQuery('')
-        }
-      })
-      .catch(() => {
-        if (!isMounted) {
-          return
-        }
-
-        setCatalog(null)
-        setCatalogStatus('error')
-        setAssetClass('')
-        setExchange('')
-        setInstrumentType('')
-        setListingId('')
-        setSymbolQuery('')
-        setTimeframe('1d')
-      })
-
-    return () => {
-      isMounted = false
-    }
-  }, [searchParams])
-
-  function selectListing(nextListing: MarketListing | undefined) {
-    if (!nextListing) {
-      setSymbolQuery('')
-      setActiveSymbolIndex(0)
-      return
-    }
-
-    setAssetClass(nextListing.assetClass)
-    setExchange(nextListing.exchange)
-    setInstrumentType(nextListing.instrumentType)
-    setListingId(nextListing.id)
-    setSymbolQuery(nextListing.displayName)
-    setActiveSymbolIndex(0)
-    setTimeframe((current) =>
-      nextListing.supportedTimeframes.includes(current) ? current : getDefaultTimeframe(nextListing),
-    )
-  }
-
-  function handleAssetClassChange(nextAssetClass: AssetClass) {
-    if (!catalog) {
-      return
-    }
-
-    selectListing(
-      catalog.symbols.find((listing) => listing.assetClass === nextAssetClass) ?? catalog.symbols[0],
-    )
-  }
-
-  function handleExchangeChange(nextExchange: string) {
-    if (!catalog) {
-      return
-    }
-
-    selectListing(
-      catalog.symbols.find(
-        (listing) => listing.assetClass === assetClass && listing.exchange === nextExchange,
-      ) ?? catalog.symbols[0],
-    )
-  }
-
-  function handleInstrumentTypeChange(nextInstrumentType: MarketInstrumentType) {
-    if (!catalog) {
-      return
-    }
-
-    selectListing(
-      catalog.symbols.find(
-        (listing) =>
-          listing.assetClass === assetClass &&
-          listing.exchange === exchange &&
-          listing.instrumentType === nextInstrumentType,
-      ) ?? catalog.symbols[0],
-    )
-  }
-
   function handleListingChange(nextListingId: string) {
-    selectListing(
-      symbolOptions.find((listing) => listing.id === nextListingId) ??
-        symbolOptions[0],
-    )
+    selectListing(symbolOptions.find((listing) => listing.id === nextListingId))
+    setSymbolQuery(null)
+    setActiveSymbolIndex(0)
     setIsSymbolComboboxOpen(false)
   }
 
@@ -324,14 +185,42 @@ export function MarketChartPage({
       if (nextListing) {
         event.preventDefault()
         selectListing(nextListing)
+        setSymbolQuery(null)
+        setActiveSymbolIndex(0)
         setIsSymbolComboboxOpen(false)
       }
     }
 
     if (event.key === 'Escape') {
       setIsSymbolComboboxOpen(false)
-      setSymbolQuery(selectedListing?.displayName ?? '')
+      setSymbolQuery(null)
     }
+  }
+
+  function handleAssetClassChange(nextAssetClass: string) {
+    selectAssetClass(nextAssetClass)
+    resetSymbolInput()
+  }
+
+  function handleExchangeChange(nextExchange: string) {
+    selectExchange(nextExchange)
+    resetSymbolInput()
+  }
+
+  function handleProductFormChange(nextProductForm: string) {
+    selectProductForm(nextProductForm)
+    resetSymbolInput()
+  }
+
+  function handleInstrumentTypeChange(nextInstrumentType: string) {
+    selectInstrumentType(nextInstrumentType)
+    resetSymbolInput()
+  }
+
+  function resetSymbolInput() {
+    setSymbolQuery(null)
+    setActiveSymbolIndex(0)
+    setIsSymbolComboboxOpen(false)
   }
 
   return (
@@ -413,6 +302,7 @@ export function MarketChartPage({
               onAssetClassChange={handleAssetClassChange}
               onExchangeChange={handleExchangeChange}
               onInstrumentTypeChange={handleInstrumentTypeChange}
+              onProductFormChange={handleProductFormChange}
               onLimitChange={setLimit}
               onListingChange={handleListingChange}
               onSymbolBlur={() => setIsSymbolComboboxOpen(false)}
@@ -421,8 +311,10 @@ export function MarketChartPage({
               onSymbolKeyDown={handleSymbolKeyDown}
               onSymbolToggle={handleSymbolToggle}
               onTimeframeChange={setTimeframe}
+              productForm={productForm}
+              productFormOptions={productFormOptions}
               symbolOptionsCount={symbolOptions.length}
-              symbolQuery={symbolQuery}
+              symbolQuery={symbolInputValue}
               t={t}
               timeframe={timeframe}
             />
@@ -458,7 +350,7 @@ export function MarketChartPage({
                   title={t('marketChart.emptyTitle')}
                 />
               ) : null}
-              {catalogStatus === 'success' && status === 'success' ? (
+              {catalogStatus === 'success' && status === 'success' && selectedListing ? (
                 <MarketCandlestickChart
                   candles={candles}
                   highlightLabel={t('marketChart.highlightRange')}
@@ -584,11 +476,15 @@ function filterSymbolOptions(options: MarketListing[], query: string) {
     const searchableText = [
       listing.displayName,
       listing.symbol,
-      listing.baseSymbol,
+      listing.baseSymbol ?? '',
       listing.quoteSymbol ?? '',
+      listing.currency ?? '',
+      listing.dataProvider,
       listing.market,
+      listing.marketType,
       listing.exchange,
       listing.instrumentType,
+      listing.productForm,
       listing.id,
     ].join(' ')
 
@@ -601,12 +497,4 @@ function filterSymbolOptions(options: MarketListing[], query: string) {
 
 function normalizeSymbolSearchValue(value: string) {
   return value.toLowerCase().replace(/[^a-z0-9]/g, '')
-}
-
-function getDefaultTimeframe(listing: MarketListing) {
-  if (listing.supportedTimeframes.includes('1d')) {
-    return '1d'
-  }
-
-  return listing.supportedTimeframes[0] ?? '1d'
 }

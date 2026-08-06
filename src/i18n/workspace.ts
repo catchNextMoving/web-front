@@ -22,7 +22,6 @@ export type WorkspaceMessageKey =
   | 'workspace.sending'
   | 'workspace.sendError'
   | 'workspace.authRequired'
-  | 'workspace.currentFile'
   | 'workspace.filePreparing'
   | 'workspace.imagePreview.alt'
   | 'workspace.imagePreview.close'
@@ -62,18 +61,18 @@ export type WorkspaceMessageKey =
   | 'workspace.preferences.instrumentType.same'
   | 'workspace.preferences.instrumentType.same.summary'
   | 'workspace.preferences.instrumentType.any.summary'
-  | 'workspace.preferences.patternScale'
-  | 'workspace.preferences.patternScale.description'
-  | 'workspace.preferences.patternScale.fixed'
-  | 'workspace.preferences.patternScale.fixed.summary'
-  | 'workspace.preferences.patternScale.multiScale'
-  | 'workspace.preferences.patternScale.multiScale.summary'
+  | 'workspace.preferences.productForm'
+  | 'workspace.preferences.productForm.description'
+  | 'workspace.preferences.productForm.same'
+  | 'workspace.preferences.productForm.same.summary'
+  | 'workspace.preferences.productForm.any.summary'
   | 'workspace.preferences.any'
   | 'workspace.inputPattern.title'
   | 'workspace.inputPattern.details'
   | 'workspace.inputPattern.pointCount'
   | 'workspace.inputPattern.pointUnit'
   | 'workspace.inputPattern.confidence'
+  | 'workspace.inputPattern.dateRange'
   | 'workspace.inputPattern.extractionMethod.database'
   | 'workspace.inputPattern.extractionMethod.databaseWithImageTail'
   | 'workspace.inputPattern.extractionMethod.imageFallback'
@@ -114,7 +113,6 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.sending': '전송 중',
     'workspace.sendError': '전송에 실패했습니다. 입력 내용과 이미지는 유지되니 다시 시도하세요.',
     'workspace.authRequired': '로그인이 만료되었습니다. 다시 로그인해 주세요.',
-    'workspace.currentFile': '첨부 파일',
     'workspace.filePreparing': '첨부 준비 중',
     'workspace.imagePreview.alt': '사용자 요청에 첨부된 차트 이미지',
     'workspace.imagePreview.close': '확대 이미지 닫기',
@@ -149,23 +147,23 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.preferences.assetClass.same': '같은 자산군',
     'workspace.preferences.assetClass.same.summary': '같은 자산군 안에서만 검색합니다.',
     'workspace.preferences.assetClass.any.summary': '모든 자산군을 비교합니다.',
-    'workspace.preferences.instrumentType': '상품 유형',
-    'workspace.preferences.instrumentType.description': '현물 차트는 현물, 선물 차트는 선물 안에서 찾을지 정합니다.',
-    'workspace.preferences.instrumentType.same': '현물/선물 동일',
-    'workspace.preferences.instrumentType.same.summary': '현물/선물 유형이 같은 차트만 검색합니다.',
-    'workspace.preferences.instrumentType.any.summary': '상품 유형을 제한하지 않습니다.',
-    'workspace.preferences.patternScale': '스케일 방식',
-    'workspace.preferences.patternScale.description': '검색할 때 캔들 수 규모를 맞출지 정합니다. 현재는 Fixed만 지원합니다.',
-    'workspace.preferences.patternScale.fixed': 'Fixed',
-    'workspace.preferences.patternScale.fixed.summary': '업로드 차트와 비슷한 캔들 수 구간에서 검색합니다.',
-    'workspace.preferences.patternScale.multiScale': 'Multi-scale',
-    'workspace.preferences.patternScale.multiScale.summary': '캔들 수 규모가 달라도 비슷한 흐름을 함께 검색합니다.',
+    'workspace.preferences.instrumentType': '정확한 상품 유형',
+    'workspace.preferences.instrumentType.description': '보통주, 현물 페어, 무기한 선물처럼 정확한 상품 유형을 맞출지 정합니다.',
+    'workspace.preferences.instrumentType.same': '정확한 유형 동일',
+    'workspace.preferences.instrumentType.same.summary': '정확한 상품 유형이 같은 차트만 검색합니다.',
+    'workspace.preferences.instrumentType.any.summary': '정확한 상품 유형을 제한하지 않습니다.',
+    'workspace.preferences.productForm': '현물/선물 구분',
+    'workspace.preferences.productForm.description': '현물성 상품과 파생상품을 같은 형태 안에서 찾을지 정합니다.',
+    'workspace.preferences.productForm.same': '현물/선물 동일',
+    'workspace.preferences.productForm.same.summary': '현물 또는 파생상품 형태가 같은 차트만 검색합니다.',
+    'workspace.preferences.productForm.any.summary': '현물과 파생상품을 모두 비교합니다.',
     'workspace.preferences.any': '상관없음',
     'workspace.inputPattern.title': '검색에 사용된 입력 패턴',
     'workspace.inputPattern.details': '자세히 보기',
     'workspace.inputPattern.pointCount': '점 개수',
     'workspace.inputPattern.pointUnit': 'points',
     'workspace.inputPattern.confidence': '추출 신뢰도',
+    'workspace.inputPattern.dateRange': '원본 날짜 범위',
     'workspace.inputPattern.extractionMethod.database': 'DB 원본 데이터 기반',
     'workspace.inputPattern.extractionMethod.databaseWithImageTail': 'DB 데이터 + 이미지 보강',
     'workspace.inputPattern.extractionMethod.imageFallback': '이미지 인식 기반',
@@ -205,7 +203,6 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.sending': 'Sending',
     'workspace.sendError': 'Send failed. Your text and image are still here so you can retry.',
     'workspace.authRequired': 'Your session has expired. Please sign in again.',
-    'workspace.currentFile': 'Attached file',
     'workspace.filePreparing': 'Preparing attachment',
     'workspace.imagePreview.alt': 'Chart image attached to the user request',
     'workspace.imagePreview.close': 'Close enlarged image',
@@ -240,23 +237,23 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.preferences.assetClass.same': 'Same asset class',
     'workspace.preferences.assetClass.same.summary': 'Searches only within the same asset class.',
     'workspace.preferences.assetClass.any.summary': 'Compares all asset classes.',
-    'workspace.preferences.instrumentType': 'Instrument type',
-    'workspace.preferences.instrumentType.description': 'Controls whether spot/futures type must match.',
-    'workspace.preferences.instrumentType.same': 'Same spot/futures',
-    'workspace.preferences.instrumentType.same.summary': 'Searches only matching spot/futures type.',
-    'workspace.preferences.instrumentType.any.summary': 'Does not restrict instrument type.',
-    'workspace.preferences.patternScale': 'Scale mode',
-    'workspace.preferences.patternScale.description': 'Controls whether search should match the candle-count scale. Currently only Fixed is supported.',
-    'workspace.preferences.patternScale.fixed': 'Fixed',
-    'workspace.preferences.patternScale.fixed.summary': 'Searches windows with a similar candle count to the uploaded chart.',
-    'workspace.preferences.patternScale.multiScale': 'Multi-scale',
-    'workspace.preferences.patternScale.multiScale.summary': 'Searches similar flows even when candle counts differ.',
+    'workspace.preferences.instrumentType': 'Exact instrument type',
+    'workspace.preferences.instrumentType.description': 'Controls exact types such as common stock, spot pair, or perpetual future.',
+    'workspace.preferences.instrumentType.same': 'Same exact type',
+    'workspace.preferences.instrumentType.same.summary': 'Searches only the same exact instrument type.',
+    'workspace.preferences.instrumentType.any.summary': 'Does not restrict the exact instrument type.',
+    'workspace.preferences.productForm': 'Cash/derivative form',
+    'workspace.preferences.productForm.description': 'Controls whether cash instruments and derivatives must stay within the same form.',
+    'workspace.preferences.productForm.same': 'Same cash/derivative',
+    'workspace.preferences.productForm.same.summary': 'Searches only the same cash or derivative form.',
+    'workspace.preferences.productForm.any.summary': 'Compares cash instruments and derivatives.',
     'workspace.preferences.any': 'Any',
     'workspace.inputPattern.title': 'Input pattern used for search',
     'workspace.inputPattern.details': 'Details',
     'workspace.inputPattern.pointCount': 'Points',
     'workspace.inputPattern.pointUnit': 'points',
     'workspace.inputPattern.confidence': 'Extraction confidence',
+    'workspace.inputPattern.dateRange': 'Source date range',
     'workspace.inputPattern.extractionMethod.database': 'Based on original DB data',
     'workspace.inputPattern.extractionMethod.databaseWithImageTail': 'DB data + image enhancement',
     'workspace.inputPattern.extractionMethod.imageFallback': 'Based on image recognition',
