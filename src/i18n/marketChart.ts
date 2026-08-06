@@ -7,20 +7,24 @@ export type MarketChartMessageKey =
   | 'marketChart.assetClass'
   | 'marketChart.assetClassCrypto'
   | 'marketChart.assetClassEquity'
-  | 'marketChart.assetClassEtf'
+  | 'marketChart.assetClassCommodity'
   | 'marketChart.assetClassForex'
   | 'marketChart.assetClassIndex'
   | 'marketChart.exchange'
   | 'marketChart.instrumentType'
-  | 'marketChart.instrumentTypeSpot'
-  | 'marketChart.instrumentTypePerpetual'
-  | 'marketChart.instrumentTypeCoinmPerpetual'
+  | 'marketChart.instrumentTypeSpotPair'
+  | 'marketChart.instrumentTypePerpetualFuture'
+  | 'marketChart.instrumentTypeFuturesContract'
   | 'marketChart.instrumentTypeCommonStock'
+  | 'marketChart.instrumentTypeEtf'
+  | 'marketChart.productForm'
+  | 'marketChart.productFormCash'
+  | 'marketChart.productFormDerivative'
+  | 'marketChart.productFormUnknown'
   | 'marketChart.symbol'
   | 'marketChart.symbolPlaceholder'
   | 'marketChart.symbolNoResults'
   | 'marketChart.symbolToggle'
-  | 'marketChart.market'
   | 'marketChart.timeframe'
   | 'marketChart.range'
   | 'marketChart.indicators'
@@ -51,20 +55,24 @@ export const marketChartMessages: LocalizedMessages<MarketChartMessageKey> = {
     'marketChart.assetClass': '자산군',
     'marketChart.assetClassCrypto': '가상화폐',
     'marketChart.assetClassEquity': '주식',
-    'marketChart.assetClassEtf': 'ETF',
+    'marketChart.assetClassCommodity': '원자재',
     'marketChart.assetClassForex': '외환',
     'marketChart.assetClassIndex': '지수',
     'marketChart.exchange': '거래소',
     'marketChart.instrumentType': '상품 유형',
-    'marketChart.instrumentTypeSpot': '현물',
-    'marketChart.instrumentTypePerpetual': '무기한 선물',
-    'marketChart.instrumentTypeCoinmPerpetual': 'COIN-M 무기한 선물',
+    'marketChart.instrumentTypeSpotPair': '현물 페어',
+    'marketChart.instrumentTypePerpetualFuture': '무기한 선물',
+    'marketChart.instrumentTypeFuturesContract': '선물 계약',
     'marketChart.instrumentTypeCommonStock': '보통주',
+    'marketChart.instrumentTypeEtf': 'ETF',
+    'marketChart.productForm': '상품 형태',
+    'marketChart.productFormCash': '현물',
+    'marketChart.productFormDerivative': '파생상품',
+    'marketChart.productFormUnknown': '미분류',
     'marketChart.symbol': '심볼',
     'marketChart.symbolPlaceholder': 'BTCUSDT',
     'marketChart.symbolNoResults': '일치하는 심볼이 없습니다.',
     'marketChart.symbolToggle': '심볼 목록 열기',
-    'marketChart.market': '마켓',
     'marketChart.timeframe': '타임프레임',
     'marketChart.range': '조회 개수',
     'marketChart.indicators': '지표',
@@ -94,20 +102,24 @@ export const marketChartMessages: LocalizedMessages<MarketChartMessageKey> = {
     'marketChart.assetClass': 'Asset class',
     'marketChart.assetClassCrypto': 'Crypto',
     'marketChart.assetClassEquity': 'Stocks',
-    'marketChart.assetClassEtf': 'ETF',
+    'marketChart.assetClassCommodity': 'Commodity',
     'marketChart.assetClassForex': 'Forex',
     'marketChart.assetClassIndex': 'Index',
     'marketChart.exchange': 'Exchange',
     'marketChart.instrumentType': 'Instrument type',
-    'marketChart.instrumentTypeSpot': 'Spot',
-    'marketChart.instrumentTypePerpetual': 'Perpetual futures',
-    'marketChart.instrumentTypeCoinmPerpetual': 'COIN-M perpetual futures',
+    'marketChart.instrumentTypeSpotPair': 'Spot pair',
+    'marketChart.instrumentTypePerpetualFuture': 'Perpetual future',
+    'marketChart.instrumentTypeFuturesContract': 'Futures contract',
     'marketChart.instrumentTypeCommonStock': 'Common stock',
+    'marketChart.instrumentTypeEtf': 'ETF',
+    'marketChart.productForm': 'Product form',
+    'marketChart.productFormCash': 'Cash',
+    'marketChart.productFormDerivative': 'Derivative',
+    'marketChart.productFormUnknown': 'Unknown',
     'marketChart.symbol': 'Symbol',
     'marketChart.symbolPlaceholder': 'BTCUSDT',
     'marketChart.symbolNoResults': 'No matching symbols.',
     'marketChart.symbolToggle': 'Open symbol list',
-    'marketChart.market': 'Market',
     'marketChart.timeframe': 'Timeframe',
     'marketChart.range': 'Bars',
     'marketChart.indicators': 'Indicators',

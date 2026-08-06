@@ -5,7 +5,7 @@ import {
   type ChatFlowStatus,
   type SearchPreferences,
 } from '../features/search/useChartSearchFlow'
-import { readInputPattern } from '../features/search/chartSearchResponse'
+import { readInputPattern } from '../features/search/chartInputPattern'
 import {
   chatAttachmentUrl,
   type ChatAttachment,
@@ -242,11 +242,10 @@ function SearchPreferencePanel({
     ANY: 'workspace.preferences.instrumentType.any.summary',
     SAME_INSTRUMENT_TYPE: 'workspace.preferences.instrumentType.same.summary',
   } as const
-  const patternScaleSummaryKey = {
-    FIXED: 'workspace.preferences.patternScale.fixed.summary',
-    MULTI_SCALE: 'workspace.preferences.patternScale.multiScale.summary',
+  const productFormSummaryKey = {
+    ANY: 'workspace.preferences.productForm.any.summary',
+    SAME_PRODUCT_FORM: 'workspace.preferences.productForm.same.summary',
   } as const
-
   return (
     <details className={styles.preferencePanel}>
       <summary className={styles.preferenceHeader}>
@@ -305,6 +304,18 @@ function SearchPreferencePanel({
           value={preferences.assetScope}
         />
         <PreferenceGroup
+          description={t('workspace.preferences.productForm.description')}
+          label={t('workspace.preferences.productForm')}
+          name="productFormScope"
+          onChange={(productFormScope) => setPreferences({ ...preferences, productFormScope })}
+          options={[
+            { label: t('workspace.preferences.productForm.same'), value: 'SAME_PRODUCT_FORM' },
+            { label: t('workspace.preferences.any'), value: 'ANY' },
+          ]}
+          summary={t(productFormSummaryKey[preferences.productFormScope])}
+          value={preferences.productFormScope}
+        />
+        <PreferenceGroup
           description={t('workspace.preferences.instrumentType.description')}
           label={t('workspace.preferences.instrumentType')}
           name="instrumentTypeScope"
@@ -315,18 +326,6 @@ function SearchPreferencePanel({
           ]}
           summary={t(instrumentTypeSummaryKey[preferences.instrumentTypeScope])}
           value={preferences.instrumentTypeScope}
-        />
-        <PreferenceGroup
-          description={t('workspace.preferences.patternScale.description')}
-          label={t('workspace.preferences.patternScale')}
-          name="patternScaleMode"
-          onChange={(patternScaleMode) => setPreferences({ ...preferences, patternScaleMode })}
-          options={[
-            { label: t('workspace.preferences.patternScale.fixed'), value: 'FIXED' },
-            { disabled: true, label: t('workspace.preferences.patternScale.multiScale'), value: 'MULTI_SCALE' },
-          ]}
-          summary={t(patternScaleSummaryKey[preferences.patternScaleMode])}
-          value={preferences.patternScaleMode}
         />
       </div>
     </details>
@@ -346,7 +345,7 @@ function PreferenceGroup<TValue extends number | string>({
   label: string
   name: string
   onChange: (value: TValue) => void
-  options: Array<{ disabled?: boolean; label: string; value: TValue }>
+  options: Array<{ label: string; value: TValue }>
   summary: string
   value: TValue
 }) {
@@ -370,14 +369,12 @@ function PreferenceGroup<TValue extends number | string>({
               [
                 styles.segmentedOption,
                 option.value === value ? styles.segmentedOptionActive : '',
-                option.disabled ? styles.segmentedOptionDisabled : '',
               ].filter(Boolean).join(' ')
             }
             key={option.value}
           >
             <input
               checked={option.value === value}
-              disabled={option.disabled}
               name={name}
               onChange={() => onChange(option.value)}
               type="radio"

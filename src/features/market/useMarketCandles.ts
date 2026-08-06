@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   fetchMarketCandles,
-  timeframeStepSeconds,
   type MarketCandle,
   type MarketListing,
   type MarketTimeframe,
 } from '../../lib/api/marketData'
+import { getTimeframeStepSeconds } from './marketTimeframes'
 
 export type ChartStatus = 'empty' | 'error' | 'loading' | 'success'
 
@@ -76,6 +76,7 @@ export function useMarketCandles({
 
   useEffect(() => {
     let isMounted = true
+    const abortController = new AbortController()
 
     if (!selectedListing) {
       resetLazyLoadingState()
@@ -99,6 +100,8 @@ export function useMarketCandles({
       listingId: selectedListing.id,
       startTime,
       timeframe,
+    }, {
+      signal: abortController.signal,
     })
       .then((response) => {
         if (!isMounted || activeRequestKeyRef.current !== currentRequestKey) {
@@ -127,6 +130,7 @@ export function useMarketCandles({
 
     return () => {
       isMounted = false
+      abortController.abort()
     }
   }, [chartTargetRange, currentRequestKey, limit, selectedListing, timeframe])
 
@@ -158,7 +162,7 @@ export function useMarketCandles({
         isLoadingMoreAfterRef.current = true
       }
 
-      const stepSeconds = timeframeStepSeconds[timeframe]
+      const stepSeconds = getTimeframeStepSeconds(timeframe)
       const startTime =
         direction === 'before'
           ? loadedRange.startTime - stepSeconds * limit
@@ -184,7 +188,10 @@ export function useMarketCandles({
         timeframe,
       })
         .then((response) => {
-          if (activeSeriesKeyRef.current !== seriesKey) {
+          if (
+            activeSeriesKeyRef.current !== seriesKey ||
+            activeRequestKeyRef.current !== currentRequestKey
+          ) {
             return
           }
 
@@ -200,6 +207,10 @@ export function useMarketCandles({
           }
 
           setCandleState((current) => {
+            if (current.requestKey !== currentRequestKey) {
+              return current
+            }
+
             const mergedCandles = mergeCandles(current.candles, nextCandles)
             loadedRangeRef.current = getLoadedCandleRange(mergedCandles)
             return {
@@ -209,10 +220,14 @@ export function useMarketCandles({
           })
         })
         .catch(() => {
-          requestedRangeKeysRef.current.delete(requestKey)
+          if (activeRequestKeyRef.current === currentRequestKey) {
+            requestedRangeKeysRef.current.delete(requestKey)
+          }
         })
         .finally(() => {
-          markDirectionLoading(direction, false)
+          if (activeRequestKeyRef.current === currentRequestKey) {
+            markDirectionLoading(direction, false)
+          }
         })
     },
     [candleState.requestKey, candleState.status, currentRequestKey, limit, selectedListing, timeframe],
@@ -257,7 +272,7 @@ function getInitialRequestKey(
 
 function getCandleRange(timeframe: MarketTimeframe, limit: number) {
   const endTime = Math.floor(Date.now() / 1000)
-  const startTime = endTime - timeframeStepSeconds[timeframe] * limit
+  const startTime = endTime - getTimeframeStepSeconds(timeframe) * limit
 
   return {
     endTime,

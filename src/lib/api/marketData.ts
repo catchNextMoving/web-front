@@ -1,21 +1,26 @@
-export type AssetClass = 'crypto' | 'equity' | 'etf' | 'forex' | 'index'
+export type AssetClass = string
 
-export type MarketDataProvider = 'binance'
+export type MarketDataProvider = string
 
-export type MarketInstrumentType = 'coinm_perpetual' | 'common_stock' | 'perpetual' | 'spot'
+export type MarketInstrumentType = string
 
-export type MarketTimeframe = '5m' | '15m' | '30m' | '1h' | '2h' | '4h' | '6h' | '8h' | '12h' | '1d' | '3d' | '1w'
+export type MarketProductForm = string
+
+export type MarketTimeframe = string
 
 export type MarketListing = {
   assetClass: AssetClass
-  baseSymbol: string
+  baseSymbol: string | null
+  currency: string | null
   dataProvider: MarketDataProvider
   displayName: string
   exchange: string
   id: string
   instrumentType: MarketInstrumentType
-  market: string
-  quoteSymbol?: string
+  market: string | null
+  marketType: string
+  productForm: MarketProductForm
+  quoteSymbol: string | null
   symbol: string
   supportedTimeframes: MarketTimeframe[]
 }
@@ -36,7 +41,8 @@ export type MarketCatalogInstrumentType = {
   exchange: string
   id: MarketInstrumentType
   label: string
-  market: string
+  market: string | null
+  productForm: MarketProductForm
 }
 
 export type MarketCatalog = {
@@ -69,27 +75,12 @@ export type MarketCandleResponse = {
   exchange: string
   instrumentType: MarketInstrumentType
   listingId: string
-  market: string
+  market: string | null
   symbol: string
   timeframe: MarketTimeframe
 }
 
-export const timeframeStepSeconds: Record<MarketTimeframe, number> = {
-  '5m': 5 * 60,
-  '15m': 15 * 60,
-  '30m': 30 * 60,
-  '1h': 60 * 60,
-  '2h': 2 * 60 * 60,
-  '4h': 4 * 60 * 60,
-  '6h': 6 * 60 * 60,
-  '8h': 8 * 60 * 60,
-  '12h': 12 * 60 * 60,
-  '1d': 24 * 60 * 60,
-  '3d': 3 * 24 * 60 * 60,
-  '1w': 7 * 24 * 60 * 60,
-}
-
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? ''
+const apiBaseUrl = import.meta.env?.VITE_API_BASE_URL ?? ''
 
 export async function fetchMarketCatalog(): Promise<MarketCatalog> {
   const response = await fetch(`${apiBaseUrl}/api/v1/market/catalog`)
@@ -98,10 +89,104 @@ export async function fetchMarketCatalog(): Promise<MarketCatalog> {
     throw new Error('Failed to load market catalog')
   }
 
-  return (await response.json()) as MarketCatalog
+  return parseMarketCatalog(await response.json())
 }
 
-export async function fetchMarketCandles(request: MarketCandleRequest): Promise<MarketCandleResponse> {
+export function parseMarketCatalog(value: unknown): MarketCatalog {
+  const catalog = asRecord(value)
+
+  if (!catalog) {
+    throw new Error('Invalid market catalog')
+  }
+
+  return {
+    assetClasses: readArray(catalog.assetClasses).flatMap((item) => {
+      const record = asRecord(item)
+      const id = readString(record?.id)
+      const label = readString(record?.label)
+      return id && label ? [{ id, label }] : []
+    }),
+    exchanges: readArray(catalog.exchanges).flatMap((item) => {
+      const record = asRecord(item)
+      const id = readString(record?.id)
+      const label = readString(record?.label)
+      return id && label
+        ? [{ assetClasses: readStringArray(record?.assetClasses), id, label }]
+        : []
+    }),
+    instrumentTypes: readArray(catalog.instrumentTypes).flatMap((item) => {
+      const record = asRecord(item)
+      const id = readString(record?.id)
+      const label = readString(record?.label)
+      const assetClass = readString(record?.assetClass)
+      const exchange = readString(record?.exchange)
+      const productForm = readString(record?.productForm)
+      const market = readString(record?.market)
+
+      return id && label && assetClass && exchange && productForm
+        ? [{ assetClass, exchange, id, label, market, productForm }]
+        : []
+    }),
+    symbols: readArray(catalog.symbols).flatMap(readMarketListing),
+  }
+}
+
+function readMarketListing(value: unknown): MarketListing[] {
+  const listing = asRecord(value)
+
+  if (!listing) {
+    return []
+  }
+
+  const id = readString(listing.id)
+  const assetClass = readString(listing.assetClass)
+  const exchange = readString(listing.exchange)
+  const instrumentType = readString(listing.instrumentType)
+  const productForm = readString(listing.productForm)
+  const marketType = readString(listing.marketType)
+  const market = readString(listing.market)
+  const symbol = readString(listing.symbol)
+  const displayName = readString(listing.displayName)
+  const dataProvider = readString(listing.dataProvider)
+  const supportedTimeframes = readStringArray(listing.supportedTimeframes)
+
+  if (
+    !id
+    || !assetClass
+    || !exchange
+    || !instrumentType
+    || !productForm
+    || !marketType
+    || !symbol
+    || !displayName
+    || !dataProvider
+    || supportedTimeframes.length === 0
+  ) {
+    return []
+  }
+
+  return [{
+    assetClass,
+    baseSymbol: readString(listing.baseSymbol),
+    currency: readString(listing.currency),
+    dataProvider,
+    displayName,
+    exchange,
+    id,
+    instrumentType,
+    market,
+    marketType,
+    productForm,
+    quoteSymbol: readString(listing.quoteSymbol),
+    symbol,
+    supportedTimeframes,
+  }]
+}
+
+export async function fetchMarketCandles(
+  request: MarketCandleRequest,
+  options: { signal?: AbortSignal } = {},
+): Promise<MarketCandleResponse> {
   const params = new URLSearchParams({
     endTime: String(request.endTime),
     listingId: request.listingId,
@@ -109,11 +194,31 @@ export async function fetchMarketCandles(request: MarketCandleRequest): Promise<
     timeframe: request.timeframe,
   })
 
-  const response = await fetch(`${apiBaseUrl}/api/v1/market/candles?${params.toString()}`)
+  const response = await fetch(`${apiBaseUrl}/api/v1/market/candles?${params.toString()}`, {
+    signal: options.signal,
+  })
 
   if (!response.ok) {
     throw new Error('Failed to load market candles')
   }
 
   return (await response.json()) as MarketCandleResponse
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : null
+}
+
+function readArray(value: unknown) {
+  return Array.isArray(value) ? value : []
+}
+
+function readString(value: unknown) {
+  return typeof value === 'string' && value.trim() ? value : null
+}
+
+function readStringArray(value: unknown) {
+  return readArray(value).filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
 }

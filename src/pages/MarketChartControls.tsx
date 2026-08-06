@@ -7,16 +7,20 @@ import type {
   MarketCatalogInstrumentType,
   MarketInstrumentType,
   MarketListing,
+  MarketProductForm,
   MarketTimeframe,
 } from '../lib/api/marketData'
 import type { Translator } from '../types'
-import { getAssetClassLabel, getInstrumentTypeLabel } from '../features/market/marketLabels'
+import {
+  getAssetClassLabel,
+  getInstrumentTypeLabel,
+  getProductFormLabel,
+} from '../features/market/marketLabels'
+import {
+  formatTimeframeOption,
+  type TimeframeGroup,
+} from '../features/market/marketTimeframes'
 import styles from './MarketChartPage.module.css'
-
-type TimeframeGroup = {
-  items: MarketTimeframe[]
-  label: string
-}
 
 type MarketChartControlsProps = {
   activeSymbolIndex: number
@@ -37,6 +41,7 @@ type MarketChartControlsProps = {
   onAssetClassChange: (assetClass: AssetClass) => void
   onExchangeChange: (exchange: string) => void
   onInstrumentTypeChange: (instrumentType: MarketInstrumentType) => void
+  onProductFormChange: (productForm: MarketProductForm) => void
   onListingChange: (listingId: string) => void
   onSymbolBlur: () => void
   onSymbolFocus: () => void
@@ -45,6 +50,8 @@ type MarketChartControlsProps = {
   onSymbolToggle: () => void
   onLimitChange: (limit: number) => void
   onTimeframeChange: (timeframe: MarketTimeframe) => void
+  productForm: MarketProductForm | ''
+  productFormOptions: MarketProductForm[]
   symbolOptionsCount: number
   symbolQuery: string
   t: Translator
@@ -70,6 +77,7 @@ export function MarketChartControls({
   onAssetClassChange,
   onExchangeChange,
   onInstrumentTypeChange,
+  onProductFormChange,
   onListingChange,
   onLimitChange,
   onSymbolBlur,
@@ -78,6 +86,8 @@ export function MarketChartControls({
   onSymbolKeyDown,
   onSymbolToggle,
   onTimeframeChange,
+  productForm,
+  productFormOptions,
   symbolOptionsCount,
   symbolQuery,
   t,
@@ -110,6 +120,21 @@ export function MarketChartControls({
           {exchangeOptions.map((item) => (
             <option key={item.id} value={item.id}>
               {item.label}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <label className={styles.field}>
+        <span>{t('marketChart.productForm')}</span>
+        <select
+          disabled={catalogStatus !== 'success'}
+          onChange={(event) => onProductFormChange(event.target.value)}
+          value={productForm}
+        >
+          {productFormOptions.map((item) => (
+            <option key={item} value={item}>
+              {getProductFormLabel(item, t)}
             </option>
           ))}
         </select>
@@ -207,7 +232,7 @@ export function MarketChartControls({
                   onClick={() => onTimeframeChange(item)}
                   type="button"
                 >
-                  {item.replace(group.label, '')}
+                  {formatTimeframeOption(item)}
                 </button>
               ))}
             </div>

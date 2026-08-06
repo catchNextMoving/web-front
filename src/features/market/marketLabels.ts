@@ -1,38 +1,41 @@
-import type { MarketInstrumentType, AssetClass } from '../../lib/api/marketData'
 import type { Translator } from '../../types'
 
-export function getAssetClassLabel(assetClass: AssetClass, t: Translator) {
-  if (assetClass === 'crypto') {
-    return t('marketChart.assetClassCrypto')
-  }
+export function getAssetClassLabel(assetClass: string, t: Translator) {
+  const messageKey = {
+    commodity: 'marketChart.assetClassCommodity',
+    crypto: 'marketChart.assetClassCrypto',
+    equity: 'marketChart.assetClassEquity',
+    forex: 'marketChart.assetClassForex',
+    index: 'marketChart.assetClassIndex',
+  } as const
 
-  if (assetClass === 'equity') {
-    return t('marketChart.assetClassEquity')
-  }
-
-  if (assetClass === 'etf') {
-    return t('marketChart.assetClassEtf')
-  }
-
-  if (assetClass === 'forex') {
-    return t('marketChart.assetClassForex')
-  }
-
-  return t('marketChart.assetClassIndex')
+  return Object.hasOwn(messageKey, assetClass)
+    ? t(messageKey[assetClass as keyof typeof messageKey])
+    : assetClass
 }
 
-export function getInstrumentTypeLabel(instrumentType: MarketInstrumentType, t: Translator) {
-  if (instrumentType === 'spot') {
-    return t('marketChart.instrumentTypeSpot')
-  }
+export function getInstrumentTypeLabel(instrumentType: string, t: Translator) {
+  const messageKey = {
+    common_stock: 'marketChart.instrumentTypeCommonStock',
+    etf: 'marketChart.instrumentTypeEtf',
+    futures_contract: 'marketChart.instrumentTypeFuturesContract',
+    perpetual_future: 'marketChart.instrumentTypePerpetualFuture',
+    spot_pair: 'marketChart.instrumentTypeSpotPair',
+  } as const
 
-  if (instrumentType === 'perpetual') {
-    return t('marketChart.instrumentTypePerpetual')
-  }
+  return Object.hasOwn(messageKey, instrumentType)
+    ? t(messageKey[instrumentType as keyof typeof messageKey])
+    : instrumentType
+}
 
-  if (instrumentType === 'coinm_perpetual') {
-    return t('marketChart.instrumentTypeCoinmPerpetual')
-  }
+export function getProductFormLabel(productForm: string, t: Translator) {
+  const messageKey = {
+    cash: 'marketChart.productFormCash',
+    derivative: 'marketChart.productFormDerivative',
+    unknown: 'marketChart.productFormUnknown',
+  } as const
 
-  return t('marketChart.instrumentTypeCommonStock')
+  return Object.hasOwn(messageKey, productForm)
+    ? t(messageKey[productForm as keyof typeof messageKey])
+    : productForm
 }

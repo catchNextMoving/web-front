@@ -1,18 +1,43 @@
 import { useId } from 'react'
-import type { AssetClass, MarketInstrumentType } from '../lib/api/marketData'
-import { getAssetClassLabel, getInstrumentTypeLabel } from '../features/market/marketLabels'
-import type { ChartInputPattern, ExtractionMethod, PatternPoint } from '../features/search/chartSearchResponse'
+import {
+  getAssetClassLabel,
+  getInstrumentTypeLabel,
+} from '../features/market/marketLabels'
+import type {
+  ChartInputPattern,
+  ChartSourceDateRange,
+  ExtractionMethod,
+  PatternPoint,
+} from '../features/search/chartInputPattern'
 import type { Translator } from '../types'
 import styles from './WorkspacePage.module.css'
 
 export function InputPatternCard({ pattern, t }: { pattern: ChartInputPattern; t: Translator }) {
-  const confidenceValue = normalizePercent(pattern.confidence)
+  const sourceChart = pattern.sourceChart
+  const confidenceValue = normalizePercent(sourceChart?.confidence ?? pattern.confidence)
   const items = [
-    { label: t('marketChart.assetClass'), value: formatAssetClass(pattern.assetClass, t) },
-    { label: t('marketChart.symbol'), value: pattern.symbol ?? t('workspace.inputPattern.unknown') },
-    { label: t('marketChart.timeframe'), value: pattern.timeframe?.toUpperCase() ?? t('workspace.inputPattern.unknown') },
+    {
+      label: t('marketChart.symbol'),
+      value: sourceChart?.symbol ?? pattern.symbol ?? t('workspace.inputPattern.unknown'),
+    },
+    {
+      label: t('marketChart.timeframe'),
+      value: (sourceChart?.interval ?? pattern.timeframe)?.toUpperCase()
+        ?? t('workspace.inputPattern.unknown'),
+    },
+    {
+      label: t('marketChart.assetClass'),
+      value: formatAssetClass(sourceChart?.assetClass ?? pattern.assetClass, t),
+    },
+    {
+      label: t('marketChart.instrumentType'),
+      value: formatInstrumentType(sourceChart?.instrumentType ?? pattern.instrumentType, t),
+    },
+    {
+      label: t('workspace.inputPattern.dateRange'),
+      value: formatDateRange(sourceChart?.dateRange ?? null, t),
+    },
     { label: t('workspace.inputPattern.pointCount'), value: formatPointCount(pattern.pointCount, t) },
-    { label: t('marketChart.instrumentType'), value: formatInstrumentType(pattern.instrumentType, t) },
   ]
 
   return (
@@ -110,13 +135,11 @@ function formatExtractionMethod(value: ExtractionMethod, t: Translator) {
 }
 
 function formatAssetClass(value: string | null, t: Translator) {
-  const assetClass = normalizeAssetClass(value)
-  return assetClass ? getAssetClassLabel(assetClass, t) : value ?? t('workspace.inputPattern.unknown')
+  return value ? getAssetClassLabel(value, t) : t('workspace.inputPattern.unknown')
 }
 
 function formatInstrumentType(value: string | null, t: Translator) {
-  const instrumentType = normalizeInstrumentType(value)
-  return instrumentType ? getInstrumentTypeLabel(instrumentType, t) : value ?? t('workspace.inputPattern.unknown')
+  return value ? getInstrumentTypeLabel(value, t) : t('workspace.inputPattern.unknown')
 }
 
 function formatPointCount(value: number | null, t: Translator) {
@@ -125,31 +148,28 @@ function formatPointCount(value: number | null, t: Translator) {
     : `${Math.round(value)} ${t('workspace.inputPattern.pointUnit')}`
 }
 
-function normalizeAssetClass(value: string | null): AssetClass | null {
-  if (
-    value === 'crypto'
-    || value === 'equity'
-    || value === 'etf'
-    || value === 'forex'
-    || value === 'index'
-  ) {
-    return value
+function formatDateRange(dateRange: ChartSourceDateRange | null, t: Translator) {
+  if (!dateRange) {
+    return t('workspace.inputPattern.unknown')
   }
 
-  return null
+  const start = formatSourceDate(dateRange.startTime)
+  const end = formatSourceDate(dateRange.endTime)
+
+  if (!start && !end) {
+    return t('workspace.inputPattern.unknown')
+  }
+
+  return [start ?? '?', end ?? '?'].join(' – ')
 }
 
-function normalizeInstrumentType(value: string | null): MarketInstrumentType | null {
-  if (
-    value === 'coinm_perpetual'
-    || value === 'common_stock'
-    || value === 'perpetual'
-    || value === 'spot'
-  ) {
-    return value
+function formatSourceDate(value: string | null) {
+  if (!value) {
+    return null
   }
 
-  return null
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? value : date.toISOString().slice(0, 10)
 }
 
 function normalizePercent(value: number | null) {
