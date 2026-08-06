@@ -73,6 +73,8 @@ export type WorkspaceMessageKey =
   | 'workspace.inputPattern.pointUnit'
   | 'workspace.inputPattern.confidence'
   | 'workspace.inputPattern.dateRange'
+  | 'workspace.inputPattern.instrument'
+  | 'workspace.inputPattern.equityInstrumentType'
   | 'workspace.inputPattern.extractionMethod.database'
   | 'workspace.inputPattern.extractionMethod.databaseWithImageTail'
   | 'workspace.inputPattern.extractionMethod.imageFallback'
@@ -163,7 +165,9 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.inputPattern.pointCount': '점 개수',
     'workspace.inputPattern.pointUnit': 'points',
     'workspace.inputPattern.confidence': '추출 신뢰도',
-    'workspace.inputPattern.dateRange': '원본 날짜 범위',
+    'workspace.inputPattern.dateRange': '날짜 범위',
+    'workspace.inputPattern.instrument': '종목',
+    'workspace.inputPattern.equityInstrumentType': '종목 유형',
     'workspace.inputPattern.extractionMethod.database': 'DB 원본 데이터 기반',
     'workspace.inputPattern.extractionMethod.databaseWithImageTail': 'DB 데이터 + 이미지 보강',
     'workspace.inputPattern.extractionMethod.imageFallback': '이미지 인식 기반',
@@ -253,7 +257,9 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.inputPattern.pointCount': 'Points',
     'workspace.inputPattern.pointUnit': 'points',
     'workspace.inputPattern.confidence': 'Extraction confidence',
-    'workspace.inputPattern.dateRange': 'Source date range',
+    'workspace.inputPattern.dateRange': 'Date range',
+    'workspace.inputPattern.instrument': 'Instrument',
+    'workspace.inputPattern.equityInstrumentType': 'Instrument type',
     'workspace.inputPattern.extractionMethod.database': 'Based on original DB data',
     'workspace.inputPattern.extractionMethod.databaseWithImageTail': 'DB data + image enhancement',
     'workspace.inputPattern.extractionMethod.imageFallback': 'Based on image recognition',

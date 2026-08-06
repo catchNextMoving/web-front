@@ -79,11 +79,12 @@ Service identity: "Historical Market Chart Similarity Search"
 - Start from the latest default branch whenever it can be updated safely. If the working tree already contains uncommitted or unrelated changes, preserve them and do not mix them into a new branch or PR without explicit agreement.
 - Use the branch naming convention `<type>/<short-kebab-case-description>`. Choose the prefix that matches the work, such as `feature/market-catalog`, `fix/chart-result-link`, `docs/branch-workflow`, `refactor/search-parser`, `test/search-contract`, or `chore/dependency-update`.
 - Keep each branch and PR focused on one coherent change. Do not combine unrelated fixes, features, or documentation updates.
-- The standard delivery flow is: update the default branch -> create a dedicated branch -> implement -> verify -> commit -> push -> open a PR -> confirm required checks and review feedback -> merge.
+- An implementation request authorizes creating a branch, editing files, and verification only. Commit, push, and PR creation require an explicit user request.
+- When the user explicitly requests a PR, the agent delivery flow is: verify -> commit -> push -> open a PR -> report the PR and check status -> stop.
 - Use Conventional Commits for commits and provide the change rationale, verification results, and known limitations in the PR description.
-- Merge only after required checks pass and actionable review feedback is resolved. Unless the user explicitly asks to stop at a branch, commit, or PR, complete the merge using the repository's allowed merge method.
-- After a successful merge, remove the merged branch when repository policy and permissions allow it.
-- If branch creation, push, PR creation, checks, or merge is blocked by permissions, remote configuration, or external failures, do not bypass the workflow. Report the blocker and the next safe action.
+- The agent must never merge a PR. PR review, approval, and merge are performed exclusively by the user.
+- Do not delete a PR branch after the user merges it unless the user explicitly requests branch cleanup.
+- If branch creation, push, PR creation, or checks are blocked by permissions, remote configuration, or external failures, do not bypass the workflow. Report the blocker and the next safe action.
 - Direct changes to the default branch are allowed only when the user explicitly requests an exception.
 
 ## 5) Agent Working Principles
