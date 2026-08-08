@@ -134,7 +134,8 @@ Responsibilities:
 Owns candle data loading for the market chart page.
 
 Responsibilities:
-- Loads the initial candle range for the selected `listingId`, `timeframe`, range size, and query range
+- Loads the latest available candles for normal entry using the selected `listingId`, `timeframe`, and range size
+- Loads the exact `startTime`/`endTime` candle range for search-result entry
 - Lazy-loads older/newer ranges while the chart is panned
 - Deduplicates identical range requests
 - Prevents stale responses from a previous symbol/timeframe from entering the active chart
@@ -228,7 +229,7 @@ Responsibilities:
 - Loads the market catalog from the backend
 - Composes asset class, exchange, instrument type, searchable symbol, timeframe, and range state from the catalog
 - Reads search result query params such as `listingId`, `timeframe`, `startTime`, and `endTime`
-- Queries OHLCV candle ranges through the market data API
+- Queries the latest N candles for normal entry and an exact OHLCV time range for search-result entry
 - Shows candles, volume, and 20 moving average with Lightweight Charts
 - Loads older/newer candle ranges while the chart is panned
 
@@ -256,7 +257,7 @@ Search result navigation uses this URL contract:
 /charts?listingId={listingId}&timeframe={timeframe}&startTime={startTime}&endTime={endTime}&highlightStartTime={highlightStartTime}&highlightEndTime={highlightEndTime}
 ```
 
-The chart page currently uses `listingId`, `symbol`, `timeframe`, `startTime`, and `endTime` for initial selection and candle range loading. `highlightStartTime` and `highlightEndTime` are reserved for the future highlighted-range overlay.
+The chart page uses `listingId`, `symbol`, and `timeframe` for initial selection. When valid `startTime` and `endTime` values are both present, it loads that exact initial range; otherwise it loads the latest N candles that actually exist. `highlightStartTime` and `highlightEndTime` are reserved for the future highlighted-range overlay.
 
 ### `src/components/MarketCandlestickChart.tsx`
 The chart rendering component for market candles.
@@ -370,12 +371,14 @@ Current main types:
 Current main functions:
 - `fetchMarketCatalog()`
 - `fetchMarketCandles()`
+- `fetchLatestMarketCandles()`
 
 Current APIs:
 
 ```text
 GET /api/v1/market/catalog
 GET /api/v1/market/candles?listingId={listingId}&timeframe={timeframe}&startTime={startTime}&endTime={endTime}
+GET /api/v1/market/candles/latest?listingId={listingId}&timeframe={timeframe}&limit={limit}&endTime={endTime?}
 ```
 
 `VITE_API_BASE_URL` is used as the API origin. There is no localhost fallback in this API file.

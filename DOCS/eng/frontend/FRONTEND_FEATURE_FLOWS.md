@@ -232,9 +232,9 @@ Flow:
 2. `fetchMarketCatalog()` loads supported asset classes, exchanges, instrument types, symbols, and timeframes.
 3. If query params include `listingId` or `symbol`, the page selects that market listing after the catalog loads.
 4. If query params include a supported `timeframe`, the page selects that timeframe.
-5. If query params include a valid `startTime` and `endTime`, the first candle request uses that exact range.
+5. If query params include a valid `startTime` and `endTime`, `fetchMarketCandles()` loads that exact range.
 6. User can still choose asset class, exchange, instrument type, symbol, timeframe, and range size manually.
-7. `fetchMarketCandles()` queries OHLCV candles for the selected `listingId`, `timeframe`, `startTime`, and `endTime`.
+7. Without an exact-range query, normal entry uses `fetchLatestMarketCandles()` to load the requested number of latest available OHLCV candles for the selected `listingId` and `timeframe`.
 8. `MarketCandlestickChart` renders candles, volume, and the 20 moving average with Lightweight Charts.
 9. Panning near the loaded range edges requests older or newer candle ranges and merges them into the chart.
 

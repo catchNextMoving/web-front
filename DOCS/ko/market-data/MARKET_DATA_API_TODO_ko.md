@@ -47,6 +47,7 @@
 
 - [x] `/api/v1/market/catalog` 호출
 - [x] `/api/v1/market/candles` 호출
+- [x] `/api/v1/market/candles/latest` 호출
 - [x] mock candle 제거
 - [x] `.env.local`의 `VITE_API_BASE_URL` 사용
 - [x] catalog 기반 자산군/거래소/상품 유형/심볼 선택
@@ -104,7 +105,26 @@
 GET /api/v1/market/candles?listingId=binance-spot-btcusdt&timeframe=1h&startTime=1760000000&endTime=1761000000
 ```
 
-### 3. Lazy loading 대응
+이 API는 검색 결과 등에서 지정한 정확한 시간 구간 조회에 사용한다.
+
+### 3. 최신 candle query
+
+일반 차트 최초 진입은 최근 시각에서 계산한 임의의 시간 구간이 아니라 실제로 존재하는 최신 candle을 조회한다.
+
+```text
+GET /api/v1/market/candles/latest?listingId=binance-spot-btcusdt&timeframe=5m&limit=200
+```
+
+구현 완료:
+
+- [x] `listingId`, `timeframe`, `limit`, 선택적 `endTime` 검증
+- [x] `endTime` 이하에서 실제로 존재하는 최신 candle을 최대 `limit`개 조회
+- [x] 최근 구간이 비어 있어도 저장된 과거 candle 반환
+- [x] 응답 candle을 시간 오름차순으로 정렬
+- [x] `limit`을 1~5,000으로 제한
+- [x] 일반 최신 차트와 검색 결과의 정확한 구간 조회를 프론트에서 분리
+
+### 4. Lazy loading 대응
 
 프론트는 차트 이동 중 아래와 같은 요청을 반복적으로 보낼 수 있다.
 
@@ -119,7 +139,7 @@ GET /api/v1/market/candles?listingId=binance-spot-btcusdt&timeframe=1h&startTime
 - [ ] provider rate limit이 걸리면 표준 에러 코드 반환
 - [ ] 가능한 경우 DB/cache에서 먼저 조회하고 부족한 구간만 provider에서 보강
 
-### 4. 에러 코드 표준화
+### 5. 에러 코드 표준화
 
 권장 형식:
 
@@ -174,8 +194,10 @@ GET /api/v1/market/candles?listingId=binance-spot-btcusdt&timeframe=1h&startTime
 3. `/charts`에 진입한다.
 4. 자산군, 거래소, 상품 유형, 심볼 선택 컨트롤에 값이 표시되는지 확인한다.
 5. 심볼 또는 타임프레임을 선택하면 캔들이 자동으로 표시되는지 확인한다.
-6. 차트를 왼쪽 과거 방향으로 충분히 이동해 추가 API 호출이 발생하는지 확인한다.
-7. 과거 데이터가 추가되어도 화면 위치가 갑자기 처음으로 돌아가지 않는지 확인한다.
-8. 차트를 오른쪽 미래 방향으로 이동했을 때 빈 데이터 응답을 정상 처리하는지 확인한다.
-9. 타임프레임을 바꾼 뒤 기존 요청 응답이 섞이지 않는지 확인한다.
-10. 모바일 폭에서 컨트롤과 차트가 겹치지 않는지 확인한다.
+6. 최근 구간은 비어 있지만 과거 분봉이 있는 심볼에서 최신 저장 candle이 표시되는지 확인한다.
+7. 검색 결과 URL의 `startTime`, `endTime`으로 진입하면 해당 정확한 구간만 조회되는지 확인한다.
+8. 차트를 왼쪽 과거 방향으로 충분히 이동해 추가 API 호출이 발생하는지 확인한다.
+9. 과거 데이터가 추가되어도 화면 위치가 갑자기 처음으로 돌아가지 않는지 확인한다.
+10. 차트를 오른쪽 미래 방향으로 이동했을 때 빈 데이터 응답을 정상 처리하는지 확인한다.
+11. 타임프레임을 바꾼 뒤 기존 요청 응답이 섞이지 않는지 확인한다.
+12. 모바일 폭에서 컨트롤과 차트가 겹치지 않는지 확인한다.

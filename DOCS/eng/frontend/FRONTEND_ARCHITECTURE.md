@@ -79,7 +79,7 @@ Current state ownership:
 - `src/features/auth/useAuthFlow.ts`: authenticated user, auth callback handling, logout, identity verification prompt state
 - `src/features/search/useChartAttachment.ts`: upload validation, preview URL, image attachment readiness
 - `src/features/search/useChartSearchFlow.ts`: chat thread/message state, search preferences, assistant search SSE updates, request polling fallback
-- `src/features/market/useMarketCandles.ts`: `/charts` candle range loading, older/newer lazy loading, stale response protection
+- `src/features/market/useMarketCandles.ts`: `/charts` latest-N or exact-range candle loading, older/newer lazy loading, stale response protection
 
 Rules:
 
@@ -95,7 +95,7 @@ API calls live in domain files under `src/lib/api`.
 Current files:
 
 - `auth.ts`: login URL, current user, logout, temporary identity verification start
-- `marketData.ts`: market catalog and candle range queries for `/charts`
+- `marketData.ts`: market catalog, latest-candle, and exact-range candle queries for `/charts`
 - `chat.ts`: workspace chat threads, messages, multipart image search requests, attachment URLs
 
 Planned files:
@@ -141,6 +141,7 @@ Rules:
 
 - Market catalog loading
 - Asset class, exchange, instrument type, symbol, timeframe, and range controls through `MarketChartControls`
+- Latest available N-candle loading for normal entry and exact URL range loading for search-result entry
 - Candle chart rendering through the market data API
 - Volume and 20 moving average display toggles
 - Past/future candle lazy loading through `useMarketCandles`

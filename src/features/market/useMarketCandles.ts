@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
+  fetchLatestMarketCandles,
   fetchMarketCandles,
   type MarketCandle,
   type MarketListing,
@@ -87,22 +88,29 @@ export function useMarketCandles({
       chartTargetRange &&
       chartTargetRange.listingId === selectedListing.id &&
       chartTargetRange.timeframe === timeframe
-    const { endTime, startTime } = isChartTargetActive
-      ? chartTargetRange
-      : getCandleRange(timeframe, limit)
 
     activeSeriesKeyRef.current = `${selectedListing.id}:${timeframe}`
     activeRequestKeyRef.current = currentRequestKey
     resetLazyLoadingState()
 
-    fetchMarketCandles({
-      endTime,
-      listingId: selectedListing.id,
-      startTime,
-      timeframe,
-    }, {
-      signal: abortController.signal,
-    })
+    const candleRequest = isChartTargetActive
+      ? fetchMarketCandles({
+          endTime: chartTargetRange.endTime,
+          listingId: selectedListing.id,
+          startTime: chartTargetRange.startTime,
+          timeframe,
+        }, {
+          signal: abortController.signal,
+        })
+      : fetchLatestMarketCandles({
+          limit,
+          listingId: selectedListing.id,
+          timeframe,
+        }, {
+          signal: abortController.signal,
+        })
+
+    candleRequest
       .then((response) => {
         if (!isMounted || activeRequestKeyRef.current !== currentRequestKey) {
           return
@@ -268,16 +276,6 @@ function getInitialRequestKey(
   }
 
   return `${selectedListing.id}:${timeframe}:latest:${limit}`
-}
-
-function getCandleRange(timeframe: MarketTimeframe, limit: number) {
-  const endTime = Math.floor(Date.now() / 1000)
-  const startTime = endTime - getTimeframeStepSeconds(timeframe) * limit
-
-  return {
-    endTime,
-    startTime,
-  }
 }
 
 function getLoadedCandleRange(candles: MarketCandle[]): LoadedCandleRange | null {
