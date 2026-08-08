@@ -17,8 +17,8 @@
 
 1. `/charts` 진입 시 `GET /api/v1/market/catalog`를 호출한다.
 2. 백엔드 catalog 응답으로 자산군, 거래소, 상품 유형, 심볼, 지원 타임프레임 선택지를 구성한다.
-3. 사용자가 선택한 `listingId`, `timeframe`, 조회 개수로 `startTime`, `endTime`을 계산한다.
-4. `GET /api/v1/market/candles`를 호출해 OHLCV 캔들을 조회한다.
+3. 일반 차트 진입은 선택한 `listingId`, `timeframe`, 조회 개수로 `GET /api/v1/market/candles/latest`를 호출한다.
+4. 검색 결과에서 유효한 `startTime`, `endTime`을 전달한 경우에만 `GET /api/v1/market/candles`로 해당 정확한 OHLCV 구간을 조회한다.
 5. Lightweight Charts로 캔들, 거래량, 20 이동평균선을 표시한다.
 6. 차트를 과거 또는 미래 방향으로 이동했을 때 현재 로컬 데이터가 부족하면 추가 candle range를 요청해 병합한다.
 7. 응답 캔들이 비어 있으면 차트 영역에 "데이터가 없습니다" 상태를 표시한다.
@@ -90,7 +90,7 @@ w: 1w
 GET /api/v1/market/candles?listingId={listingId}&timeframe={timeframe}&startTime={startTime}&endTime={endTime}
 ```
 
-캔들 조회는 최신 N개 방식이 아니라 시간 구간 방식이다. 프론트의 "조회 개수" UI는 API 호출 직전에 `timeframeStepSeconds * limit`로 시간 범위를 계산하는 데 사용한다.
+이 API는 검색 결과 등에서 지정한 정확한 시간 구간만 조회한다. 요청 구간이 비어 있으면 과거 데이터 존재 여부와 관계없이 `candles: []`를 반환하며, 일반 차트의 최초 최신 N개 조회에는 사용하지 않는다.
 
 Query parameter:
 
@@ -132,6 +132,25 @@ Query parameter:
 - `time`은 JavaScript millisecond timestamp가 아니라 UTC epoch seconds다.
 - 같은 응답 안에서 중복 `time`은 없어야 한다.
 - 데이터가 없는 구간은 `candles: []`로 반환한다.
+
+## API 3. Latest Market Candles
+
+```text
+GET /api/v1/market/candles/latest?listingId={listingId}&timeframe={timeframe}&limit={limit}&endTime={endTime}
+```
+
+일반 차트 최초 진입에서 `endTime` 이하에 실제로 존재하는 가장 최신 candle을 최대 `limit`개 조회한다. `endTime`을 생략하면 백엔드 서버의 현재 시각을 사용한다. 최근 시간 구간이 비어 있어도 더 과거에 저장된 candle이 있으면 그중 최신 데이터를 반환한다.
+
+Query parameter:
+
+| 이름 | 필수 | 설명 |
+| --- | --- | --- |
+| `listingId` | O | catalog의 `symbols[].id` |
+| `timeframe` | O | catalog의 `supportedTimeframes` 중 하나 |
+| `limit` | O | 반환할 최대 candle 수, 1~5,000 |
+| `endTime` | X | UTC epoch seconds, 생략하면 서버 현재 시각 |
+
+응답 구조와 candle 정렬 규칙은 API 2와 같다. 프론트의 `fetchLatestMarketCandles()`가 이 API를 호출하고, `fetchMarketCandles()`는 API 2의 정확한 구간 조회만 담당한다.
 
 ## Lazy Loading 동작
 
@@ -181,6 +200,8 @@ Query parameter:
 - [x] `VITE_API_BASE_URL` 기반 market API 호출
 - [x] catalog 기반 선택지 구성
 - [x] `listingId + timeframe + startTime + endTime` 기반 candle 조회
+- [x] 일반 차트 최초 진입의 `listingId + timeframe + limit` 기반 최신 candle 조회
+- [x] 최신 조회와 검색 결과의 정확한 구간 조회 분리
 - [x] `6h` 타임프레임 추가
 - [x] 데이터 없음 상태 표시
 - [x] Lightweight Charts attribution logo 제거
@@ -213,6 +234,8 @@ Query parameter:
 ### 검증
 
 - [ ] 실제 백엔드 로컬 서버와 `/charts` 수동 검증
+- [ ] 최근 구간은 비어 있지만 과거 분봉이 있는 listing에서 일반 차트가 최신 저장 candle을 표시하는지 확인
+- [ ] 검색 결과의 `startTime`, `endTime` 진입이 기존처럼 정확한 구간만 조회하는지 확인
 - [ ] 과거 방향으로 여러 번 이동했을 때 중복 호출이 없는지 Network 탭에서 확인
 - [ ] 데이터 없는 과거 구간에서 반복 호출이 멈추는지 확인
 - [ ] 종목/타임프레임 변경 직후 이전 요청 응답이 새 차트에 섞이지 않는지 확인

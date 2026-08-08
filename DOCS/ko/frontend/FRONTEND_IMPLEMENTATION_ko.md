@@ -166,7 +166,8 @@ PortOne 다날 본인인증 redirect 복귀 결과 확인 흐름을 담당한다
 시장 차트의 candle 데이터 로딩을 담당한다.
 
 주요 역할:
-- 선택된 `listingId`, `timeframe`, 조회 개수, query range를 기준으로 초기 candle range 조회
+- 일반 진입에서는 선택된 `listingId`, `timeframe`, 조회 개수를 기준으로 실제 최신 candle 조회
+- 검색 결과 진입에서는 query의 `startTime`, `endTime`으로 정확한 candle range 조회
 - 차트 이동 시 과거/미래 range lazy loading
 - 동일 range 중복 요청 방지
 - 선택 종목/타임프레임 변경 직후 이전 응답이 새 차트에 섞이지 않도록 stale response 방지
@@ -313,7 +314,7 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 - 백엔드에서 market catalog 조회
 - catalog 기반 자산군, 거래소, 상품 유형, 검색형 심볼, 타임프레임, 조회 개수 상태 조립
 - 검색 결과 이동 query params인 `listingId`, `timeframe`, `startTime`, `endTime` 조회
-- market data API로 OHLCV candle range 조회
+- 일반 진입은 최신 N개 API, 검색 결과 진입은 정확한 시간 구간 API로 OHLCV candle 조회
 - Lightweight Charts로 캔들, 거래량, 20 이동평균 표시
 - 차트 이동 시 과거/미래 candle range 추가 조회
 
@@ -361,7 +362,7 @@ PortOne 다날 본인인증 모바일/redirect 복귀 화면이다.
 /charts?listingId={listingId}&timeframe={timeframe}&startTime={startTime}&endTime={endTime}&highlightStartTime={highlightStartTime}&highlightEndTime={highlightEndTime}
 ```
 
-현재 차트 페이지는 `listingId`, `symbol`, `timeframe`, `startTime`, `endTime`으로 초기 선택과 첫 candle range 조회를 수행한다. `highlightStartTime`, `highlightEndTime`은 향후 강조 구간 overlay 용도로 URL 계약에만 보존되어 있다.
+현재 차트 페이지는 `listingId`, `symbol`, `timeframe`으로 초기 선택을 수행한다. 유효한 `startTime`, `endTime`이 함께 있으면 해당 정확한 구간을 첫 candle range로 조회하고, 없으면 실제로 존재하는 최신 N개 candle을 조회한다. `highlightStartTime`, `highlightEndTime`은 향후 강조 구간 overlay 용도로 URL 계약에만 보존되어 있다.
 
 ### `src/components/MarketCandlestickChart.tsx`
 시장 candle 차트 렌더링 컴포넌트다.
@@ -521,12 +522,14 @@ POST /api/v1/subscriptions/change-plan
 현재 주요 함수:
 - `fetchMarketCatalog()`
 - `fetchMarketCandles()`
+- `fetchLatestMarketCandles()`
 
 현재 API:
 
 ```text
 GET /api/v1/market/catalog
 GET /api/v1/market/candles?listingId={listingId}&timeframe={timeframe}&startTime={startTime}&endTime={endTime}
+GET /api/v1/market/candles/latest?listingId={listingId}&timeframe={timeframe}&limit={limit}&endTime={endTime?}
 ```
 
 API origin은 `VITE_API_BASE_URL`을 사용한다. 이 API 파일에는 localhost fallback을 두지 않는다.

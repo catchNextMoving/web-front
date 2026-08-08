@@ -83,7 +83,7 @@ try_files $uri $uri/ /index.html;
 - `src/features/identity/useIdentityVerificationRedirectResult.ts`: `/identity-verification/redirect` 복귀 결과 확인, complete, 사용자 상태 갱신
 - `src/features/search/useChartAttachment.ts`: 업로드 파일 검증, 미리보기 URL, 이미지 첨부 준비 상태
 - `src/features/search/useChartSearchFlow.ts`: chat thread/message 상태, 검색 환경설정, ASSISTANT 검색 SSE 갱신, request polling fallback
-- `src/features/market/useMarketCandles.ts`: `/charts` candle range 조회, 과거/미래 lazy loading, stale response 방지
+- `src/features/market/useMarketCandles.ts`: `/charts` 최신 N개 또는 지정 구간 candle 조회, 과거/미래 lazy loading, stale response 방지
 - `src/features/payment/usePricingPayment.ts`: `/pricing` 결제 준비, PortOne SDK 호출, confirm/start, 사용자 상태 갱신
 - `src/features/payment/useAccountPayment.ts`: `/account` 구독/결제 내역 조회, 구독 해지/변경, 단건 환불 처리
 - `src/features/payment/usePaymentRedirectResult.ts`: `/payment/redirect` 복귀 결과 확인, confirm/start, pending 상태 정리
@@ -103,7 +103,7 @@ API 호출은 `src/lib/api` 아래 도메인 파일에 둔다.
 
 - `auth.ts`: 로그인 URL, 현재 사용자 조회, 로그아웃
 - `identity.ts`: PortOne 다날 한국 본인인증 prepare/complete
-- `marketData.ts`: `/charts` 시장 catalog와 candle range 조회
+- `marketData.ts`: `/charts` 시장 catalog, 최신 candle, 정확한 candle range 조회
 - `chat.ts`: 작업실 chat thread, message, multipart 이미지 검색 요청, 첨부 URL
 - `payment.ts`: 단건 토큰 결제, 구독, 환불/해지, 결제 내역
 
@@ -153,6 +153,7 @@ API 호출은 `src/lib/api` 아래 도메인 파일에 둔다.
 
 - 시장 catalog 조회
 - 자산군, 거래소, 상품 유형, 심볼, 타임프레임, 조회 개수 선택은 `MarketChartControls`가 담당
+- 일반 진입은 실제로 존재하는 최신 N개 candle을 조회하고, 검색 결과 진입은 URL의 정확한 시간 구간을 조회
 - market data API 기반 캔들 차트 표시
 - 거래량과 20 이동평균 표시 토글
 - 과거/미래 candle lazy loading은 `useMarketCandles`가 담당

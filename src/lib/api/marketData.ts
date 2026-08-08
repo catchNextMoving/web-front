@@ -68,6 +68,13 @@ export type MarketCandleRequest = {
   timeframe: MarketTimeframe
 }
 
+export type MarketLatestCandleRequest = {
+  endTime?: number
+  limit: number
+  listingId: string
+  timeframe: MarketTimeframe
+}
+
 export type MarketCandleResponse = {
   assetClass: AssetClass
   candles: MarketCandle[]
@@ -200,6 +207,31 @@ export async function fetchMarketCandles(
 
   if (!response.ok) {
     throw new Error('Failed to load market candles')
+  }
+
+  return (await response.json()) as MarketCandleResponse
+}
+
+export async function fetchLatestMarketCandles(
+  request: MarketLatestCandleRequest,
+  options: { signal?: AbortSignal } = {},
+): Promise<MarketCandleResponse> {
+  const params = new URLSearchParams({
+    limit: String(request.limit),
+    listingId: request.listingId,
+    timeframe: request.timeframe,
+  })
+
+  if (request.endTime !== undefined) {
+    params.set('endTime', String(request.endTime))
+  }
+
+  const response = await fetch(`${apiBaseUrl}/api/v1/market/candles/latest?${params.toString()}`, {
+    signal: options.signal,
+  })
+
+  if (!response.ok) {
+    throw new Error('Failed to load latest market candles')
   }
 
   return (await response.json()) as MarketCandleResponse

@@ -238,9 +238,9 @@ image/jpeg
 2. `fetchMarketCatalog()`로 지원 자산군/거래소/상품 유형/심볼 catalog 조회
 3. query params에 `listingId` 또는 `symbol`이 있으면 catalog 로드 후 해당 market listing 선택
 4. query params에 지원되는 `timeframe`이 있으면 해당 타임프레임 선택
-5. query params에 유효한 `startTime`, `endTime`이 있으면 첫 candle 요청에 해당 범위를 사용
+5. query params에 유효한 `startTime`, `endTime`이 있으면 `fetchMarketCandles()`로 해당 정확한 구간을 조회
 6. 사용자는 이후에도 자산군, 거래소, 상품 유형, 심볼, 타임프레임, 조회 개수를 직접 변경 가능
-7. `fetchMarketCandles()`로 선택된 `listingId`, `timeframe`, `startTime`, `endTime`의 OHLCV 캔들 데이터 조회
+7. 정확한 구간 query가 없는 일반 진입은 `fetchLatestMarketCandles()`로 선택된 `listingId`, `timeframe`의 실제 최신 OHLCV 캔들을 조회 개수만큼 조회
 8. Lightweight Charts로 캔들, 거래량, 20 이동평균 표시
 9. 차트를 과거/미래 끝에 가깝게 이동하면 `useMarketCandles()`가 추가 range를 조회하고 기존 candle 목록에 병합
 
