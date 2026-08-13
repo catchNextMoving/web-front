@@ -1,0 +1,779 @@
+.layer {
+  flex: 0 0 auto;
+  height: 310px;
+  margin: 28px 0 122px;
+  pointer-events: none;
+  position: relative;
+  width: 100%;
+}
+
+.stage {
+  --motion-duration: 14s;
+
+  height: 560px;
+  left: 50%;
+  position: absolute;
+  top: -20px;
+  transform: translateX(-50%);
+  width: min(1540px, calc(100vw - 72px));
+}
+
+.flowRail {
+  background: linear-gradient(90deg, transparent, rgba(71, 169, 255, 0.52) 20%, rgba(53, 216, 183, 0.5) 80%, transparent);
+  height: 1px;
+  left: 14%;
+  opacity: 0.5;
+  position: absolute;
+  right: 14%;
+  top: 200px;
+}
+
+.flowRail::after {
+  background-image: radial-gradient(circle, rgba(90, 193, 255, 0.82) 1px, transparent 1px);
+  background-size: 12px 12px;
+  content: '';
+  inset: -5px 0;
+  mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+  opacity: 0.35;
+  position: absolute;
+}
+
+.signal {
+  background: #7ee7ff;
+  border-radius: 50%;
+  box-shadow: 0 0 8px #7ee7ff, 0 0 22px rgba(46, 176, 255, 0.82);
+  height: 6px;
+  left: 15%;
+  opacity: 0;
+  position: absolute;
+  top: 198px;
+  width: 6px;
+}
+
+.signalOne {
+  animation: signalTravel var(--motion-duration) cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+.signalTwo {
+  animation: signalTravel var(--motion-duration) 0.45s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+.uploadCard,
+.historySearch,
+.results {
+  backdrop-filter: blur(13px);
+  background: linear-gradient(145deg, rgba(9, 22, 39, 0.82), rgba(8, 19, 34, 0.58));
+  border: 1px solid rgba(115, 190, 255, 0.24);
+  box-shadow: 0 24px 72px rgba(0, 0, 0, 0.28), inset 0 1px rgba(255, 255, 255, 0.05);
+  color: rgba(230, 244, 255, 0.86);
+  position: absolute;
+}
+
+.uploadCard {
+  animation: uploadSequence var(--motion-duration) ease-in-out infinite;
+  border-radius: 16px;
+  left: 12.5%;
+  opacity: 0;
+  padding: 14px;
+  top: 86px;
+  transform: translate3d(-24px, 8px, 0) scale(0.96);
+  translate: -50% 0;
+  width: 264px;
+}
+
+.cardHeader,
+.resultsHeading {
+  align-items: center;
+  display: flex;
+  font-size: 12px;
+  font-weight: 800;
+  gap: 9px;
+  letter-spacing: -0.01em;
+}
+
+.stepDot {
+  align-items: center;
+  background: rgba(44, 164, 255, 0.16);
+  border: 1px solid rgba(86, 197, 255, 0.34);
+  border-radius: 50%;
+  color: #7edcff;
+  display: inline-flex;
+  font-size: 9px;
+  height: 28px;
+  justify-content: center;
+  width: 28px;
+}
+
+.chartPreview {
+  background:
+    linear-gradient(rgba(109, 183, 255, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(109, 183, 255, 0.08) 1px, transparent 1px),
+    rgba(4, 13, 25, 0.66);
+  background-size: 20px 20px;
+  border: 1px solid rgba(107, 181, 255, 0.16);
+  border-radius: 10px;
+  height: 112px;
+  margin-top: 12px;
+  overflow: hidden;
+  position: relative;
+}
+
+.chartPreview svg {
+  height: 100%;
+  inset: 0;
+  overflow: visible;
+  position: absolute;
+  width: 100%;
+}
+
+.averageLine {
+  fill: none;
+  opacity: 0.45;
+  stroke: #4da1ff;
+  stroke-width: 1.5;
+}
+
+.risingCandle,
+.fallingCandle {
+  stroke-width: 1.5;
+}
+
+.risingCandle {
+  fill: rgba(50, 222, 179, 0.56);
+  stroke: #43e2ba;
+}
+
+.fallingCandle {
+  fill: rgba(255, 112, 135, 0.45);
+  stroke: #ff7890;
+}
+
+.scanLine {
+  animation: scanChart var(--motion-duration) ease-in-out infinite;
+  background: linear-gradient(90deg, transparent, rgba(102, 222, 255, 0.92), transparent);
+  box-shadow: 0 0 18px rgba(65, 194, 255, 0.75);
+  height: 1px;
+  left: 5px;
+  opacity: 0;
+  position: absolute;
+  right: 5px;
+  top: 10px;
+}
+
+.fileRow {
+  align-items: center;
+  display: flex;
+  gap: 10px;
+  margin-top: 11px;
+}
+
+.fileRow strong,
+.fileRow small {
+  display: block;
+}
+
+.fileRow strong {
+  color: #eef9ff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.fileRow small {
+  color: rgba(169, 198, 225, 0.7);
+  font-size: 9px;
+  margin-top: 2px;
+}
+
+.fileIcon {
+  border: 1px solid rgba(92, 194, 255, 0.6);
+  border-radius: 4px;
+  height: 26px;
+  position: relative;
+  width: 22px;
+}
+
+.fileIcon::after {
+  border-left: 5px solid transparent;
+  border-top: 5px solid #63caff;
+  content: '';
+  position: absolute;
+  right: 2px;
+  top: 2px;
+}
+
+.checkMark {
+  align-items: center;
+  background: rgba(49, 216, 169, 0.14);
+  border: 1px solid rgba(70, 228, 183, 0.36);
+  border-radius: 50%;
+  color: #57e6ba;
+  display: inline-flex;
+  font-size: 10px;
+  height: 22px;
+  justify-content: center;
+  margin-left: auto;
+  width: 22px;
+}
+
+.analyzer {
+  animation: analyzerSequence var(--motion-duration) ease-in-out infinite;
+  height: 150px;
+  left: 37.5%;
+  opacity: 0;
+  position: absolute;
+  top: 120px;
+  transform: scale(0.9);
+  translate: -50% 0;
+  width: 150px;
+}
+
+.orbitOuter,
+.orbitInner {
+  border-radius: 50%;
+  inset: 0;
+  position: absolute;
+}
+
+.orbitOuter {
+  animation: orbitSpin 10s linear infinite;
+  border: 1px solid rgba(58, 174, 255, 0.2);
+  border-left-color: rgba(73, 197, 255, 0.8);
+  border-right-color: rgba(48, 218, 177, 0.54);
+  box-shadow: 0 0 58px rgba(31, 142, 255, 0.08);
+}
+
+.orbitInner {
+  animation: orbitSpin 7s linear infinite reverse;
+  border: 1px dashed rgba(88, 205, 255, 0.28);
+  inset: 20px;
+}
+
+.analysisCore {
+  align-items: center;
+  background: radial-gradient(circle at 40% 35%, rgba(69, 184, 255, 0.4), rgba(13, 42, 73, 0.86) 62%, rgba(7, 20, 35, 0.92));
+  border: 1px solid rgba(98, 208, 255, 0.45);
+  border-radius: 50%;
+  box-shadow: 0 0 0 12px rgba(44, 158, 255, 0.04), 0 0 52px rgba(42, 177, 255, 0.26);
+  display: flex;
+  height: 66px;
+  justify-content: center;
+  left: 50%;
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 66px;
+}
+
+.analysisIcon {
+  align-items: flex-end;
+  display: flex;
+  gap: 5px;
+  height: 35px;
+}
+
+.analysisIcon i {
+  animation: analysisBars 1.2s ease-in-out infinite alternate;
+  background: linear-gradient(180deg, #79dcff, #37d5a7);
+  border-radius: 4px;
+  box-shadow: 0 0 10px rgba(77, 207, 255, 0.42);
+  display: block;
+  height: 18px;
+  width: 6px;
+}
+
+.analysisIcon i:nth-child(2) {
+  animation-delay: -0.75s;
+  height: 30px;
+}
+
+.analysisIcon i:nth-child(3) {
+  animation-delay: -0.35s;
+  height: 23px;
+}
+
+.analysisLabel {
+  left: 50%;
+  position: absolute;
+  text-align: center;
+  top: 160px;
+  transform: translateX(-50%);
+  width: 220px;
+}
+
+.analysisLabel span,
+.analysisLabel strong,
+.analysisLabel small {
+  display: block;
+}
+
+.analysisHeading {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+
+.analysisHeading > span:last-child {
+  color: #75d9ff;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.analysisHeading .stepDot {
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.analysisLabel strong {
+  color: rgba(237, 248, 255, 0.92);
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+.analysisLabel small {
+  color: rgba(163, 196, 224, 0.6);
+  font-size: 9px;
+  margin-top: 5px;
+}
+
+.historySearch {
+  animation: historySequence var(--motion-duration) ease-in-out infinite;
+  border-radius: 16px;
+  left: 62.5%;
+  opacity: 0;
+  padding: 14px;
+  top: 98px;
+  transform: scale(0.94);
+  translate: -50% 0;
+  width: 238px;
+}
+
+.searchGrid {
+  display: grid;
+  gap: 5px;
+  grid-template-columns: repeat(8, 1fr);
+  margin-top: 14px;
+  overflow: hidden;
+  position: relative;
+}
+
+.searchGrid i {
+  animation: historyCell 1.8s ease-in-out infinite alternate;
+  background: rgba(76, 169, 239, 0.16);
+  border: 1px solid rgba(87, 187, 255, 0.15);
+  border-radius: 3px;
+  display: block;
+  height: 17px;
+}
+
+.searchGrid i:nth-child(3n) {
+  animation-delay: -0.6s;
+}
+
+.searchGrid i:nth-child(4n) {
+  animation-delay: -1.2s;
+}
+
+.searchGrid i:nth-child(7n) {
+  background: rgba(58, 220, 177, 0.34);
+  border-color: rgba(67, 231, 185, 0.38);
+}
+
+.searchSweep {
+  animation: historySweep var(--motion-duration) ease-in-out infinite;
+  background: linear-gradient(90deg, transparent, rgba(105, 220, 255, 0.9), transparent);
+  bottom: 0;
+  box-shadow: 0 0 18px rgba(62, 187, 255, 0.5);
+  left: -30%;
+  opacity: 0;
+  position: absolute;
+  top: 0;
+  width: 35%;
+}
+
+.searchStats {
+  align-items: center;
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.comparisonGlyph {
+  align-items: center;
+  background:
+    linear-gradient(rgba(91, 187, 255, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(91, 187, 255, 0.08) 1px, transparent 1px),
+    rgba(6, 22, 38, 0.72);
+  background-size: 8px 8px;
+  border: 1px solid rgba(91, 193, 255, 0.24);
+  border-radius: 7px;
+  display: flex;
+  flex: 0 0 auto;
+  height: 32px;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+  width: 52px;
+}
+
+.comparisonGlyph::after {
+  animation: comparisonSweep 2.2s ease-in-out infinite;
+  background: linear-gradient(90deg, transparent, rgba(100, 219, 255, 0.9), transparent);
+  bottom: 0;
+  content: '';
+  left: -35%;
+  position: absolute;
+  top: 0;
+  width: 35%;
+}
+
+.comparisonGlyph svg {
+  height: 30px;
+  width: 52px;
+}
+
+.comparisonGlyph path {
+  fill: none;
+  stroke: #59ddb6;
+  stroke-linecap: round;
+  stroke-width: 1.3;
+}
+
+.comparisonGlyph path:last-child {
+  opacity: 0.52;
+  stroke: #68c9ff;
+}
+
+.searchStats span,
+.searchStats small {
+  display: block;
+}
+
+.searchStats span {
+  color: rgba(233, 247, 255, 0.88);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.searchStats small {
+  color: rgba(163, 196, 224, 0.6);
+  font-size: 8px;
+  margin-top: 2px;
+}
+
+.results {
+  animation: resultSequence var(--motion-duration) ease-in-out infinite;
+  border-radius: 16px;
+  opacity: 0;
+  padding: 14px;
+  left: 87.5%;
+  right: auto;
+  top: 64px;
+  transform: translate3d(24px, 8px, 0) scale(0.96);
+  translate: -50% 0;
+  width: 276px;
+}
+
+.resultsHeading div {
+  display: flex;
+  flex-direction: column;
+}
+
+.resultsHeading div > span {
+  color: rgba(185, 213, 237, 0.72);
+  font-size: 9px;
+}
+
+.resultsHeading strong {
+  color: #effaff;
+  font-size: 11px;
+  margin-top: 2px;
+}
+
+.resultStack {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.resultCard {
+  align-items: center;
+  background: rgba(7, 20, 35, 0.72);
+  border: 1px solid rgba(95, 180, 249, 0.15);
+  border-radius: 9px;
+  display: grid;
+  grid-template-columns: 1fr 100px;
+  min-height: 62px;
+  opacity: 0;
+  overflow: hidden;
+  padding: 8px 7px 8px 10px;
+  transform: translateX(18px);
+}
+
+.resultCard:nth-child(1) {
+  animation: resultCardIn var(--motion-duration) 0s ease-in-out infinite;
+}
+
+.resultCard:nth-child(2) {
+  animation: resultCardIn var(--motion-duration) 0.35s ease-in-out infinite;
+}
+
+.resultCard:nth-child(3) {
+  animation: resultCardIn var(--motion-duration) 0.7s ease-in-out infinite;
+}
+
+.resultMeta span,
+.resultMeta strong {
+  display: block;
+}
+
+.resultMeta span {
+  color: rgba(174, 204, 229, 0.7);
+  font-size: 9px;
+}
+
+.resultMeta strong {
+  color: #56e1b6;
+  font-size: 10px;
+  margin-top: 3px;
+}
+
+.resultCard svg {
+  height: 44px;
+  width: 100px;
+}
+
+.resultArea {
+  fill: rgba(87, 220, 180, 0.46);
+  opacity: 0.12;
+  stroke: none;
+}
+
+.resultLine {
+  fill: none;
+  stroke: #57dcb4;
+  stroke-linecap: round;
+  stroke-width: 1.8;
+}
+
+@keyframes uploadSequence {
+  0%, 4%, 91%, 100% {
+    opacity: 0.22;
+    transform: translate3d(-24px, 8px, 0) scale(0.96);
+  }
+  10%, 31% {
+    opacity: 0.95;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  41%, 84% {
+    opacity: 0.34;
+    transform: translate3d(5px, 0, 0) scale(0.98);
+  }
+}
+
+@keyframes scanChart {
+  0%, 9%, 36%, 100% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  13% {
+    opacity: 0.9;
+  }
+  30% {
+    opacity: 0.9;
+    transform: translateY(88px);
+  }
+}
+
+@keyframes analyzerSequence {
+  0%, 18%, 91%, 100% {
+    opacity: 0.16;
+    transform: scale(0.9);
+  }
+  27%, 61% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  72%, 84% {
+    opacity: 0.3;
+    transform: scale(1.03);
+  }
+}
+
+@keyframes historySequence {
+  0%, 38%, 94%, 100% {
+    opacity: 0.16;
+    transform: scale(0.94);
+  }
+  47%, 72% {
+    opacity: 0.94;
+    transform: scale(1);
+  }
+  80%, 90% {
+    opacity: 0.32;
+    transform: scale(0.98);
+  }
+}
+
+@keyframes historySweep {
+  0%, 42%, 74%, 100% {
+    left: -30%;
+    opacity: 0;
+  }
+  47% {
+    opacity: 0.9;
+  }
+  69% {
+    left: 100%;
+    opacity: 0.9;
+  }
+}
+
+@keyframes historyCell {
+  to {
+    background: rgba(73, 195, 255, 0.4);
+    border-color: rgba(101, 211, 255, 0.45);
+  }
+}
+
+@keyframes comparisonSweep {
+  0%, 18% {
+    left: -35%;
+    opacity: 0;
+  }
+  32% {
+    opacity: 0.9;
+  }
+  82%, 100% {
+    left: 100%;
+    opacity: 0;
+  }
+}
+
+@keyframes resultSequence {
+  0%, 61%, 96%, 100% {
+    opacity: 0.16;
+    transform: translate3d(24px, 8px, 0) scale(0.96);
+  }
+  69%, 90% {
+    opacity: 0.96;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes resultCardIn {
+  0%, 65%, 96%, 100% {
+    opacity: 0.22;
+    transform: translateX(18px);
+  }
+  73%, 90% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes signalTravel {
+  0%, 12%, 88%, 100% {
+    left: 15%;
+    opacity: 0;
+  }
+  17% {
+    opacity: 1;
+  }
+  34% {
+    left: 28%;
+    opacity: 1;
+  }
+  55% {
+    left: 56%;
+    opacity: 1;
+  }
+  82% {
+    left: 85%;
+    opacity: 0;
+  }
+}
+
+@keyframes orbitSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes analysisBars {
+  to {
+    filter: brightness(1.35);
+    transform: scaleY(0.55);
+  }
+}
+
+@media (max-width: 1360px) {
+  .stage {
+    width: calc(100vw - 36px);
+  }
+
+  .uploadCard {
+    transform-origin: left center;
+    width: 230px;
+  }
+
+  .results {
+    transform-origin: right center;
+    width: 230px;
+  }
+
+  .historySearch {
+    width: 214px;
+  }
+
+  .resultCard {
+    grid-template-columns: 1fr 88px;
+  }
+
+  .resultCard svg {
+    width: 88px;
+  }
+}
+
+@media (max-width: 1080px) {
+  .stage {
+    opacity: 0.52;
+  }
+}
+
+@media (max-width: 780px) {
+  .layer {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .signal,
+  .scanLine {
+    display: none;
+  }
+
+  .uploadCard,
+  .analyzer,
+  .historySearch,
+  .results,
+  .resultCard,
+  .orbitOuter,
+  .orbitInner,
+  .analysisIcon i,
+  .searchGrid i,
+  .searchSweep,
+  .comparisonGlyph::after {
+    animation: none;
+  }
+
+  .uploadCard,
+  .analyzer,
+  .historySearch,
+  .results,
+  .resultCard {
+    opacity: 0.55;
+    transform: none;
+  }
+
+}
