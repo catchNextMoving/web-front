@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ChangeEvent, type DragEvent } from 'react'
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import styles from './App.module.css'
 import { AppHeader } from './components/AppHeader'
 import type { ChatFlowStatus, SearchPreferences } from './features/search/useChartSearchFlow'
@@ -30,6 +30,15 @@ const PaymentRedirectPage = lazy(() =>
 )
 const WorkspacePage = lazy(() =>
   import('./pages/WorkspacePage').then(({ WorkspacePage }) => ({ default: WorkspacePage })),
+)
+const CommunityBoardPage = lazy(() =>
+  import('./pages/CommunityBoardPage').then(({ CommunityBoardPage }) => ({ default: CommunityBoardPage })),
+)
+const CommunityPostPage = lazy(() =>
+  import('./pages/CommunityPostPage').then(({ CommunityPostPage }) => ({ default: CommunityPostPage })),
+)
+const CommunityWritePage = lazy(() =>
+  import('./pages/CommunityWritePage').then(({ CommunityWritePage }) => ({ default: CommunityWritePage })),
 )
 
 type AppRoutesProps = {
@@ -177,6 +186,9 @@ export function AppRoutes({
   const protectedWorkspacePage = chrome.user ? workspacePage : (
     <WorkspaceLoginRequiredPage {...chrome} />
   )
+  const communityBoardPage = <CommunityBoardPage {...chrome} />
+  const communityPostPage = <CommunityPostPage showToast={showToast} {...chrome} />
+  const communityWritePage = <CommunityWritePage showToast={showToast} {...chrome} />
 
   function legalPage(activePage: Page) {
     return (
@@ -194,6 +206,11 @@ export function AppRoutes({
         <Route path="/account" element={accountPage} />
         <Route path="/auth/callback" element={<AuthCallbackPage t={chrome.t} />} />
         <Route path="/charts" element={marketChartPage} />
+        <Route path="/community" element={<Navigate replace to="/community/free" />} />
+        <Route path="/community/:category" element={communityBoardPage} />
+        <Route path="/community/:category/write" element={communityWritePage} />
+        <Route path="/community/:category/:postId/edit" element={communityWritePage} />
+        <Route path="/community/:category/:postId" element={communityPostPage} />
         <Route path="/identity-verification/redirect" element={identityVerificationRedirectPage} />
         <Route path="/payment/redirect" element={paymentRedirectPage} />
         <Route path="/pricing" element={pricingPage} />

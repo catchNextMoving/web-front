@@ -3,6 +3,7 @@ export type AuthProvider = 'google'
 type AuthMeResponse = {
   provider: string
   sub: string
+  userId?: string | number
   email: string
   emailVerified?: boolean
   phoneNumber?: string | null
@@ -17,6 +18,7 @@ type AuthMeResponse = {
 
 export type AuthUser = {
   id: string
+  accountId?: string
   email: string
   emailVerified: boolean
   phoneNumber?: string
@@ -69,6 +71,7 @@ function toAuthUser(user: AuthMeResponse): AuthUser {
 
   return {
     id: user.sub,
+    accountId: user.userId === undefined ? undefined : String(user.userId),
     email: user.email,
     emailVerified: Boolean(user.emailVerified),
     phoneNumber: user.phoneNumber ?? undefined,

@@ -9,6 +9,7 @@ export type Translator = ReturnType<typeof createTranslator>
 export type Page =
   | 'account'
   | 'authCallback'
+  | 'community'
   | 'home'
   | 'identityVerificationRedirect'
   | 'legal'

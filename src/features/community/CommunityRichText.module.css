@@ -1,0 +1,602 @@
+.editorShell {
+  background: #fff;
+  border: 1px solid #cfd8e5;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.editorShell:focus-within {
+  border-color: #2f7ee6;
+  box-shadow: 0 0 0 3px rgb(47 126 230 / 14%);
+}
+
+.toolbar {
+  align-items: center;
+  background: #f7f9fc;
+  border-bottom: 1px solid #dce3ec;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 4px;
+  padding: 8px;
+  row-gap: 6px;
+}
+
+.toolbarGroup {
+  align-items: center;
+  border-right: 1px solid #d9e0e9;
+  display: flex;
+  flex: 0 0 auto;
+  gap: 3px;
+  padding-right: 5px;
+}
+
+.toolbarGroup:last-child {
+  border-right: 0;
+}
+
+.toolbar select {
+  background: #fff;
+  border: 1px solid #d4dce7;
+  border-radius: 6px;
+  color: #364152;
+  font: inherit;
+  font-size: 12px;
+  height: 32px;
+  max-width: 112px;
+  padding: 0 6px;
+}
+
+.toolbarButton {
+  align-items: center;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: #354052;
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  height: 32px;
+  justify-content: center;
+  min-width: 32px;
+  padding: 0 7px;
+}
+
+.toolbarButton:hover:not(:disabled),
+.toolbarButton[aria-pressed='true'] {
+  background: #e8f1ff;
+  border-color: #b9d3f7;
+  color: #125fca;
+}
+
+.toolbarButton:disabled {
+  cursor: default;
+  opacity: 0.38;
+}
+
+.toolbarButtonDisabled {
+  cursor: default !important;
+  opacity: 0.38;
+}
+
+.toolbarButton:focus-visible,
+.toolbar select:focus-visible {
+  outline: 3px solid rgb(47 126 230 / 24%);
+  outline-offset: 1px;
+}
+
+.blockStylePicker,
+.colorPalette,
+.tablePicker {
+  position: relative;
+}
+
+.blockStyleButton {
+  align-items: center;
+  background: #fff;
+  border: 1px solid #d4dce7;
+  border-radius: 6px;
+  color: #364152;
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  gap: 6px;
+  height: 32px;
+  min-width: 112px;
+  padding: 0 7px;
+}
+
+.blockStyleButton:hover:not(:disabled),
+.blockStyleButton[aria-expanded='true'] {
+  background: #e8f1ff;
+  border-color: #9fc2ee;
+}
+
+.blockStyleButton:disabled {
+  cursor: default;
+  opacity: 0.38;
+}
+
+.blockStyleIcon {
+  align-items: center;
+  color: #1f2937;
+  display: inline-flex;
+  font-family: Georgia, serif;
+  font-size: 16px;
+  font-weight: 800;
+  justify-content: center;
+}
+
+.colorPaletteButton {
+  align-items: center;
+  background: #fff;
+  border: 1px solid #d4dce7;
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  height: 32px;
+  justify-content: space-between;
+  min-width: 49px;
+  padding: 0 6px;
+}
+
+.colorPaletteButton:hover:not(:disabled),
+.colorPaletteButton[aria-expanded='true'],
+.tablePickerButton[aria-expanded='true'] {
+  background: #e8f1ff;
+  border-color: #9fc2ee;
+}
+
+.colorPaletteButton:disabled {
+  cursor: default;
+  opacity: 0.38;
+}
+
+.textColorPreview,
+.backgroundColorPreview {
+  align-items: center;
+  display: inline-flex;
+  font-size: 15px;
+  font-weight: 900;
+  height: 23px;
+  justify-content: center;
+  width: 23px;
+}
+
+.textColorPreview {
+  border-bottom: 3px solid currentColor;
+}
+
+.backgroundColorPreview {
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  color: #172033;
+}
+
+.paletteChevron {
+  color: #718096;
+  font-size: 14px;
+  line-height: 1;
+  margin-left: 3px;
+  transform: translateY(-1px);
+}
+
+.tablePickerButton {
+  gap: 3px;
+  min-width: 48px;
+}
+
+.blockStylePopover,
+.colorPalettePopover,
+.tablePickerPopover {
+  background: #fff;
+  border: 1px solid #ccd6e3;
+  border-radius: 9px;
+  box-shadow: 0 12px 28px rgb(15 23 42 / 18%);
+  left: 0;
+  padding: 10px;
+  position: absolute;
+  top: calc(100% + 7px);
+  z-index: 30;
+}
+
+.blockStylePopover {
+  display: grid;
+  gap: 2px;
+  padding: 6px;
+  width: 260px;
+}
+
+.blockStyleOption {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: #273449;
+  cursor: pointer;
+  display: grid;
+  gap: 2px 10px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 9px 10px;
+  text-align: left;
+}
+
+.blockStyleOption:hover,
+.blockStyleOption[aria-pressed='true'] {
+  background: #edf4fd;
+}
+
+.blockStyleOption > span {
+  align-self: end;
+  display: block;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.blockStyleOption small {
+  color: #7a8797;
+  font-size: 10px;
+  grid-column: 1;
+}
+
+.blockStyleOption b {
+  color: #176bd1;
+  font-size: 13px;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.blockStylePreview_paragraph {
+  font-size: 13px;
+}
+
+.blockStylePreview_heading_1 {
+  font-size: 20px;
+}
+
+.blockStylePreview_heading_2 {
+  font-size: 17px;
+}
+
+.blockStylePreview_heading_3 {
+  font-size: 15px;
+}
+
+.colorPalettePopover > span,
+.tablePickerPopover > strong {
+  color: #526071;
+  display: block;
+  font-size: 11px;
+  margin-bottom: 8px;
+  white-space: nowrap;
+}
+
+.colorPaletteGrid {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(5, 24px);
+}
+
+.colorChip {
+  border: 1px solid #cbd5e1;
+  border-radius: 5px;
+  cursor: pointer;
+  height: 24px;
+  padding: 0;
+  width: 24px;
+}
+
+.colorChip:hover,
+.colorChip[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px #2475dd;
+}
+
+.tablePickerPopover {
+  width: 188px;
+}
+
+.tablePickerGrid {
+  display: grid;
+  gap: 3px;
+  grid-template-columns: repeat(10, 14px);
+}
+
+.tablePickerGrid button {
+  background: #fff;
+  border: 1px solid #bdc8d6;
+  border-radius: 2px;
+  cursor: pointer;
+  height: 14px;
+  padding: 0;
+  width: 14px;
+}
+
+.tablePickerGrid button:hover,
+.tablePickerGrid .tableCellSelected {
+  background: #b9d8ff;
+  border-color: #2775d7;
+}
+
+.imageUploadFooter {
+  align-items: center;
+  background: #f7f9fc;
+  border-top: 1px solid #dce3ec;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  padding: 12px 14px;
+}
+
+.imageUploadFooterDragging {
+  background: #eaf4ff;
+  box-shadow: inset 0 0 0 2px #2f7ee6;
+}
+
+.imageUploadDescription {
+  display: grid;
+  gap: 2px;
+}
+
+.imageUploadDescription strong {
+  color: #263449;
+  font-size: 13px;
+}
+
+.imageUploadDescription span,
+.imageUsage {
+  color: #718096;
+  font-size: 11px;
+}
+
+.imageUsage {
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.imageUploadButton {
+  align-items: center;
+  background: #fff;
+  border: 1px solid #cbd6e3;
+  border-radius: 7px;
+  color: #334155;
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 12px;
+  font-weight: 900;
+  min-height: 34px;
+  padding: 0 12px;
+  position: relative;
+}
+
+.imageUploadButton:hover {
+  background: #edf5ff;
+  border-color: #8ab8ef;
+  color: #176bd1;
+}
+
+.imageUploadButton:focus-within {
+  outline: 3px solid rgb(47 126 230 / 24%);
+}
+
+.imageUploadButton input {
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+  position: absolute;
+  width: 1px;
+}
+
+.editorContent :global(.tiptap) {
+  color: #334155;
+  font-size: 16px;
+  line-height: 1.75;
+  min-height: 360px;
+  outline: none;
+  padding: 20px;
+}
+
+.editorContent :global(.tiptap p.is-editor-empty:first-child::before) {
+  color: #98a4b3;
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+
+.editorContent :global(.tiptap p),
+.richTextDocument p {
+  margin: 0 0 0.85em;
+}
+
+.editorContent :global(.tiptap h1),
+.editorContent :global(.tiptap h2),
+.editorContent :global(.tiptap h3),
+.richTextDocument h1,
+.richTextDocument h2,
+.richTextDocument h3 {
+  color: #172033;
+  line-height: 1.35;
+  margin: 1.2em 0 0.55em;
+}
+
+.editorContent :global(.tiptap blockquote),
+.richTextDocument blockquote {
+  background: #f6f8fb;
+  border-left: 4px solid #7aa6df;
+  color: #506078;
+  margin: 1em 0;
+  padding: 10px 14px;
+}
+
+.editorContent :global(.tiptap ul),
+.editorContent :global(.tiptap ol),
+.richTextDocument ul,
+.richTextDocument ol {
+  margin: 0.8em 0;
+  padding-left: 1.7em;
+}
+
+.editorContent :global(.tiptap hr),
+.richTextDocument hr {
+  border: 0;
+  border-top: 1px solid #dce3ec;
+  margin: 1.5em 0;
+}
+
+.editorContent :global(.tiptap table),
+.richTextDocument table {
+  border-collapse: collapse;
+  margin: 1em 0;
+  min-width: 420px;
+  width: 100%;
+}
+
+.editorContent :global(.tiptap th),
+.editorContent :global(.tiptap td),
+.richTextDocument th,
+.richTextDocument td {
+  border: 1px solid #cfd8e5;
+  min-width: 80px;
+  padding: 8px 10px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.editorContent :global(.tiptap th),
+.richTextDocument th {
+  background: #f1f5f9;
+  color: #273449;
+  font-weight: 800;
+}
+
+.editorContent :global(.tiptap .selectedCell) {
+  background: #e7f1ff;
+}
+
+.imageNodeView,
+.richTextImageFrame {
+  display: inline-block;
+  margin: 8px 4px;
+  max-width: 100%;
+  position: relative;
+  vertical-align: middle;
+}
+
+.editorImage,
+.richTextImageFrame img {
+  border-radius: 8px;
+  display: block;
+  height: auto;
+  max-height: 640px;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+.imageFrameSized .editorImage,
+.imageFrameSized img {
+  height: 100%;
+  max-height: none;
+  object-fit: fill;
+  width: 100%;
+}
+
+.imageNodeViewSelected {
+  outline: 2px solid #2f7ee6;
+  outline-offset: 2px;
+}
+
+.imageResizeHandle {
+  background: #ffffff;
+  border: 2px solid #2f7ee6;
+  height: 12px;
+  padding: 0;
+  position: absolute;
+  touch-action: none;
+  width: 12px;
+  z-index: 2;
+}
+
+.imageResizeHandle_e {
+  cursor: ew-resize;
+  right: -8px;
+  top: calc(50% - 6px);
+}
+
+.imageResizeHandle_s {
+  bottom: -8px;
+  cursor: ns-resize;
+  left: calc(50% - 6px);
+}
+
+.imageResizeHandle_se {
+  bottom: -8px;
+  cursor: nwse-resize;
+  right: -8px;
+}
+
+.editorContent :global(.tiptap .ProseMirror-selectednode) {
+  outline: 3px solid #6aa3eb;
+  outline-offset: 2px;
+}
+
+.richTextDocument {
+  color: #334155;
+  font-size: 16px;
+  line-height: 1.9;
+  min-height: 180px;
+  overflow-wrap: anywhere;
+}
+
+.richTextDocument a {
+  color: #176bd1;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.tableScroll {
+  overflow-x: auto;
+  width: 100%;
+}
+
+.editorLoading {
+  align-items: center;
+  border: 1px solid #dce3ec;
+  border-radius: 10px;
+  color: #6c788a;
+  display: flex;
+  min-height: 360px;
+  padding: 20px;
+}
+
+@media (max-width: 640px) {
+  .toolbar {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .toolbarGroup {
+    flex: 0 0 auto;
+  }
+
+  .editorContent :global(.tiptap) {
+    font-size: 14px;
+    min-height: 280px;
+    padding: 14px;
+  }
+
+  .richTextDocument {
+    font-size: 14px;
+  }
+
+  .imageUploadFooter {
+    gap: 8px;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .imageUploadDescription {
+    grid-column: 1 / -1;
+  }
+}
