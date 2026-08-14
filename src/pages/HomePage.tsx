@@ -1,6 +1,7 @@
 import type { DragEvent } from 'react'
 import { AppHeader } from '../components/AppHeader'
 import { BusinessFooter } from '../components/BusinessFooter'
+import { HomeSearchMotion } from '../components/HomeSearchMotion'
 import type { ChatFlowStatus } from '../features/search/useChartSearchFlow'
 import type { AuthUser } from '../lib/api/auth'
 import type { FileChangeHandler, Translator } from '../types'
@@ -62,6 +63,7 @@ export function HomePage({
             <h1>{t('app.title')}</h1>
             <p>{t('app.description')}</p>
           </div>
+          <HomeSearchMotion t={t} />
           <ChartUpload
             canSearch={canSearch}
             file={file}
