@@ -1,4 +1,4 @@
-import { Link, NavLink as RouterNavLink } from 'react-router-dom'
+import { Link, NavLink as RouterNavLink, useLocation } from 'react-router-dom'
 import type { MouseEvent } from 'react'
 import type { Locale } from '../i18n/messages'
 import type { AuthUser } from '../lib/api/auth'
@@ -24,6 +24,10 @@ export function AppHeader({
   t,
   user,
 }: AppHeaderProps) {
+  const location = useLocation()
+  const isCommunityActive = location.pathname === '/community'
+    || location.pathname.startsWith('/community/')
+
   function handleWorkspaceClick(event: MouseEvent<HTMLAnchorElement>) {
     if (user) {
       return
@@ -49,6 +53,13 @@ export function AppHeader({
         <RouterNavLink to="/pricing">{t('nav.pricing')}</RouterNavLink>
         <RouterNavLink to="/charts">{t('nav.marketChart')}</RouterNavLink>
         <RouterNavLink onClick={handleWorkspaceClick} to="/workspace">{t('nav.analysis')}</RouterNavLink>
+        <RouterNavLink
+          aria-current={isCommunityActive ? 'page' : undefined}
+          className={isCommunityActive ? styles.activeNavLink : undefined}
+          to="/community/free"
+        >
+          {t('nav.community')}
+        </RouterNavLink>
       </nav>
       <div className={styles.actions}>
         <AuthControls
