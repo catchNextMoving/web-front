@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "typecheck": "tsc -b",
+    "test:admin": "node --experimental-strip-types --test scripts/admin-batch-contract.test.ts",
     "test:community": "node --experimental-strip-types --test scripts/community-rich-text.test.ts scripts/community-list-contract.test.ts",
     "verify:contracts": "node --experimental-strip-types --test scripts/contract-fixtures.test.ts",
     "preview": "vite preview"
