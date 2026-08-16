@@ -1,0 +1,120 @@
+.page {
+  background:
+    radial-gradient(circle at 12% 0%, rgba(50, 131, 255, 0.14), transparent 28%),
+    linear-gradient(180deg, #07101c 0%, #0b1422 52%, #08101b 100%);
+  color: #edf5ff;
+  min-height: 100vh;
+  padding: 22px;
+}
+
+.shell {
+  display: grid;
+  gap: 20px;
+  margin: 0 auto;
+  max-width: 1380px;
+}
+
+.hero,
+.tools {
+  background: rgba(10, 20, 34, 0.88);
+  border: 1px solid rgba(180, 207, 239, 0.14);
+  border-radius: 14px;
+  padding: 28px;
+}
+
+.hero h1 {
+  color: #ffffff;
+  font-size: clamp(30px, 4vw, 48px);
+  letter-spacing: -0.04em;
+  margin: 8px 0;
+}
+
+.hero > p:last-child,
+.toolCard p {
+  color: rgba(224, 237, 252, 0.68);
+  line-height: 1.65;
+  margin: 0;
+}
+
+.tools > h2 {
+  color: #ffffff;
+  font-size: 21px;
+  margin: 0 0 18px;
+}
+
+.toolGrid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+}
+
+.toolCard {
+  align-items: start;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(202, 222, 247, 0.11);
+  border-radius: 12px;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: auto 1fr;
+  padding: 20px;
+}
+
+.toolIcon {
+  align-items: center;
+  background: linear-gradient(145deg, #4a91ff, #79b4ff);
+  border-radius: 10px;
+  color: #06111f;
+  display: flex;
+  font-size: 20px;
+  font-weight: 950;
+  height: 46px;
+  justify-content: center;
+  width: 46px;
+}
+
+.toolCard h3 {
+  color: #ffffff;
+  font-size: 18px;
+  margin: 1px 0 7px;
+}
+
+.toolCard a {
+  align-items: center;
+  background: #4a91ff;
+  border-radius: 8px;
+  color: #06111f;
+  display: inline-flex;
+  font-weight: 900;
+  gap: 9px;
+  grid-column: 1 / -1;
+  justify-content: center;
+  min-height: 42px;
+  padding: 0 16px;
+  text-decoration: none;
+  width: fit-content;
+}
+
+.toolCard a:focus-visible {
+  outline: 3px solid rgba(104, 169, 255, 0.72);
+  outline-offset: 3px;
+}
+
+@media (max-width: 760px) {
+  .page {
+    padding: 10px;
+  }
+
+  .hero,
+  .tools {
+    padding: 20px;
+  }
+
+  .toolCard {
+    grid-template-columns: 1fr;
+  }
+
+  .toolCard a {
+    grid-column: auto;
+    width: auto;
+  }
+}

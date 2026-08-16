@@ -111,6 +111,11 @@ function AuthControls({
           <Link to="/account">
             {t('nav.account')}
           </Link>
+          {user.role?.toUpperCase() === 'ADMIN' ? (
+            <Link to="/admin">
+              {t('admin.nav')}
+            </Link>
+          ) : null}
           <button onClick={onLogout} type="button">
             {t('auth.logout')}
           </button>

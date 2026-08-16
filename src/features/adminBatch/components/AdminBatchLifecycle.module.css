@@ -1,0 +1,242 @@
+.lifecycleSummary {
+  align-items: center;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-width: 0;
+}
+
+.lifecycleSummary > small {
+  color: rgba(210, 227, 247, 0.58);
+}
+
+.lifecycleLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.lifecycleLegend li {
+  --lifecycle-color: #9aabc0;
+}
+
+.lifecycleLegend button {
+  align-items: center;
+  background: color-mix(in srgb, var(--lifecycle-color) 7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--lifecycle-color) 28%, transparent);
+  border-radius: 999px;
+  color: rgba(225, 238, 252, 0.72);
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  gap: 7px;
+  min-height: 28px;
+  padding: 3px 8px;
+}
+
+.lifecycleLegend button:hover {
+  background: color-mix(in srgb, var(--lifecycle-color) 12%, transparent);
+  border-color: color-mix(in srgb, var(--lifecycle-color) 45%, transparent);
+}
+
+.lifecycleLegend button:focus-visible {
+  outline: 3px solid rgba(104, 169, 255, 0.72);
+  outline-offset: 2px;
+}
+
+.lifecycleLegend button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--lifecycle-color) 18%, transparent);
+  border-color: color-mix(in srgb, var(--lifecycle-color) 72%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--lifecycle-color) 12%, transparent);
+  color: #ffffff;
+}
+
+.lifecycleLegend li[data-lifecycle-category='ALL'] {
+  --lifecycle-color: #8cbdff;
+}
+
+.lifecycleLegend li[data-lifecycle-category='NEW'],
+.lifecycleCard[data-lifecycle-category='NEW'] {
+  --lifecycle-color: #f7d154;
+}
+
+.lifecycleLegend li[data-lifecycle-category='ACTIVE'],
+.lifecycleCard[data-lifecycle-category='ACTIVE'] {
+  --lifecycle-color: #59d69a;
+}
+
+.lifecycleLegend li[data-lifecycle-category='UNSUPPORTED_CANDIDATE'],
+.lifecycleCard[data-lifecycle-category='UNSUPPORTED_CANDIDATE'] {
+  --lifecycle-color: #f5a94f;
+}
+
+.lifecycleLegend li[data-lifecycle-category='UNSUPPORTED_COMPLETED'],
+.lifecycleCard[data-lifecycle-category='UNSUPPORTED_COMPLETED'] {
+  --lifecycle-color: #ff6f7f;
+}
+
+.lifecycleLegend i {
+  background: var(--lifecycle-color);
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--lifecycle-color) 13%, transparent);
+  flex: 0 0 auto;
+  height: 8px;
+  width: 8px;
+}
+
+.lifecycleLegend span {
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.lifecycleLegend strong {
+  color: var(--lifecycle-color);
+  font-size: 13px;
+  margin-left: 2px;
+}
+
+.lifecycleCardGrid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.lifecycleCard {
+  --lifecycle-color: #9aabc0;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid color-mix(in srgb, var(--lifecycle-color) 30%, transparent);
+  border-radius: 7px;
+  min-width: 0;
+  padding: 8px 9px;
+}
+
+.lifecycleCard[data-lifecycle-category='NEW'] {
+  background: rgba(247, 209, 84, 0.045);
+}
+
+.lifecycleCard[data-lifecycle-category='ACTIVE'] {
+  background: rgba(89, 214, 154, 0.045);
+}
+
+.lifecycleCard[data-lifecycle-category='UNSUPPORTED_CANDIDATE'] {
+  background: rgba(245, 169, 79, 0.05);
+}
+
+.lifecycleCard[data-lifecycle-category='UNSUPPORTED_COMPLETED'] {
+  background: rgba(255, 111, 127, 0.05);
+}
+
+.lifecycleBadge {
+  background: color-mix(in srgb, var(--lifecycle-color) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--lifecycle-color) 32%, transparent);
+  border-radius: 999px;
+  color: var(--lifecycle-color);
+  flex: 0 0 auto;
+  font-size: 9px;
+  font-weight: 900;
+  padding: 4px 6px;
+  white-space: nowrap;
+}
+
+.lifecycleCard header {
+  align-items: start;
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+}
+
+.lifecycleIdentity {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.lifecycleCard header strong {
+  color: #ffffff;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lifecycleIdentity > div {
+  align-items: center;
+  display: flex;
+  gap: 5px;
+  min-width: 0;
+}
+
+.lifecycleCard header small {
+  color: rgba(208, 226, 246, 0.54);
+  font-size: 9px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lifecycleIdentity > div > span {
+  background: rgba(122, 159, 207, 0.1);
+  border-radius: 4px;
+  color: rgba(215, 231, 249, 0.7);
+  flex: 0 0 auto;
+  font-size: 8px;
+  font-weight: 800;
+  padding: 2px 4px;
+}
+
+.lifecycleCard dl {
+  border-top: 1px solid rgba(202, 222, 247, 0.08);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 6px 0 0;
+  padding-top: 5px;
+}
+
+.lifecycleCard dl > div {
+  align-items: baseline;
+  display: flex;
+  gap: 5px;
+  min-width: 0;
+}
+
+.lifecycleCard dt {
+  color: rgba(206, 225, 246, 0.5);
+  flex: 0 0 auto;
+  font-size: 8px;
+}
+
+.lifecycleCard dd {
+  color: rgba(237, 245, 255, 0.82);
+  font-size: 9px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1120px) {
+  .lifecycleCardGrid {
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .lifecycleCardGrid {
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  }
+
+  .lifecycleSummary {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 440px) {
+  .lifecycleCardGrid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,100 @@
+.modalBackdrop {
+  align-items: center;
+  background: rgba(2, 8, 16, 0.78);
+  display: flex;
+  inset: 0;
+  justify-content: center;
+  padding: 24px;
+  position: fixed;
+  z-index: 1000;
+}
+
+.statusGuideModal {
+  background: #0c1727;
+  border: 1px solid rgba(156, 195, 242, 0.24);
+  border-radius: 14px;
+  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.5);
+  max-height: min(820px, calc(100vh - 48px));
+  max-width: 1120px;
+  overflow-y: auto;
+  width: 100%;
+}
+
+.statusGuideModal > header {
+  align-items: center;
+  background: #0c1727;
+  border-bottom: 1px solid rgba(202, 222, 247, 0.1);
+  display: flex;
+  justify-content: space-between;
+  padding: 18px 20px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.statusGuideModal h2,
+.statusGuideModal h3 {
+  color: #ffffff;
+}
+
+.statusGuideModal h2 {
+  font-size: 20px;
+  margin: 0 0 4px;
+}
+
+.statusGuideModal header p {
+  color: rgba(213, 229, 247, 0.64);
+  font-size: 13px;
+  margin: 0;
+}
+
+.statusGuideGroups {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 18px 20px 20px;
+}
+
+.statusGuideGroups h3 {
+  font-size: 13px;
+  margin: 0 0 8px;
+}
+
+.statusGuideGroups dl {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.statusGuideGroups dl > div {
+  align-items: start;
+  background: rgba(255, 255, 255, 0.025);
+  border-radius: 7px;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(125px, auto) 1fr;
+  padding: 9px;
+}
+
+.statusGuideGroups dd {
+  color: rgba(218, 233, 250, 0.68);
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+@media (max-width: 760px) {
+  .statusGuideGroups {
+    grid-template-columns: 1fr;
+  }
+
+  .statusGuideGroups dl > div {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 440px) {
+  .modalBackdrop {
+    padding: 10px;
+  }
+}
