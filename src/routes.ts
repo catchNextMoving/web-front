@@ -1,6 +1,14 @@
 import type { Page } from './types'
 
 export function pageFromPath(pathname: string): Page {
+  if (pathname === '/admin/batch/binance') {
+    return 'adminBatch'
+  }
+
+  if (pathname === '/admin') {
+    return 'admin'
+  }
+
   if (pathname === '/account') {
     return 'account'
   }
@@ -53,6 +61,14 @@ export function pageFromPath(pathname: string): Page {
 }
 
 export function pathFromPage(page: Page) {
+  if (page === 'adminBatch') {
+    return '/admin/batch/binance'
+  }
+
+  if (page === 'admin') {
+    return '/admin'
+  }
+
   if (page === 'account') {
     return '/account'
   }

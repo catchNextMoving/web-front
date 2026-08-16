@@ -8,6 +8,8 @@ export type Translator = ReturnType<typeof createTranslator>
 
 export type Page =
   | 'account'
+  | 'admin'
+  | 'adminBatch'
   | 'authCallback'
   | 'community'
   | 'home'

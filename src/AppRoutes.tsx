@@ -40,6 +40,17 @@ const CommunityPostPage = lazy(() =>
 const CommunityWritePage = lazy(() =>
   import('./pages/CommunityWritePage').then(({ CommunityWritePage }) => ({ default: CommunityWritePage })),
 )
+const AdminBinanceBatchPage = lazy(() =>
+  import('./pages/AdminBinanceBatchPage')
+    .then(({ AdminBinanceBatchPage }) => ({ default: AdminBinanceBatchPage })),
+)
+const AdminPage = lazy(() =>
+  import('./pages/AdminPage').then(({ AdminPage }) => ({ default: AdminPage })),
+)
+const AdminBatchAccessPage = lazy(() =>
+  import('./pages/AdminBinanceBatchPage')
+    .then(({ AdminBatchAccessPage }) => ({ default: AdminBatchAccessPage })),
+)
 
 type AppRoutesProps = {
   chrome: RouteChromeProps
@@ -189,6 +200,22 @@ export function AppRoutes({
   const communityBoardPage = <CommunityBoardPage {...chrome} />
   const communityPostPage = <CommunityPostPage showToast={showToast} {...chrome} />
   const communityWritePage = <CommunityWritePage showToast={showToast} {...chrome} />
+  const adminBatchPage = chrome.user?.role?.toUpperCase() === 'ADMIN' ? (
+    <AdminBinanceBatchPage {...chrome} user={chrome.user} />
+  ) : (
+    <AdminBatchAccessPage
+      {...chrome}
+      mode={chrome.user ? 'forbidden' : 'login'}
+    />
+  )
+  const adminPage = chrome.user?.role?.toUpperCase() === 'ADMIN' ? (
+    <AdminPage {...chrome} user={chrome.user} />
+  ) : (
+    <AdminBatchAccessPage
+      {...chrome}
+      mode={chrome.user ? 'forbidden' : 'login'}
+    />
+  )
 
   function legalPage(activePage: Page) {
     return (
@@ -204,6 +231,8 @@ export function AppRoutes({
       <Routes>
         <Route path="/" element={homePage} />
         <Route path="/account" element={accountPage} />
+        <Route path="/admin" element={adminPage} />
+        <Route path="/admin/batch/binance" element={adminBatchPage} />
         <Route path="/auth/callback" element={<AuthCallbackPage t={chrome.t} />} />
         <Route path="/charts" element={marketChartPage} />
         <Route path="/community" element={<Navigate replace to="/community/free" />} />

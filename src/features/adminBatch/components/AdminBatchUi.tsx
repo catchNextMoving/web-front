@@ -1,0 +1,124 @@
+import type { ReactNode } from 'react'
+import type { AdminBatchRemoteState } from '../useAdminBatchDashboard'
+import type { AdminBatchPagination } from '../../../lib/api/adminBatch'
+import type { Translator } from '../../../types'
+import styles from '../../../pages/AdminBinanceBatchPage.module.css'
+import { statusDescription, statusTone } from '../adminBatchPresentation'
+
+export function PanelHeader({ description, title }: { description?: string; title: string }) {
+  return (
+    <div className={styles.panelHeader}>
+      <div>
+        <h2>{title}</h2>
+        {description ? <p>{description}</p> : null}
+      </div>
+    </div>
+  )
+}
+
+export function RemoteState<T>({
+  children,
+  empty,
+  emptyDescription,
+  emptyTitle,
+  onRetry,
+  state,
+  t,
+}: {
+  children: ReactNode
+  empty?: boolean
+  emptyDescription?: string
+  emptyTitle?: string
+  onRetry: () => void
+  state: AdminBatchRemoteState<T>
+  t: Translator
+}) {
+  if (state.loading) {
+    return <StateCard busy description={t('adminBatch.loading')} />
+  }
+
+  if (state.error) {
+    return (
+      <StateCard
+        action={(
+          <button className={styles.secondaryButton} onClick={onRetry} type="button">
+            {t('adminBatch.retry')}
+          </button>
+        )}
+        description={state.error.userMessage ? state.error.message : t('adminBatch.errorDescription')}
+        title={t('adminBatch.errorTitle')}
+      />
+    )
+  }
+
+  if (empty) {
+    return <StateCard description={emptyDescription ?? ''} title={emptyTitle} />
+  }
+
+  return <>{children}</>
+}
+
+export function Pagination({
+  onPageChange,
+  pagination,
+  t,
+}: {
+  onPageChange: (page: number) => void
+  pagination: AdminBatchPagination
+  t: Translator
+}) {
+  if (pagination.totalPages <= 1) {
+    return null
+  }
+
+  return (
+    <nav className={styles.pagination} aria-label={t('adminBatch.page')}>
+      <button
+        disabled={pagination.page <= 1}
+        onClick={() => onPageChange(pagination.page - 1)}
+        type="button"
+      >
+        {t('adminBatch.previous')}
+      </button>
+      <span>{t('adminBatch.page')} {pagination.page} {t('adminBatch.of')} {pagination.totalPages}</span>
+      <button
+        disabled={pagination.page >= pagination.totalPages}
+        onClick={() => onPageChange(pagination.page + 1)}
+        type="button"
+      >
+        {t('adminBatch.next')}
+      </button>
+    </nav>
+  )
+}
+
+export function StatusBadge({ status, t }: { status: string; t: Translator }) {
+  return (
+    <span
+      className={`${styles.statusBadge} ${styles[statusTone(status)]}`}
+      title={statusDescription(status, t)}
+    >
+      {status}
+    </span>
+  )
+}
+
+function StateCard({
+  action,
+  busy,
+  description,
+  title,
+}: {
+  action?: ReactNode
+  busy?: boolean
+  description: string
+  title?: string
+}) {
+  return (
+    <div aria-busy={busy} className={styles.stateCard} role={busy ? 'status' : undefined}>
+      {title ? <strong>{title}</strong> : null}
+      <p>{description}</p>
+      {action}
+    </div>
+  )
+}

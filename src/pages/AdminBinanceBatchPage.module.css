@@ -1,0 +1,819 @@
+.page {
+  background:
+    radial-gradient(circle at 12% 0%, rgba(50, 131, 255, 0.14), transparent 28%),
+    linear-gradient(180deg, #07101c 0%, #0b1422 52%, #08101b 100%);
+  color: #edf5ff;
+  min-height: 100vh;
+  padding: 22px;
+}
+
+.shell {
+  display: grid;
+  gap: 20px;
+  margin: 0 auto;
+  max-width: 1540px;
+}
+
+.hero,
+.dateContext,
+.panel,
+.detailPanel {
+  background: rgba(10, 20, 34, 0.88);
+  border: 1px solid rgba(180, 207, 239, 0.14);
+  border-radius: 14px;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.14);
+}
+
+.hero {
+  align-items: flex-end;
+  display: flex;
+  gap: 28px;
+  justify-content: space-between;
+  padding: 28px;
+}
+
+.hero h1,
+.accessCard h1 {
+  color: #ffffff;
+  font-size: clamp(28px, 4vw, 46px);
+  letter-spacing: -0.04em;
+  margin: 7px 0 8px;
+}
+
+.heroTitleRow {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+
+.statusGuideButton {
+  background: rgba(74, 145, 255, 0.12);
+  border: 1px solid rgba(104, 169, 255, 0.42);
+  border-radius: 999px;
+  color: #a9ceff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 850;
+  padding: 7px 11px;
+}
+
+.hero p,
+.panelHeader p,
+.detailHeading p,
+.accessCard p {
+  color: rgba(224, 237, 252, 0.68);
+  line-height: 1.65;
+  margin: 0;
+}
+
+.refreshArea {
+  align-items: flex-end;
+  display: grid;
+  flex: 0 0 auto;
+  gap: 7px;
+  justify-items: end;
+}
+
+.refreshArea small,
+.dateContext small {
+  color: rgba(210, 227, 247, 0.58);
+}
+
+.primaryButton,
+.secondaryButton,
+.pagination button,
+.iconButton {
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 850;
+}
+
+.primaryButton {
+  align-items: center;
+  background: #4a91ff;
+  color: #05101f;
+  display: inline-flex;
+  gap: 8px;
+  justify-content: center;
+  min-height: 42px;
+  padding: 0 16px;
+}
+
+.primaryButton:disabled,
+.secondaryButton:disabled,
+.pagination button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.secondaryButton,
+.pagination button {
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(203, 222, 246, 0.14);
+  color: #eff6ff;
+  min-height: 40px;
+  padding: 0 14px;
+}
+
+.primaryButton:focus-visible,
+.secondaryButton:focus-visible,
+.pagination button:focus-visible,
+.runList button:focus-visible,
+.tableLink:focus-visible,
+.iconButton:focus-visible,
+.field select:focus-visible,
+.field input:focus-visible,
+.dateContext input:focus-visible,
+.lifecycleFilters select:focus-visible {
+  outline: 3px solid rgba(104, 169, 255, 0.72);
+  outline-offset: 2px;
+}
+
+.statusGuideButton:focus-visible {
+  outline: 3px solid rgba(104, 169, 255, 0.72);
+  outline-offset: 2px;
+}
+
+.dateContext {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 16px;
+}
+
+.lifecycleExplanation p {
+  color: rgba(218, 233, 250, 0.68);
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 5px 0 0;
+}
+
+.dateContext > div,
+.dateContext > label {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(202, 222, 247, 0.1);
+  border-radius: 10px;
+  display: grid;
+  gap: 5px;
+  padding: 14px 16px;
+}
+
+.dateLabelRow {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.dateInputBlock {
+  display: grid;
+  flex: 0 0 auto;
+  gap: 4px;
+}
+
+.dateLabelRow p {
+  color: rgba(218, 233, 250, 0.68);
+  font-size: 12px;
+  line-height: 1.45;
+  margin: 0;
+}
+
+.dateContext span,
+.field span,
+.metricGrid span {
+  color: rgba(211, 228, 248, 0.62);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.dateContext strong,
+.dateContext input {
+  color: #ffffff;
+  font-size: 20px;
+  font-weight: 900;
+}
+
+.dateContext input {
+  background: transparent;
+  border: 0;
+  color-scheme: dark;
+  font-family: inherit;
+  padding: 0;
+  width: fit-content;
+}
+
+.runWorkspace {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(300px, 0.7fr) minmax(0, 1.3fr);
+}
+
+.panel,
+.detailPanel {
+  min-width: 0;
+  padding: 22px;
+}
+
+.panelHeader,
+.detailHeading,
+.summaryTitle,
+.detailIdentity,
+.fileCard header {
+  align-items: center;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+}
+
+.panelHeader {
+  margin-bottom: 18px;
+}
+
+.panelHeader h2,
+.detailHeading h2 {
+  color: #ffffff;
+  font-size: 20px;
+  letter-spacing: -0.02em;
+  margin: 0 0 4px;
+}
+
+.field {
+  display: grid;
+  gap: 7px;
+}
+
+.field select,
+.field input {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(202, 222, 247, 0.14);
+  border-radius: 8px;
+  color: #f4f8ff;
+  font: inherit;
+  min-height: 42px;
+  padding: 0 11px;
+}
+
+.field select option {
+  background: #101b2b;
+}
+
+.runList {
+  display: grid;
+  gap: 8px;
+  max-height: 480px;
+  margin-top: 16px;
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-color: rgba(114, 165, 230, 0.5) rgba(255, 255, 255, 0.04);
+}
+
+.runList button {
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(202, 222, 247, 0.1);
+  border-radius: 9px;
+  color: inherit;
+  cursor: pointer;
+  display: grid;
+  font: inherit;
+  gap: 6px;
+  padding: 13px;
+  text-align: left;
+}
+
+.runList button:hover,
+.runList .selectedRun {
+  background: rgba(65, 139, 255, 0.12);
+  border-color: rgba(103, 166, 255, 0.5);
+}
+
+.runList button > span {
+  align-items: center;
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+}
+
+.runList small,
+.detailIdentity small,
+.tableLink small,
+td small {
+  color: rgba(208, 226, 246, 0.58);
+}
+
+.summaryTitle {
+  margin-bottom: 14px;
+}
+
+.summaryTitle > strong,
+.detailIdentity > div > strong {
+  display: block;
+  font-size: 24px;
+}
+
+.metricGrid {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(5, minmax(100px, 1fr));
+}
+
+.metricGrid > div {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(202, 222, 247, 0.08);
+  border-radius: 8px;
+  display: grid;
+  gap: 5px;
+  padding: 11px;
+}
+
+.metricGrid strong {
+  font-size: 19px;
+}
+
+.statusBadge {
+  border: 1px solid transparent;
+  border-radius: 999px;
+  display: inline-flex;
+  font-size: 10px;
+  font-weight: 950;
+  letter-spacing: 0.035em;
+  padding: 4px 7px;
+  white-space: nowrap;
+}
+
+.success {
+  background: rgba(51, 211, 153, 0.13);
+  border-color: rgba(51, 211, 153, 0.26);
+  color: #6ee7b7;
+}
+
+.neutral {
+  background: rgba(165, 184, 209, 0.11);
+  border-color: rgba(165, 184, 209, 0.2);
+  color: #cbd8e8;
+}
+
+.progress {
+  background: rgba(74, 145, 255, 0.14);
+  border-color: rgba(74, 145, 255, 0.3);
+  color: #8cbdff;
+}
+
+.warning {
+  background: rgba(251, 191, 36, 0.13);
+  border-color: rgba(251, 191, 36, 0.28);
+  color: #fcd66f;
+}
+
+.critical {
+  background: rgba(251, 93, 111, 0.14);
+  border-color: rgba(251, 93, 111, 0.3);
+  color: #ff96a4;
+}
+
+.errorBox {
+  background: rgba(251, 93, 111, 0.08);
+  border: 1px solid rgba(251, 93, 111, 0.22);
+  border-radius: 8px;
+  color: #ffc2ca;
+  margin-top: 14px;
+  padding: 12px;
+}
+
+.errorBox p {
+  line-height: 1.55;
+  margin: 6px 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.filters {
+  align-items: end;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(170px, 0.7fr) minmax(170px, 0.7fr) minmax(240px, 1.4fr) auto;
+  margin-bottom: 16px;
+}
+
+.tableScroll {
+  overflow-x: auto;
+  width: 100%;
+}
+
+.tableScroll table {
+  border-collapse: collapse;
+  min-width: 980px;
+  width: 100%;
+}
+
+.tableScroll th,
+.tableScroll td {
+  border-bottom: 1px solid rgba(202, 222, 247, 0.1);
+  padding: 12px 10px;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.tableScroll th {
+  color: rgba(209, 226, 246, 0.58);
+  font-size: 11px;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.tableScroll td {
+  color: rgba(237, 245, 255, 0.84);
+  font-size: 13px;
+}
+
+.selectedRow {
+  background: rgba(74, 145, 255, 0.08);
+}
+
+.errorCell {
+  max-width: 320px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.tableLink {
+  background: transparent;
+  border: 0;
+  color: #85b9ff;
+  cursor: pointer;
+  display: grid;
+  font: inherit;
+  gap: 3px;
+  padding: 0;
+  text-align: left;
+}
+
+.detailPanel {
+  border-color: rgba(82, 151, 255, 0.25);
+}
+
+.iconButton {
+  align-items: center;
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  display: inline-flex;
+  font-size: 24px;
+  height: 38px;
+  justify-content: center;
+  width: 38px;
+}
+
+.detailContent {
+  display: grid;
+  gap: 20px;
+  margin-top: 18px;
+}
+
+.detailContent h3 {
+  color: #ffffff;
+  font-size: 14px;
+  margin: 0 0 10px;
+}
+
+.compactMetrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.compactMetrics span {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 7px;
+  color: rgba(220, 234, 251, 0.68);
+  padding: 9px 11px;
+}
+
+.compactMetrics strong {
+  color: #ffffff;
+  margin-left: 8px;
+}
+
+.timeline {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.timeline li {
+  border-left: 3px solid #4a91ff;
+  background: rgba(255, 255, 255, 0.035);
+  border-radius: 0 8px 8px 0;
+  display: grid;
+  gap: 5px;
+  padding: 12px;
+}
+
+.timeline span {
+  color: rgba(213, 229, 247, 0.62);
+  font-size: 12px;
+}
+
+.fileGrid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.fileCard {
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(202, 222, 247, 0.1);
+  border-radius: 10px;
+  min-width: 0;
+  padding: 14px;
+}
+
+.fileCard > p {
+  color: rgba(213, 229, 247, 0.62);
+}
+
+.fileCard dl {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0 0;
+}
+
+.fileCard dl > div {
+  display: grid;
+  gap: 2px;
+  grid-template-columns: minmax(90px, 0.8fr) minmax(0, 1.2fr);
+}
+
+.fileCard dt {
+  color: rgba(206, 225, 246, 0.55);
+  font-size: 11px;
+}
+
+.fileCard dd {
+  font-size: 12px;
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.fileCard .fileError {
+  border-top: 1px solid rgba(251, 93, 111, 0.2);
+  color: #ffc2ca;
+  grid-template-columns: 1fr;
+  padding-top: 8px;
+}
+
+.fileCard .fileError dd {
+  white-space: pre-wrap;
+}
+
+.lifecyclePanel {
+  padding: 18px 20px;
+}
+
+.lifecycleHeader {
+  align-items: stretch;
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(220px, 0.65fr) minmax(480px, 1.35fr);
+  margin-bottom: 10px;
+}
+
+.lifecycleHeader .panelHeader {
+  align-items: start;
+  margin: 0;
+}
+
+.lifecycleToolbar {
+  align-items: end;
+  display: grid;
+  gap: 18px;
+  grid-template-columns: auto minmax(0, 1fr);
+  margin-bottom: 10px;
+}
+
+.lifecycleFilters {
+  display: flex;
+  gap: 8px;
+}
+
+.lifecycleFilters label {
+  display: grid;
+  gap: 4px;
+  min-width: 170px;
+}
+
+.lifecycleFilters label > span {
+  color: rgba(211, 228, 248, 0.62);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.lifecycleFilters select {
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(202, 222, 247, 0.13);
+  border-radius: 7px;
+  color: #f4f8ff;
+  font: inherit;
+  min-height: 36px;
+  padding: 0 10px;
+}
+
+.lifecycleFilters select option {
+  background: #101b2b;
+}
+
+.lifecycleExplanation {
+  background: rgba(74, 145, 255, 0.075);
+  border: 1px solid rgba(74, 145, 255, 0.18);
+  border-radius: 9px;
+  display: grid;
+  gap: 3px 12px;
+  grid-template-columns: auto minmax(0, 1fr);
+  margin: 0;
+  padding: 9px 11px;
+}
+
+.lifecycleExplanation strong {
+  align-self: start;
+  color: #ffffff;
+  font-size: 13px;
+  grid-row: 1;
+  white-space: nowrap;
+}
+
+.lifecycleExplanation p {
+  font-size: 12px;
+  line-height: 1.45;
+  margin: 0;
+}
+
+.lifecycleExplanation span,
+.lifecycleExplanation small {
+  color: #8fbcf8;
+  font-size: 11px;
+  grid-column: 1 / -1;
+  line-height: 1.45;
+}
+
+.lifecycleExplanation span {
+  color: #b9d7ff;
+  font-weight: 800;
+}
+
+.stateCard,
+.accessCard {
+  align-items: center;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+}
+
+.stateCard {
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px dashed rgba(202, 222, 247, 0.14);
+  border-radius: 10px;
+  min-height: 150px;
+  padding: 24px;
+}
+
+.stateCard p {
+  color: rgba(214, 230, 248, 0.65);
+  line-height: 1.55;
+  margin: 6px 0 14px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.stateCard > strong,
+.fileCard header > strong,
+.timeline strong {
+  color: #ffffff;
+}
+
+.accessCard {
+  min-height: 500px;
+  padding: 60px 20px;
+}
+
+.accessCard > span {
+  font-size: 34px;
+}
+
+.accessCard p {
+  margin-bottom: 20px;
+  max-width: 580px;
+}
+
+.pagination {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  margin-top: 16px;
+}
+
+.pagination span {
+  color: rgba(214, 230, 248, 0.68);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.visuallyHidden {
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  padding: 0;
+  position: absolute;
+  width: 1px;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 1120px) {
+  .runWorkspace,
+  .lifecycleHeader,
+  .timeline,
+  .fileGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .metricGrid {
+    grid-template-columns: repeat(3, minmax(100px, 1fr));
+  }
+
+  .lifecycleHeader {
+    grid-template-columns: 1fr;
+  }
+
+  .lifecycleToolbar {
+    grid-template-columns: 1fr;
+  }
+
+}
+
+@media (max-width: 760px) {
+  .page {
+    padding: 10px;
+  }
+
+  .hero {
+    align-items: stretch;
+    flex-direction: column;
+    padding: 20px;
+  }
+
+  .refreshArea {
+    align-items: stretch;
+    justify-items: stretch;
+  }
+
+  .dateContext,
+  .filters {
+    grid-template-columns: 1fr;
+  }
+
+  .lifecycleFilters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .lifecycleFilters label {
+    min-width: 0;
+  }
+
+  .panel,
+  .detailPanel {
+    padding: 16px;
+  }
+
+  .lifecyclePanel {
+    padding: 14px;
+  }
+
+  .lifecycleExplanation {
+    grid-template-columns: 1fr;
+  }
+
+  .lifecycleExplanation strong,
+  .lifecycleExplanation p,
+  .lifecycleExplanation span,
+  .lifecycleExplanation small {
+    grid-column: 1;
+  }
+
+  .metricGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .searchField {
+    min-width: 0;
+  }
+}
