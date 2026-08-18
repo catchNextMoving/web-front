@@ -1,35 +1,112 @@
 import type {
   AdminSymbolLifecyclePage,
+  AdminSymbolLifecycleEventPage,
+  AdminSymbolLifecycleEventQueryType,
+  AdminSymbolLifecycleEventSummary,
   AdminSymbolLifecycleQueryCategory,
   AdminSymbolLifecycleSummary,
 } from '../../../lib/api/adminBatch'
+import { adminSymbolLifecycleEventTypes } from '../../../lib/api/adminBatch'
 import type { Translator } from '../../../types'
 import styles from './AdminBatchLifecycle.module.css'
-import type { AdminBatchRemoteState } from '../useAdminBatchDashboard'
+import type { AdminBatchRemoteState } from '../adminBatchRemoteState'
 import {
   lifecycleLabel,
   lifecycleQueryCategories,
 } from '../adminBatchPresentation'
 
+const lifecycleEventTypes = ['ALL', ...adminSymbolLifecycleEventTypes] as const
+
+export function LifecycleEventSummary({
+  eventType,
+  formatNumber,
+  onEventTypeChange,
+  summary,
+  t,
+}: {
+  eventType: AdminSymbolLifecycleEventQueryType
+  formatNumber: (value: number | null | undefined) => string
+  onEventTypeChange: (eventType: AdminSymbolLifecycleEventQueryType) => void
+  summary: AdminSymbolLifecycleEventSummary
+  t: Translator
+}) {
+  const values = {
+    ALL: summary.newSymbolCount + summary.unsupportedCompletedCount,
+    NEW: summary.newSymbolCount,
+    UNSUPPORTED_COMPLETED: summary.unsupportedCompletedCount,
+  }
+
+  return (
+    <div className={styles.lifecycleEventFilters}>
+      {lifecycleEventTypes.map((item) => (
+        <button
+          aria-pressed={eventType === item}
+          data-event-type={item}
+          key={item}
+          onClick={() => onEventTypeChange(item)}
+          type="button"
+        >
+          <span>{item === 'ALL'
+            ? t('adminBatch.allLifecycleEvents')
+            : item === 'NEW'
+              ? t('adminBatch.newLifecycleEvents')
+              : t('adminBatch.unsupportedLifecycleEvents')}</span>
+          <strong>{formatNumber(values[item])}</strong>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function LifecycleEventList({
+  data,
+  formatDateTime,
+  t,
+}: {
+  data: AdminSymbolLifecycleEventPage
+  formatDateTime: (value: string | null | undefined) => string
+  t: Translator
+}) {
+  return (
+    <ul className={styles.lifecycleEventList}>
+      {data.items.map((event) => (
+        <li data-event-type={event.eventType} key={event.eventId}>
+          <div>
+            <strong>{event.symbol}</strong>
+            <small>{event.displayName} · {event.marketType}</small>
+          </div>
+          <span>{event.eventType === 'NEW'
+            ? t('adminBatch.newLifecycleEvents')
+            : t('adminBatch.unsupportedLifecycleEvents')}</span>
+          <dl>
+            <div><dt>{t('adminBatch.eventOccurredAt')}</dt><dd>{formatDateTime(event.occurredAt)}</dd></div>
+            <div><dt>{t('adminBatch.reasonCode')}</dt><dd>{event.reasonCode ?? t('adminBatch.noValue')}</dd></div>
+          </dl>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 export function LifecycleSummary({
   category,
+  formatDateTime,
   formatNumber,
   onCategoryChange,
   state,
   t,
 }: {
   category: AdminSymbolLifecycleQueryCategory
+  formatDateTime: (value: string | null | undefined) => string
   formatNumber: (value: number | null | undefined) => string
   onCategoryChange: (category: AdminSymbolLifecycleQueryCategory) => void
   state: AdminBatchRemoteState<AdminSymbolLifecycleSummary>
   t: Translator
 }) {
   const values = state.data ? {
-    ALL: state.data.newSymbolCount
-      + state.data.activeSymbolCount
+    ALL: state.data.activeSymbolCount
       + state.data.unsupportedCandidateCount
       + state.data.unsupportedCompletedCount,
-    NEW: state.data.newSymbolCount,
     ACTIVE: state.data.activeSymbolCount,
     UNSUPPORTED_CANDIDATE: state.data.unsupportedCandidateCount,
     UNSUPPORTED_COMPLETED: state.data.unsupportedCompletedCount,
@@ -54,7 +131,12 @@ export function LifecycleSummary({
           </li>
         ))}
       </ul>
-      {state.data ? <small>{t('adminBatch.observationZone')}: {state.data.observationZone}</small> : null}
+      {state.data ? (
+        <small>
+          {t('adminBatch.currentStatusAsOf')}: {formatDateTime(state.data.asOf)}
+          {' · '}{state.data.observationZone}
+        </small>
+      ) : null}
     </div>
   )
 }
@@ -91,12 +173,6 @@ export function LifecycleTable({
             </span>
           </header>
           <dl>
-            {item.lifecycleCategory === 'NEW' ? (
-              <div>
-                <dt>{t('adminBatch.firstSeenAt')}</dt>
-                <dd>{formatDateTime(item.firstSeenAt)}</dd>
-              </div>
-            ) : null}
             {item.lifecycleCategory === 'ACTIVE' ? (
               <div>
                 <dt>{t('adminBatch.lastSeenAt')}</dt>

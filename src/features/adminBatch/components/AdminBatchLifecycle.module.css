@@ -58,11 +58,6 @@
   --lifecycle-color: #8cbdff;
 }
 
-.lifecycleLegend li[data-lifecycle-category='NEW'],
-.lifecycleCard[data-lifecycle-category='NEW'] {
-  --lifecycle-color: #f7d154;
-}
-
 .lifecycleLegend li[data-lifecycle-category='ACTIVE'],
 .lifecycleCard[data-lifecycle-category='ACTIVE'] {
   --lifecycle-color: #59d69a;
@@ -114,10 +109,6 @@
   border-radius: 7px;
   min-width: 0;
   padding: 8px 9px;
-}
-
-.lifecycleCard[data-lifecycle-category='NEW'] {
-  background: rgba(247, 209, 84, 0.045);
 }
 
 .lifecycleCard[data-lifecycle-category='ACTIVE'] {
@@ -219,6 +210,112 @@
   overflow-wrap: anywhere;
 }
 
+.lifecycleEventFilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.lifecycleEventFilters button {
+  align-items: center;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(151, 179, 213, 0.18);
+  border-radius: 999px;
+  color: rgba(218, 232, 249, 0.76);
+  cursor: pointer;
+  display: flex;
+  gap: 7px;
+  padding: 7px 11px;
+}
+
+.lifecycleEventFilters button[aria-pressed='true'] {
+  background: rgba(85, 156, 224, 0.14);
+  border-color: rgba(103, 177, 240, 0.52);
+  color: #fff;
+}
+
+.lifecycleEventFilters button:focus-visible {
+  outline: 3px solid rgba(104, 169, 255, 0.72);
+  outline-offset: 2px;
+}
+
+.lifecycleEventFilters span {
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.lifecycleEventFilters strong {
+  color: #8fc9f4;
+  font-size: 13px;
+}
+
+.lifecycleEventList {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.lifecycleEventList li {
+  align-items: center;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(151, 179, 213, 0.14);
+  border-radius: 8px;
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(180px, 0.8fr) auto minmax(360px, 1.5fr);
+  padding: 9px 11px;
+}
+
+.lifecycleEventList li[data-event-type='NEW'] {
+  border-color: rgba(247, 209, 84, 0.26);
+}
+
+.lifecycleEventList li[data-event-type='UNSUPPORTED_COMPLETED'] {
+  border-color: rgba(255, 111, 127, 0.28);
+}
+
+.lifecycleEventList li > div:first-child {
+  display: grid;
+  gap: 2px;
+}
+
+.lifecycleEventList li > div strong {
+  color: #fff;
+  font-size: 13px;
+}
+
+.lifecycleEventList li > div small {
+  color: rgba(201, 220, 242, 0.56);
+  font-size: 10px;
+}
+
+.lifecycleEventList li > span {
+  color: #a9cceb;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.lifecycleEventList dl {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+}
+
+.lifecycleEventList dt {
+  color: rgba(201, 220, 242, 0.5);
+  font-size: 9px;
+}
+
+.lifecycleEventList dd {
+  color: rgba(239, 246, 255, 0.82);
+  font-size: 11px;
+  margin: 2px 0 0;
+}
+
 @media (max-width: 1120px) {
   .lifecycleCardGrid {
     grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
@@ -232,6 +329,14 @@
 
   .lifecycleSummary {
     grid-template-columns: 1fr;
+  }
+
+  .lifecycleEventList li {
+    grid-template-columns: 1fr auto;
+  }
+
+  .lifecycleEventList dl {
+    grid-column: 1 / -1;
   }
 }
 

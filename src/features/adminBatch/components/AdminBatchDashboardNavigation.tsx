@@ -1,0 +1,137 @@
+import type { Translator } from '../../../types'
+import type { AdminBatchDashboard } from '../useAdminBatchDashboard'
+import { shiftIsoDate } from '../adminBatchState'
+import styles from '../../../pages/AdminBinanceBatchPage.module.css'
+
+export function AdminBatchDashboardNavigation({
+  dashboard,
+  t,
+  todayInSeoul,
+  yesterdayInSeoul,
+}: {
+  dashboard: AdminBatchDashboard
+  t: Translator
+  todayInSeoul: string
+  yesterdayInSeoul: string
+}) {
+  return (
+    <section className={styles.dashboardNavigation}>
+      <div className={styles.viewTabs} role="tablist" aria-label={t('adminBatch.dashboardView')}>
+        <button
+          aria-controls="admin-batch-execution-view"
+          aria-selected={dashboard.viewMode === 'executions'}
+          id="admin-batch-execution-tab"
+          onClick={() => dashboard.setViewMode('executions')}
+          role="tab"
+          type="button"
+        >
+          <strong>{t('adminBatch.executionView')}</strong>
+          <small>{t('adminBatch.executionViewDescription')}</small>
+        </button>
+        <button
+          aria-controls="admin-batch-target-day-view"
+          aria-selected={dashboard.viewMode === 'targetDays'}
+          id="admin-batch-target-day-tab"
+          onClick={() => dashboard.setViewMode('targetDays')}
+          role="tab"
+          type="button"
+        >
+          <strong>{t('adminBatch.targetDayView')}</strong>
+          <small>{t('adminBatch.targetDayViewDescription')}</small>
+        </button>
+      </div>
+
+      {dashboard.viewMode === 'executions' ? (
+        <DateFilter
+          allLabel={t('adminBatch.allDates')}
+          description={t('adminBatch.executionDateInlineDescription')}
+          id="admin-execution-date"
+          label={t('adminBatch.executionDate')}
+          max={todayInSeoul}
+          nextLabel={t('adminBatch.nextExecutionDate')}
+          onChange={dashboard.setExecutionDate}
+          previousLabel={t('adminBatch.previousExecutionDate')}
+          shortcutLabel={t('adminBatch.today')}
+          shortcutValue={todayInSeoul}
+          value={dashboard.executionDate}
+        />
+      ) : (
+        <DateFilter
+          allLabel={t('adminBatch.allDates')}
+          description={t('adminBatch.utcTargetDayInlineDescription')}
+          id="admin-utc-target-day"
+          label={t('adminBatch.utcTargetDay')}
+          max={yesterdayInSeoul}
+          nextLabel={t('adminBatch.nextUtcTargetDay')}
+          onChange={dashboard.setTargetDay}
+          previousLabel={t('adminBatch.previousUtcTargetDay')}
+          shortcutLabel={t('adminBatch.yesterday')}
+          shortcutValue={yesterdayInSeoul}
+          value={dashboard.targetDay}
+        />
+      )}
+    </section>
+  )
+}
+
+function DateFilter({
+  allLabel,
+  description,
+  id,
+  label,
+  max,
+  nextLabel,
+  onChange,
+  previousLabel,
+  shortcutLabel,
+  shortcutValue,
+  value,
+}: {
+  allLabel: string
+  description: string
+  id: string
+  label: string
+  max: string
+  nextLabel: string
+  onChange: (value: string) => void
+  previousLabel: string
+  shortcutLabel: string
+  shortcutValue: string
+  value: string
+}) {
+  return (
+    <div className={styles.dateFilter}>
+      <div className={styles.dateLabelRow}>
+        <label htmlFor={id}>{label}</label>
+        <p>- {description}</p>
+      </div>
+      <div className={styles.dateControl}>
+        <button
+          aria-label={previousLabel}
+          disabled={!value}
+          onClick={() => onChange(shiftIsoDate(value, -1))}
+          type="button"
+        >
+          ‹
+        </button>
+        <input
+          id={id}
+          max={max}
+          onChange={(event) => onChange(event.target.value)}
+          type="date"
+          value={value}
+        />
+        <button
+          aria-label={nextLabel}
+          disabled={!value || value >= max}
+          onClick={() => onChange(shiftIsoDate(value, 1))}
+          type="button"
+        >
+          ›
+        </button>
+        <button onClick={() => onChange(shortcutValue)} type="button">{shortcutLabel}</button>
+        <button disabled={!value} onClick={() => onChange('')} type="button">{allLabel}</button>
+      </div>
+    </div>
+  )
+}

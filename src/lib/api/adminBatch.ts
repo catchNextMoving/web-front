@@ -16,8 +16,41 @@ export const adminBatchRunStatuses = [
 
 export type AdminBatchRunStatus = typeof adminBatchRunStatuses[number]
 
+export const adminBatchExecutionStatuses = [
+  'UNKNOWN',
+  'STARTING',
+  'STARTED',
+  'STOPPING',
+  'STOPPED',
+  'FAILED',
+  'COMPLETED',
+  'ABANDONED',
+] as const
+
+export type AdminBatchExecutionStatus = typeof adminBatchExecutionStatuses[number]
+
+export const adminBatchExecutionStages = [
+  'PREPARING',
+  'PROCESSING_TARGET',
+  'COORDINATING',
+  'FINALIZING',
+] as const
+
+export type AdminBatchExecutionStage = typeof adminBatchExecutionStages[number]
+
+export const adminBatchExecutionTargetStatuses = [
+  'PLANNED',
+  'PROCESSING_TARGET',
+  ...adminBatchRunStatuses,
+] as const
+
+export type AdminBatchExecutionTargetStatus = typeof adminBatchExecutionTargetStatuses[number]
+
+export const adminBatchSymbolRunStatusGroups = ['UNFINISHED'] as const
+export type AdminBatchSymbolRunStatusGroup = typeof adminBatchSymbolRunStatusGroups[number]
+export type AdminBatchSymbolRunStatusFilter = AdminBatchRunStatus | AdminBatchSymbolRunStatusGroup | ''
+
 export const adminSymbolLifecycleCategories = [
-  'NEW',
   'ACTIVE',
   'UNSUPPORTED_CANDIDATE',
   'UNSUPPORTED_COMPLETED',
@@ -45,16 +78,21 @@ export type AdminBatchRunSummary = {
   sourceCheckAttemptCount: number
   sourceDelayWarningAttempts: number
   sourceStaleAttempts: number
+  pipelineFailureLimit: number
   expectedFileCount: number
   readyFileCount: number
   missingFileCount: number
+  checkErrorFileCount: number
   importedFileCount: number
   failedFileCount: number
+  sourceCandleRowCount: number
   pipelineAttemptCount: number
   aggregatedRowCount: number
   generatedFeatureCount: number
   affectedFeatureCount: number
   skippedFeatureCount: number
+  featureRowCount: number
+  totalProcessedRowCount: number
   failureStage: string | null
   errorMessage: string | null
   firstSourceCheckedAt: string | null
@@ -70,12 +108,46 @@ export type AdminBatchRunSummary = {
   completedAt: string | null
   failedAt: string | null
   pipelineLeaseUntil: string | null
+  targetDurationMs: number | null
   createdAt: string
   updatedAt: string
 }
 
 export type AdminBatchRunPage = {
   items: AdminBatchRunSummary[]
+  pagination: AdminBatchPagination
+}
+
+export type AdminBatchExecutionSummary = {
+  batchExecutionId: number
+  scopeKey: string
+  status: AdminBatchExecutionStatus
+  currentStage: AdminBatchExecutionStage | null
+  currentTargetDay: string | null
+  plannedTargetCount: number
+  completedTargetCount: number
+  targets: AdminBatchExecutionTarget[]
+  startedAt: string
+  completedAt: string | null
+  durationMs: number | null
+}
+
+export type AdminBatchExecutionTarget = {
+  targetDay: string
+  runId: number | null
+  status: AdminBatchExecutionTargetStatus
+  selectionReason: 'REQUESTED' | 'BACKLOG'
+  startedAt: string | null
+  completedAt: string | null
+  durationMs: number | null
+}
+
+export type AdminBatchCurrentExecutionResponse = {
+  execution: AdminBatchExecutionSummary | null
+}
+
+export type AdminBatchExecutionPage = {
+  items: AdminBatchExecutionSummary[]
   pagination: AdminBatchPagination
 }
 
@@ -96,15 +168,19 @@ export type AdminBatchSymbolRunSummary = {
   expectedFileCount: number
   readyFileCount: number
   missingFileCount: number
+  checkErrorFileCount: number
   pipelineAttemptCount: number
   consecutivePipelineFailureCount: number
   pipelineFailureLimit: number
   importedFileCount: number
   failedFileCount: number
+  sourceCandleRowCount: number
   aggregatedRowCount: number
   generatedFeatureCount: number
   affectedFeatureCount: number
   skippedFeatureCount: number
+  featureRowCount: number
+  totalProcessedRowCount: number
   failureStage: string | null
   errorMessage: string | null
   lastSourceCheckedAt: string | null
@@ -138,6 +214,8 @@ export type AdminBatchDataFile = {
   attemptCount: number
   rowCount: number | null
   importedRowCount: number | null
+  deduplicatedRowCount: number
+  ingestionWarningMessage: string | null
   errorMessage: string | null
   storagePath: string | null
   fileSizeBytes: number | null
@@ -155,6 +233,7 @@ export type AdminBatchExpectedFile = {
   interval: string
   status: string
   checkedAt: string | null
+  checkErrorMessage: string | null
   sourceUrl: string
   checksumUrl: string
   dataFile: AdminBatchDataFile | null
@@ -167,9 +246,8 @@ export type AdminBatchSymbolRunDetail = {
 }
 
 export type AdminSymbolLifecycleSummary = {
-  observedOn: string
+  asOf: string
   observationZone: string
-  newSymbolCount: number
   activeSymbolCount: number
   unsupportedCandidateCount: number
   unsupportedCompletedCount: number
@@ -194,7 +272,7 @@ export type AdminSymbolLifecycleItem = {
 
 export type AdminSymbolLifecyclePage = {
   category: AdminSymbolLifecycleQueryCategory
-  observedOn: string
+  asOf: string
   observationZone: string
   items: AdminSymbolLifecycleItem[]
   pagination: AdminBatchPagination
@@ -235,24 +313,70 @@ type RunListParams = {
   targetDay?: string
 }
 
+export const adminSymbolLifecycleEventTypes = ['NEW', 'UNSUPPORTED_COMPLETED'] as const
+export type AdminSymbolLifecycleEventType = typeof adminSymbolLifecycleEventTypes[number]
+export type AdminSymbolLifecycleEventQueryType = 'ALL' | AdminSymbolLifecycleEventType
+
+export type AdminSymbolLifecycleEventSummary = {
+  targetDay: string | null
+  newSymbolCount: number
+  unsupportedCompletedCount: number
+}
+
+export type AdminSymbolLifecycleEvent = {
+  eventId: number
+  eventType: AdminSymbolLifecycleEventType
+  targetDay: string
+  runId: number
+  symbolId: number
+  exchange: string
+  marketType: string
+  symbol: string
+  displayName: string
+  occurredAt: string
+  reasonCode: string | null
+}
+
+export type AdminSymbolLifecycleEventPage = {
+  eventType: AdminSymbolLifecycleEventQueryType
+  targetDay: string | null
+  items: AdminSymbolLifecycleEvent[]
+  pagination: AdminBatchPagination
+}
+
+type ExecutionListParams = {
+  executedOn?: string
+  page: number
+  size?: number
+}
+
 type SymbolRunListParams = {
   marketType?: string
   page: number
   query?: string
   size?: number
   status?: AdminBatchRunStatus | ''
+  statusGroup?: AdminBatchSymbolRunStatusGroup
 }
 
 type LifecycleParams = {
   assetClass: AdminSymbolAssetClass
   category: AdminSymbolLifecycleQueryCategory
   exchange: AdminSymbolExchange
-  observedOn: string
   page: number
   size?: number
 }
 
-type LifecycleSummaryParams = Pick<LifecycleParams, 'assetClass' | 'exchange' | 'observedOn'>
+type LifecycleSummaryParams = Pick<LifecycleParams, 'assetClass' | 'exchange'>
+
+type LifecycleEventParams = {
+  eventType: AdminSymbolLifecycleEventQueryType
+  page: number
+  size?: number
+  targetDay?: string
+}
+
+type LifecycleEventSummaryParams = Pick<LifecycleEventParams, 'targetDay'>
 
 const apiBaseUrl = import.meta.env?.VITE_API_BASE_URL ?? ''
 const adminBatchBasePath = '/api/v1/admin/batch/binance'
@@ -268,6 +392,22 @@ export function getAdminBatchRuns(params: RunListParams, signal?: AbortSignal) {
 
 export function getAdminBatchRun(runId: number, signal?: AbortSignal) {
   return getJson(`${adminBatchBasePath}/runs/${runId}`, parseAdminBatchRunDetail, signal)
+}
+
+export function getAdminBatchExecutions(params: ExecutionListParams, signal?: AbortSignal) {
+  return getJson(
+    `${adminBatchBasePath}/executions${toQueryString(params)}`,
+    parseAdminBatchExecutionPage,
+    signal,
+  )
+}
+
+export function getAdminBatchCurrentExecution(signal?: AbortSignal) {
+  return getJson(
+    `${adminBatchBasePath}/executions/current`,
+    parseAdminBatchCurrentExecution,
+    signal,
+  )
 }
 
 export function getAdminBatchSymbolRuns(
@@ -295,7 +435,7 @@ export function getAdminSymbolLifecycleSummary(
   signal?: AbortSignal,
 ) {
   return getJson(
-    `${adminBatchBasePath}/symbol-lifecycle/summary${toQueryString(params)}`,
+    `${adminBatchBasePath}/symbol-lifecycle/current/summary${toQueryString(params)}`,
     parseAdminSymbolLifecycleSummary,
     signal,
   )
@@ -303,7 +443,7 @@ export function getAdminSymbolLifecycleSummary(
 
 export function getAdminSymbolLifecycle(params: LifecycleParams, signal?: AbortSignal) {
   return getJson(
-    `${adminBatchBasePath}/symbol-lifecycle${toQueryString(params)}`,
+    `${adminBatchBasePath}/symbol-lifecycle/current${toQueryString(params)}`,
     parseAdminSymbolLifecyclePage,
     signal,
   )
@@ -409,6 +549,43 @@ export function parseAdminBatchRunDetail(value: unknown): AdminBatchRunDetail {
   }
 }
 
+export function getAdminSymbolLifecycleEventSummary(
+  params: LifecycleEventSummaryParams,
+  signal?: AbortSignal,
+) {
+  return getJson(
+    `${adminBatchBasePath}/symbol-lifecycle/events/summary${toQueryString(params)}`,
+    parseAdminSymbolLifecycleEventSummary,
+    signal,
+  )
+}
+
+export function getAdminSymbolLifecycleEvents(
+  params: LifecycleEventParams,
+  signal?: AbortSignal,
+) {
+  return getJson(
+    `${adminBatchBasePath}/symbol-lifecycle/events${toQueryString(params)}`,
+    parseAdminSymbolLifecycleEventPage,
+    signal,
+  )
+}
+
+export function parseAdminBatchExecutionPage(value: unknown): AdminBatchExecutionPage {
+  const record = readRecord(value, 'batch execution page')
+  return {
+    items: readArray(record.items, 'batch execution page items').map(parseBatchExecutionSummary),
+    pagination: parsePagination(record.pagination),
+  }
+}
+
+export function parseAdminBatchCurrentExecution(value: unknown): AdminBatchCurrentExecutionResponse {
+  const record = readRecord(value, 'current batch execution')
+  return {
+    execution: record.execution === null ? null : parseBatchExecutionSummary(record.execution),
+  }
+}
+
 export function parseAdminBatchSymbolRunPage(value: unknown): AdminBatchSymbolRunPage {
   const record = readRecord(value, 'symbol run page')
   return {
@@ -439,9 +616,8 @@ export function parseAdminBatchSymbolRunDetail(value: unknown): AdminBatchSymbol
 
 export function parseAdminSymbolLifecycleSummary(value: unknown): AdminSymbolLifecycleSummary {
   const record = readRecord(value, 'lifecycle summary')
-  assertStrings(record, ['observedOn', 'observationZone'])
+  assertStrings(record, ['asOf', 'observationZone'])
   assertNumbers(record, [
-    'newSymbolCount',
     'activeSymbolCount',
     'unsupportedCandidateCount',
     'unsupportedCompletedCount',
@@ -452,10 +628,10 @@ export function parseAdminSymbolLifecycleSummary(value: unknown): AdminSymbolLif
 export function parseAdminSymbolLifecyclePage(value: unknown): AdminSymbolLifecyclePage {
   const record = readRecord(value, 'lifecycle page')
   readLifecycleQueryCategory(record.category)
-  assertStrings(record, ['observedOn', 'observationZone'])
+  assertStrings(record, ['asOf', 'observationZone'])
   return {
     category: record.category as AdminSymbolLifecycleQueryCategory,
-    observedOn: record.observedOn as string,
+    asOf: record.asOf as string,
     observationZone: record.observationZone as string,
     items: readArray(record.items, 'lifecycle items').map(parseLifecycleItem),
     pagination: parsePagination(record.pagination),
@@ -475,16 +651,21 @@ function parseRunSummary(value: unknown): AdminBatchRunSummary {
     'sourceCheckAttemptCount',
     'sourceDelayWarningAttempts',
     'sourceStaleAttempts',
+    'pipelineFailureLimit',
     'expectedFileCount',
     'readyFileCount',
     'missingFileCount',
+    'checkErrorFileCount',
     'importedFileCount',
     'failedFileCount',
+    'sourceCandleRowCount',
     'pipelineAttemptCount',
     'aggregatedRowCount',
     'generatedFeatureCount',
     'affectedFeatureCount',
     'skippedFeatureCount',
+    'featureRowCount',
+    'totalProcessedRowCount',
   ])
   assertStrings(record, ['targetDay', 'scopeKey', 'status', 'createdAt', 'updatedAt'])
   readRunStatus(record.status)
@@ -505,7 +686,57 @@ function parseRunSummary(value: unknown): AdminBatchRunSummary {
     'failedAt',
     'pipelineLeaseUntil',
   ])
+  assertNullableNumbers(record, ['targetDurationMs'])
   return record as AdminBatchRunSummary
+}
+
+export function parseAdminSymbolLifecycleEventSummary(
+  value: unknown,
+): AdminSymbolLifecycleEventSummary {
+  const record = readRecord(value, 'lifecycle event summary')
+  assertNullableStrings(record, ['targetDay'])
+  assertNumbers(record, ['newSymbolCount', 'unsupportedCompletedCount'])
+  return record as AdminSymbolLifecycleEventSummary
+}
+
+export function parseAdminSymbolLifecycleEventPage(value: unknown): AdminSymbolLifecycleEventPage {
+  const record = readRecord(value, 'lifecycle event page')
+  readLifecycleEventQueryType(record.eventType)
+  assertNullableStrings(record, ['targetDay'])
+  return {
+    eventType: record.eventType as AdminSymbolLifecycleEventQueryType,
+    targetDay: record.targetDay as string | null,
+    items: readArray(record.items, 'lifecycle event items').map(parseLifecycleEvent),
+    pagination: parsePagination(record.pagination),
+  }
+}
+
+function parseBatchExecutionSummary(value: unknown): AdminBatchExecutionSummary {
+  const record = readRecord(value, 'batch execution summary')
+  assertNumbers(record, ['batchExecutionId', 'plannedTargetCount', 'completedTargetCount'])
+  assertStrings(record, ['scopeKey', 'status', 'startedAt'])
+  readExecutionStatus(record.status)
+  assertNullableStrings(record, ['completedAt', 'currentStage', 'currentTargetDay'])
+  if (record.currentStage !== null) {
+    readExecutionStage(record.currentStage)
+  }
+  assertNullableNumbers(record, ['durationMs'])
+  const targets = readArray(record.targets, 'batch execution targets').map(parseBatchExecutionTarget)
+
+  return { ...record, targets } as AdminBatchExecutionSummary
+}
+
+function parseBatchExecutionTarget(value: unknown): AdminBatchExecutionTarget {
+  const record = readRecord(value, 'batch execution target')
+  assertStrings(record, ['targetDay', 'selectionReason'])
+  if (record.selectionReason !== 'REQUESTED' && record.selectionReason !== 'BACKLOG') {
+    throw new Error('Invalid batch execution target selection reason')
+  }
+  assertNullableNumbers(record, ['runId', 'durationMs'])
+  assertStrings(record, ['status'])
+  assertNullableStrings(record, ['startedAt', 'completedAt'])
+  readExecutionTargetStatus(record.status)
+  return record as AdminBatchExecutionTarget
 }
 
 function parseSymbolRunSummary(value: unknown): AdminBatchSymbolRunSummary {
@@ -517,15 +748,19 @@ function parseSymbolRunSummary(value: unknown): AdminBatchSymbolRunSummary {
     'expectedFileCount',
     'readyFileCount',
     'missingFileCount',
+    'checkErrorFileCount',
     'pipelineAttemptCount',
     'consecutivePipelineFailureCount',
     'pipelineFailureLimit',
     'importedFileCount',
     'failedFileCount',
+    'sourceCandleRowCount',
     'aggregatedRowCount',
     'generatedFeatureCount',
     'affectedFeatureCount',
     'skippedFeatureCount',
+    'featureRowCount',
+    'totalProcessedRowCount',
   ])
   assertStrings(record, ['exchange', 'marketType', 'symbol', 'displayName', 'status', 'updatedAt'])
   readRunStatus(record.status)
@@ -547,7 +782,7 @@ function parseExpectedFile(value: unknown): AdminBatchExpectedFile {
   const record = readRecord(value, 'expected file')
   readNumber(record.id, 'expected file id')
   assertStrings(record, ['interval', 'status', 'sourceUrl', 'checksumUrl'])
-  readNullableString(record.checkedAt, 'checkedAt')
+  assertNullableStrings(record, ['checkedAt', 'checkErrorMessage'])
   return {
     ...record,
     dataFile: record.dataFile === null ? null : parseDataFile(record.dataFile),
@@ -556,10 +791,11 @@ function parseExpectedFile(value: unknown): AdminBatchExpectedFile {
 
 function parseDataFile(value: unknown): AdminBatchDataFile {
   const record = readRecord(value, 'data file')
-  assertNumbers(record, ['id', 'attemptCount'])
+  assertNumbers(record, ['id', 'attemptCount', 'deduplicatedRowCount'])
   assertNullableNumbers(record, ['rowCount', 'importedRowCount', 'fileSizeBytes'])
   assertStrings(record, ['status', 'updatedAt'])
   assertNullableStrings(record, [
+    'ingestionWarningMessage',
     'errorMessage',
     'storagePath',
     'discoveredAt',
@@ -588,6 +824,23 @@ function parseLifecycleItem(value: unknown): AdminSymbolLifecycleItem {
   return record as AdminSymbolLifecycleItem
 }
 
+function parseLifecycleEvent(value: unknown): AdminSymbolLifecycleEvent {
+  const record = readRecord(value, 'lifecycle event')
+  assertNumbers(record, ['eventId', 'runId', 'symbolId'])
+  assertStrings(record, [
+    'eventType',
+    'targetDay',
+    'exchange',
+    'marketType',
+    'symbol',
+    'displayName',
+    'occurredAt',
+  ])
+  readLifecycleEventType(record.eventType)
+  assertNullableStrings(record, ['reasonCode'])
+  return record as AdminSymbolLifecycleEvent
+}
+
 function readRunStatus(value: unknown): AdminBatchRunStatus {
   if (typeof value !== 'string' || !(adminBatchRunStatuses as readonly string[]).includes(value)) {
     throw new Error('Invalid admin batch run status')
@@ -610,6 +863,50 @@ function readLifecycleQueryCategory(value: unknown): AdminSymbolLifecycleQueryCa
     return value
   }
   return readLifecycleCategory(value)
+}
+
+function readExecutionStatus(value: unknown): AdminBatchExecutionStatus {
+  if (
+    typeof value !== 'string'
+    || !(adminBatchExecutionStatuses as readonly string[]).includes(value)
+  ) {
+    throw new Error('Invalid admin batch execution status')
+  }
+  return value as AdminBatchExecutionStatus
+}
+
+function readExecutionStage(value: unknown): AdminBatchExecutionStage {
+  if (
+    typeof value !== 'string'
+    || !(adminBatchExecutionStages as readonly string[]).includes(value)
+  ) {
+    throw new Error('Invalid admin batch execution stage')
+  }
+  return value as AdminBatchExecutionStage
+}
+
+function readExecutionTargetStatus(value: unknown): AdminBatchExecutionTargetStatus {
+  if (
+    typeof value !== 'string'
+    || !(adminBatchExecutionTargetStatuses as readonly string[]).includes(value)
+  ) {
+    throw new Error('Invalid admin batch execution target status')
+  }
+  return value as AdminBatchExecutionTargetStatus
+}
+
+function readLifecycleEventType(value: unknown): AdminSymbolLifecycleEventType {
+  if (
+    typeof value !== 'string'
+    || !(adminSymbolLifecycleEventTypes as readonly string[]).includes(value)
+  ) {
+    throw new Error('Invalid symbol lifecycle event type')
+  }
+  return value as AdminSymbolLifecycleEventType
+}
+
+function readLifecycleEventQueryType(value: unknown): AdminSymbolLifecycleEventQueryType {
+  return value === 'ALL' ? value : readLifecycleEventType(value)
 }
 
 function readRecord(value: unknown, label: string): Record<string, unknown> {
