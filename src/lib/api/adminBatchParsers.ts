@@ -5,6 +5,7 @@ import {
   adminBatchRunStatuses,
   adminSymbolLifecycleCategories,
   adminSymbolLifecycleEventTypes,
+  adminSymbolLifecycleReasonCodes,
   type AdminBatchCurrentExecutionResponse,
   type AdminBatchDataFile,
   type AdminBatchExecutionPage,
@@ -32,6 +33,7 @@ import {
   type AdminSymbolLifecycleItem,
   type AdminSymbolLifecyclePage,
   type AdminSymbolLifecycleQueryCategory,
+  type AdminSymbolLifecycleReasonCode,
   type AdminSymbolLifecycleSummary,
 } from './adminBatchTypes.ts'
 
@@ -101,6 +103,7 @@ export function parseAdminSymbolLifecycleSummary(value: unknown): AdminSymbolLif
   assertStrings(record, ['asOf', 'observationZone'])
   assertNumbers(record, [
     'activeSymbolCount',
+    'notTradingSymbolCount',
     'unsupportedCandidateCount',
     'unsupportedCompletedCount',
   ])
@@ -295,6 +298,9 @@ function parseLifecycleItem(value: unknown): AdminSymbolLifecycleItem {
     'statusObservedAt',
     'reasonCode',
   ])
+  if (record.reasonCode !== null) {
+    readLifecycleReasonCode(record.reasonCode)
+  }
   return record as AdminSymbolLifecycleItem
 }
 
@@ -330,6 +336,16 @@ function readLifecycleCategory(value: unknown): AdminSymbolLifecycleCategory {
     throw new Error('Invalid symbol lifecycle category')
   }
   return value as AdminSymbolLifecycleCategory
+}
+
+function readLifecycleReasonCode(value: unknown): AdminSymbolLifecycleReasonCode {
+  if (
+    typeof value !== 'string'
+    || !(adminSymbolLifecycleReasonCodes as readonly string[]).includes(value)
+  ) {
+    throw new Error('Invalid symbol lifecycle reason code')
+  }
+  return value as AdminSymbolLifecycleReasonCode
 }
 
 function readLifecycleQueryCategory(value: unknown): AdminSymbolLifecycleQueryCategory {

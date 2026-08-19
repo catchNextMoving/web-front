@@ -50,12 +50,21 @@ export type AdminBatchSymbolRunStatusFilter = AdminBatchRunStatus | AdminBatchSy
 
 export const adminSymbolLifecycleCategories = [
   'ACTIVE',
+  'NOT_TRADING',
   'UNSUPPORTED_CANDIDATE',
   'UNSUPPORTED_COMPLETED',
 ] as const
 
 export type AdminSymbolLifecycleCategory = typeof adminSymbolLifecycleCategories[number]
 export type AdminSymbolLifecycleQueryCategory = 'ALL' | AdminSymbolLifecycleCategory
+export const adminSymbolLifecycleReasonCodes = [
+  'ACTIVE',
+  'PROVIDER_NOT_TRADING',
+  'MISSING_FROM_EXCHANGE_INFO_CANDIDATE',
+  'PROVIDER_STATUS_DELISTED',
+  'MISSING_FROM_EXCHANGE_INFO_CONFIRMED',
+] as const
+export type AdminSymbolLifecycleReasonCode = typeof adminSymbolLifecycleReasonCodes[number]
 export type AdminSymbolAssetClass = 'crypto'
 export type AdminSymbolExchange = 'BINANCE'
 
@@ -237,6 +246,7 @@ export type AdminSymbolLifecycleSummary = {
   asOf: string
   observationZone: string
   activeSymbolCount: number
+  notTradingSymbolCount: number
   unsupportedCandidateCount: number
   unsupportedCompletedCount: number
 }
@@ -255,7 +265,7 @@ export type AdminSymbolLifecycleItem = {
   firstSeenAt: string | null
   lastSeenAt: string | null
   statusObservedAt: string | null
-  reasonCode: string | null
+  reasonCode: AdminSymbolLifecycleReasonCode | null
 }
 
 export type AdminSymbolLifecyclePage = {

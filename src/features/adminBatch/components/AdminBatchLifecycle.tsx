@@ -105,9 +105,11 @@ export function LifecycleSummary({
 }) {
   const values = state.data ? {
     ALL: state.data.activeSymbolCount
+      + state.data.notTradingSymbolCount
       + state.data.unsupportedCandidateCount
       + state.data.unsupportedCompletedCount,
     ACTIVE: state.data.activeSymbolCount,
+    NOT_TRADING: state.data.notTradingSymbolCount,
     UNSUPPORTED_CANDIDATE: state.data.unsupportedCandidateCount,
     UNSUPPORTED_COMPLETED: state.data.unsupportedCompletedCount,
   } : null
@@ -178,6 +180,18 @@ export function LifecycleTable({
                 <dt>{t('adminBatch.lastSeenAt')}</dt>
                 <dd>{formatDateTime(item.lastSeenAt)}</dd>
               </div>
+            ) : null}
+            {item.lifecycleCategory === 'NOT_TRADING' ? (
+              <>
+                <div>
+                  <dt>{t('adminBatch.providerStatus')}</dt>
+                  <dd>{item.providerStatus ?? t('adminBatch.noValue')}</dd>
+                </div>
+                <div>
+                  <dt>{t('adminBatch.reasonCode')}</dt>
+                  <dd>{item.reasonCode ?? t('adminBatch.noValue')}</dd>
+                </div>
+              </>
             ) : null}
             {item.lifecycleCategory === 'UNSUPPORTED_CANDIDATE' ? (
               <>

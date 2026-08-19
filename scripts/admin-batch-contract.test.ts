@@ -7,6 +7,7 @@ import {
   getAdminBatchExecutions,
   getAdminBatchRuns,
   getAdminBatchSymbolRuns,
+  getAdminSymbolLifecycle,
   getAdminSymbolLifecycleSummary,
   getAdminSymbolLifecycleEvents,
   getAdminSymbolLifecycleEventSummary,
@@ -349,19 +350,30 @@ test('lifecycle summary and page parsers validate categories and counts', () => 
     asOf: '2026-08-16T01:00:00Z',
     observationZone: 'Asia/Seoul',
     activeSymbolCount: 98,
+    notTradingSymbolCount: 4,
     unsupportedCandidateCount: 1,
     unsupportedCompletedCount: 3,
   })
   const page = parseAdminSymbolLifecyclePage({
-    category: 'ALL',
+    category: 'NOT_TRADING',
     asOf: '2026-08-16T01:00:00Z',
     observationZone: 'Asia/Seoul',
-    items: [lifecycleItemFixture()],
+    items: [{
+      ...lifecycleItemFixture(),
+      lifecycleCategory: 'NOT_TRADING',
+      providerStatus: 'BREAK',
+      reasonCode: 'PROVIDER_NOT_TRADING',
+      status: 'BREAK',
+    }],
     pagination: paginationFixture(),
   })
 
   assert.equal(summary.activeSymbolCount, 98)
-  assert.equal(page.items[0]?.lifecycleCategory, 'ACTIVE')
+  assert.equal(summary.notTradingSymbolCount, 4)
+  assert.equal(page.category, 'NOT_TRADING')
+  assert.equal(page.items[0]?.lifecycleCategory, 'NOT_TRADING')
+  assert.equal(page.items[0]?.providerStatus, 'BREAK')
+  assert.equal(page.items[0]?.reasonCode, 'PROVIDER_NOT_TRADING')
   assert.throws(
     () => parseAdminSymbolLifecyclePage({
       category: 'REMOVED',
@@ -387,8 +399,24 @@ test('execution and current-lifecycle requests use the redesigned query contract
         asOf: '2026-08-17T01:00:00Z',
         observationZone: 'Asia/Seoul',
         activeSymbolCount: 100,
+        notTradingSymbolCount: 3,
         unsupportedCandidateCount: 2,
         unsupportedCompletedCount: 4,
+      })
+    }
+    if (String(input).includes('/symbol-lifecycle/current?')) {
+      return Response.json({
+        asOf: '2026-08-17T01:00:00Z',
+        observationZone: 'Asia/Seoul',
+        category: 'NOT_TRADING',
+        items: [{
+          ...lifecycleItemFixture(),
+          lifecycleCategory: 'NOT_TRADING',
+          providerStatus: 'HALT',
+          reasonCode: 'PROVIDER_NOT_TRADING',
+          status: 'HALT',
+        }],
+        pagination: paginationFixture(),
       })
     }
     if (String(input).includes('/runs/1/symbols')) {
@@ -420,6 +448,13 @@ test('execution and current-lifecycle requests use the redesigned query contract
     await getAdminBatchExecutions({ executedOn: '2026-08-17', page: 2, size: 20 })
     await getAdminBatchCurrentExecution()
     await getAdminSymbolLifecycleSummary({ assetClass: 'crypto', exchange: 'BINANCE' })
+    await getAdminSymbolLifecycle({
+      assetClass: 'crypto',
+      category: 'NOT_TRADING',
+      exchange: 'BINANCE',
+      page: 1,
+      size: 50,
+    })
     await getAdminBatchSymbolRuns(1, { page: 1, size: 50, statusGroup: 'UNFINISHED' })
     await getAdminSymbolLifecycleEventSummary({ targetDay: '2026-08-16' })
     await getAdminSymbolLifecycleEvents({
@@ -434,11 +469,12 @@ test('execution and current-lifecycle requests use the redesigned query contract
     assert.match(requestedUrls[0] ?? '', /\/executions\?executedOn=2026-08-17&page=2&size=20$/)
     assert.match(requestedUrls[1] ?? '', /\/executions\/current$/)
     assert.match(requestedUrls[2] ?? '', /\/symbol-lifecycle\/current\/summary\?assetClass=crypto&exchange=BINANCE$/)
-    assert.match(requestedUrls[3] ?? '', /\/runs\/1\/symbols\?page=1&size=50&statusGroup=UNFINISHED$/)
-    assert.match(requestedUrls[4] ?? '', /\/symbol-lifecycle\/events\/summary\?targetDay=2026-08-16$/)
-    assert.match(requestedUrls[5] ?? '', /\/symbol-lifecycle\/events\?eventType=ALL&page=1&size=20&targetDay=2026-08-16$/)
-    assert.match(requestedUrls[6] ?? '', /\/symbol-lifecycle\/events\/summary$/)
-    assert.match(requestedUrls[7] ?? '', /\/symbol-lifecycle\/events\?eventType=ALL&page=1&size=20$/)
+    assert.match(requestedUrls[3] ?? '', /\/symbol-lifecycle\/current\?assetClass=crypto&category=NOT_TRADING&exchange=BINANCE&page=1&size=50$/)
+    assert.match(requestedUrls[4] ?? '', /\/runs\/1\/symbols\?page=1&size=50&statusGroup=UNFINISHED$/)
+    assert.match(requestedUrls[5] ?? '', /\/symbol-lifecycle\/events\/summary\?targetDay=2026-08-16$/)
+    assert.match(requestedUrls[6] ?? '', /\/symbol-lifecycle\/events\?eventType=ALL&page=1&size=20&targetDay=2026-08-16$/)
+    assert.match(requestedUrls[7] ?? '', /\/symbol-lifecycle\/events\/summary$/)
+    assert.match(requestedUrls[8] ?? '', /\/symbol-lifecycle\/events\?eventType=ALL&page=1&size=20$/)
     assert.ok(requestedUrls.every((url) => !url.includes('observedOn=')))
   } finally {
     globalThis.fetch = originalFetch

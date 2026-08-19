@@ -63,6 +63,11 @@
   --lifecycle-color: #59d69a;
 }
 
+.lifecycleLegend li[data-lifecycle-category='NOT_TRADING'],
+.lifecycleCard[data-lifecycle-category='NOT_TRADING'] {
+  --lifecycle-color: #b9a7ea;
+}
+
 .lifecycleLegend li[data-lifecycle-category='UNSUPPORTED_CANDIDATE'],
 .lifecycleCard[data-lifecycle-category='UNSUPPORTED_CANDIDATE'] {
   --lifecycle-color: #f5a94f;
@@ -113,6 +118,10 @@
 
 .lifecycleCard[data-lifecycle-category='ACTIVE'] {
   background: rgba(89, 214, 154, 0.045);
+}
+
+.lifecycleCard[data-lifecycle-category='NOT_TRADING'] {
+  background: rgba(185, 167, 234, 0.05);
 }
 
 .lifecycleCard[data-lifecycle-category='UNSUPPORTED_CANDIDATE'] {

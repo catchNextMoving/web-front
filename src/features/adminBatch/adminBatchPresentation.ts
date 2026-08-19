@@ -80,6 +80,7 @@ const statusPresentation = {
   IMPORTED: { descriptionKey: 'adminBatch.status.IMPORTED', tone: 'success' },
   SKIPPED: { descriptionKey: 'adminBatch.status.SKIPPED', tone: 'neutral' },
   ACTIVE: { descriptionKey: 'adminBatch.status.ACTIVE', tone: 'success' },
+  NOT_TRADING: { descriptionKey: 'adminBatch.status.NOT_TRADING', tone: 'neutral' },
   UNSUPPORTED_CANDIDATE: {
     descriptionKey: 'adminBatch.status.UNSUPPORTED_CANDIDATE',
     tone: 'warning',
@@ -105,6 +106,7 @@ export function statusDescription(status: string, t: Translator) {
 export function lifecycleLabel(category: AdminSymbolLifecycleCategory, t: Translator) {
   const keys = {
     ACTIVE: 'adminBatch.activeSymbols',
+    NOT_TRADING: 'adminBatch.notTradingSymbols',
     UNSUPPORTED_CANDIDATE: 'adminBatch.unsupportedCandidates',
     UNSUPPORTED_COMPLETED: 'adminBatch.unsupportedCompleted',
   } as const satisfies Record<AdminSymbolLifecycleCategory, Parameters<Translator>[0]>

@@ -1,6 +1,6 @@
 # Binance 일일 배치 어드민 대시보드
 
-최종 갱신일: 2026-08-18
+최종 갱신일: 2026-08-19
 
 ## 목적과 진입 경로
 
@@ -88,7 +88,10 @@ Binance 일일 배치 어드민은 실제 Spring Batch 실행, UTC 대상일별 
 - `GET /symbol-lifecycle/current/summary?assetClass=crypto&exchange=BINANCE`
 - `GET /symbol-lifecycle/current?assetClass=crypto&exchange=BINANCE&category=&page=1&size=98`
 - 기본 필터: 자산군 `crypto`, 거래소 `BINANCE`, 상태 `ALL`
-- 지원 상태: `ACTIVE`, `UNSUPPORTED_CANDIDATE`, `UNSUPPORTED_COMPLETED`
+- 지원 상태: `ACTIVE`, `NOT_TRADING`, `UNSUPPORTED_CANDIDATE`, `UNSUPPORTED_COMPLETED`
+- `ACTIVE`는 provider 상태가 `TRADING`인 거래 가능 심볼이다.
+- `NOT_TRADING`은 `BREAK`, `HALT`, `UNKNOWN` 상태의 비거래 심볼이며 `PROVIDER_NOT_TRADING` 사유 코드를 사용한다.
+- 요약에서 `activeSymbolCount`는 거래 가능, `notTradingSymbolCount`는 비거래 건수로 분리해 표시한다.
 - `NEW`는 현재 상태가 아니라 대상일별 이벤트이므로 이 영역에 포함하지 않는다.
 - 응답의 `asOf`와 `observationZone`으로 최신 상태의 기준 시각을 표시한다.
 

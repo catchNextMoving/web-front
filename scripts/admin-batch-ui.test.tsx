@@ -7,7 +7,12 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 import type {
   AdminBatchExecutionPage,
   AdminBatchSymbolRunPage,
+  AdminSymbolLifecyclePage,
 } from '../src/lib/api/adminBatch.ts'
+import {
+  LifecycleSummary,
+  LifecycleTable,
+} from '../src/features/adminBatch/components/AdminBatchLifecycle.tsx'
 import { SymbolRunTable } from '../src/features/adminBatch/components/AdminBatchRunComponents.tsx'
 import { useAdminBatchExecutions } from '../src/features/adminBatch/useAdminBatchExecutions.ts'
 import { useAdminBatchRuns } from '../src/features/adminBatch/useAdminBatchRuns.ts'
@@ -128,5 +133,83 @@ describe('admin batch interactions', () => {
 
     await user.click(symbolButton)
     expect(screen.queryByText('선택 심볼 상세')).toBeNull()
+  })
+
+  test('current symbols separate tradable and not-trading categories', async () => {
+    const user = userEvent.setup()
+    const onCategoryChange = vi.fn()
+    const t = (key: Parameters<import('../src/types.ts').Translator>[0]) => ({
+      'adminBatch.activeSymbols': '거래 가능',
+      'adminBatch.allLifecycleStatuses': '전체',
+      'adminBatch.notTradingSymbols': '비거래',
+      'adminBatch.providerStatus': '거래소 상태',
+      'adminBatch.reasonCode': '사유 코드',
+      'adminBatch.unsupportedCandidates': '미지원 후보',
+      'adminBatch.unsupportedCompleted': '미지원 확정',
+    }[key] ?? key)
+    const notTradingItems = (['BREAK', 'HALT', 'UNKNOWN'] as const).map((providerStatus, index) => ({
+      symbolId: 20 + index,
+      lifecycleCategory: 'NOT_TRADING' as const,
+      exchange: 'BINANCE',
+      marketType: 'SPOT',
+      symbol: `${providerStatus}USDT`,
+      displayName: `${providerStatus}/USDT`,
+      status: providerStatus,
+      providerStatus,
+      missingObservationCount: 0,
+      lastMissingObservationDate: null,
+      firstSeenAt: '2026-08-01T00:00:00Z',
+      lastSeenAt: '2026-08-18T00:00:00Z',
+      statusObservedAt: '2026-08-19T00:00:00Z',
+      reasonCode: 'PROVIDER_NOT_TRADING' as const,
+    }))
+    const data = {
+      asOf: '2026-08-19T00:00:00Z',
+      category: 'NOT_TRADING',
+      items: notTradingItems,
+      observationZone: 'Asia/Seoul',
+      pagination: { page: 1, size: 50, totalElements: 3, totalPages: 1 },
+    } satisfies AdminSymbolLifecyclePage
+
+    render(
+      <>
+        <LifecycleSummary
+          category="ALL"
+          formatDateTime={(value) => value ?? '-'}
+          formatNumber={(value) => String(value ?? '-')}
+          onCategoryChange={onCategoryChange}
+          state={{
+            data: {
+              activeSymbolCount: 10,
+              asOf: data.asOf,
+              notTradingSymbolCount: 3,
+              observationZone: data.observationZone,
+              unsupportedCandidateCount: 2,
+              unsupportedCompletedCount: 1,
+            },
+            error: null,
+            loading: false,
+          }}
+          t={t}
+        />
+        <LifecycleTable
+          data={data}
+          formatDateTime={(value) => value ?? '-'}
+          formatNumber={(value) => String(value ?? '-')}
+          t={t}
+        />
+      </>,
+    )
+
+    expect(screen.getByRole('button', { name: /전체\s*16/ })).not.toBeNull()
+    expect(screen.getByRole('button', { name: /거래 가능\s*10/ })).not.toBeNull()
+    const notTradingFilter = screen.getByRole('button', { name: /비거래\s*3/ })
+    await user.click(notTradingFilter)
+    expect(onCategoryChange).toHaveBeenCalledWith('NOT_TRADING')
+    for (const providerStatus of ['BREAK', 'HALT', 'UNKNOWN']) {
+      expect(screen.getByText(providerStatus).closest('li')?.dataset.lifecycleCategory)
+        .toBe('NOT_TRADING')
+    }
+    expect(screen.getAllByText('PROVIDER_NOT_TRADING')).toHaveLength(3)
   })
 })
