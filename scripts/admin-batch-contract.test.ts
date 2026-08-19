@@ -183,6 +183,34 @@ test('run page and detail parsers accept the dashboard contract without legacy t
   assert.equal(detail.symbolStatusCounts.COMPLETED, 12)
 })
 
+test('symbol run parsers still require symbol-level pipeline fields', () => {
+  const symbolRun = symbolRunFixture()
+
+  assert.throws(
+    () => parseAdminBatchSymbolRunPage({
+      runId: 1,
+      items: [{ ...symbolRun, pipelineAttemptCount: undefined }],
+      pagination: paginationFixture(),
+    }),
+    /Invalid pipelineAttemptCount/,
+  )
+  assert.throws(
+    () => parseAdminBatchSymbolRunDetail({
+      symbolRun,
+      timeline: {
+        ingestionStartedAt: undefined,
+        ingestionCompletedAt: null,
+        aggregationStartedAt: null,
+        aggregationCompletedAt: null,
+        featureStartedAt: null,
+        featureCompletedAt: null,
+      },
+      expectedFiles: [],
+    }),
+    /Invalid ingestionStartedAt/,
+  )
+})
+
 test('execution parser keeps execution stages and target statuses separate from run statuses', () => {
   const execution = executionFixture()
   const planned = parseAdminBatchExecutionPage({
@@ -462,7 +490,6 @@ function runSummaryFixture() {
     importedFileCount: 3,
     failedFileCount: 0,
     sourceCandleRowCount: 432_000,
-    pipelineAttemptCount: 1,
     aggregatedRowCount: 21_000,
     generatedFeatureCount: 4_000,
     affectedFeatureCount: 5_000,
@@ -475,15 +502,8 @@ function runSummaryFixture() {
     lastSourceCheckedAt: null,
     nextSourceCheckAt: null,
     sourceReadyAt: null,
-    ingestionStartedAt: '2026-08-15T23:45:00Z',
-    ingestionCompletedAt: null,
-    aggregationStartedAt: null,
-    aggregationCompletedAt: null,
-    featureStartedAt: null,
-    featureCompletedAt: null,
     completedAt: '2026-08-16T00:00:00Z',
     failedAt: null,
-    pipelineLeaseUntil: null,
     targetDurationMs: 310_000,
     createdAt: '2026-08-15T00:00:00Z',
     updatedAt: '2026-08-16T00:00:00Z',

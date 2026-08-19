@@ -15,7 +15,6 @@
 }
 
 .hero,
-.dashboardNavigation,
 .panel {
   background: rgba(10, 20, 34, 0.88);
   border: 1px solid rgba(180, 207, 239, 0.14);
@@ -74,8 +73,7 @@
   justify-items: end;
 }
 
-.refreshArea small,
-.dashboardNavigation small {
+.refreshArea small {
   color: rgba(210, 227, 247, 0.58);
 }
 
@@ -122,10 +120,7 @@
 .runList button:focus-visible,
 .tableLink:focus-visible,
 .field select:focus-visible,
-.field input:focus-visible,
-.dashboardNavigation input:focus-visible,
-.dateControl button:focus-visible,
-.lifecycleFilters select:focus-visible {
+.field input:focus-visible {
   outline: 3px solid rgba(104, 169, 255, 0.72);
   outline-offset: 2px;
 }
@@ -135,144 +130,10 @@
   outline-offset: 2px;
 }
 
-.dashboardNavigation {
-  display: grid;
-  gap: 16px;
-  grid-template-columns: minmax(420px, 1.2fr) minmax(460px, 1fr);
-  padding: 16px;
-}
-
-.viewTabs {
-  display: grid;
-  gap: 8px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.viewTabs button {
-  background: rgba(255, 255, 255, 0.025);
-  border: 1px solid rgba(202, 222, 247, 0.1);
-  border-radius: 10px;
-  color: rgba(215, 230, 248, 0.7);
-  cursor: pointer;
-  display: grid;
-  gap: 4px;
-  padding: 13px 15px;
-  text-align: left;
-}
-
-.viewTabs button[aria-selected='true'] {
-  background: rgba(64, 145, 220, 0.12);
-  border-color: rgba(91, 168, 236, 0.48);
-  color: #fff;
-}
-
-.viewTabs button:focus-visible {
-  outline: 3px solid rgba(104, 169, 255, 0.72);
-  outline-offset: 2px;
-}
-
-.viewTabs strong {
-  font-size: 15px;
-}
-
-.viewTabs small {
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 1.4;
-}
-
-.dateFilter {
-  align-content: center;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(202, 222, 247, 0.1);
-  border-radius: 10px;
-  display: grid;
-  gap: 8px;
-  padding: 12px 16px;
-}
-
-.lifecycleExplanation p {
-  color: rgba(218, 233, 250, 0.68);
-  font-size: 13px;
-  line-height: 1.6;
-  margin: 5px 0 0;
-}
-
-.dateLabelRow {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  min-width: 0;
-}
-
-.dateControl {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.dateControl button {
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(202, 222, 247, 0.14);
-  border-radius: 7px;
-  color: #dcecff;
-  cursor: pointer;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 850;
-  min-height: 34px;
-  padding: 0 10px;
-}
-
-.dateControl button:first-child,
-.dateControl input + button {
-  font-size: 22px;
-  line-height: 1;
-  padding: 0;
-  width: 34px;
-}
-
-.dateControl button:hover:not(:disabled) {
-  background: rgba(74, 145, 255, 0.14);
-  border-color: rgba(103, 166, 255, 0.42);
-}
-
-.dateControl button:disabled {
-  cursor: not-allowed;
-  opacity: 0.36;
-}
-
-.dateLabelRow p {
-  color: rgba(218, 233, 250, 0.68);
-  font-size: 12px;
-  line-height: 1.45;
-  margin: 0;
-}
-
-.dashboardNavigation label,
 .field span {
   color: rgba(211, 228, 248, 0.62);
   font-size: 12px;
   font-weight: 800;
-}
-
-.dashboardNavigation input {
-  color: #ffffff;
-  font-size: 20px;
-  font-weight: 900;
-}
-
-.dashboardNavigation input {
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(202, 222, 247, 0.12);
-  border-radius: 7px;
-  color-scheme: dark;
-  font-family: inherit;
-  min-height: 34px;
-  padding: 0 8px;
-  width: 164px;
 }
 
 .runWorkspace {
@@ -775,100 +636,6 @@ td small {
   white-space: pre-wrap;
 }
 
-.lifecyclePanel {
-  padding: 18px 20px;
-}
-
-.lifecycleHeader {
-  align-items: stretch;
-  display: grid;
-  gap: 14px;
-  grid-template-columns: minmax(220px, 0.65fr) minmax(480px, 1.35fr);
-  margin-bottom: 10px;
-}
-
-.lifecycleHeader .panelHeader {
-  align-items: start;
-  margin: 0;
-}
-
-.lifecycleToolbar {
-  align-items: end;
-  display: grid;
-  gap: 18px;
-  grid-template-columns: auto minmax(0, 1fr);
-  margin-bottom: 10px;
-}
-
-.lifecycleFilters {
-  display: flex;
-  gap: 8px;
-}
-
-.lifecycleFilters label {
-  display: grid;
-  gap: 4px;
-  min-width: 170px;
-}
-
-.lifecycleFilters label > span {
-  color: rgba(211, 228, 248, 0.62);
-  font-size: 11px;
-  font-weight: 800;
-}
-
-.lifecycleFilters select {
-  background: rgba(255, 255, 255, 0.055);
-  border: 1px solid rgba(202, 222, 247, 0.13);
-  border-radius: 7px;
-  color: #f4f8ff;
-  font: inherit;
-  min-height: 36px;
-  padding: 0 10px;
-}
-
-.lifecycleFilters select option {
-  background: #101b2b;
-}
-
-.lifecycleExplanation {
-  background: rgba(74, 145, 255, 0.075);
-  border: 1px solid rgba(74, 145, 255, 0.18);
-  border-radius: 9px;
-  display: grid;
-  gap: 3px 12px;
-  grid-template-columns: auto minmax(0, 1fr);
-  margin: 0;
-  padding: 9px 11px;
-}
-
-.lifecycleExplanation strong {
-  align-self: start;
-  color: #ffffff;
-  font-size: 13px;
-  grid-row: 1;
-  white-space: nowrap;
-}
-
-.lifecycleExplanation p {
-  font-size: 12px;
-  line-height: 1.45;
-  margin: 0;
-}
-
-.lifecycleExplanation span,
-.lifecycleExplanation small {
-  color: #8fbcf8;
-  font-size: 11px;
-  grid-column: 1 / -1;
-  line-height: 1.45;
-}
-
-.lifecycleExplanation span {
-  color: #b9d7ff;
-  font-weight: 800;
-}
-
 .stateCard,
 .accessCard {
   align-items: center;
@@ -929,7 +696,6 @@ td small {
 
 @media (max-width: 1120px) {
   .runWorkspace,
-  .lifecycleHeader,
   .timeline,
   .fileGrid {
     grid-template-columns: 1fr;
@@ -941,14 +707,6 @@ td small {
 
   .metricGroup:nth-child(3) dl {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .lifecycleHeader {
-    grid-template-columns: 1fr;
-  }
-
-  .lifecycleToolbar {
-    grid-template-columns: 1fr;
   }
 
 }
@@ -969,7 +727,6 @@ td small {
     justify-items: stretch;
   }
 
-  .dashboardNavigation,
   .filters {
     grid-template-columns: 1fr;
   }
@@ -985,32 +742,8 @@ td small {
     gap: 2px;
   }
 
-  .lifecycleFilters {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .lifecycleFilters label {
-    min-width: 0;
-  }
-
   .panel {
     padding: 16px;
-  }
-
-  .lifecyclePanel {
-    padding: 14px;
-  }
-
-  .lifecycleExplanation {
-    grid-template-columns: 1fr;
-  }
-
-  .lifecycleExplanation strong,
-  .lifecycleExplanation p,
-  .lifecycleExplanation span,
-  .lifecycleExplanation small {
-    grid-column: 1;
   }
 
   .metricGroups {

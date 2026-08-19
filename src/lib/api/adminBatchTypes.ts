@@ -1,0 +1,298 @@
+export const adminBatchRunStatuses = [
+  'PREPARING',
+  'WAITING_SOURCE',
+  'READY',
+  'SOURCE_NOT_READY',
+  'STALE',
+  'INGESTING',
+  'AGGREGATING',
+  'GENERATING_FEATURES',
+  'COMPLETED',
+  'FAILED',
+  'RETRY_EXHAUSTED',
+] as const
+
+export type AdminBatchRunStatus = typeof adminBatchRunStatuses[number]
+
+export const adminBatchExecutionStatuses = [
+  'UNKNOWN',
+  'STARTING',
+  'STARTED',
+  'STOPPING',
+  'STOPPED',
+  'FAILED',
+  'COMPLETED',
+  'ABANDONED',
+] as const
+
+export type AdminBatchExecutionStatus = typeof adminBatchExecutionStatuses[number]
+
+export const adminBatchExecutionStages = [
+  'PREPARING',
+  'PROCESSING_TARGET',
+  'COORDINATING',
+  'FINALIZING',
+] as const
+
+export type AdminBatchExecutionStage = typeof adminBatchExecutionStages[number]
+
+export const adminBatchExecutionTargetStatuses = [
+  'PLANNED',
+  'PROCESSING_TARGET',
+  ...adminBatchRunStatuses,
+] as const
+
+export type AdminBatchExecutionTargetStatus = typeof adminBatchExecutionTargetStatuses[number]
+
+export const adminBatchSymbolRunStatusGroups = ['UNFINISHED'] as const
+export type AdminBatchSymbolRunStatusGroup = typeof adminBatchSymbolRunStatusGroups[number]
+export type AdminBatchSymbolRunStatusFilter = AdminBatchRunStatus | AdminBatchSymbolRunStatusGroup | ''
+
+export const adminSymbolLifecycleCategories = [
+  'ACTIVE',
+  'UNSUPPORTED_CANDIDATE',
+  'UNSUPPORTED_COMPLETED',
+] as const
+
+export type AdminSymbolLifecycleCategory = typeof adminSymbolLifecycleCategories[number]
+export type AdminSymbolLifecycleQueryCategory = 'ALL' | AdminSymbolLifecycleCategory
+export type AdminSymbolAssetClass = 'crypto'
+export type AdminSymbolExchange = 'BINANCE'
+
+export type AdminBatchPagination = {
+  page: number
+  size: number
+  totalElements: number
+  totalPages: number
+}
+
+export type AdminBatchRunSummary = {
+  id: number
+  targetDay: string
+  scopeKey: string
+  status: AdminBatchRunStatus
+  sourceCheckAttemptCount: number
+  sourceDelayWarningAttempts: number
+  sourceStaleAttempts: number
+  pipelineFailureLimit: number
+  expectedFileCount: number
+  readyFileCount: number
+  missingFileCount: number
+  checkErrorFileCount: number
+  importedFileCount: number
+  failedFileCount: number
+  sourceCandleRowCount: number
+  aggregatedRowCount: number
+  generatedFeatureCount: number
+  affectedFeatureCount: number
+  skippedFeatureCount: number
+  featureRowCount: number
+  totalProcessedRowCount: number
+  failureStage: string | null
+  errorMessage: string | null
+  firstSourceCheckedAt: string | null
+  lastSourceCheckedAt: string | null
+  nextSourceCheckAt: string | null
+  sourceReadyAt: string | null
+  completedAt: string | null
+  failedAt: string | null
+  targetDurationMs: number | null
+  createdAt: string
+  updatedAt: string
+}
+
+export type AdminBatchRunPage = {
+  items: AdminBatchRunSummary[]
+  pagination: AdminBatchPagination
+}
+
+export type AdminBatchExecutionSummary = {
+  batchExecutionId: number
+  scopeKey: string
+  status: AdminBatchExecutionStatus
+  currentStage: AdminBatchExecutionStage | null
+  currentTargetDay: string | null
+  plannedTargetCount: number
+  completedTargetCount: number
+  targets: AdminBatchExecutionTarget[]
+  startedAt: string
+  completedAt: string | null
+  durationMs: number | null
+}
+
+export type AdminBatchExecutionTarget = {
+  targetDay: string
+  runId: number | null
+  status: AdminBatchExecutionTargetStatus
+  selectionReason: 'REQUESTED' | 'BACKLOG'
+  startedAt: string | null
+  completedAt: string | null
+  durationMs: number | null
+}
+
+export type AdminBatchCurrentExecutionResponse = {
+  execution: AdminBatchExecutionSummary | null
+}
+
+export type AdminBatchExecutionPage = {
+  items: AdminBatchExecutionSummary[]
+  pagination: AdminBatchPagination
+}
+
+export type AdminBatchRunDetail = {
+  run: AdminBatchRunSummary
+  symbolStatusCounts: Record<string, number>
+}
+
+export type AdminBatchSymbolRunSummary = {
+  id: number
+  runId: number
+  exchange: string
+  marketType: string
+  symbol: string
+  displayName: string
+  status: AdminBatchRunStatus
+  sourceCheckAttemptCount: number
+  expectedFileCount: number
+  readyFileCount: number
+  missingFileCount: number
+  checkErrorFileCount: number
+  pipelineAttemptCount: number
+  consecutivePipelineFailureCount: number
+  pipelineFailureLimit: number
+  importedFileCount: number
+  failedFileCount: number
+  sourceCandleRowCount: number
+  aggregatedRowCount: number
+  generatedFeatureCount: number
+  affectedFeatureCount: number
+  skippedFeatureCount: number
+  featureRowCount: number
+  totalProcessedRowCount: number
+  failureStage: string | null
+  errorMessage: string | null
+  lastSourceCheckedAt: string | null
+  nextSourceCheckAt: string | null
+  sourceReadyAt: string | null
+  pipelineLeaseUntil: string | null
+  completedAt: string | null
+  failedAt: string | null
+  retryExhaustedAt: string | null
+  updatedAt: string
+}
+
+export type AdminBatchSymbolRunPage = {
+  runId: number
+  items: AdminBatchSymbolRunSummary[]
+  pagination: AdminBatchPagination
+}
+
+export type AdminBatchStageTimeline = {
+  ingestionStartedAt: string | null
+  ingestionCompletedAt: string | null
+  aggregationStartedAt: string | null
+  aggregationCompletedAt: string | null
+  featureStartedAt: string | null
+  featureCompletedAt: string | null
+}
+
+export type AdminBatchDataFile = {
+  id: number
+  status: string
+  attemptCount: number
+  rowCount: number | null
+  importedRowCount: number | null
+  deduplicatedRowCount: number
+  ingestionWarningMessage: string | null
+  errorMessage: string | null
+  storagePath: string | null
+  fileSizeBytes: number | null
+  discoveredAt: string | null
+  downloadedAt: string | null
+  claimedAt: string | null
+  leaseUntil: string | null
+  nextAttemptAt: string | null
+  importedAt: string | null
+  updatedAt: string
+}
+
+export type AdminBatchExpectedFile = {
+  id: number
+  interval: string
+  status: string
+  checkedAt: string | null
+  checkErrorMessage: string | null
+  sourceUrl: string
+  checksumUrl: string
+  dataFile: AdminBatchDataFile | null
+}
+
+export type AdminBatchSymbolRunDetail = {
+  symbolRun: AdminBatchSymbolRunSummary
+  timeline: AdminBatchStageTimeline
+  expectedFiles: AdminBatchExpectedFile[]
+}
+
+export type AdminSymbolLifecycleSummary = {
+  asOf: string
+  observationZone: string
+  activeSymbolCount: number
+  unsupportedCandidateCount: number
+  unsupportedCompletedCount: number
+}
+
+export type AdminSymbolLifecycleItem = {
+  symbolId: number
+  lifecycleCategory: AdminSymbolLifecycleCategory
+  exchange: string
+  marketType: string
+  symbol: string
+  displayName: string
+  status: string
+  providerStatus: string | null
+  missingObservationCount: number
+  lastMissingObservationDate: string | null
+  firstSeenAt: string | null
+  lastSeenAt: string | null
+  statusObservedAt: string | null
+  reasonCode: string | null
+}
+
+export type AdminSymbolLifecyclePage = {
+  category: AdminSymbolLifecycleQueryCategory
+  asOf: string
+  observationZone: string
+  items: AdminSymbolLifecycleItem[]
+  pagination: AdminBatchPagination
+}
+
+export const adminSymbolLifecycleEventTypes = ['NEW', 'UNSUPPORTED_COMPLETED'] as const
+export type AdminSymbolLifecycleEventType = typeof adminSymbolLifecycleEventTypes[number]
+export type AdminSymbolLifecycleEventQueryType = 'ALL' | AdminSymbolLifecycleEventType
+
+export type AdminSymbolLifecycleEventSummary = {
+  targetDay: string | null
+  newSymbolCount: number
+  unsupportedCompletedCount: number
+}
+
+export type AdminSymbolLifecycleEvent = {
+  eventId: number
+  eventType: AdminSymbolLifecycleEventType
+  targetDay: string
+  runId: number
+  symbolId: number
+  exchange: string
+  marketType: string
+  symbol: string
+  displayName: string
+  occurredAt: string
+  reasonCode: string | null
+}
+
+export type AdminSymbolLifecycleEventPage = {
+  eventType: AdminSymbolLifecycleEventQueryType
+  targetDay: string | null
+  items: AdminSymbolLifecycleEvent[]
+  pagination: AdminBatchPagination
+}

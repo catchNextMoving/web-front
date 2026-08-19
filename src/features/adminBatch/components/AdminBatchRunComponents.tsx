@@ -6,7 +6,7 @@ import type {
   AdminBatchSymbolRunPage,
 } from '../../../lib/api/adminBatch'
 import type { Translator } from '../../../types'
-import styles from '../../../pages/AdminBinanceBatchPage.module.css'
+import styles from '../AdminBatchDashboard.module.css'
 import { durationBetween } from '../adminBatchPresentation'
 import { StatusBadge } from './AdminBatchUi'
 
@@ -60,7 +60,6 @@ export function RunSummary({
     },
     {
       metrics: [
-        [t('adminBatch.pipelineAttempts'), detail.run.pipelineAttemptCount],
         [t('adminBatch.pipelineFailureLimit'), detail.run.pipelineFailureLimit],
       ],
       title: t('adminBatch.runRetryPolicy'),

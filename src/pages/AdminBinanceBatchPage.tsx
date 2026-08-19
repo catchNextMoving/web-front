@@ -18,7 +18,7 @@ import { useAdminBatchDashboard } from '../features/adminBatch/useAdminBatchDash
 import type { Locale } from '../i18n/messages'
 import type { AuthUser } from '../lib/api/auth'
 import type { Translator } from '../types'
-import styles from './AdminBinanceBatchPage.module.css'
+import styles from '../features/adminBatch/AdminBatchDashboard.module.css'
 
 type AdminPageChromeProps = {
   locale: Locale

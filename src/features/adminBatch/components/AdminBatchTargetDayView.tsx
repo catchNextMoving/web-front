@@ -19,7 +19,7 @@ import {
   RemoteState,
   StatusBadge,
 } from './AdminBatchUi'
-import styles from '../../../pages/AdminBinanceBatchPage.module.css'
+import styles from '../AdminBatchDashboard.module.css'
 
 export function AdminBatchTargetDayView({
   dashboard,

@@ -1,6 +1,6 @@
 # Binance 일일 배치 어드민 대시보드
 
-최종 갱신일: 2026-08-17
+최종 갱신일: 2026-08-18
 
 ## 목적과 진입 경로
 
@@ -114,12 +114,19 @@ Binance 일일 배치 어드민은 실제 Spring Batch 실행, UTC 대상일별 
 ## 프론트 모듈 경계
 
 - `src/pages/AdminBinanceBatchPage.tsx`: 페이지 조합, 포매터, 접근 제어 화면
-- `src/lib/api/adminBatch.ts`: API 함수, 응답 타입, 런타임 응답 검증
+- `src/lib/api/adminBatch.ts`: 외부 import를 유지하는 API 클라이언트와 배럴
+- `src/lib/api/adminBatchTypes.ts`: 실행, 대상일 run, 심볼 run, 생명주기 계약 타입
+- `src/lib/api/adminBatchParsers.ts`: 백엔드 응답의 런타임 검증과 변환
 - `src/features/adminBatch/useAdminBatchExecutions.ts`: 현재 실행과 실제 실행 이력
-- `src/features/adminBatch/useAdminBatchTargetDay.ts`: run, 심볼 작업, 대상일 이벤트
+- `src/features/adminBatch/useAdminBatchRuns.ts`: 대상일 run 목록과 선택 상세
+- `src/features/adminBatch/useAdminBatchSymbolRuns.ts`: 선택 run의 심볼 목록과 심볼 상세
+- `src/features/adminBatch/useAdminLifecycleEvents.ts`: 대상일별 또는 전체 심볼 변경 이벤트
+- `src/features/adminBatch/useAdminBatchTargetDay.ts`: 대상일 관련 세 훅의 조합
 - `src/features/adminBatch/useAdminSymbolLifecycle.ts`: 최신 심볼 상태
 - `src/features/adminBatch/useAdminBatchDashboard.ts`: 세 영역 조합과 공통 새로고침
 - `src/features/adminBatch/components`: 영역별 표시 컴포넌트
+- `src/features/adminBatch/AdminBatchDashboard.module.css`: 페이지 셸, 공통 패널, 대상일 작업 스타일
+- `src/features/adminBatch/components/*.module.css`: 실행, 내비게이션, 현재 심볼 등 컴포넌트 전용 스타일
 - `src/i18n/adminBatch.ts`: 한국어·영어 사용자 문구
 
 페이지 컴포넌트에서 직접 API를 호출하거나, 실제 실행과 대상일 run의 상태를 하나의 서버 상태로
@@ -134,8 +141,7 @@ Binance 일일 배치 어드민은 실제 Spring Batch 실행, UTC 대상일별 
 - 실행 단계는 `PREPARING`, `PROCESSING_TARGET`, `COORDINATING`, `FINALIZING`만 허용한다.
 - 실행 대상일 상태는 run 상태 외에 `PLANNED`, `PROCESSING_TARGET`을 허용한다.
 - `INGESTING`은 날짜 run과 심볼 run 상태로만 사용하며 실행 단계로 해석하지 않는다.
-- 날짜 run의 `targetDurationMs`와 이벤트 API의 선택적 `targetDay`는 카드 시간 및 전체 이벤트 조회를 위한
-  프론트 요구 계약이다. 백엔드 기준 문서에도 이 확장을 반영해야 한다.
+- 날짜 run의 `targetDurationMs`와 이벤트 API의 선택적 `targetDay`는 백엔드 기준 계약에 반영되어 있다.
 - `featureRowCount`는 응답 검증과 타입에는 포함하지만 화면에는 별도 합계로 표시하지 않는다.
 
 백엔드의 기준 문서는
@@ -150,6 +156,9 @@ npm.cmd run typecheck
 npm.cmd run lint
 npm.cmd run build
 ```
+
+`test:admin`은 Node 기반 API 계약 테스트와 Vitest/jsdom 기반 날짜 필터·심볼 상세 상호작용 테스트를
+연속으로 실행한다.
 
 수동 확인 항목:
 

@@ -1,7 +1,7 @@
 import type { Translator } from '../../../types'
 import type { AdminBatchDashboard } from '../useAdminBatchDashboard'
 import { shiftIsoDate } from '../adminBatchState'
-import styles from '../../../pages/AdminBinanceBatchPage.module.css'
+import styles from './AdminBatchDashboardNavigation.module.css'
 
 export function AdminBatchDashboardNavigation({
   dashboard,

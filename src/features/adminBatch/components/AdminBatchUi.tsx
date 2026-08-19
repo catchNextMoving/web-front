@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import type { AdminBatchRemoteState } from '../adminBatchRemoteState'
 import type { AdminBatchPagination } from '../../../lib/api/adminBatch'
 import type { Translator } from '../../../types'
-import styles from '../../../pages/AdminBinanceBatchPage.module.css'
+import styles from '../AdminBatchDashboard.module.css'
 import { statusDescription, statusTone } from '../adminBatchPresentation'
 
 export function PanelHeader({ description, title }: { description?: string; title: string }) {

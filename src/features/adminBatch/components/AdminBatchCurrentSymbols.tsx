@@ -7,7 +7,10 @@ import type { AdminBatchViewFormatters } from '../adminBatchViewTypes'
 import type { AdminBatchDashboard } from '../useAdminBatchDashboard'
 import { LifecycleSummary, LifecycleTable } from './AdminBatchLifecycle'
 import { Pagination, PanelHeader, RemoteState } from './AdminBatchUi'
-import styles from '../../../pages/AdminBinanceBatchPage.module.css'
+import sharedStyles from '../AdminBatchDashboard.module.css'
+import currentSymbolsStyles from './AdminBatchCurrentSymbols.module.css'
+
+const styles = { ...sharedStyles, ...currentSymbolsStyles }
 
 export function AdminBatchCurrentSymbols({
   dashboard,
