@@ -39,6 +39,17 @@ export function AdminBatchDashboardNavigation({
           <strong>{t('adminBatch.targetDayView')}</strong>
           <small>{t('adminBatch.targetDayViewDescription')}</small>
         </button>
+        <button
+          aria-controls="admin-batch-manual-view"
+          aria-selected={dashboard.viewMode === 'manual'}
+          id="admin-batch-manual-tab"
+          onClick={() => dashboard.setViewMode('manual')}
+          role="tab"
+          type="button"
+        >
+          <strong>{t('adminBatch.manualView')}</strong>
+          <small>{t('adminBatch.manualViewDescription')}</small>
+        </button>
       </div>
 
       {dashboard.viewMode === 'executions' ? (
@@ -55,7 +66,7 @@ export function AdminBatchDashboardNavigation({
           shortcutValue={todayInSeoul}
           value={dashboard.executionDate}
         />
-      ) : (
+      ) : dashboard.viewMode === 'targetDays' ? (
         <DateFilter
           allLabel={t('adminBatch.allDates')}
           description={t('adminBatch.utcTargetDayInlineDescription')}
@@ -69,7 +80,7 @@ export function AdminBatchDashboardNavigation({
           shortcutValue={yesterdayInSeoul}
           value={dashboard.targetDay}
         />
-      )}
+      ) : <div className={styles.manualHint}>{t('adminBatch.manualNavigationHint')}</div>}
     </section>
   )
 }

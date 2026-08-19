@@ -2,6 +2,8 @@ import { notifySessionExpired } from './session.ts'
 import {
   parseAdminBatchCurrentExecution,
   parseAdminBatchExecutionPage,
+  parseAdminBatchManualRequest,
+  parseAdminBatchManualRequestPage,
   parseAdminBatchRunDetail,
   parseAdminBatchRunPage,
   parseAdminBatchSymbolRunDetail,
@@ -12,6 +14,7 @@ import {
   parseAdminSymbolLifecycleSummary,
 } from './adminBatchParsers.ts'
 import type {
+  AdminBatchManualRequestInput,
   AdminBatchRunStatus,
   AdminBatchSymbolRunStatusGroup,
   AdminSymbolAssetClass,
@@ -91,6 +94,11 @@ type LifecycleEventParams = {
 
 type LifecycleEventSummaryParams = Pick<LifecycleEventParams, 'targetDay'>
 
+type ManualRequestListParams = {
+  page: number
+  size?: number
+}
+
 const apiBaseUrl = import.meta.env?.VITE_API_BASE_URL ?? ''
 const adminBatchBasePath = '/api/v1/admin/batch/binance'
 export const ADMIN_BATCH_REQUEST_TIMEOUT_MS = 15_000
@@ -119,6 +127,41 @@ export function getAdminBatchCurrentExecution(signal?: AbortSignal) {
   return getJson(
     `${adminBatchBasePath}/executions/current`,
     parseAdminBatchCurrentExecution,
+    signal,
+  )
+}
+
+export function createAdminBatchManualRequest(
+  input: AdminBatchManualRequestInput,
+  signal?: AbortSignal,
+) {
+  return requestJson(
+    `${adminBatchBasePath}/manual-requests`,
+    parseAdminBatchManualRequest,
+    {
+      body: JSON.stringify(input),
+      headers: { 'content-type': 'application/json' },
+      method: 'POST',
+    },
+    signal,
+  )
+}
+
+export function getAdminBatchManualRequests(
+  params: ManualRequestListParams,
+  signal?: AbortSignal,
+) {
+  return getJson(
+    `${adminBatchBasePath}/manual-requests${toQueryString(params)}`,
+    parseAdminBatchManualRequestPage,
+    signal,
+  )
+}
+
+export function getAdminBatchManualRequest(requestId: number, signal?: AbortSignal) {
+  return getJson(
+    `${adminBatchBasePath}/manual-requests/${requestId}`,
+    parseAdminBatchManualRequest,
     signal,
   )
 }
@@ -197,9 +240,18 @@ function toQueryString(params: object) {
   return query ? `?${query}` : ''
 }
 
-async function getJson<T>(
+function getJson<T>(
   path: string,
   parse: (value: unknown) => T,
+  signal?: AbortSignal,
+): Promise<T> {
+  return requestJson(path, parse, { method: 'GET' }, signal)
+}
+
+async function requestJson<T>(
+  path: string,
+  parse: (value: unknown) => T,
+  init: RequestInit,
   signal?: AbortSignal,
 ): Promise<T> {
   const requestController = new AbortController()
@@ -221,6 +273,7 @@ async function getJson<T>(
     const response = await fetch(`${apiBaseUrl}${path}`, {
       cache: 'no-store',
       credentials: 'include',
+      ...init,
       signal: requestController.signal,
     })
 

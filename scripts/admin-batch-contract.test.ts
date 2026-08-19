@@ -3,8 +3,11 @@ import test from 'node:test'
 import {
   AdminBatchApiError,
   ADMIN_BATCH_REQUEST_TIMEOUT_MS,
+  createAdminBatchManualRequest,
   getAdminBatchCurrentExecution,
   getAdminBatchExecutions,
+  getAdminBatchManualRequest,
+  getAdminBatchManualRequests,
   getAdminBatchRuns,
   getAdminBatchSymbolRuns,
   getAdminSymbolLifecycle,
@@ -13,6 +16,8 @@ import {
   getAdminSymbolLifecycleEventSummary,
   parseAdminBatchCurrentExecution,
   parseAdminBatchExecutionPage,
+  parseAdminBatchManualRequest,
+  parseAdminBatchManualRequestPage,
   parseAdminBatchRunDetail,
   parseAdminBatchRunPage,
   parseAdminBatchSymbolRunDetail,
@@ -43,6 +48,12 @@ import {
   shiftIsoDate,
   toggleExpandedExecution,
 } from '../src/features/adminBatch/adminBatchState.ts'
+import {
+  getGeneratedIntervals,
+  getYesterdayInUtc,
+  normalizeManualSymbols,
+  validateManualDraft,
+} from '../src/features/adminBatch/adminBatchManual.ts'
 
 test('Seoul defaults use the KST calendar day and its previous day', () => {
   const beforeKstMidnight = new Date('2026-08-15T14:59:00Z')
@@ -104,12 +115,63 @@ test('batch execution duration and stage duration use their distinct backend tim
 test('view request policy only enables resources belonging to the active tab', () => {
   assert.deepEqual(getAdminBatchViewRequestPolicy('executions'), {
     executionHistory: true,
+    manualRequests: false,
     targetDayDetails: false,
   })
   assert.deepEqual(getAdminBatchViewRequestPolicy('targetDays'), {
     executionHistory: false,
+    manualRequests: false,
     targetDayDetails: true,
   })
+  assert.deepEqual(getAdminBatchViewRequestPolicy('manual'), {
+    executionHistory: false,
+    manualRequests: true,
+    targetDayDetails: false,
+  })
+})
+
+test('manual request input helpers keep defaults and generated intervals explicit', () => {
+  assert.equal(getYesterdayInUtc(new Date('2026-08-19T00:01:00Z')), '2026-08-18')
+  assert.deepEqual(normalizeManualSymbols('ethusdt, BTCUSDT\nethusdt'), ['BTCUSDT', 'ETHUSDT'])
+  assert.deepEqual(getGeneratedIntervals(['5m', '1d']), ['5m', '15m', '30m', '1d', '3d', '1w'])
+  assert.equal(validateManualDraft({
+    targetDay: '2026-08-18',
+    marketTypes: ['SPOT', 'USD_M_FUTURES'],
+    sourceIntervals: ['5m', '1h', '1d'],
+    symbolSelectionMode: 'EXPLICIT',
+    symbolsInput: 'BTCUSDT',
+    reason: '운영 데이터 복구',
+  }, '2026-08-19'), null)
+  assert.equal(validateManualDraft({
+    targetDay: '2026-08-19',
+    marketTypes: ['SPOT'],
+    sourceIntervals: ['5m'],
+    symbolSelectionMode: 'EXPLICIT',
+    symbolsInput: 'BTCUSDT',
+    reason: '',
+  }, '2026-08-19'), 'TARGET_DAY_INVALID')
+})
+
+test('manual request parsers validate request statuses and generated intervals', () => {
+  const request = manualRequestFixture()
+  assert.equal(parseAdminBatchManualRequest(request).status, 'WAITING_FOR_LOCK')
+  assert.equal(parseAdminBatchManualRequest({
+    ...request,
+    symbolSelectionMode: 'ALL',
+    symbols: [],
+  }).symbolSelectionMode, 'ALL')
+  assert.equal(parseAdminBatchManualRequestPage({
+    items: [request],
+    pagination: paginationFixture(),
+  }).items[0]?.generatedIntervals.length, 12)
+  assert.throws(
+    () => parseAdminBatchManualRequest({ ...request, status: 'PENDING' }),
+    /Invalid manual batch request status/,
+  )
+  assert.throws(
+    () => parseAdminBatchManualRequest({ ...request, symbolSelectionMode: 'CURRENT' }),
+    /Invalid manual batch symbol selection mode/,
+  )
 })
 
 test('symbol status filters map unfinished to a server-side status group', () => {
@@ -481,9 +543,56 @@ test('execution and current-lifecycle requests use the redesigned query contract
   }
 })
 
+test('manual request APIs send the explicit contract and preserve server pagination', async () => {
+  const originalFetch = globalThis.fetch
+  const calls: Array<{ url: string; init?: RequestInit }> = []
+  globalThis.fetch = async (input, init) => {
+    calls.push({ url: String(input), init })
+    if (init?.method === 'POST') {
+      return Response.json(manualRequestFixture(), { status: 202 })
+    }
+    if (String(input).endsWith('/manual-requests/41')) {
+      return Response.json(manualRequestFixture())
+    }
+    return Response.json({ items: [manualRequestFixture()], pagination: paginationFixture() })
+  }
+
+  try {
+    const input = {
+      targetDay: '2026-07-29',
+      marketTypes: ['SPOT', 'USD_M_FUTURES'] as const,
+      sourceIntervals: ['5m', '1h', '1d'] as const,
+      symbolSelectionMode: 'EXPLICIT' as const,
+      symbols: ['BTCUSDT', 'ETHUSDT'],
+      reason: '운영 데이터 복구',
+    }
+    await createAdminBatchManualRequest({
+      ...input,
+      marketTypes: [...input.marketTypes],
+      sourceIntervals: [...input.sourceIntervals],
+    })
+    await getAdminBatchManualRequests({ page: 2, size: 20 })
+    await getAdminBatchManualRequest(41)
+
+    assert.match(calls[0]?.url ?? '', /\/manual-requests$/)
+    assert.equal(calls[0]?.init?.method, 'POST')
+    assert.deepEqual(JSON.parse(String(calls[0]?.init?.body)), {
+      ...input,
+      marketTypes: [...input.marketTypes],
+      sourceIntervals: [...input.sourceIntervals],
+    })
+    assert.match(calls[1]?.url ?? '', /\/manual-requests\?page=2&size=20$/)
+    assert.match(calls[2]?.url ?? '', /\/manual-requests\/41$/)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
 function executionFixture() {
   return {
     batchExecutionId: 9001,
+    triggerType: 'AUTOMATIC',
+    manualRequestId: null,
     scopeKey: 'BINANCE:ALL',
     status: 'COMPLETED',
     currentStage: 'PROCESSING_TARGET',
@@ -502,6 +611,30 @@ function executionFixture() {
     startedAt: '2026-08-16T00:00:00Z',
     completedAt: '2026-08-16T00:14:32Z',
     durationMs: 872_000,
+  }
+}
+
+function manualRequestFixture() {
+  return {
+    requestId: 41,
+    periodType: 'DAILY',
+    targetDay: '2026-07-29',
+    marketTypes: ['SPOT', 'USD_M_FUTURES'],
+    symbols: ['BTCUSDT', 'ETHUSDT'],
+    sourceIntervals: ['5m', '1h', '1d'],
+    symbolSelectionMode: 'EXPLICIT',
+    generatedIntervals: ['5m', '15m', '30m', '1h', '2h', '4h', '6h', '8h', '12h', '1d', '3d', '1w'],
+    quoteAssets: ['USDT'],
+    status: 'WAITING_FOR_LOCK',
+    requestedByEmail: 'admin@example.com',
+    reason: '운영 데이터 복구',
+    errorMessage: null,
+    launchMode: 'SYSTEMD',
+    launchMessage: 'launch requested',
+    createdAt: '2026-08-19T01:00:00Z',
+    launchRequestedAt: '2026-08-19T01:00:01Z',
+    startedAt: null,
+    completedAt: null,
   }
 }
 

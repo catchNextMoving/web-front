@@ -45,6 +45,7 @@ export function AdminBatchExecutionView({
               dashboard.setTargetDay(targetDay)
               dashboard.setViewMode('targetDays')
             }}
+            onOpenManualRequest={dashboard.openManualRequest}
             t={t}
           />
         ) : null}

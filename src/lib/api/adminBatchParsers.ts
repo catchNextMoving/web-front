@@ -2,6 +2,12 @@ import {
   adminBatchExecutionStages,
   adminBatchExecutionStatuses,
   adminBatchExecutionTargetStatuses,
+  adminBatchExecutionTriggerTypes,
+  adminBatchManualGeneratedIntervals,
+  adminBatchManualMarketTypes,
+  adminBatchManualRequestStatuses,
+  adminBatchManualSourceIntervals,
+  adminBatchManualSymbolSelectionModes,
   adminBatchRunStatuses,
   adminSymbolLifecycleCategories,
   adminSymbolLifecycleEventTypes,
@@ -15,6 +21,13 @@ import {
   type AdminBatchExecutionTarget,
   type AdminBatchExecutionTargetStatus,
   type AdminBatchExpectedFile,
+  type AdminBatchManualGeneratedInterval,
+  type AdminBatchManualMarketType,
+  type AdminBatchManualRequestPage,
+  type AdminBatchManualRequestStatus,
+  type AdminBatchManualRequestSummary,
+  type AdminBatchManualSourceInterval,
+  type AdminBatchManualSymbolSelectionMode,
   type AdminBatchPagination,
   type AdminBatchRunDetail,
   type AdminBatchRunPage,
@@ -68,6 +81,19 @@ export function parseAdminBatchCurrentExecution(value: unknown): AdminBatchCurre
   return {
     execution: record.execution === null ? null : parseBatchExecutionSummary(record.execution),
   }
+}
+
+export function parseAdminBatchManualRequestPage(value: unknown): AdminBatchManualRequestPage {
+  const record = readRecord(value, 'manual batch request page')
+  return {
+    items: readArray(record.items, 'manual batch request page items')
+      .map(parseManualBatchRequestSummary),
+    pagination: parsePagination(record.pagination),
+  }
+}
+
+export function parseAdminBatchManualRequest(value: unknown): AdminBatchManualRequestSummary {
+  return parseManualBatchRequestSummary(value)
 }
 
 export function parseAdminBatchSymbolRunPage(value: unknown): AdminBatchSymbolRunPage {
@@ -191,8 +217,10 @@ function parseRunSummary(value: unknown): AdminBatchRunSummary {
 function parseBatchExecutionSummary(value: unknown): AdminBatchExecutionSummary {
   const record = readRecord(value, 'batch execution summary')
   assertNumbers(record, ['batchExecutionId', 'plannedTargetCount', 'completedTargetCount'])
-  assertStrings(record, ['scopeKey', 'status', 'startedAt'])
+  assertStrings(record, ['triggerType', 'scopeKey', 'status', 'startedAt'])
+  readExecutionTriggerType(record.triggerType)
   readExecutionStatus(record.status)
+  assertNullableNumbers(record, ['manualRequestId'])
   assertNullableStrings(record, ['completedAt', 'currentStage', 'currentTargetDay'])
   if (record.currentStage !== null) {
     readExecutionStage(record.currentStage)
@@ -201,6 +229,52 @@ function parseBatchExecutionSummary(value: unknown): AdminBatchExecutionSummary 
   const targets = readArray(record.targets, 'batch execution targets').map(parseBatchExecutionTarget)
 
   return { ...record, targets } as AdminBatchExecutionSummary
+}
+
+function parseManualBatchRequestSummary(value: unknown): AdminBatchManualRequestSummary {
+  const record = readRecord(value, 'manual batch request summary')
+  readNumber(record.requestId, 'requestId')
+  assertStrings(record, [
+    'periodType',
+    'targetDay',
+    'status',
+    'symbolSelectionMode',
+    'requestedByEmail',
+    'createdAt',
+  ])
+  if (record.periodType !== 'DAILY') {
+    throw new Error('Invalid manual batch period type')
+  }
+  readManualRequestStatus(record.status)
+  readManualSymbolSelectionMode(record.symbolSelectionMode)
+  const marketTypes = readArray(record.marketTypes, 'manual batch market types')
+    .map(readManualMarketType)
+  const symbols = readStringArray(record.symbols, 'manual batch symbols')
+  const sourceIntervals = readArray(record.sourceIntervals, 'manual batch source intervals')
+    .map(readManualSourceInterval)
+  const generatedIntervals = readArray(
+    record.generatedIntervals,
+    'manual batch generated intervals',
+  ).map(readManualGeneratedInterval)
+  const quoteAssets = readStringArray(record.quoteAssets, 'manual batch quote assets')
+  assertNullableStrings(record, [
+    'reason',
+    'errorMessage',
+    'launchMode',
+    'launchMessage',
+    'launchRequestedAt',
+    'startedAt',
+    'completedAt',
+  ])
+
+  return {
+    ...record,
+    generatedIntervals,
+    marketTypes,
+    quoteAssets,
+    sourceIntervals,
+    symbols,
+  } as AdminBatchManualRequestSummary
 }
 
 function parseBatchExecutionTarget(value: unknown): AdminBatchExecutionTarget {
@@ -362,6 +436,66 @@ function readExecutionStatus(value: unknown): AdminBatchExecutionStatus {
   return value as AdminBatchExecutionStatus
 }
 
+function readExecutionTriggerType(value: unknown) {
+  if (
+    typeof value !== 'string'
+    || !(adminBatchExecutionTriggerTypes as readonly string[]).includes(value)
+  ) {
+    throw new Error('Invalid admin batch execution trigger type')
+  }
+  return value
+}
+
+function readManualRequestStatus(value: unknown): AdminBatchManualRequestStatus {
+  if (
+    typeof value !== 'string'
+    || !(adminBatchManualRequestStatuses as readonly string[]).includes(value)
+  ) {
+    throw new Error('Invalid manual batch request status')
+  }
+  return value as AdminBatchManualRequestStatus
+}
+
+function readManualMarketType(value: unknown): AdminBatchManualMarketType {
+  if (
+    typeof value !== 'string'
+    || !(adminBatchManualMarketTypes as readonly string[]).includes(value)
+  ) {
+    throw new Error('Invalid manual batch market type')
+  }
+  return value as AdminBatchManualMarketType
+}
+
+function readManualSourceInterval(value: unknown): AdminBatchManualSourceInterval {
+  if (
+    typeof value !== 'string'
+    || !(adminBatchManualSourceIntervals as readonly string[]).includes(value)
+  ) {
+    throw new Error('Invalid manual batch source interval')
+  }
+  return value as AdminBatchManualSourceInterval
+}
+
+function readManualSymbolSelectionMode(value: unknown): AdminBatchManualSymbolSelectionMode {
+  if (
+    typeof value !== 'string'
+    || !(adminBatchManualSymbolSelectionModes as readonly string[]).includes(value)
+  ) {
+    throw new Error('Invalid manual batch symbol selection mode')
+  }
+  return value as AdminBatchManualSymbolSelectionMode
+}
+
+function readManualGeneratedInterval(value: unknown): AdminBatchManualGeneratedInterval {
+  if (
+    typeof value !== 'string'
+    || !(adminBatchManualGeneratedIntervals as readonly string[]).includes(value)
+  ) {
+    throw new Error('Invalid manual batch generated interval')
+  }
+  return value as AdminBatchManualGeneratedInterval
+}
+
 function readExecutionStage(value: unknown): AdminBatchExecutionStage {
   if (
     typeof value !== 'string'
@@ -408,6 +542,10 @@ function readArray(value: unknown, label: string): unknown[] {
     throw new Error(`Invalid ${label}`)
   }
   return value
+}
+
+function readStringArray(value: unknown, label: string): string[] {
+  return readArray(value, label).map((item, index) => readString(item, `${label}[${index}]`))
 }
 
 function readNumber(value: unknown, label: string): number {

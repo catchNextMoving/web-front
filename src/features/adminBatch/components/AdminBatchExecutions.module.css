@@ -51,8 +51,11 @@
 }
 
 .activeTitle h2 {
+  align-items: center;
   color: #fff;
+  display: flex;
   font-size: 18px;
+  gap: 8px;
 }
 
 .activeTitle p {
@@ -179,6 +182,46 @@
 
 .targetSummary > span:last-child {
   margin-left: auto;
+}
+
+.triggerBadge {
+  background: rgba(132, 151, 176, 0.12);
+  border: 1px solid rgba(164, 186, 214, 0.22);
+  border-radius: 999px;
+  color: #bfd0e4;
+  display: inline-flex;
+  font-size: 10px;
+  font-weight: 850;
+  margin-left: 6px;
+  padding: 3px 7px;
+  vertical-align: middle;
+}
+
+.triggerBadge[data-trigger='MANUAL'] {
+  background: rgba(161, 113, 230, 0.13);
+  border-color: rgba(184, 138, 246, 0.35);
+  color: #d9baff;
+}
+
+.manualRequestLink {
+  background: rgba(159, 111, 226, 0.11);
+  border: 1px solid rgba(182, 139, 241, 0.3);
+  border-radius: 7px;
+  color: #ddc3ff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 6px 8px;
+}
+
+.activeCard > .manualRequestLink {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.targetSummary .manualRequestLink {
+  margin-left: 4px;
 }
 
 .executionTargets ul {

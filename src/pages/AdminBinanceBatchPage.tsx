@@ -4,6 +4,7 @@ import { BusinessFooter } from '../components/BusinessFooter'
 import { AdminBatchCurrentSymbols } from '../features/adminBatch/components/AdminBatchCurrentSymbols'
 import { AdminBatchDashboardNavigation } from '../features/adminBatch/components/AdminBatchDashboardNavigation'
 import { AdminBatchExecutionView } from '../features/adminBatch/components/AdminBatchExecutionView'
+import { AdminBatchManualExecution } from '../features/adminBatch/components/AdminBatchManualExecution'
 import {
   ActiveBatchExecutionCard,
   InactiveBatchExecutionBadge,
@@ -135,6 +136,7 @@ export function AdminBinanceBatchPage(props: AdminBinanceBatchPageProps) {
           execution={activeExecution}
           formatDateTime={formatDateTime}
           formatNumber={formatters.formatNumber}
+          onOpenManualRequest={dashboard.openManualRequest}
           t={t}
         />
       ) : dashboard.currentExecution.data ? <InactiveBatchExecutionBadge t={t} /> : null}
@@ -152,9 +154,9 @@ export function AdminBinanceBatchPage(props: AdminBinanceBatchPageProps) {
 
       {dashboard.viewMode === 'executions' ? (
         <AdminBatchExecutionView dashboard={dashboard} formatters={formatters} t={t} />
-      ) : (
+      ) : dashboard.viewMode === 'targetDays' ? (
         <AdminBatchTargetDayView dashboard={dashboard} formatters={formatters} t={t} />
-      )}
+      ) : <AdminBatchManualExecution dashboard={dashboard} formatters={formatters} t={t} />}
 
       <AdminBatchCurrentSymbols dashboard={dashboard} formatters={formatters} t={t} />
 
