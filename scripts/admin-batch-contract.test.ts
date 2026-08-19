@@ -3,26 +3,45 @@ import test from 'node:test'
 import {
   AdminBatchApiError,
   ADMIN_BATCH_REQUEST_TIMEOUT_MS,
+  getAdminBatchCurrentExecution,
+  getAdminBatchExecutions,
   getAdminBatchRuns,
+  getAdminBatchSymbolRuns,
+  getAdminSymbolLifecycle,
+  getAdminSymbolLifecycleSummary,
+  getAdminSymbolLifecycleEvents,
+  getAdminSymbolLifecycleEventSummary,
+  parseAdminBatchCurrentExecution,
+  parseAdminBatchExecutionPage,
   parseAdminBatchRunDetail,
   parseAdminBatchRunPage,
   parseAdminBatchSymbolRunDetail,
   parseAdminBatchSymbolRunPage,
+  parseAdminSymbolLifecycleEventPage,
+  parseAdminSymbolLifecycleEventSummary,
   parseAdminSymbolLifecyclePage,
   parseAdminSymbolLifecycleSummary,
 } from '../src/lib/api/adminBatch.ts'
 import {
+  durationBetween,
+  EXECUTION_PAGE_SIZE,
+  formatDurationMs,
   LIFECYCLE_PAGE_SIZE,
   RUN_PAGE_SIZE,
   SYMBOL_RUN_PAGE_SIZE,
+  sourceFileStatuses,
 } from '../src/features/adminBatch/adminBatchPresentation.ts'
 import {
-  adminBatchRequestVersionReducer,
   createInitialLifecycleFilters,
+  getAdminBatchViewRequestPolicy,
+  getSymbolRunStatusQuery,
   getTodayInSeoul,
   getYesterdayInSeoul,
-  initialAdminBatchRequestVersions,
+  initialLifecycleEventFilters,
+  lifecycleEventFilterReducer,
   lifecycleFilterReducer,
+  shiftIsoDate,
+  toggleExpandedExecution,
 } from '../src/features/adminBatch/adminBatchState.ts'
 
 test('Seoul defaults use the KST calendar day and its previous day', () => {
@@ -33,11 +52,13 @@ test('Seoul defaults use the KST calendar day and its previous day', () => {
   assert.equal(getYesterdayInSeoul(beforeKstMidnight), '2026-08-14')
   assert.equal(getTodayInSeoul(afterKstMidnight), '2026-08-16')
   assert.equal(getYesterdayInSeoul(afterKstMidnight), '2026-08-15')
+  assert.equal(shiftIsoDate('2026-08-15', -1), '2026-08-14')
+  assert.equal(shiftIsoDate('', 1), '')
 })
 
 test('lifecycle filters default to ALL and scope changes reset category and page', () => {
-  const initial = createInitialLifecycleFilters(new Date('2026-08-15T15:00:00Z'))
-  const selected = lifecycleFilterReducer(initial, { type: 'category', value: 'NEW' })
+  const initial = createInitialLifecycleFilters()
+  const selected = lifecycleFilterReducer(initial, { type: 'category', value: 'ACTIVE' })
   const paged = lifecycleFilterReducer(selected, { type: 'page', value: 3 })
   const exchanged = lifecycleFilterReducer(paged, { type: 'exchange', value: 'BINANCE' })
 
@@ -45,10 +66,9 @@ test('lifecycle filters default to ALL and scope changes reset category and page
     assetClass: 'crypto',
     category: 'ALL',
     exchange: 'BINANCE',
-    observedOn: '2026-08-16',
     page: 1,
   })
-  assert.equal(selected.category, 'NEW')
+  assert.equal(selected.category, 'ACTIVE')
   assert.equal(selected.page, 1)
   assert.equal(paged.page, 3)
   assert.equal(exchanged.category, 'ALL')
@@ -57,32 +77,88 @@ test('lifecycle filters default to ALL and scope changes reset category and page
 
 test('dashboard page sizes preserve the backend and layout contract', () => {
   assert.equal(RUN_PAGE_SIZE, 20)
+  assert.equal(EXECUTION_PAGE_SIZE, 20)
   assert.equal(SYMBOL_RUN_PAGE_SIZE, 50)
   assert.equal(LIFECYCLE_PAGE_SIZE, 98)
   assert.ok(LIFECYCLE_PAGE_SIZE <= 100)
   assert.equal(ADMIN_BATCH_REQUEST_TIMEOUT_MS, 15_000)
 })
 
-test('targeted retries only advance the failed resource while full refresh is shared', () => {
-  const runsRetry = adminBatchRequestVersionReducer(initialAdminBatchRequestVersions, {
-    resource: 'runs',
-    type: 'resource',
+test('batch execution duration and stage duration use their distinct backend timestamps', () => {
+  const execution = executionFixture()
+  const page = parseAdminBatchExecutionPage({
+    items: [execution],
+    pagination: paginationFixture(),
   })
-  const lifecycleRetry = adminBatchRequestVersionReducer(runsRetry, {
-    resource: 'lifecycle',
-    type: 'resource',
-  })
-  const fullRefresh = adminBatchRequestVersionReducer(lifecycleRetry, { type: 'all' })
+  const current = parseAdminBatchCurrentExecution({ execution: { ...execution, status: 'STARTED' } })
 
-  assert.equal(runsRetry.runs, 1)
-  assert.equal(runsRetry.lifecycle, 0)
-  assert.equal(lifecycleRetry.runs, 1)
-  assert.equal(lifecycleRetry.lifecycle, 1)
-  assert.equal(fullRefresh.all, 1)
-  assert.equal(fullRefresh.runDetail, 0)
+  assert.equal(page.items[0]?.durationMs, 872_000)
+  assert.equal(page.items[0]?.targets[0]?.durationMs, 310_000)
+  assert.equal(current.execution?.currentTargetDay, '2026-08-15')
+  assert.equal(current.execution?.currentStage, 'PROCESSING_TARGET')
+  assert.equal(formatDurationMs(page.items[0]?.durationMs, 'ko', '—'), '14분 32초')
+  assert.equal(durationBetween('2026-08-16T00:02:00Z', '2026-08-16T00:05:10Z'), 190_000)
+  assert.equal(durationBetween('2026-08-16T00:02:00Z', null), null)
 })
 
-test('run page and detail parsers accept the current backend response contract', () => {
+test('view request policy only enables resources belonging to the active tab', () => {
+  assert.deepEqual(getAdminBatchViewRequestPolicy('executions'), {
+    executionHistory: true,
+    targetDayDetails: false,
+  })
+  assert.deepEqual(getAdminBatchViewRequestPolicy('targetDays'), {
+    executionHistory: false,
+    targetDayDetails: true,
+  })
+})
+
+test('symbol status filters map unfinished to a server-side status group', () => {
+  assert.deepEqual(getSymbolRunStatusQuery(''), {})
+  assert.deepEqual(getSymbolRunStatusQuery('COMPLETED'), { status: 'COMPLETED' })
+  assert.deepEqual(getSymbolRunStatusQuery('UNFINISHED'), { statusGroup: 'UNFINISHED' })
+})
+
+test('lifecycle event filters reset pagination when the event type changes', () => {
+  const paged = lifecycleEventFilterReducer(initialLifecycleEventFilters, {
+    type: 'page',
+    value: 4,
+  })
+  const filtered = lifecycleEventFilterReducer(paged, {
+    type: 'eventType',
+    value: 'NEW',
+  })
+  const reset = lifecycleEventFilterReducer(paged, { type: 'resetPage' })
+
+  assert.deepEqual(filtered, { eventType: 'NEW', page: 1 })
+  assert.deepEqual(reset, { eventType: 'ALL', page: 1 })
+})
+
+test('all-date lifecycle event responses keep their top-level target day null', () => {
+  const summary = parseAdminSymbolLifecycleEventSummary({
+    targetDay: null,
+    newSymbolCount: 2,
+    unsupportedCompletedCount: 1,
+  })
+  const page = parseAdminSymbolLifecycleEventPage({
+    eventType: 'ALL',
+    targetDay: null,
+    items: [lifecycleEventFixture()],
+    pagination: paginationFixture(),
+  })
+
+  assert.equal(summary.targetDay, null)
+  assert.equal(page.targetDay, null)
+  assert.equal(page.items[0]?.targetDay, '2026-08-16')
+  assert.equal(page.items[0]?.runId, 1)
+})
+
+test('execution expansion toggles one execution at a time', () => {
+  assert.equal(toggleExpandedExecution(null, 10), 10)
+  assert.equal(toggleExpandedExecution(10, 10), null)
+  assert.equal(toggleExpandedExecution(10, 11), 11)
+})
+
+test('run page and detail parsers accept the dashboard contract without legacy timing fields', () => {
   const run = runSummaryFixture()
   const page = parseAdminBatchRunPage({
     items: [run],
@@ -94,7 +170,68 @@ test('run page and detail parsers accept the current backend response contract',
   })
 
   assert.equal(page.items[0]?.status, 'COMPLETED')
+  assert.equal(page.items[0]?.checkErrorFileCount, 1)
+  assert.equal(page.items[0]?.sourceCandleRowCount, 432_000)
+  assert.equal(page.items[0]?.totalProcessedRowCount, 458_000)
+  assert.equal(page.items[0]?.targetDurationMs, 310_000)
+  assert.equal(
+    parseAdminBatchRunPage({
+      items: [{ ...run, targetDurationMs: null }],
+      pagination: paginationFixture(),
+    }).items[0]?.targetDurationMs,
+    null,
+  )
   assert.equal(detail.symbolStatusCounts.COMPLETED, 12)
+})
+
+test('symbol run parsers still require symbol-level pipeline fields', () => {
+  const symbolRun = symbolRunFixture()
+
+  assert.throws(
+    () => parseAdminBatchSymbolRunPage({
+      runId: 1,
+      items: [{ ...symbolRun, pipelineAttemptCount: undefined }],
+      pagination: paginationFixture(),
+    }),
+    /Invalid pipelineAttemptCount/,
+  )
+  assert.throws(
+    () => parseAdminBatchSymbolRunDetail({
+      symbolRun,
+      timeline: {
+        ingestionStartedAt: undefined,
+        ingestionCompletedAt: null,
+        aggregationStartedAt: null,
+        aggregationCompletedAt: null,
+        featureStartedAt: null,
+        featureCompletedAt: null,
+      },
+      expectedFiles: [],
+    }),
+    /Invalid ingestionStartedAt/,
+  )
+})
+
+test('execution parser keeps execution stages and target statuses separate from run statuses', () => {
+  const execution = executionFixture()
+  const planned = parseAdminBatchExecutionPage({
+    items: [{
+      ...execution,
+      currentStage: 'PREPARING',
+      targets: [{ ...execution.targets[0], status: 'PLANNED' }],
+    }],
+    pagination: paginationFixture(),
+  })
+
+  assert.equal(planned.items[0]?.currentStage, 'PREPARING')
+  assert.equal(planned.items[0]?.targets[0]?.status, 'PLANNED')
+  assert.throws(
+    () => parseAdminBatchExecutionPage({
+      items: [{ ...execution, currentStage: 'INGESTING' }],
+      pagination: paginationFixture(),
+    }),
+    /Invalid admin batch execution stage/,
+  )
 })
 
 test('run parser rejects an unknown status instead of trusting a type assertion', () => {
@@ -182,39 +319,65 @@ test('symbol run page and detail parsers validate nested file data', () => {
       interval: '1h',
       status: 'READY',
       checkedAt: '2026-08-15T01:00:00Z',
+      checkErrorMessage: null,
       sourceUrl: 'https://example.test/data.zip',
       checksumUrl: 'https://example.test/data.zip.checksum',
       dataFile: dataFileFixture(),
+    }, {
+      id: 101,
+      interval: '1d',
+      status: 'CHECK_ERROR',
+      checkedAt: '2026-08-15T01:00:00Z',
+      checkErrorMessage: 'Binance responded with HTTP 503.',
+      sourceUrl: 'https://example.test/daily.zip',
+      checksumUrl: 'https://example.test/daily.zip.checksum',
+      dataFile: null,
     }],
   })
 
   assert.equal(page.items[0]?.symbol, 'BTCUSDT')
+  assert.equal(page.items[0]?.checkErrorFileCount, 1)
+  assert.equal(page.items[0]?.featureRowCount, 5_000)
   assert.equal(detail.expectedFiles[0]?.dataFile?.status, 'IMPORTED')
+  assert.equal(detail.expectedFiles[0]?.dataFile?.deduplicatedRowCount, 4)
+  assert.equal(detail.expectedFiles[0]?.dataFile?.ingestionWarningMessage, '4 duplicate rows were collapsed.')
+  assert.equal(detail.expectedFiles[1]?.checkErrorMessage, 'Binance responded with HTTP 503.')
+  assert.ok(sourceFileStatuses.includes('CHECK_ERROR'))
 })
 
 test('lifecycle summary and page parsers validate categories and counts', () => {
   const summary = parseAdminSymbolLifecycleSummary({
-    observedOn: '2026-08-16',
+    asOf: '2026-08-16T01:00:00Z',
     observationZone: 'Asia/Seoul',
-    newSymbolCount: 2,
     activeSymbolCount: 98,
+    notTradingSymbolCount: 4,
     unsupportedCandidateCount: 1,
     unsupportedCompletedCount: 3,
   })
   const page = parseAdminSymbolLifecyclePage({
-    category: 'ALL',
-    observedOn: '2026-08-16',
+    category: 'NOT_TRADING',
+    asOf: '2026-08-16T01:00:00Z',
     observationZone: 'Asia/Seoul',
-    items: [lifecycleItemFixture()],
+    items: [{
+      ...lifecycleItemFixture(),
+      lifecycleCategory: 'NOT_TRADING',
+      providerStatus: 'BREAK',
+      reasonCode: 'PROVIDER_NOT_TRADING',
+      status: 'BREAK',
+    }],
     pagination: paginationFixture(),
   })
 
   assert.equal(summary.activeSymbolCount, 98)
-  assert.equal(page.items[0]?.lifecycleCategory, 'ACTIVE')
+  assert.equal(summary.notTradingSymbolCount, 4)
+  assert.equal(page.category, 'NOT_TRADING')
+  assert.equal(page.items[0]?.lifecycleCategory, 'NOT_TRADING')
+  assert.equal(page.items[0]?.providerStatus, 'BREAK')
+  assert.equal(page.items[0]?.reasonCode, 'PROVIDER_NOT_TRADING')
   assert.throws(
     () => parseAdminSymbolLifecyclePage({
       category: 'REMOVED',
-      observedOn: '2026-08-16',
+      asOf: '2026-08-16T01:00:00Z',
       observationZone: 'Asia/Seoul',
       items: [],
       pagination: paginationFixture(),
@@ -222,6 +385,125 @@ test('lifecycle summary and page parsers validate categories and counts', () => 
     /Invalid symbol lifecycle category/,
   )
 })
+
+test('execution and current-lifecycle requests use the redesigned query contract', async () => {
+  const originalFetch = globalThis.fetch
+  const requestedUrls: string[] = []
+  globalThis.fetch = async (input) => {
+    requestedUrls.push(String(input))
+    if (String(input).endsWith('/executions/current')) {
+      return Response.json({ execution: null })
+    }
+    if (String(input).includes('/symbol-lifecycle/current/summary')) {
+      return Response.json({
+        asOf: '2026-08-17T01:00:00Z',
+        observationZone: 'Asia/Seoul',
+        activeSymbolCount: 100,
+        notTradingSymbolCount: 3,
+        unsupportedCandidateCount: 2,
+        unsupportedCompletedCount: 4,
+      })
+    }
+    if (String(input).includes('/symbol-lifecycle/current?')) {
+      return Response.json({
+        asOf: '2026-08-17T01:00:00Z',
+        observationZone: 'Asia/Seoul',
+        category: 'NOT_TRADING',
+        items: [{
+          ...lifecycleItemFixture(),
+          lifecycleCategory: 'NOT_TRADING',
+          providerStatus: 'HALT',
+          reasonCode: 'PROVIDER_NOT_TRADING',
+          status: 'HALT',
+        }],
+        pagination: paginationFixture(),
+      })
+    }
+    if (String(input).includes('/runs/1/symbols')) {
+      return Response.json({
+        runId: 1,
+        items: [symbolRunFixture()],
+        pagination: paginationFixture(),
+      })
+    }
+    if (String(input).includes('/symbol-lifecycle/events/summary')) {
+      return Response.json({
+        targetDay: '2026-08-16',
+        newSymbolCount: 2,
+        unsupportedCompletedCount: 1,
+      })
+    }
+    if (String(input).includes('/symbol-lifecycle/events')) {
+      return Response.json({
+        eventType: 'ALL',
+        targetDay: '2026-08-16',
+        items: [lifecycleEventFixture()],
+        pagination: paginationFixture(),
+      })
+    }
+    return Response.json({ items: [executionFixture()], pagination: paginationFixture() })
+  }
+
+  try {
+    await getAdminBatchExecutions({ executedOn: '2026-08-17', page: 2, size: 20 })
+    await getAdminBatchCurrentExecution()
+    await getAdminSymbolLifecycleSummary({ assetClass: 'crypto', exchange: 'BINANCE' })
+    await getAdminSymbolLifecycle({
+      assetClass: 'crypto',
+      category: 'NOT_TRADING',
+      exchange: 'BINANCE',
+      page: 1,
+      size: 50,
+    })
+    await getAdminBatchSymbolRuns(1, { page: 1, size: 50, statusGroup: 'UNFINISHED' })
+    await getAdminSymbolLifecycleEventSummary({ targetDay: '2026-08-16' })
+    await getAdminSymbolLifecycleEvents({
+      eventType: 'ALL',
+      page: 1,
+      size: 20,
+      targetDay: '2026-08-16',
+    })
+    await getAdminSymbolLifecycleEventSummary({})
+    await getAdminSymbolLifecycleEvents({ eventType: 'ALL', page: 1, size: 20 })
+
+    assert.match(requestedUrls[0] ?? '', /\/executions\?executedOn=2026-08-17&page=2&size=20$/)
+    assert.match(requestedUrls[1] ?? '', /\/executions\/current$/)
+    assert.match(requestedUrls[2] ?? '', /\/symbol-lifecycle\/current\/summary\?assetClass=crypto&exchange=BINANCE$/)
+    assert.match(requestedUrls[3] ?? '', /\/symbol-lifecycle\/current\?assetClass=crypto&category=NOT_TRADING&exchange=BINANCE&page=1&size=50$/)
+    assert.match(requestedUrls[4] ?? '', /\/runs\/1\/symbols\?page=1&size=50&statusGroup=UNFINISHED$/)
+    assert.match(requestedUrls[5] ?? '', /\/symbol-lifecycle\/events\/summary\?targetDay=2026-08-16$/)
+    assert.match(requestedUrls[6] ?? '', /\/symbol-lifecycle\/events\?eventType=ALL&page=1&size=20&targetDay=2026-08-16$/)
+    assert.match(requestedUrls[7] ?? '', /\/symbol-lifecycle\/events\/summary$/)
+    assert.match(requestedUrls[8] ?? '', /\/symbol-lifecycle\/events\?eventType=ALL&page=1&size=20$/)
+    assert.ok(requestedUrls.every((url) => !url.includes('observedOn=')))
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+function executionFixture() {
+  return {
+    batchExecutionId: 9001,
+    scopeKey: 'BINANCE:ALL',
+    status: 'COMPLETED',
+    currentStage: 'PROCESSING_TARGET',
+    currentTargetDay: '2026-08-15',
+    plannedTargetCount: 1,
+    completedTargetCount: 1,
+    targets: [{
+      targetDay: '2026-08-15',
+      runId: 1,
+      status: 'COMPLETED',
+      selectionReason: 'REQUESTED',
+      startedAt: '2026-08-16T00:02:00Z',
+      completedAt: '2026-08-16T00:07:10Z',
+      durationMs: 310_000,
+    }],
+    startedAt: '2026-08-16T00:00:00Z',
+    completedAt: '2026-08-16T00:14:32Z',
+    durationMs: 872_000,
+  }
+}
 
 function paginationFixture() {
   return { page: 1, size: 20, totalElements: 1, totalPages: 1 }
@@ -236,31 +518,29 @@ function runSummaryFixture() {
     sourceCheckAttemptCount: 1,
     sourceDelayWarningAttempts: 0,
     sourceStaleAttempts: 0,
+    pipelineFailureLimit: 3,
     expectedFileCount: 3,
     readyFileCount: 3,
     missingFileCount: 0,
+    checkErrorFileCount: 1,
     importedFileCount: 3,
     failedFileCount: 0,
-    pipelineAttemptCount: 1,
-    aggregatedRowCount: 100,
-    generatedFeatureCount: 10,
-    affectedFeatureCount: 10,
-    skippedFeatureCount: 0,
+    sourceCandleRowCount: 432_000,
+    aggregatedRowCount: 21_000,
+    generatedFeatureCount: 4_000,
+    affectedFeatureCount: 5_000,
+    skippedFeatureCount: 1_000,
+    featureRowCount: 5_000,
+    totalProcessedRowCount: 458_000,
     failureStage: null,
     errorMessage: null,
     firstSourceCheckedAt: null,
     lastSourceCheckedAt: null,
     nextSourceCheckAt: null,
     sourceReadyAt: null,
-    ingestionStartedAt: null,
-    ingestionCompletedAt: null,
-    aggregationStartedAt: null,
-    aggregationCompletedAt: null,
-    featureStartedAt: null,
-    featureCompletedAt: null,
     completedAt: '2026-08-16T00:00:00Z',
     failedAt: null,
-    pipelineLeaseUntil: null,
+    targetDurationMs: 310_000,
     createdAt: '2026-08-15T00:00:00Z',
     updatedAt: '2026-08-16T00:00:00Z',
   }
@@ -279,15 +559,19 @@ function symbolRunFixture() {
     expectedFileCount: 3,
     readyFileCount: 3,
     missingFileCount: 0,
+    checkErrorFileCount: 1,
     pipelineAttemptCount: 1,
     consecutivePipelineFailureCount: 0,
     pipelineFailureLimit: 3,
     importedFileCount: 3,
     failedFileCount: 0,
-    aggregatedRowCount: 100,
-    generatedFeatureCount: 10,
-    affectedFeatureCount: 10,
-    skippedFeatureCount: 0,
+    sourceCandleRowCount: 432_000,
+    aggregatedRowCount: 1_000,
+    generatedFeatureCount: 4_000,
+    affectedFeatureCount: 5_000,
+    skippedFeatureCount: 1_000,
+    featureRowCount: 5_000,
+    totalProcessedRowCount: 438_000,
     failureStage: null,
     errorMessage: null,
     lastSourceCheckedAt: null,
@@ -308,6 +592,8 @@ function dataFileFixture() {
     attemptCount: 1,
     rowCount: 100,
     importedRowCount: 100,
+    deduplicatedRowCount: 4,
+    ingestionWarningMessage: '4 duplicate rows were collapsed.',
     errorMessage: null,
     storagePath: null,
     fileSizeBytes: 2048,
@@ -336,6 +622,22 @@ function lifecycleItemFixture() {
     firstSeenAt: '2024-01-01T00:00:00Z',
     lastSeenAt: '2026-08-16T00:00:00Z',
     statusObservedAt: null,
+    reasonCode: null,
+  }
+}
+
+function lifecycleEventFixture() {
+  return {
+    eventId: 200,
+    eventType: 'NEW',
+    targetDay: '2026-08-16',
+    runId: 1,
+    symbolId: 100,
+    exchange: 'BINANCE',
+    marketType: 'SPOT',
+    symbol: 'BTCUSDT',
+    displayName: 'BTC/USDT',
+    occurredAt: '2026-08-17T00:10:00Z',
     reasonCode: null,
   }
 }

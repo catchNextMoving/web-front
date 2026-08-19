@@ -15,9 +15,7 @@
 }
 
 .hero,
-.dateContext,
-.panel,
-.detailPanel {
+.panel {
   background: rgba(10, 20, 34, 0.88);
   border: 1px solid rgba(180, 207, 239, 0.14);
   border-radius: 14px;
@@ -61,7 +59,6 @@
 
 .hero p,
 .panelHeader p,
-.detailHeading p,
 .accessCard p {
   color: rgba(224, 237, 252, 0.68);
   line-height: 1.65;
@@ -76,15 +73,13 @@
   justify-items: end;
 }
 
-.refreshArea small,
-.dateContext small {
+.refreshArea small {
   color: rgba(210, 227, 247, 0.58);
 }
 
 .primaryButton,
 .secondaryButton,
-.pagination button,
-.iconButton {
+.pagination button {
   border: 0;
   border-radius: 8px;
   cursor: pointer;
@@ -124,11 +119,8 @@
 .pagination button:focus-visible,
 .runList button:focus-visible,
 .tableLink:focus-visible,
-.iconButton:focus-visible,
 .field select:focus-visible,
-.field input:focus-visible,
-.dateContext input:focus-visible,
-.lifecycleFilters select:focus-visible {
+.field input:focus-visible {
   outline: 3px solid rgba(104, 169, 255, 0.72);
   outline-offset: 2px;
 }
@@ -138,73 +130,10 @@
   outline-offset: 2px;
 }
 
-.dateContext {
-  display: grid;
-  gap: 12px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  padding: 16px;
-}
-
-.lifecycleExplanation p {
-  color: rgba(218, 233, 250, 0.68);
-  font-size: 13px;
-  line-height: 1.6;
-  margin: 5px 0 0;
-}
-
-.dateContext > div,
-.dateContext > label {
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(202, 222, 247, 0.1);
-  border-radius: 10px;
-  display: grid;
-  gap: 5px;
-  padding: 14px 16px;
-}
-
-.dateLabelRow {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  min-width: 0;
-}
-
-.dateInputBlock {
-  display: grid;
-  flex: 0 0 auto;
-  gap: 4px;
-}
-
-.dateLabelRow p {
-  color: rgba(218, 233, 250, 0.68);
-  font-size: 12px;
-  line-height: 1.45;
-  margin: 0;
-}
-
-.dateContext span,
-.field span,
-.metricGrid span {
+.field span {
   color: rgba(211, 228, 248, 0.62);
   font-size: 12px;
   font-weight: 800;
-}
-
-.dateContext strong,
-.dateContext input {
-  color: #ffffff;
-  font-size: 20px;
-  font-weight: 900;
-}
-
-.dateContext input {
-  background: transparent;
-  border: 0;
-  color-scheme: dark;
-  font-family: inherit;
-  padding: 0;
-  width: fit-content;
 }
 
 .runWorkspace {
@@ -213,15 +142,12 @@
   grid-template-columns: minmax(300px, 0.7fr) minmax(0, 1.3fr);
 }
 
-.panel,
-.detailPanel {
+.panel {
   min-width: 0;
   padding: 22px;
 }
 
 .panelHeader,
-.detailHeading,
-.summaryTitle,
 .detailIdentity,
 .fileCard header {
   align-items: center;
@@ -234,8 +160,7 @@
   margin-bottom: 18px;
 }
 
-.panelHeader h2,
-.detailHeading h2 {
+.panelHeader h2 {
   color: #ffffff;
   font-size: 20px;
   letter-spacing: -0.02em;
@@ -266,7 +191,7 @@
   display: grid;
   gap: 8px;
   max-height: 480px;
-  margin-top: 16px;
+  margin-top: 0;
   overflow-y: auto;
   padding-right: 4px;
   scrollbar-color: rgba(114, 165, 230, 0.5) rgba(255, 255, 255, 0.04);
@@ -280,8 +205,8 @@
   cursor: pointer;
   display: grid;
   font: inherit;
-  gap: 6px;
-  padding: 13px;
+  gap: 4px;
+  padding: 10px 12px;
   text-align: left;
 }
 
@@ -298,6 +223,23 @@
   justify-content: space-between;
 }
 
+.targetDayView {
+  display: grid;
+  gap: 20px;
+}
+
+.runMetaRow {
+  align-items: center;
+  display: flex;
+  gap: 8px 16px;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.runMetaRow small {
+  white-space: nowrap;
+}
+
 .runList small,
 .detailIdentity small,
 .tableLink small,
@@ -305,33 +247,95 @@ td small {
   color: rgba(208, 226, 246, 0.58);
 }
 
-.summaryTitle {
+.selectedRunHeading {
+  align-items: center;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
   margin-bottom: 14px;
 }
 
-.summaryTitle > strong,
+.selectedRunHeading .panelHeader {
+  margin: 0;
+}
+
+.selectedRunHeading > div:last-child {
+  align-items: center;
+  display: flex;
+  gap: 14px;
+}
+
+.selectedRunHeading > div:last-child > strong {
+  color: #ffffff;
+  font-size: 22px;
+  white-space: nowrap;
+}
+
 .detailIdentity > div > strong {
   display: block;
   font-size: 24px;
 }
 
-.metricGrid {
+.metricGroups {
   display: grid;
-  gap: 8px;
-  grid-template-columns: repeat(5, minmax(100px, 1fr));
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.metricGrid > div {
+.metricGroup {
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(202, 222, 247, 0.08);
   border-radius: 8px;
-  display: grid;
-  gap: 5px;
-  padding: 11px;
+  min-width: 0;
+  padding: 10px;
 }
 
-.metricGrid strong {
-  font-size: 19px;
+.metricGroup:nth-child(2) {
+  border-color: rgba(244, 167, 64, 0.2);
+}
+
+.metricGroup:nth-child(3) {
+  border-color: rgba(51, 211, 153, 0.2);
+  grid-column: 1 / -1;
+}
+
+.metricGroup h3 {
+  color: #ffffff;
+  font-size: 12px;
+  margin: 0 0 8px;
+}
+
+.metricGroup dl {
+  display: grid;
+  gap: 5px 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+}
+
+.metricGroup:nth-child(3) dl {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.metricGroup dl > div {
+  border-left: 2px solid rgba(113, 171, 248, 0.3);
+  min-width: 0;
+  padding: 3px 0 3px 7px;
+}
+
+.metricGroup dt {
+  color: rgba(211, 228, 248, 0.58);
+  font-size: 10px;
+  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.metricGroup dd {
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 900;
+  margin: 2px 0 0;
 }
 
 .statusBadge {
@@ -413,7 +417,7 @@ td small {
 .tableScroll th,
 .tableScroll td {
   border-bottom: 1px solid rgba(202, 222, 247, 0.1);
-  padding: 12px 10px;
+  padding: 7px 8px;
   text-align: left;
   vertical-align: middle;
 }
@@ -428,17 +432,61 @@ td small {
 
 .tableScroll td {
   color: rgba(237, 245, 255, 0.84);
-  font-size: 13px;
+  font-size: 12px;
+  line-height: 1.25;
+}
+
+.tableScroll .statusBadge {
+  padding: 3px 6px;
 }
 
 .selectedRow {
   background: rgba(74, 145, 255, 0.08);
 }
 
+.selectedRow td {
+  border-bottom-color: transparent;
+}
+
+.symbolDetailRow > td {
+  background: rgba(35, 83, 145, 0.1);
+  border-bottom: 1px solid rgba(102, 167, 255, 0.28);
+  padding: 0 12px 14px;
+}
+
+.inlineSymbolDetail {
+  animation: revealSymbolDetail 160ms ease-out;
+  background: rgba(5, 14, 26, 0.58);
+  border: 1px solid rgba(102, 167, 255, 0.2);
+  border-radius: 0 0 10px 10px;
+  padding: 0 14px 14px;
+}
+
+@keyframes revealSymbolDetail {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .errorCell {
-  max-width: 320px;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.marketCell,
+.tableLink {
+  align-items: baseline;
+  display: flex;
+  gap: 6px;
+  white-space: nowrap;
 }
 
 .tableLink {
@@ -446,26 +494,9 @@ td small {
   border: 0;
   color: #85b9ff;
   cursor: pointer;
-  display: grid;
   font: inherit;
-  gap: 3px;
   padding: 0;
   text-align: left;
-}
-
-.detailPanel {
-  border-color: rgba(82, 151, 255, 0.25);
-}
-
-.iconButton {
-  align-items: center;
-  background: rgba(255, 255, 255, 0.08);
-  color: #ffffff;
-  display: inline-flex;
-  font-size: 24px;
-  height: 38px;
-  justify-content: center;
-  width: 38px;
 }
 
 .detailContent {
@@ -563,6 +594,37 @@ td small {
   text-align: right;
 }
 
+.fileCheckError {
+  background: rgba(244, 167, 64, 0.08);
+  border: 1px solid rgba(244, 167, 64, 0.24);
+  border-radius: 7px;
+  color: #ffc979;
+  margin-top: 12px;
+  padding: 8px 10px;
+}
+
+.fileCheckError strong {
+  font-size: 11px;
+}
+
+.fileCheckError p {
+  font-size: 12px;
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.fileCard .fileWarning {
+  border-top: 1px solid rgba(244, 167, 64, 0.2);
+  color: #ffc979;
+  grid-template-columns: 1fr;
+  padding-top: 8px;
+}
+
+.fileCard .fileWarning dd {
+  white-space: pre-wrap;
+}
+
 .fileCard .fileError {
   border-top: 1px solid rgba(251, 93, 111, 0.2);
   color: #ffc2ca;
@@ -572,100 +634,6 @@ td small {
 
 .fileCard .fileError dd {
   white-space: pre-wrap;
-}
-
-.lifecyclePanel {
-  padding: 18px 20px;
-}
-
-.lifecycleHeader {
-  align-items: stretch;
-  display: grid;
-  gap: 14px;
-  grid-template-columns: minmax(220px, 0.65fr) minmax(480px, 1.35fr);
-  margin-bottom: 10px;
-}
-
-.lifecycleHeader .panelHeader {
-  align-items: start;
-  margin: 0;
-}
-
-.lifecycleToolbar {
-  align-items: end;
-  display: grid;
-  gap: 18px;
-  grid-template-columns: auto minmax(0, 1fr);
-  margin-bottom: 10px;
-}
-
-.lifecycleFilters {
-  display: flex;
-  gap: 8px;
-}
-
-.lifecycleFilters label {
-  display: grid;
-  gap: 4px;
-  min-width: 170px;
-}
-
-.lifecycleFilters label > span {
-  color: rgba(211, 228, 248, 0.62);
-  font-size: 11px;
-  font-weight: 800;
-}
-
-.lifecycleFilters select {
-  background: rgba(255, 255, 255, 0.055);
-  border: 1px solid rgba(202, 222, 247, 0.13);
-  border-radius: 7px;
-  color: #f4f8ff;
-  font: inherit;
-  min-height: 36px;
-  padding: 0 10px;
-}
-
-.lifecycleFilters select option {
-  background: #101b2b;
-}
-
-.lifecycleExplanation {
-  background: rgba(74, 145, 255, 0.075);
-  border: 1px solid rgba(74, 145, 255, 0.18);
-  border-radius: 9px;
-  display: grid;
-  gap: 3px 12px;
-  grid-template-columns: auto minmax(0, 1fr);
-  margin: 0;
-  padding: 9px 11px;
-}
-
-.lifecycleExplanation strong {
-  align-self: start;
-  color: #ffffff;
-  font-size: 13px;
-  grid-row: 1;
-  white-space: nowrap;
-}
-
-.lifecycleExplanation p {
-  font-size: 12px;
-  line-height: 1.45;
-  margin: 0;
-}
-
-.lifecycleExplanation span,
-.lifecycleExplanation small {
-  color: #8fbcf8;
-  font-size: 11px;
-  grid-column: 1 / -1;
-  line-height: 1.45;
-}
-
-.lifecycleExplanation span {
-  color: #b9d7ff;
-  font-weight: 800;
 }
 
 .stateCard,
@@ -726,35 +694,19 @@ td small {
   font-weight: 800;
 }
 
-.visuallyHidden {
-  height: 1px;
-  margin: -1px;
-  overflow: hidden;
-  padding: 0;
-  position: absolute;
-  width: 1px;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-}
-
 @media (max-width: 1120px) {
   .runWorkspace,
-  .lifecycleHeader,
   .timeline,
   .fileGrid {
     grid-template-columns: 1fr;
   }
 
-  .metricGrid {
-    grid-template-columns: repeat(3, minmax(100px, 1fr));
+  .metricGroup dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .lifecycleHeader {
-    grid-template-columns: 1fr;
-  }
-
-  .lifecycleToolbar {
-    grid-template-columns: 1fr;
+  .metricGroup:nth-child(3) dl {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
 }
@@ -775,41 +727,30 @@ td small {
     justify-items: stretch;
   }
 
-  .dateContext,
   .filters {
     grid-template-columns: 1fr;
   }
 
-  .lifecycleFilters {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .selectedRunHeading {
+    align-items: flex-start;
+    flex-direction: column;
   }
 
-  .lifecycleFilters label {
-    min-width: 0;
+  .runMetaRow {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 2px;
   }
 
-  .panel,
-  .detailPanel {
+  .panel {
     padding: 16px;
   }
 
-  .lifecyclePanel {
-    padding: 14px;
-  }
-
-  .lifecycleExplanation {
+  .metricGroups {
     grid-template-columns: 1fr;
   }
 
-  .lifecycleExplanation strong,
-  .lifecycleExplanation p,
-  .lifecycleExplanation span,
-  .lifecycleExplanation small {
-    grid-column: 1;
-  }
-
-  .metricGrid {
+  .metricGroup:nth-child(3) dl {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 

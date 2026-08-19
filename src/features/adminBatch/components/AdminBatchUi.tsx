@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
-import type { AdminBatchRemoteState } from '../useAdminBatchDashboard'
+import type { AdminBatchRemoteState } from '../adminBatchRemoteState'
 import type { AdminBatchPagination } from '../../../lib/api/adminBatch'
 import type { Translator } from '../../../types'
-import styles from '../../../pages/AdminBinanceBatchPage.module.css'
+import styles from '../AdminBatchDashboard.module.css'
 import { statusDescription, statusTone } from '../adminBatchPresentation'
 
 export function PanelHeader({ description, title }: { description?: string; title: string }) {
@@ -92,11 +92,19 @@ export function Pagination({
   )
 }
 
-export function StatusBadge({ status, t }: { status: string; t: Translator }) {
+export function StatusBadge({
+  description,
+  status,
+  t,
+}: {
+  description?: string
+  status: string
+  t: Translator
+}) {
   return (
     <span
       className={`${styles.statusBadge} ${styles[statusTone(status)]}`}
-      title={statusDescription(status, t)}
+      title={description ?? statusDescription(status, t)}
     >
       {status}
     </span>

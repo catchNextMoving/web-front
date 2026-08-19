@@ -1,0 +1,305 @@
+.inactiveBadge {
+  align-items: center;
+  background: rgba(139, 157, 181, 0.08);
+  border: 1px solid rgba(139, 157, 181, 0.24);
+  border-radius: 999px;
+  color: rgba(205, 218, 234, 0.76);
+  display: inline-flex;
+  font-size: 12px;
+  font-weight: 750;
+  gap: 7px;
+  justify-self: start;
+  padding: 6px 10px;
+}
+
+.inactiveBadge > span {
+  background: #8391a4;
+  border-radius: 50%;
+  height: 7px;
+  width: 7px;
+}
+
+.activeCard {
+  background: linear-gradient(135deg, rgba(21, 93, 139, 0.28), rgba(10, 24, 42, 0.92));
+  border: 1px solid rgba(71, 180, 232, 0.42);
+  border-radius: 16px;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(250px, 0.8fr) minmax(560px, 2fr);
+  padding: 18px 22px;
+}
+
+.activeTitle {
+  align-items: center;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: auto 1fr auto;
+}
+
+.activeTitle > span:first-child {
+  animation: active-pulse 1.8s ease-in-out infinite;
+  background: #53d5a1;
+  border-radius: 50%;
+  box-shadow: 0 0 0 5px rgba(83, 213, 161, 0.12);
+  height: 9px;
+  width: 9px;
+}
+
+.activeTitle h2,
+.activeTitle p {
+  margin: 0;
+}
+
+.activeTitle h2 {
+  color: #fff;
+  font-size: 18px;
+}
+
+.activeTitle p {
+  color: rgba(203, 224, 246, 0.68);
+  font-size: 12px;
+  margin-top: 3px;
+}
+
+.activeMetrics {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+}
+
+.activeMetrics > div {
+  border-left: 2px solid rgba(83, 213, 161, 0.32);
+  min-width: 0;
+  padding-left: 10px;
+}
+
+.activeMetrics dt,
+.executionMetric small,
+.targetSummary span,
+.executionTargets dt {
+  color: rgba(185, 207, 232, 0.62);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.activeMetrics dd {
+  color: #f4f8ff;
+  font-size: 14px;
+  font-weight: 800;
+  margin: 5px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.executionList {
+  display: grid;
+  gap: 12px;
+}
+
+.executionCard {
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(145, 176, 216, 0.18);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.executionCard[data-multiple-targets='true'] {
+  border-color: rgba(82, 177, 232, 0.38);
+}
+
+.executionToggle {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(190px, 1.2fr) auto minmax(90px, 0.45fr) minmax(190px, 0.8fr) minmax(110px, 0.5fr) auto;
+  padding: 14px 16px;
+  text-align: left;
+  width: 100%;
+}
+
+.executionToggle:hover {
+  background: rgba(86, 164, 226, 0.06);
+}
+
+.executionToggle:focus-visible,
+.executionTargets li > button:focus-visible {
+  outline: 3px solid rgba(104, 169, 255, 0.72);
+  outline-offset: -3px;
+}
+
+.executionIdentity,
+.executionMetric {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.executionIdentity small {
+  color: rgba(170, 196, 226, 0.66);
+  font-size: 11px;
+}
+
+.executionIdentity strong,
+.executionMetric strong {
+  color: #f5f8fd;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.executionIdentity strong {
+  font-size: 16px;
+}
+
+.executionMetric strong {
+  font-size: 13px;
+}
+
+.expandIcon {
+  color: #8fc9f4;
+  font-size: 21px;
+  font-weight: 400;
+}
+
+.executionTargets {
+  border-top: 1px solid rgba(145, 176, 216, 0.14);
+  padding: 12px 16px 16px;
+}
+
+.targetSummary {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.targetSummary > span:last-child {
+  margin-left: auto;
+}
+
+.executionTargets ul {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.executionTargets li {
+  align-items: center;
+  background: rgba(7, 20, 36, 0.48);
+  border: 1px solid rgba(145, 176, 216, 0.12);
+  border-radius: 8px;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(150px, 0.65fr) auto minmax(480px, 2fr) auto;
+  padding: 10px 12px;
+}
+
+.executionTargets li[data-current='true'] {
+  background: rgba(49, 154, 118, 0.08);
+  border-color: rgba(83, 213, 161, 0.38);
+}
+
+.executionTargets li > div:first-child {
+  display: grid;
+  gap: 2px;
+}
+
+.executionTargets li > div:first-child strong {
+  color: #fff;
+  font-size: 14px;
+}
+
+.executionTargets li > div:first-child span {
+  color: rgba(185, 207, 232, 0.58);
+  font-size: 10px;
+}
+
+.executionTargets dl {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+}
+
+.executionTargets dl > div {
+  min-width: 0;
+}
+
+.executionTargets dd {
+  color: rgba(239, 246, 255, 0.86);
+  font-size: 12px;
+  font-weight: 700;
+  margin: 2px 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.executionTargets li > button {
+  background: rgba(94, 154, 218, 0.12);
+  border: 1px solid rgba(123, 177, 233, 0.25);
+  border-radius: 7px;
+  color: #cce4fb;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 7px 9px;
+  white-space: nowrap;
+}
+
+@keyframes active-pulse {
+  50% { opacity: 0.5; }
+}
+
+@media (max-width: 1100px) {
+  .activeCard {
+    grid-template-columns: 1fr;
+  }
+
+  .executionToggle {
+    grid-template-columns: minmax(180px, 1fr) auto repeat(2, minmax(110px, 0.6fr)) auto;
+  }
+
+  .executionToggle > .executionMetric:nth-of-type(2) {
+    display: none;
+  }
+
+  .executionTargets li {
+    grid-template-columns: minmax(140px, 0.5fr) auto 2fr;
+  }
+
+  .executionTargets li > button {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+}
+
+@media (max-width: 720px) {
+  .activeMetrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .executionToggle {
+    grid-template-columns: 1fr auto auto;
+  }
+
+  .executionToggle > .executionMetric {
+    display: none;
+  }
+
+  .executionTargets li {
+    align-items: start;
+    grid-template-columns: 1fr auto;
+  }
+
+  .executionTargets dl,
+  .executionTargets li > button {
+    grid-column: 1 / -1;
+  }
+}

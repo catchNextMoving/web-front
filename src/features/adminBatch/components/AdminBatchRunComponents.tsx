@@ -1,3 +1,4 @@
+import { Fragment, type ReactNode } from 'react'
 import type {
   AdminBatchDataFile,
   AdminBatchRunDetail,
@@ -5,12 +6,13 @@ import type {
   AdminBatchSymbolRunPage,
 } from '../../../lib/api/adminBatch'
 import type { Translator } from '../../../types'
-import styles from '../../../pages/AdminBinanceBatchPage.module.css'
+import styles from '../AdminBatchDashboard.module.css'
+import { durationBetween } from '../adminBatchPresentation'
 import { StatusBadge } from './AdminBatchUi'
 
 type NumberFormatter = (value: number | null | undefined) => string
 type DateTimeFormatter = (value: string | null | undefined) => string
-
+type DurationFormatter = (value: number | null | undefined) => string
 export function RunSummary({
   detail,
   formatNumber,
@@ -22,40 +24,63 @@ export function RunSummary({
 }) {
   const counts = detail.symbolStatusCounts
   const total = Object.values(counts).reduce((sum, count) => sum + count, 0)
-  const terminal = (counts.COMPLETED ?? 0)
-    + (counts.FAILED ?? 0)
-    + (counts.RETRY_EXHAUSTED ?? 0)
-    + (counts.STALE ?? 0)
-  const metrics = [
-    [t('adminBatch.symbolTotal'), total],
-    [t('adminBatch.completed'), counts.COMPLETED ?? 0],
-    [t('adminBatch.failed'), counts.FAILED ?? 0],
-    [t('adminBatch.retryExhausted'), counts.RETRY_EXHAUSTED ?? 0],
-    [t('adminBatch.stale'), counts.STALE ?? 0],
-    [t('adminBatch.inProgress'), Math.max(0, total - terminal)],
-    [t('adminBatch.expectedFiles'), detail.run.expectedFileCount],
-    [t('adminBatch.readyFiles'), detail.run.readyFileCount],
-    [t('adminBatch.missingFiles'), detail.run.missingFileCount],
-    [t('adminBatch.importedFiles'), detail.run.importedFileCount],
-    [t('adminBatch.failedFiles'), detail.run.failedFileCount],
-    [t('adminBatch.aggregatedRows'), detail.run.aggregatedRowCount],
-    [t('adminBatch.generatedFeatures'), detail.run.generatedFeatureCount],
-    [t('adminBatch.affectedFeatures'), detail.run.affectedFeatureCount],
-    [t('adminBatch.skippedFeatures'), detail.run.skippedFeatureCount],
+  const metricGroups = [
+    {
+      metrics: [
+        [t('adminBatch.symbolTotal'), total],
+        [t('adminBatch.completed'), counts.COMPLETED ?? 0],
+        [t('adminBatch.unfinished'), Math.max(0, total - (counts.COMPLETED ?? 0))],
+        [t('adminBatch.failed'), counts.FAILED ?? 0],
+        [t('adminBatch.retryExhausted'), counts.RETRY_EXHAUSTED ?? 0],
+        [t('adminBatch.stale'), counts.STALE ?? 0],
+      ],
+      title: t('adminBatch.symbolStatusGroup'),
+    },
+    {
+      metrics: [
+        [t('adminBatch.expectedFiles'), detail.run.expectedFileCount],
+        [t('adminBatch.readyFiles'), detail.run.readyFileCount],
+        [t('adminBatch.missingFiles'), detail.run.missingFileCount],
+        [t('adminBatch.checkErrorFiles'), detail.run.checkErrorFileCount],
+        [t('adminBatch.sourceFilesImported'), detail.run.importedFileCount],
+        [t('adminBatch.failedFiles'), detail.run.failedFileCount],
+      ],
+      title: t('adminBatch.sourceFileGroup'),
+    },
+    {
+      metrics: [
+        [t('adminBatch.sourceCandleRows'), detail.run.sourceCandleRowCount],
+        [t('adminBatch.derivedCandleRows'), detail.run.aggregatedRowCount],
+        [t('adminBatch.generatedFeatures'), detail.run.generatedFeatureCount],
+        [t('adminBatch.skippedFeatures'), detail.run.skippedFeatureCount],
+        [t('adminBatch.affectedFeatures'), detail.run.affectedFeatureCount],
+        [t('adminBatch.totalProcessedRows'), detail.run.totalProcessedRowCount],
+      ],
+      title: t('adminBatch.processingVolumeGroup'),
+    },
+    {
+      metrics: [
+        [t('adminBatch.pipelineFailureLimit'), detail.run.pipelineFailureLimit],
+      ],
+      title: t('adminBatch.runRetryPolicy'),
+    },
   ] as const
 
   return (
     <>
-      <div className={styles.summaryTitle}>
-        <strong>{detail.run.targetDay}</strong>
-        <StatusBadge status={detail.run.status} t={t} />
-      </div>
-      <div className={styles.metricGrid}>
-        {metrics.map(([label, value]) => (
-          <div key={label}>
-            <span>{label}</span>
-            <strong>{formatNumber(value)}</strong>
-          </div>
+      <div className={styles.metricGroups}>
+        {metricGroups.map((group) => (
+          <section className={styles.metricGroup} key={group.title}>
+            <h3>{group.title}</h3>
+            <dl>
+              {group.metrics.map(([label, value]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{formatNumber(value)}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
         ))}
       </div>
       {detail.run.failureStage || detail.run.errorMessage ? (
@@ -70,6 +95,7 @@ export function RunSummary({
 
 export function SymbolRunTable({
   data,
+  detailContent,
   formatDateTime,
   formatNumber,
   onSelect,
@@ -77,6 +103,7 @@ export function SymbolRunTable({
   t,
 }: {
   data: AdminBatchSymbolRunPage
+  detailContent: ReactNode
   formatDateTime: DateTimeFormatter
   formatNumber: NumberFormatter
   onSelect: (id: number) => void
@@ -101,27 +128,48 @@ export function SymbolRunTable({
           </tr>
         </thead>
         <tbody>
-          {data.items.map((item) => (
-            <tr className={selectedId === item.id ? styles.selectedRow : ''} key={item.id}>
-              <td><small>{item.exchange}</small><br />{item.marketType}</td>
-              <td>
-                <button className={styles.tableLink} onClick={() => onSelect(item.id)} type="button">
-                  <strong>{item.symbol}</strong>
-                  <small>{item.displayName}</small>
-                </button>
-              </td>
-              <td><StatusBadge status={item.status} t={t} /></td>
-              <td>{formatNumber(item.readyFileCount)} / {formatNumber(item.expectedFileCount)}</td>
-              <td>{item.failureStage ?? t('adminBatch.noValue')}</td>
-              <td className={styles.errorCell}>{item.errorMessage ?? t('adminBatch.noValue')}</td>
-              <td>{formatNumber(item.sourceCheckAttemptCount)}</td>
-              <td>{formatNumber(item.pipelineAttemptCount)}</td>
-              <td>
-                {formatNumber(item.consecutivePipelineFailureCount)} / {formatNumber(item.pipelineFailureLimit)}
-              </td>
-              <td>{formatDateTime(item.retryExhaustedAt)}</td>
-            </tr>
-          ))}
+          {data.items.map((item) => {
+            const isSelected = selectedId === item.id
+
+            return (
+              <Fragment key={item.id}>
+                <tr className={isSelected ? styles.selectedRow : ''}>
+                  <td className={styles.marketCell}><small>{item.exchange}</small><span>{item.marketType}</span></td>
+                  <td>
+                    <button
+                      aria-controls={`symbol-run-detail-${item.id}`}
+                      aria-expanded={isSelected}
+                      className={styles.tableLink}
+                      onClick={() => onSelect(item.id)}
+                      type="button"
+                    >
+                      <strong>{item.symbol}</strong>
+                      <small>{item.displayName}</small>
+                    </button>
+                  </td>
+                  <td><StatusBadge status={item.status} t={t} /></td>
+                  <td>{formatNumber(item.readyFileCount)} / {formatNumber(item.expectedFileCount)}</td>
+                  <td>{item.failureStage ?? t('adminBatch.noValue')}</td>
+                  <td className={styles.errorCell} title={item.errorMessage ?? undefined}>
+                    {item.errorMessage ?? t('adminBatch.noValue')}
+                  </td>
+                  <td>{formatNumber(item.sourceCheckAttemptCount)}</td>
+                  <td>{formatNumber(item.pipelineAttemptCount)}</td>
+                  <td>
+                    {formatNumber(item.consecutivePipelineFailureCount)} / {formatNumber(item.pipelineFailureLimit)}
+                  </td>
+                  <td>{formatDateTime(item.retryExhaustedAt)}</td>
+                </tr>
+                {isSelected ? (
+                  <tr className={styles.symbolDetailRow} id={`symbol-run-detail-${item.id}`}>
+                    <td colSpan={10}>
+                      <div className={styles.inlineSymbolDetail}>{detailContent}</div>
+                    </td>
+                  </tr>
+                ) : null}
+              </Fragment>
+            )
+          })}
         </tbody>
       </table>
     </div>
@@ -131,11 +179,13 @@ export function SymbolRunTable({
 export function SymbolRunDetail({
   detail,
   formatDateTime,
+  formatDuration,
   formatNumber,
   t,
 }: {
   detail: AdminBatchSymbolRunDetail
   formatDateTime: DateTimeFormatter
+  formatDuration: DurationFormatter
   formatNumber: NumberFormatter
   t: Translator
 }) {
@@ -180,11 +230,22 @@ export function SymbolRunDetail({
         </div>
       </section>
       <section>
+        <h3>{t('adminBatch.processingRows')}</h3>
+        <div className={styles.compactMetrics}>
+          <span>{t('adminBatch.sourceCandleRows')} <strong>{formatNumber(detail.symbolRun.sourceCandleRowCount)}</strong></span>
+          <span>{t('adminBatch.derivedCandleRows')} <strong>{formatNumber(detail.symbolRun.aggregatedRowCount)}</strong></span>
+          <span>{t('adminBatch.generatedFeatures')} <strong>{formatNumber(detail.symbolRun.generatedFeatureCount)}</strong></span>
+          <span>{t('adminBatch.skippedFeatures')} <strong>{formatNumber(detail.symbolRun.skippedFeatureCount)}</strong></span>
+          <span>{t('adminBatch.totalProcessedRows')} <strong>{formatNumber(detail.symbolRun.totalProcessedRowCount)}</strong></span>
+        </div>
+      </section>
+      <section>
         <h3>{t('adminBatch.timeline')}</h3>
         <ol className={styles.timeline}>
           {timelineStages.map(([label, startedAt, completedAt]) => (
             <li key={label}>
               <strong>{label}</strong>
+              <span>{t('adminBatch.duration')}: {formatDuration(durationBetween(startedAt, completedAt))}</span>
               <span>{t('adminBatch.startedAt')}: {formatDateTime(startedAt)}</span>
               <span>{t('adminBatch.completedAt')}: {formatDateTime(completedAt)}</span>
             </li>
@@ -200,6 +261,12 @@ export function SymbolRunDetail({
                 <strong>{file.interval}</strong>
                 <StatusBadge status={file.status} t={t} />
               </header>
+              {file.checkErrorMessage ? (
+                <div className={styles.fileCheckError}>
+                  <strong>{t('adminBatch.checkErrorMessage')}</strong>
+                  <p>{file.checkErrorMessage}</p>
+                </div>
+              ) : null}
               {file.dataFile ? (
                 <DataFileDetails
                   dataFile={file.dataFile}
@@ -233,8 +300,14 @@ function DataFileDetails({
       <div><dt>{t('adminBatch.dataFileAttempts')}</dt><dd>{formatNumber(dataFile.attemptCount)}</dd></div>
       <div><dt>{t('adminBatch.rowCount')}</dt><dd>{formatNumber(dataFile.rowCount)}</dd></div>
       <div><dt>{t('adminBatch.importedRowCount')}</dt><dd>{formatNumber(dataFile.importedRowCount)}</dd></div>
+      <div><dt>{t('adminBatch.deduplicatedRowCount')}</dt><dd>{formatNumber(dataFile.deduplicatedRowCount)}</dd></div>
       <div><dt>{t('adminBatch.leaseUntil')}</dt><dd>{formatDateTime(dataFile.leaseUntil)}</dd></div>
       <div><dt>{t('adminBatch.nextAttemptAt')}</dt><dd>{formatDateTime(dataFile.nextAttemptAt)}</dd></div>
+      {dataFile.ingestionWarningMessage ? (
+        <div className={styles.fileWarning}>
+          <dt>{t('adminBatch.ingestionWarning')}</dt><dd>{dataFile.ingestionWarningMessage}</dd>
+        </div>
+      ) : null}
       {dataFile.errorMessage ? (
         <div className={styles.fileError}>
           <dt>{t('adminBatch.errorReason')}</dt><dd>{dataFile.errorMessage}</dd>

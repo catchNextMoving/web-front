@@ -1,22 +1,37 @@
 import type {
+  AdminBatchExecutionStage,
+  AdminBatchExecutionStatus,
+  AdminBatchExecutionTargetStatus,
   AdminBatchRunStatus,
   AdminSymbolLifecycleCategory,
 } from '../../lib/api/adminBatch.ts'
 import {
+  adminBatchExecutionStages,
+  adminBatchExecutionStatuses,
   adminBatchRunStatuses,
   adminSymbolLifecycleCategories,
 } from '../../lib/api/adminBatch.ts'
 import type { Translator } from '../../types'
 
 export const RUN_PAGE_SIZE = 20
+export const EXECUTION_PAGE_SIZE = 20
 export const SYMBOL_RUN_PAGE_SIZE = 50
 export const LIFECYCLE_PAGE_SIZE = 98
 
 export const runStatuses = adminBatchRunStatuses
+export const executionStatuses = adminBatchExecutionStatuses
+export const executionStages = adminBatchExecutionStages
+export const executionPlanningStatuses = ['PLANNED', 'PROCESSING_TARGET'] as const
 export const lifecycleCategories = adminSymbolLifecycleCategories
 
 export const lifecycleQueryCategories = ['ALL', ...lifecycleCategories] as const
-export const sourceFileStatuses = ['PENDING', 'MISSING_ZIP', 'MISSING_CHECKSUM', 'READY'] as const
+export const sourceFileStatuses = [
+  'PENDING',
+  'MISSING_ZIP',
+  'MISSING_CHECKSUM',
+  'CHECK_ERROR',
+  'READY',
+] as const
 export const dataFileStatuses = ['DISCOVERED', 'DOWNLOADED', 'IMPORTING', 'IMPORTED', 'FAILED', 'SKIPPED'] as const
 
 type StatusPresentation = {
@@ -25,12 +40,25 @@ type StatusPresentation = {
 }
 
 type KnownStatus =
+  | AdminBatchExecutionStatus
+  | AdminBatchExecutionTargetStatus
   | AdminBatchRunStatus
   | AdminSymbolLifecycleCategory
   | typeof dataFileStatuses[number]
   | typeof sourceFileStatuses[number]
 
 const statusPresentation = {
+  UNKNOWN: { descriptionKey: 'adminBatch.executionStatus.UNKNOWN', tone: 'neutral' },
+  STARTING: { descriptionKey: 'adminBatch.executionStatus.STARTING', tone: 'progress' },
+  STARTED: { descriptionKey: 'adminBatch.executionStatus.STARTED', tone: 'progress' },
+  STOPPING: { descriptionKey: 'adminBatch.executionStatus.STOPPING', tone: 'warning' },
+  STOPPED: { descriptionKey: 'adminBatch.executionStatus.STOPPED', tone: 'warning' },
+  ABANDONED: { descriptionKey: 'adminBatch.executionStatus.ABANDONED', tone: 'critical' },
+  PLANNED: { descriptionKey: 'adminBatch.executionTargetStatus.PLANNED', tone: 'neutral' },
+  PROCESSING_TARGET: {
+    descriptionKey: 'adminBatch.executionTargetStatus.PROCESSING_TARGET',
+    tone: 'progress',
+  },
   PREPARING: { descriptionKey: 'adminBatch.status.PREPARING', tone: 'neutral' },
   WAITING_SOURCE: { descriptionKey: 'adminBatch.status.WAITING_SOURCE', tone: 'neutral' },
   READY: { descriptionKey: 'adminBatch.status.READY', tone: 'neutral' },
@@ -45,13 +73,14 @@ const statusPresentation = {
   PENDING: { descriptionKey: 'adminBatch.status.PENDING', tone: 'neutral' },
   MISSING_ZIP: { descriptionKey: 'adminBatch.status.MISSING_ZIP', tone: 'warning' },
   MISSING_CHECKSUM: { descriptionKey: 'adminBatch.status.MISSING_CHECKSUM', tone: 'warning' },
+  CHECK_ERROR: { descriptionKey: 'adminBatch.status.CHECK_ERROR', tone: 'warning' },
   DISCOVERED: { descriptionKey: 'adminBatch.status.DISCOVERED', tone: 'neutral' },
   DOWNLOADED: { descriptionKey: 'adminBatch.status.DOWNLOADED', tone: 'neutral' },
   IMPORTING: { descriptionKey: 'adminBatch.status.IMPORTING', tone: 'progress' },
   IMPORTED: { descriptionKey: 'adminBatch.status.IMPORTED', tone: 'success' },
   SKIPPED: { descriptionKey: 'adminBatch.status.SKIPPED', tone: 'neutral' },
-  NEW: { descriptionKey: 'adminBatch.status.NEW', tone: 'neutral' },
   ACTIVE: { descriptionKey: 'adminBatch.status.ACTIVE', tone: 'success' },
+  NOT_TRADING: { descriptionKey: 'adminBatch.status.NOT_TRADING', tone: 'neutral' },
   UNSUPPORTED_CANDIDATE: {
     descriptionKey: 'adminBatch.status.UNSUPPORTED_CANDIDATE',
     tone: 'warning',
@@ -76,11 +105,91 @@ export function statusDescription(status: string, t: Translator) {
 
 export function lifecycleLabel(category: AdminSymbolLifecycleCategory, t: Translator) {
   const keys = {
-    NEW: 'adminBatch.newSymbols',
     ACTIVE: 'adminBatch.activeSymbols',
+    NOT_TRADING: 'adminBatch.notTradingSymbols',
     UNSUPPORTED_CANDIDATE: 'adminBatch.unsupportedCandidates',
     UNSUPPORTED_COMPLETED: 'adminBatch.unsupportedCompleted',
   } as const satisfies Record<AdminSymbolLifecycleCategory, Parameters<Translator>[0]>
 
   return t(keys[category])
+}
+
+export function executionStatusDescription(status: AdminBatchExecutionStatus, t: Translator) {
+  const keys = {
+    UNKNOWN: 'adminBatch.executionStatus.UNKNOWN',
+    STARTING: 'adminBatch.executionStatus.STARTING',
+    STARTED: 'adminBatch.executionStatus.STARTED',
+    STOPPING: 'adminBatch.executionStatus.STOPPING',
+    STOPPED: 'adminBatch.executionStatus.STOPPED',
+    FAILED: 'adminBatch.executionStatus.FAILED',
+    COMPLETED: 'adminBatch.executionStatus.COMPLETED',
+    ABANDONED: 'adminBatch.executionStatus.ABANDONED',
+  } as const satisfies Record<AdminBatchExecutionStatus, Parameters<Translator>[0]>
+
+  return t(keys[status])
+}
+
+export function executionStageDescription(stage: AdminBatchExecutionStage, t: Translator) {
+  const keys = {
+    PREPARING: 'adminBatch.executionStage.PREPARING',
+    PROCESSING_TARGET: 'adminBatch.executionStage.PROCESSING_TARGET',
+    COORDINATING: 'adminBatch.executionStage.COORDINATING',
+    FINALIZING: 'adminBatch.executionStage.FINALIZING',
+  } as const satisfies Record<AdminBatchExecutionStage, Parameters<Translator>[0]>
+
+  return t(keys[stage])
+}
+
+export function executionTargetStatusDescription(
+  status: typeof executionPlanningStatuses[number],
+  t: Translator,
+) {
+  return t(status === 'PLANNED'
+    ? 'adminBatch.executionTargetStatus.PLANNED'
+    : 'adminBatch.executionTargetStatus.PROCESSING_TARGET')
+}
+
+export function durationBetween(startedAt: string | null, completedAt: string | null) {
+  if (!startedAt || !completedAt) {
+    return null
+  }
+
+  const started = new Date(startedAt).getTime()
+  const completed = new Date(completedAt).getTime()
+  return Number.isFinite(started) && Number.isFinite(completed) && completed >= started
+    ? completed - started
+    : null
+}
+
+export function formatDurationMs(
+  value: number | null | undefined,
+  locale: 'en' | 'ko',
+  fallback: string,
+) {
+  if (value === null || value === undefined || !Number.isFinite(value) || value < 0) {
+    return fallback
+  }
+
+  let remainingSeconds = Math.floor(value / 1_000)
+  const units = [
+    ['day', 86_400],
+    ['hour', 3_600],
+    ['minute', 60],
+    ['second', 1],
+  ] as const
+  const parts: string[] = []
+
+  units.forEach(([unit, seconds]) => {
+    const amount = Math.floor(remainingSeconds / seconds)
+    if (amount > 0 || (unit === 'second' && parts.length === 0)) {
+      parts.push(new Intl.NumberFormat(locale === 'ko' ? 'ko-KR' : 'en-US', {
+        style: 'unit',
+        unit,
+        unitDisplay: 'long',
+      }).format(amount))
+    }
+    remainingSeconds %= seconds
+  })
+
+  return parts.join(' ')
 }

@@ -9,7 +9,7 @@
   z-index: 1000;
 }
 
-.statusGuideModal {
+.modalSurface {
   background: #0c1727;
   border: 1px solid rgba(156, 195, 242, 0.24);
   border-radius: 14px;
@@ -20,7 +20,7 @@
   width: 100%;
 }
 
-.statusGuideModal > header {
+.modalSurface > header {
   align-items: center;
   background: #0c1727;
   border-bottom: 1px solid rgba(202, 222, 247, 0.1);
@@ -32,20 +32,40 @@
   z-index: 1;
 }
 
-.statusGuideModal h2,
-.statusGuideModal h3 {
+.modalSurface h2,
+.modalSurface h3 {
   color: #ffffff;
 }
 
-.statusGuideModal h2 {
+.modalSurface h2 {
   font-size: 20px;
   margin: 0 0 4px;
 }
 
-.statusGuideModal header p {
+.modalSurface header p {
   color: rgba(213, 229, 247, 0.64);
   font-size: 13px;
   margin: 0;
+}
+
+.closeButton {
+  align-items: center;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(203, 222, 246, 0.14);
+  border-radius: 7px;
+  color: #ffffff;
+  cursor: pointer;
+  display: inline-flex;
+  flex: 0 0 auto;
+  font-size: 24px;
+  height: 38px;
+  justify-content: center;
+  width: 38px;
+}
+
+.closeButton:focus-visible {
+  outline: 3px solid rgba(104, 169, 255, 0.72);
+  outline-offset: 2px;
 }
 
 .statusGuideGroups {

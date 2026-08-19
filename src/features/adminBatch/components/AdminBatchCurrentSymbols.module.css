@@ -1,0 +1,132 @@
+.lifecyclePanel {
+  padding: 18px 20px;
+}
+
+.lifecycleHeader {
+  align-items: stretch;
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(220px, 0.65fr) minmax(480px, 1.35fr);
+  margin-bottom: 10px;
+}
+
+.lifecycleHeader .panelHeader {
+  align-items: start;
+  margin: 0;
+}
+
+.lifecycleToolbar {
+  align-items: end;
+  display: grid;
+  gap: 18px;
+  grid-template-columns: auto minmax(0, 1fr);
+  margin-bottom: 10px;
+}
+
+.lifecycleFilters {
+  display: flex;
+  gap: 8px;
+}
+
+.lifecycleFilters label {
+  display: grid;
+  gap: 4px;
+  min-width: 170px;
+}
+
+.lifecycleFilters label > span {
+  color: rgba(211, 228, 248, 0.62);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.lifecycleFilters select {
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(202, 222, 247, 0.13);
+  border-radius: 7px;
+  color: #f4f8ff;
+  font: inherit;
+  min-height: 36px;
+  padding: 0 10px;
+}
+
+.lifecycleFilters select:focus-visible {
+  outline: 3px solid rgba(104, 169, 255, 0.72);
+  outline-offset: 2px;
+}
+
+.lifecycleFilters select option {
+  background: #101b2b;
+}
+
+.lifecycleExplanation {
+  background: rgba(74, 145, 255, 0.075);
+  border: 1px solid rgba(74, 145, 255, 0.18);
+  border-radius: 9px;
+  display: grid;
+  gap: 3px 12px;
+  grid-template-columns: auto minmax(0, 1fr);
+  margin: 0;
+  padding: 9px 11px;
+}
+
+.lifecycleExplanation strong {
+  align-self: start;
+  color: #ffffff;
+  font-size: 13px;
+  grid-row: 1;
+  white-space: nowrap;
+}
+
+.lifecycleExplanation p {
+  color: rgba(218, 233, 250, 0.68);
+  font-size: 12px;
+  line-height: 1.45;
+  margin: 0;
+}
+
+.lifecycleExplanation span,
+.lifecycleExplanation small {
+  color: #8fbcf8;
+  font-size: 11px;
+  grid-column: 1 / -1;
+  line-height: 1.45;
+}
+
+.lifecycleExplanation span {
+  color: #b9d7ff;
+  font-weight: 800;
+}
+
+@media (max-width: 1120px) {
+  .lifecycleHeader,
+  .lifecycleToolbar {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 760px) {
+  .lifecycleFilters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .lifecycleFilters label {
+    min-width: 0;
+  }
+
+  .lifecyclePanel {
+    padding: 14px;
+  }
+
+  .lifecycleExplanation {
+    grid-template-columns: 1fr;
+  }
+
+  .lifecycleExplanation strong,
+  .lifecycleExplanation p,
+  .lifecycleExplanation span,
+  .lifecycleExplanation small {
+    grid-column: 1;
+  }
+}
