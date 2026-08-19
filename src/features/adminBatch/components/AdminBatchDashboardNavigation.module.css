@@ -16,7 +16,7 @@
 .viewTabs {
   display: grid;
   gap: 8px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .viewTabs button {
@@ -61,6 +61,18 @@
   border-radius: 10px;
   display: grid;
   gap: 8px;
+  padding: 12px 16px;
+}
+
+.manualHint {
+  align-content: center;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(202, 222, 247, 0.1);
+  border-radius: 10px;
+  color: rgba(218, 233, 250, 0.68);
+  display: grid;
+  font-size: 12px;
+  line-height: 1.55;
   padding: 12px 16px;
 }
 

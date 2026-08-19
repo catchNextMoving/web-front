@@ -29,19 +29,26 @@ export function ActiveBatchExecutionCard({
   execution,
   formatDateTime,
   formatNumber,
+  onOpenManualRequest,
   t,
 }: {
   execution: AdminBatchExecutionSummary
   formatDateTime: DateTimeFormatter
   formatNumber: NumberFormatter
+  onOpenManualRequest: (requestId: number) => void
   t: Translator
 }) {
+  const manualRequestId = execution.manualRequestId
+
   return (
     <section className={styles.activeCard} aria-live="polite">
       <div className={styles.activeTitle}>
         <span aria-hidden="true" />
         <div>
-          <h2>{t('adminBatch.currentExecution')}</h2>
+          <h2>
+            {t('adminBatch.currentExecution')}
+            <TriggerBadge execution={execution} t={t} />
+          </h2>
           <p>{t('adminBatch.currentExecutionDescription')}</p>
         </div>
         <StatusBadge
@@ -73,6 +80,15 @@ export function ActiveBatchExecutionCard({
           <dd>{formatDateTime(execution.startedAt)}</dd>
         </div>
       </dl>
+      {manualRequestId !== null ? (
+        <button
+          className={styles.manualRequestLink}
+          onClick={() => onOpenManualRequest(manualRequestId)}
+          type="button"
+        >
+          {t('adminBatch.manualRequestId')} #{formatNumber(manualRequestId)}
+        </button>
+      ) : null}
     </section>
   )
 }
@@ -83,6 +99,7 @@ export function BatchExecutionList({
   formatDuration,
   formatNumber,
   onOpenTargetDay,
+  onOpenManualRequest,
   t,
 }: {
   data: AdminBatchExecutionPage
@@ -90,6 +107,7 @@ export function BatchExecutionList({
   formatDuration: DurationFormatter
   formatNumber: NumberFormatter
   onOpenTargetDay: (targetDay: string) => void
+  onOpenManualRequest: (requestId: number) => void
   t: Translator
 }) {
   const [expandedId, setExpandedId] = useState<number | null>(null)
@@ -99,6 +117,7 @@ export function BatchExecutionList({
       {data.items.map((execution) => {
         const expanded = expandedId === execution.batchExecutionId
         const multipleTargets = execution.targets.length > 1
+        const manualRequestId = execution.manualRequestId
 
         return (
           <article
@@ -116,7 +135,10 @@ export function BatchExecutionList({
               type="button"
             >
               <span className={styles.executionIdentity}>
-                <small>{t('adminBatch.executionId')} #{formatNumber(execution.batchExecutionId)}</small>
+                <small>
+                  {t('adminBatch.executionId')} #{formatNumber(execution.batchExecutionId)}
+                  <TriggerBadge execution={execution} t={t} />
+                </small>
                 <strong>{multipleTargets
                   ? t('adminBatch.multiTargetExecution')
                   : t('adminBatch.singleTargetExecution')}</strong>
@@ -151,6 +173,15 @@ export function BatchExecutionList({
                   {execution.currentTargetDay ? (
                     <span>{t('adminBatch.currentTargetDay')}: <strong>{execution.currentTargetDay}</strong></span>
                   ) : null}
+                  {manualRequestId !== null ? (
+                    <button
+                      className={styles.manualRequestLink}
+                      onClick={() => onOpenManualRequest(manualRequestId)}
+                      type="button"
+                    >
+                      {t('adminBatch.manualRequestId')} #{formatNumber(manualRequestId)}
+                    </button>
+                  ) : null}
                 </div>
                 <ul>
                   {execution.targets.map((target) => (
@@ -179,5 +210,21 @@ export function BatchExecutionList({
         )
       })}
     </div>
+  )
+}
+
+function TriggerBadge({
+  execution,
+  t,
+}: {
+  execution: AdminBatchExecutionSummary
+  t: Translator
+}) {
+  return (
+    <span className={styles.triggerBadge} data-trigger={execution.triggerType}>
+      {execution.triggerType === 'MANUAL'
+        ? t('adminBatch.manualTrigger')
+        : t('adminBatch.automaticTrigger')}
+    </span>
   )
 }

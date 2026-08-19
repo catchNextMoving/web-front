@@ -14,6 +14,7 @@ import {
   LifecycleTable,
 } from '../src/features/adminBatch/components/AdminBatchLifecycle.tsx'
 import { SymbolRunTable } from '../src/features/adminBatch/components/AdminBatchRunComponents.tsx'
+import { ManualExecutionForm } from '../src/features/adminBatch/components/AdminBatchManualExecutionForm.tsx'
 import { useAdminBatchExecutions } from '../src/features/adminBatch/useAdminBatchExecutions.ts'
 import { useAdminBatchRuns } from '../src/features/adminBatch/useAdminBatchRuns.ts'
 
@@ -211,5 +212,54 @@ describe('admin batch interactions', () => {
         .toBe('NOT_TRADING')
     }
     expect(screen.getAllByText('PROVIDER_NOT_TRADING')).toHaveLength(3)
+  })
+
+  test('manual execution starts with all markets and interval groups and submits an explicit previewed request', async () => {
+    const user = userEvent.setup()
+    const createRequest = vi.fn().mockResolvedValue(null)
+    render(
+      <ManualExecutionForm
+        createRequest={createRequest}
+        createdRequestId={null}
+        submitError={null}
+        submitting={false}
+        t={(key) => key}
+      />,
+    )
+
+    const choices = screen.getAllByRole('checkbox')
+    expect(choices).toHaveLength(5)
+    choices.forEach((choice) => expect((choice as HTMLInputElement).checked).toBe(true))
+    expect((screen.getByRole('radio', {
+      name: 'adminBatch.manualExplicitSymbols',
+    }) as HTMLInputElement).checked).toBe(true)
+    expect(screen.getByText(/5m, 15m, 30m, 1h, 2h, 4h, 6h, 8h, 12h, 1d, 3d, 1w/))
+      .not.toBeNull()
+
+    const submit = screen.getByRole('button', { name: 'adminBatch.manualSubmit' })
+    expect((submit as HTMLButtonElement).disabled).toBe(true)
+    await user.type(screen.getByPlaceholderText('adminBatch.manualSymbolsPlaceholder'), 'ethusdt, BTCUSDT')
+    expect((submit as HTMLButtonElement).disabled).toBe(false)
+    await user.click(submit)
+
+    expect(createRequest).toHaveBeenCalledWith(expect.objectContaining({
+      marketTypes: ['SPOT', 'USD_M_FUTURES'],
+      reason: null,
+      sourceIntervals: ['5m', '1h', '1d'],
+      symbolSelectionMode: 'EXPLICIT',
+      symbols: ['BTCUSDT', 'ETHUSDT'],
+    }))
+
+    createRequest.mockClear()
+    await user.click(screen.getByRole('radio', { name: 'adminBatch.manualAllSymbols' }))
+    expect((screen.getByPlaceholderText(
+      'adminBatch.manualSymbolsPlaceholder',
+    ) as HTMLTextAreaElement).disabled).toBe(true)
+    expect(screen.getByText('adminBatch.manualAllSymbolsWarning')).not.toBeNull()
+    await user.click(submit)
+    expect(createRequest).toHaveBeenCalledWith(expect.objectContaining({
+      symbolSelectionMode: 'ALL',
+      symbols: [],
+    }))
   })
 })

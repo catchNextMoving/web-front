@@ -2,12 +2,14 @@ import type {
   AdminBatchExecutionStage,
   AdminBatchExecutionStatus,
   AdminBatchExecutionTargetStatus,
+  AdminBatchManualRequestStatus,
   AdminBatchRunStatus,
   AdminSymbolLifecycleCategory,
 } from '../../lib/api/adminBatch.ts'
 import {
   adminBatchExecutionStages,
   adminBatchExecutionStatuses,
+  adminBatchManualRequestStatuses,
   adminBatchRunStatuses,
   adminSymbolLifecycleCategories,
 } from '../../lib/api/adminBatch.ts'
@@ -21,6 +23,7 @@ export const LIFECYCLE_PAGE_SIZE = 98
 export const runStatuses = adminBatchRunStatuses
 export const executionStatuses = adminBatchExecutionStatuses
 export const executionStages = adminBatchExecutionStages
+export const manualRequestStatuses = adminBatchManualRequestStatuses
 export const executionPlanningStatuses = ['PLANNED', 'PROCESSING_TARGET'] as const
 export const lifecycleCategories = adminSymbolLifecycleCategories
 
@@ -43,6 +46,7 @@ type KnownStatus =
   | AdminBatchExecutionStatus
   | AdminBatchExecutionTargetStatus
   | AdminBatchRunStatus
+  | AdminBatchManualRequestStatus
   | AdminSymbolLifecycleCategory
   | typeof dataFileStatuses[number]
   | typeof sourceFileStatuses[number]
@@ -54,6 +58,11 @@ const statusPresentation = {
   STOPPING: { descriptionKey: 'adminBatch.executionStatus.STOPPING', tone: 'warning' },
   STOPPED: { descriptionKey: 'adminBatch.executionStatus.STOPPED', tone: 'warning' },
   ABANDONED: { descriptionKey: 'adminBatch.executionStatus.ABANDONED', tone: 'critical' },
+  QUEUED: { descriptionKey: 'adminBatch.manualStatus.QUEUED', tone: 'neutral' },
+  LAUNCH_REQUESTED: { descriptionKey: 'adminBatch.manualStatus.LAUNCH_REQUESTED', tone: 'progress' },
+  LAUNCH_FAILED: { descriptionKey: 'adminBatch.manualStatus.LAUNCH_FAILED', tone: 'critical' },
+  WAITING_FOR_LOCK: { descriptionKey: 'adminBatch.manualStatus.WAITING_FOR_LOCK', tone: 'warning' },
+  RUNNING: { descriptionKey: 'adminBatch.manualStatus.RUNNING', tone: 'progress' },
   PLANNED: { descriptionKey: 'adminBatch.executionTargetStatus.PLANNED', tone: 'neutral' },
   PROCESSING_TARGET: {
     descriptionKey: 'adminBatch.executionTargetStatus.PROCESSING_TARGET',
@@ -126,6 +135,19 @@ export function executionStatusDescription(status: AdminBatchExecutionStatus, t:
     ABANDONED: 'adminBatch.executionStatus.ABANDONED',
   } as const satisfies Record<AdminBatchExecutionStatus, Parameters<Translator>[0]>
 
+  return t(keys[status])
+}
+
+export function manualRequestStatusDescription(status: AdminBatchManualRequestStatus, t: Translator) {
+  const keys = {
+    QUEUED: 'adminBatch.manualStatus.QUEUED',
+    LAUNCH_REQUESTED: 'adminBatch.manualStatus.LAUNCH_REQUESTED',
+    LAUNCH_FAILED: 'adminBatch.manualStatus.LAUNCH_FAILED',
+    WAITING_FOR_LOCK: 'adminBatch.manualStatus.WAITING_FOR_LOCK',
+    RUNNING: 'adminBatch.manualStatus.RUNNING',
+    COMPLETED: 'adminBatch.manualStatus.COMPLETED',
+    FAILED: 'adminBatch.manualStatus.FAILED',
+  } as const satisfies Record<AdminBatchManualRequestStatus, Parameters<Translator>[0]>
   return t(keys[status])
 }
 

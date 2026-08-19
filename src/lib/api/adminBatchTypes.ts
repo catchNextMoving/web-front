@@ -27,6 +27,36 @@ export const adminBatchExecutionStatuses = [
 
 export type AdminBatchExecutionStatus = typeof adminBatchExecutionStatuses[number]
 
+export const adminBatchExecutionTriggerTypes = ['AUTOMATIC', 'MANUAL'] as const
+export type AdminBatchExecutionTriggerType = typeof adminBatchExecutionTriggerTypes[number]
+
+export const adminBatchManualRequestStatuses = [
+  'QUEUED',
+  'LAUNCH_REQUESTED',
+  'LAUNCH_FAILED',
+  'WAITING_FOR_LOCK',
+  'RUNNING',
+  'COMPLETED',
+  'FAILED',
+] as const
+export type AdminBatchManualRequestStatus = typeof adminBatchManualRequestStatuses[number]
+
+export const adminBatchManualMarketTypes = ['SPOT', 'USD_M_FUTURES'] as const
+export type AdminBatchManualMarketType = typeof adminBatchManualMarketTypes[number]
+
+export const adminBatchManualSourceIntervals = ['5m', '1h', '1d'] as const
+export type AdminBatchManualSourceInterval = typeof adminBatchManualSourceIntervals[number]
+
+export const adminBatchManualSymbolSelectionModes = ['EXPLICIT', 'ALL'] as const
+export type AdminBatchManualSymbolSelectionMode = typeof adminBatchManualSymbolSelectionModes[number]
+
+export const adminBatchManualGeneratedIntervals = [
+  '5m', '15m', '30m',
+  '1h', '2h', '4h', '6h', '8h', '12h',
+  '1d', '3d', '1w',
+] as const
+export type AdminBatchManualGeneratedInterval = typeof adminBatchManualGeneratedIntervals[number]
+
 export const adminBatchExecutionStages = [
   'PREPARING',
   'PROCESSING_TARGET',
@@ -117,6 +147,8 @@ export type AdminBatchRunPage = {
 
 export type AdminBatchExecutionSummary = {
   batchExecutionId: number
+  triggerType: AdminBatchExecutionTriggerType
+  manualRequestId: number | null
   scopeKey: string
   status: AdminBatchExecutionStatus
   currentStage: AdminBatchExecutionStage | null
@@ -127,6 +159,42 @@ export type AdminBatchExecutionSummary = {
   startedAt: string
   completedAt: string | null
   durationMs: number | null
+}
+
+export type AdminBatchManualRequestInput = {
+  targetDay: string
+  marketTypes: AdminBatchManualMarketType[]
+  sourceIntervals: AdminBatchManualSourceInterval[]
+  symbolSelectionMode: AdminBatchManualSymbolSelectionMode
+  symbols: string[]
+  reason: string | null
+}
+
+export type AdminBatchManualRequestSummary = {
+  requestId: number
+  periodType: 'DAILY'
+  targetDay: string
+  marketTypes: AdminBatchManualMarketType[]
+  symbolSelectionMode: AdminBatchManualSymbolSelectionMode
+  symbols: string[]
+  sourceIntervals: AdminBatchManualSourceInterval[]
+  generatedIntervals: AdminBatchManualGeneratedInterval[]
+  quoteAssets: string[]
+  status: AdminBatchManualRequestStatus
+  requestedByEmail: string
+  reason: string | null
+  errorMessage: string | null
+  launchMode: string | null
+  launchMessage: string | null
+  createdAt: string
+  launchRequestedAt: string | null
+  startedAt: string | null
+  completedAt: string | null
+}
+
+export type AdminBatchManualRequestPage = {
+  items: AdminBatchManualRequestSummary[]
+  pagination: AdminBatchPagination
 }
 
 export type AdminBatchExecutionTarget = {

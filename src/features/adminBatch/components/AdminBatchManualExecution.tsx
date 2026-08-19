@@ -1,0 +1,182 @@
+import type { AdminBatchManualRequestSummary } from '../../../lib/api/adminBatch'
+import type { Translator } from '../../../types'
+import type { AdminBatchViewFormatters } from '../adminBatchViewTypes'
+import type { AdminBatchDashboard } from '../useAdminBatchDashboard'
+import { manualRequestStatusDescription } from '../adminBatchPresentation'
+import { ManualExecutionForm } from './AdminBatchManualExecutionForm'
+import { Pagination, PanelHeader, RemoteState, StatusBadge } from './AdminBatchUi'
+import styles from './AdminBatchManualExecution.module.css'
+
+export function AdminBatchManualExecution({
+  dashboard,
+  formatters,
+  t,
+}: {
+  dashboard: AdminBatchDashboard
+  formatters: AdminBatchViewFormatters
+  t: Translator
+}) {
+  return (
+    <section
+      aria-labelledby="admin-batch-manual-tab"
+      className={styles.panel}
+      id="admin-batch-manual-view"
+      role="tabpanel"
+    >
+      <PanelHeader
+        description={t('adminBatch.manualExecutionDescription')}
+        title={t('adminBatch.manualExecution')}
+      />
+      <div className={styles.layout}>
+        <ManualExecutionForm
+          createRequest={dashboard.createManualRequest}
+          createdRequestId={dashboard.createdRequestId}
+          submitError={dashboard.submitError
+            ? dashboard.submitError.userMessage
+              ? dashboard.submitError.message
+              : t('adminBatch.manualSubmitError')
+            : null}
+          submitting={dashboard.submitting}
+          t={t}
+        />
+        <section className={styles.history}>
+          <h3>{t('adminBatch.manualHistory')}</h3>
+          <RemoteState
+            empty={dashboard.manualRequests.data?.items.length === 0}
+            emptyDescription={t('adminBatch.emptyManualRequestsDescription')}
+            emptyTitle={t('adminBatch.emptyManualRequestsTitle')}
+            onRetry={dashboard.retryManualRequests}
+            state={dashboard.manualRequests}
+            t={t}
+          >
+            {dashboard.manualRequests.data ? (
+              <>
+                <div className={styles.requestList}>
+                  {dashboard.manualRequests.data.items.map((request) => (
+                    <button
+                      aria-pressed={dashboard.selectedManualRequestId === request.requestId}
+                      className={styles.requestCard}
+                      key={request.requestId}
+                      onClick={() => dashboard.selectManualRequest(request.requestId)}
+                      type="button"
+                    >
+                      <span className={styles.requestIdentity}>
+                        <strong>#{formatters.formatNumber(request.requestId)} · {request.targetDay}</strong>
+                        <small>
+                          {request.symbolSelectionMode === 'ALL'
+                            ? t('adminBatch.manualAllSelectedMarketSymbols')
+                            : `${request.symbols.length} ${t('adminBatch.symbolCountUnit')}`}
+                          {' · '}{request.marketTypes.join(', ')}
+                        </small>
+                      </span>
+                      <span className={styles.requestBadges}>
+                        <SymbolSelectionBadge request={request} t={t} />
+                        <StatusBadge
+                          description={manualRequestStatusDescription(request.status, t)}
+                          status={request.status}
+                          t={t}
+                        />
+                      </span>
+                      <time>{formatters.formatDateTime(request.createdAt)}</time>
+                    </button>
+                  ))}
+                </div>
+                <Pagination
+                  onPageChange={dashboard.setManualRequestPage}
+                  pagination={dashboard.manualRequests.data.pagination}
+                  t={t}
+                />
+              </>
+            ) : null}
+          </RemoteState>
+          {dashboard.selectedManualRequestId !== null ? (
+            <RemoteState
+              onRetry={dashboard.retryManualRequest}
+              state={dashboard.selectedManualRequest}
+              t={t}
+            >
+              {dashboard.selectedManualRequest.data ? (
+                <ManualRequestDetail
+                  formatDateTime={formatters.formatDateTime}
+                  request={dashboard.selectedManualRequest.data}
+                  t={t}
+                />
+              ) : null}
+            </RemoteState>
+          ) : null}
+        </section>
+      </div>
+    </section>
+  )
+}
+
+function ManualRequestDetail({
+  formatDateTime,
+  request,
+  t,
+}: {
+  formatDateTime: (value: string | null | undefined) => string
+  request: AdminBatchManualRequestSummary
+  t: Translator
+}) {
+  return (
+    <section className={styles.detail}>
+      <header>
+        <h4>{t('adminBatch.manualRequestDetail')} #{request.requestId}</h4>
+        <span className={styles.requestBadges}>
+          <SymbolSelectionBadge request={request} t={t} />
+          <StatusBadge
+            description={manualRequestStatusDescription(request.status, t)}
+            status={request.status}
+            t={t}
+          />
+        </span>
+      </header>
+      <dl>
+        <PreviewItem label={t('adminBatch.manualTargetDay')} value={request.targetDay} />
+        <PreviewItem label={t('adminBatch.manualMarkets')} value={request.marketTypes.join(', ')} />
+        <PreviewItem
+          label={t('adminBatch.manualSymbolSelectionMode')}
+          value={request.symbolSelectionMode === 'ALL'
+            ? t('adminBatch.manualAllSymbols')
+            : t('adminBatch.manualExplicitSymbols')}
+        />
+        <PreviewItem
+          label={t('adminBatch.manualSymbols')}
+          value={request.symbolSelectionMode === 'ALL'
+            ? t('adminBatch.manualAllSelectedMarketSymbols')
+            : request.symbols.join(', ')}
+        />
+        <PreviewItem label={t('adminBatch.manualSourceIntervals')} value={request.sourceIntervals.join(', ')} />
+        <PreviewItem label={t('adminBatch.generatedIntervals')} value={request.generatedIntervals.join(', ')} />
+        <PreviewItem label={t('adminBatch.requestedBy')} value={request.requestedByEmail} />
+        <PreviewItem label={t('adminBatch.createdAt')} value={formatDateTime(request.createdAt)} />
+        <PreviewItem label={t('adminBatch.startedAt')} value={formatDateTime(request.startedAt)} />
+        <PreviewItem label={t('adminBatch.completedAt')} value={formatDateTime(request.completedAt)} />
+        <PreviewItem label={t('adminBatch.manualReason')} value={request.reason ?? t('adminBatch.noValue')} />
+      </dl>
+      {request.launchMessage ? <p className={styles.message}>{request.launchMessage}</p> : null}
+      {request.errorMessage ? <p className={styles.error} role="alert">{request.errorMessage}</p> : null}
+    </section>
+  )
+}
+
+function PreviewItem({ label, value }: { label: string; value: string }) {
+  return <div><dt>{label}</dt><dd>{value}</dd></div>
+}
+
+function SymbolSelectionBadge({
+  request,
+  t,
+}: {
+  request: AdminBatchManualRequestSummary
+  t: Translator
+}) {
+  return (
+    <span className={styles.selectionBadge} data-mode={request.symbolSelectionMode}>
+      {request.symbolSelectionMode === 'ALL'
+        ? t('adminBatch.manualAllSymbols')
+        : t('adminBatch.manualExplicitSymbols')}
+    </span>
+  )
+}

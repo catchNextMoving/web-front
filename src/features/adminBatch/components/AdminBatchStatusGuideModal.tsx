@@ -9,6 +9,8 @@ import {
   executionStatuses,
   executionTargetStatusDescription,
   lifecycleCategories,
+  manualRequestStatusDescription,
+  manualRequestStatuses,
   runStatuses,
   sourceFileStatuses,
   statusDescription,
@@ -24,6 +26,14 @@ export function AdminBatchStatusGuideModal({
   t: Translator
 }) {
   const groups = [
+    {
+      describe: (status: string) => manualRequestStatusDescription(
+        status as typeof manualRequestStatuses[number],
+        t,
+      ),
+      statuses: manualRequestStatuses,
+      title: t('adminBatch.manualRequestStatusesTitle'),
+    },
     {
       describe: (status: string) => executionStatusDescription(
         status as typeof executionStatuses[number],
