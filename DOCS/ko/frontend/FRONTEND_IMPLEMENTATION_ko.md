@@ -145,10 +145,11 @@ PortOne 다날 본인인증 redirect 복귀 결과 확인 흐름을 담당한다
 - 홈과 워크스페이스에서 `useChartAttachment()`를 통해 업로드 파일, 드래그 앤 드롭, 미리보기 URL, 이미지 첨부 준비 상태를 사용
 - chat thread와 message 목록 로딩 상태 관리
 - 검색 환경설정을 담은 `contentJson`과 이미지를 multipart 메시지로 전송
-- 선택 thread의 `chart-search` SSE 이벤트 구독
+- 선택 thread의 credentialed SSE를 구독하고 최초/재연결 `snapshot`과 실시간 `chart-search` 이벤트 처리
+- snapshot request는 전체 교체하고 실시간 이벤트만 이전 request 상태와 부분 병합
 - `assistantMessageId` 기준으로 ASSISTANT 메시지 `contentJson` 갱신
 - `RUNNING` 중에도 `inputPattern`이 준비되면 입력 패턴 카드를 먼저 렌더링할 수 있도록 ASSISTANT 스냅샷을 그대로 반영
-- SSE를 사용할 수 없거나 연결 에러가 나면 RUNNING 요청에 대해 `GET /api/v1/chart-search/requests/{requestId}` polling fallback 사용
+- SSE를 사용할 수 없거나 연결 에러가 나면 PENDING/RUNNING 요청에 대해 `GET /api/v1/chart-search/requests/{requestId}` polling fallback 사용
 - 업로드/검색 analytics 이벤트 전송
 
 ### `src/features/search/useChartAttachment.ts`

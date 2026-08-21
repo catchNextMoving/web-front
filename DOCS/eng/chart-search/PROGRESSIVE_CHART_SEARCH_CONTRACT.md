@@ -89,6 +89,18 @@ Either way, do not change the frontend contract. The frontend should still know 
 
 SSE payloads should be full current-state snapshots, not deltas. If an event is missed, the next event or polling response should be enough to restore the UI.
 
+Both production and cross-origin local connections require the session cookie, so create
+`EventSource` with `withCredentials: true`. The initial event order is `connected`, then `snapshot`.
+The snapshot contains up to 50 latest database states for the selected thread. Replace each request
+completely by `requestId` for snapshots, and merge only live events with the previous request state.
+Then update assistant messages by `assistantMessageId`.
+
+Do not call `EventSource.close()` on deployment `server-restarting` events or `onerror`. Keep the
+browser's automatic reconnect behavior and apply the reconnect snapshot as the durable database
+state. Use polling fallback for PENDING/RUNNING requests while the stream is unavailable, and disable the
+fallback after a valid snapshot arrives. Close explicitly only on component unmount or thread
+change.
+
 Event name:
 
 ```text
@@ -113,10 +125,12 @@ Common wrapper:
 
 `status` is the coarse state. `stage` describes progress.
 
+- `PENDING`: accepted and waiting to start
 - `RUNNING`: work in progress
 - `NEEDS_INPUT`: user input needs clarification
 - `NOT_FOUND`: no results
 - `FAILED`: work failed
+- `CANCELLED`: work cancelled
 - `SUCCEEDED`: work completed
 
 Recommended `stage` values:
@@ -274,7 +288,7 @@ Persist before publishing SSE. Then message loading and polling can restore the 
 
 - Stage updates for the same `requestId` should be idempotent.
 - A late lower-stage event must not overwrite a higher-stage state.
-- After `SUCCEEDED` or `FAILED`, treat the request as terminal and ignore additional RUNNING updates.
+- After `SUCCEEDED`, `FAILED`, `CANCELLED`, or `NEEDS_INPUT`, treat the request as terminal and ignore delayed PENDING/RUNNING updates.
 - Callback and queue consumers should assume duplicate messages are possible.
 
 ## Failure Handling
