@@ -348,7 +348,6 @@ function parseDataFile(value: unknown): AdminBatchDataFile {
   assertNullableStrings(record, [
     'ingestionWarningMessage',
     'errorMessage',
-    'storagePath',
     'discoveredAt',
     'downloadedAt',
     'claimedAt',
