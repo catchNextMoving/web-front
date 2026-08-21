@@ -15,6 +15,7 @@ import {
   type ChatThreadListResponse,
 } from '../../lib/api/chat'
 import { pushAnalyticsEvent } from '../../lib/analytics'
+import { SessionApiError } from '../../lib/api/client'
 import type { Page } from '../../types'
 import {
   fileSizeBucket,
@@ -39,6 +40,7 @@ export type {
 export type ChatFlowStatus = 'error' | 'idle' | 'loading' | 'success'
 
 export const authRequiredErrorCode = 'AUTH_REQUIRED'
+export const csrfUnavailableErrorCode = 'CSRF_UNAVAILABLE'
 
 type UseChartSearchFlowOptions = {
   isAuthenticated: boolean
@@ -444,6 +446,10 @@ export function useChartSearchFlow({
 function formatSendError(error: unknown) {
   if (isAuthRequiredError(error)) {
     return authRequiredErrorCode
+  }
+
+  if (error instanceof SessionApiError) {
+    return csrfUnavailableErrorCode
   }
 
   if (error instanceof ChatApiError) {

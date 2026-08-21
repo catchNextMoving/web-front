@@ -1,4 +1,5 @@
 import { notifySessionExpired } from './session'
+import { sessionFetch } from './client.ts'
 import type { CommunityRichTextDocument } from '../../features/community/communityRichText'
 
 export const COMMUNITY_PAGE_SIZE = 15
@@ -353,10 +354,7 @@ const jsonHeaders = {
 }
 
 async function requestJson<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(`${apiBaseUrl}${communityApiPath}${path}`, {
-    ...init,
-    credentials: 'include',
-  })
+  const response = await sessionFetch(`${apiBaseUrl}${communityApiPath}${path}`, init)
 
   if (response.status === 401) {
     notifySessionExpired()

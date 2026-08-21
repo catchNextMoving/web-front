@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { SessionApiError } from '../../lib/api/client'
 import {
   cancelSubscription,
   changeSubscriptionPlan,
@@ -164,6 +165,10 @@ async function fetchPaymentState() {
 }
 
 function getAccountPaymentErrorMessage(error: unknown, t: Translator) {
+  if (error instanceof SessionApiError) {
+    return t('payment.account.requestFailed')
+  }
+
   if (error instanceof Error) {
     return error.message
   }

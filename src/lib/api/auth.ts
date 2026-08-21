@@ -1,3 +1,5 @@
+import { sessionFetch } from './client.ts'
+
 export type AuthProvider = 'google'
 
 type AuthMeResponse = {
@@ -32,16 +34,14 @@ export type AuthUser = {
   tokenBalance?: number
 }
 
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? ''
+const apiBaseUrl = import.meta.env?.VITE_API_BASE_URL ?? ''
 
 export function getGoogleLoginUrl() {
   return `${apiBaseUrl}/oauth2/authorization/google`
 }
 
 export async function getCurrentUser(): Promise<AuthUser | null> {
-  const response = await fetch(`${apiBaseUrl}/api/v1/auth/me`, {
-    credentials: 'include',
-  })
+  const response = await sessionFetch(`${apiBaseUrl}/api/v1/auth/me`)
 
   if (response.status === 401) {
     return null
@@ -56,8 +56,7 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
 }
 
 export async function logout(): Promise<void> {
-  const response = await fetch(`${apiBaseUrl}/api/v1/auth/logout`, {
-    credentials: 'include',
+  const response = await sessionFetch(`${apiBaseUrl}/api/v1/auth/logout`, {
     method: 'POST',
   })
 

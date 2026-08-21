@@ -22,6 +22,7 @@ export type WorkspaceMessageKey =
   | 'workspace.sending'
   | 'workspace.sendError'
   | 'workspace.authRequired'
+  | 'workspace.csrfUnavailable'
   | 'workspace.filePreparing'
   | 'workspace.imagePreview.alt'
   | 'workspace.imagePreview.close'
@@ -115,6 +116,7 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.sending': '전송 중',
     'workspace.sendError': '전송에 실패했습니다. 입력 내용과 이미지는 유지되니 다시 시도하세요.',
     'workspace.authRequired': '로그인이 만료되었습니다. 다시 로그인해 주세요.',
+    'workspace.csrfUnavailable': '보안 요청 정보를 준비하지 못했습니다. 페이지를 새로고침한 뒤 다시 시도하세요.',
     'workspace.filePreparing': '첨부 준비 중',
     'workspace.imagePreview.alt': '사용자 요청에 첨부된 차트 이미지',
     'workspace.imagePreview.close': '확대 이미지 닫기',
@@ -207,6 +209,7 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.sending': 'Sending',
     'workspace.sendError': 'Send failed. Your text and image are still here so you can retry.',
     'workspace.authRequired': 'Your session has expired. Please sign in again.',
+    'workspace.csrfUnavailable': 'Could not prepare the secure request. Refresh the page and try again.',
     'workspace.filePreparing': 'Preparing attachment',
     'workspace.imagePreview.alt': 'Chart image attached to the user request',
     'workspace.imagePreview.close': 'Close enlarged image',

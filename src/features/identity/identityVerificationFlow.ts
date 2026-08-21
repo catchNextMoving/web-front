@@ -9,6 +9,7 @@ import {
   PortOneIdentityVerificationError,
   requestKrIdentityVerification,
 } from './portone'
+import { SessionApiError } from '../../lib/api/client'
 
 export async function runKrIdentityVerification(): Promise<KrIdentityVerificationCompleteResponse | null> {
   const preparedVerification = await prepareKrIdentityVerification()
@@ -26,6 +27,10 @@ export async function runKrIdentityVerification(): Promise<KrIdentityVerificatio
 }
 
 export function getIdentityVerificationErrorMessage(error: unknown, fallbackMessage: string) {
+  if (error instanceof SessionApiError) {
+    return fallbackMessage
+  }
+
   if (error instanceof IdentityVerificationApiError) {
     return error.message
   }

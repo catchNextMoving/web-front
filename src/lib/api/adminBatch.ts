@@ -1,4 +1,5 @@
 import { notifySessionExpired } from './session.ts'
+import { sessionFetch } from './client.ts'
 import {
   parseAdminBatchCurrentExecution,
   parseAdminBatchExecutionPage,
@@ -344,9 +345,8 @@ async function requestJson<T>(
   }, ADMIN_BATCH_REQUEST_TIMEOUT_MS)
 
   try {
-    const response = await fetch(`${apiBaseUrl}${path}`, {
+    const response = await sessionFetch(`${apiBaseUrl}${path}`, {
       cache: 'no-store',
-      credentials: 'include',
       ...init,
       signal: requestController.signal,
     })

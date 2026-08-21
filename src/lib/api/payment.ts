@@ -1,4 +1,5 @@
 import { notifySessionExpired } from './session'
+import { sessionFetch } from './client.ts'
 
 export type OneTimeProductCode = 'token_500' | 'token_plus' | 'token_max'
 export type SubscriptionPlanCode = 'plus' | 'plus_x2'
@@ -233,17 +234,14 @@ export async function changeSubscriptionPlan(
 }
 
 async function getJson<T>(path: string): Promise<T> {
-  const response = await fetch(`${apiBaseUrl}${path}`, {
-    credentials: 'include',
-  })
+  const response = await sessionFetch(`${apiBaseUrl}${path}`)
 
   return handleJsonResponse<T>(response)
 }
 
 async function postJson<T>(path: string, body: unknown): Promise<T> {
-  const response = await fetch(`${apiBaseUrl}${path}`, {
+  const response = await sessionFetch(`${apiBaseUrl}${path}`, {
     body: JSON.stringify(body),
-    credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
     },

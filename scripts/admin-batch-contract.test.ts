@@ -562,7 +562,12 @@ test('execution and current-lifecycle requests use the redesigned query contract
 
 test('manual request APIs send the explicit contract and preserve server pagination', async () => {
   const originalFetch = globalThis.fetch
+  const originalDocument = Object.getOwnPropertyDescriptor(globalThis, 'document')
   const calls: Array<{ url: string; init?: RequestInit }> = []
+  Object.defineProperty(globalThis, 'document', {
+    configurable: true,
+    value: { cookie: 'XSRF-TOKEN=admin-test-token' },
+  })
   globalThis.fetch = async (input, init) => {
     calls.push({ url: String(input), init })
     if (init?.method === 'POST') {
@@ -602,6 +607,11 @@ test('manual request APIs send the explicit contract and preserve server paginat
     assert.match(calls[2]?.url ?? '', /\/manual-requests\/41$/)
   } finally {
     globalThis.fetch = originalFetch
+    if (originalDocument) {
+      Object.defineProperty(globalThis, 'document', originalDocument)
+    } else {
+      Reflect.deleteProperty(globalThis, 'document')
+    }
   }
 })
 
