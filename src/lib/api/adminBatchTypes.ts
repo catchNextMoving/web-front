@@ -282,7 +282,6 @@ export type AdminBatchDataFile = {
   deduplicatedRowCount: number
   ingestionWarningMessage: string | null
   errorMessage: string | null
-  storagePath: string | null
   fileSizeBytes: number | null
   discoveredAt: string | null
   downloadedAt: string | null

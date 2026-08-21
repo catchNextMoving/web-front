@@ -31,6 +31,8 @@ import {
   durationBetween,
   EXECUTION_PAGE_SIZE,
   formatDurationMs,
+  HISTORICAL_RECOVERY_TASK_PAGE_SIZE,
+  JOB_EXECUTION_PAGE_SIZE,
   LIFECYCLE_PAGE_SIZE,
   RUN_PAGE_SIZE,
   SYMBOL_RUN_PAGE_SIZE,
@@ -89,6 +91,8 @@ test('lifecycle filters default to ALL and scope changes reset category and page
 test('dashboard page sizes preserve the backend and layout contract', () => {
   assert.equal(RUN_PAGE_SIZE, 20)
   assert.equal(EXECUTION_PAGE_SIZE, 20)
+  assert.equal(JOB_EXECUTION_PAGE_SIZE, 20)
+  assert.equal(HISTORICAL_RECOVERY_TASK_PAGE_SIZE, 50)
   assert.equal(SYMBOL_RUN_PAGE_SIZE, 50)
   assert.equal(LIFECYCLE_PAGE_SIZE, 98)
   assert.ok(LIFECYCLE_PAGE_SIZE <= 100)
@@ -113,18 +117,31 @@ test('batch execution duration and stage duration use their distinct backend tim
 })
 
 test('view request policy only enables resources belonging to the active tab', () => {
+  assert.deepEqual(getAdminBatchViewRequestPolicy('jobs'), {
+    dailyCurrentExecution: false,
+    executionHistory: false,
+    jobExecutions: true,
+    manualRequests: false,
+    targetDayDetails: false,
+  })
   assert.deepEqual(getAdminBatchViewRequestPolicy('executions'), {
+    dailyCurrentExecution: true,
     executionHistory: true,
+    jobExecutions: false,
     manualRequests: false,
     targetDayDetails: false,
   })
   assert.deepEqual(getAdminBatchViewRequestPolicy('targetDays'), {
+    dailyCurrentExecution: true,
     executionHistory: false,
+    jobExecutions: false,
     manualRequests: false,
     targetDayDetails: true,
   })
   assert.deepEqual(getAdminBatchViewRequestPolicy('manual'), {
+    dailyCurrentExecution: true,
     executionHistory: false,
+    jobExecutions: false,
     manualRequests: true,
     targetDayDetails: false,
   })
@@ -728,7 +745,6 @@ function dataFileFixture() {
     deduplicatedRowCount: 4,
     ingestionWarningMessage: '4 duplicate rows were collapsed.',
     errorMessage: null,
-    storagePath: null,
     fileSizeBytes: 2048,
     discoveredAt: null,
     downloadedAt: null,

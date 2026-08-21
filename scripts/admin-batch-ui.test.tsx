@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 
-import { act, render, renderHook, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
-import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type {
   AdminBatchExecutionPage,
+  AdminJobExecutionDetail,
+  AdminJobExecutionPage,
   AdminBatchSymbolRunPage,
   AdminSymbolLifecyclePage,
 } from '../src/lib/api/adminBatch.ts'
@@ -15,13 +17,23 @@ import {
 } from '../src/features/adminBatch/components/AdminBatchLifecycle.tsx'
 import { SymbolRunTable } from '../src/features/adminBatch/components/AdminBatchRunComponents.tsx'
 import { ManualExecutionForm } from '../src/features/adminBatch/components/AdminBatchManualExecutionForm.tsx'
+import { AdminBatchHistoricalRecovery } from '../src/features/adminBatch/components/AdminBatchHistoricalRecovery.tsx'
+import { AdminBatchJobExecutionDetail } from '../src/features/adminBatch/components/AdminBatchJobExecutionDetail.tsx'
+import { AdminBatchJobExecutionView } from '../src/features/adminBatch/components/AdminBatchJobExecutionView.tsx'
 import { useAdminBatchExecutions } from '../src/features/adminBatch/useAdminBatchExecutions.ts'
+import { useAdminBatchJobExecutions } from '../src/features/adminBatch/useAdminBatchJobExecutions.ts'
+import { useAdminHistoricalRecoveryTasks } from '../src/features/adminBatch/useAdminHistoricalRecoveryTasks.ts'
 import { useAdminBatchRuns } from '../src/features/adminBatch/useAdminBatchRuns.ts'
 
 const apiMocks = vi.hoisted(() => ({
   getAdminBatchCurrentExecution: vi.fn(),
   getAdminBatchExecutions: vi.fn(),
   getAdminBatchRuns: vi.fn(),
+  getAdminCurrentJobExecutions: vi.fn(),
+  getAdminHistoricalRecoveryTask: vi.fn(),
+  getAdminHistoricalRecoveryTasks: vi.fn(),
+  getAdminJobExecution: vi.fn(),
+  getAdminJobExecutions: vi.fn(),
 }))
 
 vi.mock('../src/lib/api/adminBatch.ts', async (importOriginal) => ({
@@ -29,6 +41,11 @@ vi.mock('../src/lib/api/adminBatch.ts', async (importOriginal) => ({
   getAdminBatchCurrentExecution: apiMocks.getAdminBatchCurrentExecution,
   getAdminBatchExecutions: apiMocks.getAdminBatchExecutions,
   getAdminBatchRuns: apiMocks.getAdminBatchRuns,
+  getAdminCurrentJobExecutions: apiMocks.getAdminCurrentJobExecutions,
+  getAdminHistoricalRecoveryTask: apiMocks.getAdminHistoricalRecoveryTask,
+  getAdminHistoricalRecoveryTasks: apiMocks.getAdminHistoricalRecoveryTasks,
+  getAdminJobExecution: apiMocks.getAdminJobExecution,
+  getAdminJobExecutions: apiMocks.getAdminJobExecutions,
 }))
 
 const executionPage: AdminBatchExecutionPage = {
@@ -36,19 +53,326 @@ const executionPage: AdminBatchExecutionPage = {
   pagination: { page: 1, size: 20, totalElements: 0, totalPages: 0 },
 }
 
+const jobExecutionPage: AdminJobExecutionPage = {
+  items: [{
+    executionId: 77,
+    jobName: 'runHistoricalMonthRecoveryJob',
+    jobType: 'HISTORICAL_MONTH_RECOVERY',
+    category: 'RECOVERY',
+    triggerType: 'MANUAL',
+    status: 'STARTED',
+    effectiveStatus: 'STARTED',
+    createdAt: '2026-08-20T01:00:00Z',
+    startedAt: '2026-08-20T01:00:00Z',
+    completedAt: null,
+    lastUpdatedAt: '2026-08-20T01:01:00Z',
+    durationMs: null,
+    stepCount: 1,
+    completedStepCount: 0,
+    currentStepName: 'recoverHistoricalMonthStep',
+    readCount: 10,
+    writeCount: 9,
+    filterCount: 1,
+    skipCount: 0,
+    exitCode: null,
+    exitMessage: null,
+    metricsAvailable: true,
+    metricsErrorCode: null,
+    parameters: { targetMonth: '2018-02' },
+  }],
+  pagination: { page: 1, size: 20, totalElements: 1, totalPages: 1 },
+}
+
+const jobExecutionDetail: AdminJobExecutionDetail = {
+  execution: jobExecutionPage.items[0]!,
+  steps: [],
+  dailyExecution: null,
+  historicalRecovery: {
+    scope: 'CURRENT_TARGET_MONTH_STATE',
+    targetMonth: '2018-02',
+    taskCount: 1,
+    statusCounts: { PENDING: 1 },
+    expectedFileCount: 3,
+    availableFileCount: 2,
+    importedFileCount: 2,
+    failedFileCount: 0,
+    sourceCandleRowCount: 100,
+    aggregatedRowCount: 50,
+    generatedFeatureCount: 10,
+    affectedFeatureCount: 10,
+    skippedFeatureCount: 0,
+    lastUpdatedAt: '2026-08-20T01:01:00Z',
+  },
+}
+
+const identityTranslator = ((key: string) => key) as import('../src/types.ts').Translator
+const adminFormatters = {
+  formatDateTime: (value: string | null | undefined) => value ?? '-',
+  formatDuration: (value: number | null | undefined) => value == null ? '-' : `${value}ms`,
+  formatLifecycleDateTime: (value: string | null | undefined) => value ?? '-',
+  formatNumber: (value: number | null | undefined) => String(value ?? '-'),
+}
+
 beforeEach(() => {
   apiMocks.getAdminBatchCurrentExecution.mockReset()
   apiMocks.getAdminBatchExecutions.mockReset()
   apiMocks.getAdminBatchRuns.mockReset()
+  apiMocks.getAdminCurrentJobExecutions.mockReset()
+  apiMocks.getAdminHistoricalRecoveryTask.mockReset()
+  apiMocks.getAdminHistoricalRecoveryTasks.mockReset()
+  apiMocks.getAdminJobExecution.mockReset()
+  apiMocks.getAdminJobExecutions.mockReset()
   apiMocks.getAdminBatchCurrentExecution.mockResolvedValue({ execution: null })
   apiMocks.getAdminBatchExecutions.mockResolvedValue(executionPage)
   apiMocks.getAdminBatchRuns.mockResolvedValue({
     items: [],
     pagination: { page: 1, size: 20, totalElements: 0, totalPages: 0 },
   })
+  apiMocks.getAdminCurrentJobExecutions.mockResolvedValue({ items: jobExecutionPage.items })
+  apiMocks.getAdminJobExecution.mockResolvedValue(jobExecutionDetail)
+  apiMocks.getAdminJobExecutions.mockResolvedValue(jobExecutionPage)
+  apiMocks.getAdminHistoricalRecoveryTasks.mockResolvedValue({
+    items: [],
+    pagination: { page: 1, size: 50, totalElements: 0, totalPages: 0 },
+    targetMonth: '2018-02',
+  })
+  apiMocks.getAdminHistoricalRecoveryTask.mockResolvedValue(null)
 })
 
+afterEach(cleanup)
+
 describe('admin batch interactions', () => {
+  test('all-Job hook loads current and history independently and applies server filters', async () => {
+    const { result } = renderHook(() => useAdminBatchJobExecutions(true))
+
+    await waitFor(() => expect(result.current.jobExecutions.data).toBe(jobExecutionPage))
+    await waitFor(() => expect(result.current.currentJobExecutions.data?.items).toHaveLength(1))
+    expect(apiMocks.getAdminJobExecutions).toHaveBeenCalledWith(
+      expect.objectContaining({ page: 1, size: 20, status: '' }),
+      expect.any(AbortSignal),
+    )
+
+    act(() => result.current.setJobExecutionStatus('FAILED'))
+    await waitFor(() => expect(apiMocks.getAdminJobExecutions).toHaveBeenCalledTimes(2))
+    expect(apiMocks.getAdminJobExecutions).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 1, status: 'FAILED' }),
+      expect.any(AbortSignal),
+    )
+
+    act(() => result.current.selectJobExecution(77, 'history'))
+    await waitFor(() => expect(result.current.selectedJobExecution.data).toBe(jobExecutionDetail))
+    expect(result.current.selectedJobExecutionSource).toBe('history')
+  })
+
+  test('all-Job detail reloads when the same execution moves between current and history sections', async () => {
+    const { result } = renderHook(() => useAdminBatchJobExecutions(true))
+
+    await waitFor(() => expect(result.current.currentJobExecutions.data?.items).toHaveLength(1))
+    act(() => result.current.selectJobExecution(77, 'current'))
+    await waitFor(() => expect(result.current.selectedJobExecution.data).toBe(jobExecutionDetail))
+
+    act(() => result.current.selectJobExecution(77, 'history'))
+    await waitFor(() => expect(apiMocks.getAdminJobExecution).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(result.current.selectedJobExecution.loading).toBe(false))
+    expect(result.current.selectedJobExecutionSource).toBe('history')
+  })
+
+  test('historical recovery hook starts from the execution month and resets server pagination on month change', async () => {
+    const { result } = renderHook(() => useAdminHistoricalRecoveryTasks(true, '2018-02'))
+
+    await waitFor(() => expect(apiMocks.getAdminHistoricalRecoveryTasks).toHaveBeenCalledTimes(1))
+    expect(apiMocks.getAdminHistoricalRecoveryTasks).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 1, size: 50, targetMonth: '2018-02' }),
+      expect.any(AbortSignal),
+    )
+
+    act(() => result.current.setHistoricalRecoveryTargetMonth('2018-03'))
+    await waitFor(() => expect(apiMocks.getAdminHistoricalRecoveryTasks).toHaveBeenCalledTimes(2))
+    expect(result.current.historicalRecoveryTargetMonth).toBe('2018-03')
+    expect(apiMocks.getAdminHistoricalRecoveryTasks).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 1, targetMonth: '2018-03' }),
+      expect.any(AbortSignal),
+    )
+  })
+
+  test('all-Job view renders an empty current state as a neutral badge', async () => {
+    apiMocks.getAdminCurrentJobExecutions.mockResolvedValueOnce({ items: [] })
+
+    function Harness() {
+      const jobs = useAdminBatchJobExecutions(true)
+      const historical = useAdminHistoricalRecoveryTasks(false, '')
+      return (
+        <AdminBatchJobExecutionView
+          formatters={adminFormatters}
+          historical={historical}
+          jobs={jobs}
+          onOpenTargetDay={vi.fn()}
+          t={identityTranslator}
+        />
+      )
+    }
+
+    render(<Harness />)
+    expect(await screen.findByText('adminBatch.noCurrentJobs')).not.toBeNull()
+  })
+
+  test('all-Job detail renders warning status and keeps server error text inert', async () => {
+    const warningExecution = {
+      ...jobExecutionPage.items[0]!,
+      effectiveStatus: 'COMPLETED_WITH_WARNINGS' as const,
+      exitMessage: '<b>unsafe</b>',
+      metricsAvailable: false,
+      metricsErrorCode: 'EXECUTION_CONTEXT_UNREADABLE' as const,
+    }
+    apiMocks.getAdminCurrentJobExecutions.mockResolvedValueOnce({ items: [warningExecution] })
+    apiMocks.getAdminJobExecutions.mockResolvedValueOnce({
+      ...jobExecutionPage,
+      items: [warningExecution],
+    })
+    apiMocks.getAdminJobExecution.mockResolvedValueOnce({
+      ...jobExecutionDetail,
+      execution: warningExecution,
+      steps: [{
+        commitCount: 1,
+        completedAt: '2026-08-20T01:10:00Z',
+        durationMs: 600_000,
+        exitCode: 'COMPLETED',
+        exitMessage: null,
+        filterCount: 0,
+        lastUpdatedAt: '2026-08-20T01:10:00Z',
+        metrics: {},
+        metricsAvailable: false,
+        metricsErrorCode: 'EXECUTION_CONTEXT_UNREADABLE',
+        readCount: 10,
+        rollbackCount: 0,
+        skipCount: 0,
+        startedAt: '2026-08-20T01:00:00Z',
+        status: 'COMPLETED',
+        stepExecutionId: 88,
+        stepName: 'recoverHistoricalMonthStep',
+        writeCount: 10,
+      }],
+    })
+
+    function Harness() {
+      const jobs = useAdminBatchJobExecutions(true)
+      const historical = useAdminHistoricalRecoveryTasks(
+        jobs.selectedJobExecution.data?.historicalRecovery != null,
+        jobs.selectedJobExecution.data?.historicalRecovery?.targetMonth ?? '',
+      )
+      return (
+        <AdminBatchJobExecutionView
+          formatters={adminFormatters}
+          historical={historical}
+          jobs={jobs}
+          onOpenTargetDay={vi.fn()}
+          t={identityTranslator}
+        />
+      )
+    }
+
+    const user = userEvent.setup()
+    render(<Harness />)
+    const cards = await screen.findAllByRole('button', { name: /runHistoricalMonthRecoveryJob/ })
+    await user.click(cards.at(-1)!)
+
+    expect(await screen.findByText('adminBatch.historicalRecovery')).not.toBeNull()
+    expect(screen.getAllByText('COMPLETED_WITH_WARNINGS').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('adminBatch.metricsUnavailableDescription').length)
+      .toBeGreaterThanOrEqual(3)
+    expect(screen.getAllByText('EXECUTION_CONTEXT_UNREADABLE').length).toBeGreaterThan(0)
+    const errorText = screen.getByText('<b>unsafe</b>')
+    expect(errorText.tagName).toBe('DD')
+    expect(errorText.querySelector('b')).toBeNull()
+  })
+
+  test('historical recovery month change clears the visible symbol query draft', async () => {
+    function Harness() {
+      const controller = useAdminHistoricalRecoveryTasks(true, '2018-02')
+      return (
+        <AdminBatchHistoricalRecovery
+          controller={controller}
+          formatters={adminFormatters}
+          snapshot={jobExecutionDetail.historicalRecovery!}
+          t={identityTranslator}
+        />
+      )
+    }
+
+    const user = userEvent.setup()
+    render(<Harness />)
+    const query = screen.getByLabelText('adminBatch.symbolQuery') as HTMLInputElement
+    await user.type(query, 'BTC')
+    expect(query.value).toBe('BTC')
+
+    fireEvent.change(screen.getByLabelText('adminBatch.targetMonth'), {
+      target: { value: '2018-03' },
+    })
+    await waitFor(() => expect(
+      (screen.getByLabelText('adminBatch.symbolQuery') as HTMLInputElement).value,
+    ).toBe(''))
+  })
+
+  test('Job detail branches daily executions and generic Jobs without mixing domain panels', async () => {
+    const onOpenTargetDay = vi.fn()
+    const dailyDetail: AdminJobExecutionDetail = {
+      ...jobExecutionDetail,
+      dailyExecution: {
+        batchExecutionId: 12,
+        completedAt: '2026-08-20T01:10:00Z',
+        completedTargetCount: 1,
+        currentStage: null,
+        currentTargetDay: null,
+        durationMs: 600_000,
+        manualRequestId: null,
+        plannedTargetCount: 1,
+        scopeKey: 'BINANCE|SPOT|ALL|USDT|1d',
+        startedAt: '2026-08-20T01:00:00Z',
+        status: 'COMPLETED',
+        targets: [{
+          completedAt: '2026-08-20T01:10:00Z',
+          durationMs: 600_000,
+          runId: 9,
+          selectionReason: 'REQUESTED',
+          startedAt: '2026-08-20T01:00:00Z',
+          status: 'COMPLETED',
+          targetDay: '2026-08-19',
+        }],
+        triggerType: 'AUTOMATIC',
+      },
+      historicalRecovery: null,
+    }
+
+    function DetailHarness({ detail }: { detail: AdminJobExecutionDetail }) {
+      const historical = useAdminHistoricalRecoveryTasks(false, '')
+      return (
+        <AdminBatchJobExecutionDetail
+          detail={detail}
+          formatters={adminFormatters}
+          historical={historical}
+          onOpenTargetDay={onOpenTargetDay}
+          t={identityTranslator}
+        />
+      )
+    }
+
+    const user = userEvent.setup()
+    const rendered = render(<DetailHarness detail={dailyDetail} />)
+    expect(screen.getByText('adminBatch.dailyJobDetail')).not.toBeNull()
+    expect(screen.queryByText('adminBatch.historicalRecovery')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'adminBatch.openTargetDay' }))
+    expect(onOpenTargetDay).toHaveBeenCalledWith('2026-08-19')
+
+    rendered.rerender(<DetailHarness detail={{
+      ...jobExecutionDetail,
+      dailyExecution: null,
+      historicalRecovery: null,
+    }} />)
+    expect(screen.getByText('adminBatch.stepResults')).not.toBeNull()
+    expect(screen.queryByText('adminBatch.dailyJobDetail')).toBeNull()
+    expect(screen.queryByText('adminBatch.historicalRecovery')).toBeNull()
+  })
+
   test('selecting all execution dates twice preserves the loaded result and avoids a duplicate request', async () => {
     const { result } = renderHook(() => useAdminBatchExecutions(true))
 

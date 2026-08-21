@@ -3,7 +3,7 @@ import type { AdminBatchSymbolRunStatusFilter } from '../../../lib/api/adminBatc
 import type { Translator } from '../../../types'
 import { runStatuses } from '../adminBatchPresentation'
 import type { AdminBatchViewFormatters } from '../adminBatchViewTypes'
-import type { AdminBatchDashboard } from '../useAdminBatchDashboard'
+import type { AdminBatchTargetDayController } from '../useAdminBatchTargetDay'
 import {
   LifecycleEventList,
   LifecycleEventSummary,
@@ -22,14 +22,15 @@ import {
 import styles from '../AdminBatchDashboard.module.css'
 
 export function AdminBatchTargetDayView({
-  dashboard,
+  controller,
   formatters,
   t,
 }: {
-  dashboard: AdminBatchDashboard
+  controller: AdminBatchTargetDayController
   formatters: AdminBatchViewFormatters
   t: Translator
 }) {
+  const { events, runs, symbols } = controller.controllers
   return (
     <div
       aria-labelledby="admin-batch-target-day-tab"
@@ -40,26 +41,26 @@ export function AdminBatchTargetDayView({
       <section className={styles.runWorkspace}>
         <section className={styles.panel}>
           <PanelHeader
-            description={dashboard.targetDay
-              ? `${t('adminBatch.targetDayResultDescription')} ${dashboard.targetDay} UTC`
+            description={runs.targetDay
+              ? `${t('adminBatch.targetDayResultDescription')} ${runs.targetDay} UTC`
               : t('adminBatch.runListDescription')}
             title={t('adminBatch.runList')}
           />
           <RemoteState
-            empty={dashboard.runs.data?.items.length === 0}
+            empty={runs.runs.data?.items.length === 0}
             emptyDescription={t('adminBatch.emptyRunsDescription')}
             emptyTitle={t('adminBatch.emptyRunsTitle')}
-            onRetry={dashboard.retryRuns}
-            state={dashboard.runs}
+            onRetry={runs.retryRuns}
+            state={runs.runs}
             t={t}
           >
             <div className={styles.runList}>
-              {dashboard.runs.data?.items.map((run) => (
+              {runs.runs.data?.items.map((run) => (
                 <button
-                  aria-pressed={dashboard.selectedRunId === run.id}
-                  className={dashboard.selectedRunId === run.id ? styles.selectedRun : ''}
+                  aria-pressed={runs.selectedRunId === run.id}
+                  className={runs.selectedRunId === run.id ? styles.selectedRun : ''}
                   key={run.id}
-                  onClick={() => dashboard.selectRun(run.id)}
+                  onClick={() => controller.selectRun(run.id)}
                   type="button"
                 >
                   <span>
@@ -78,10 +79,10 @@ export function AdminBatchTargetDayView({
                 </button>
               ))}
             </div>
-            {dashboard.runs.data ? (
+            {runs.runs.data ? (
               <Pagination
-                onPageChange={dashboard.setRunPage}
-                pagination={dashboard.runs.data.pagination}
+                onPageChange={controller.setRunPage}
+                pagination={runs.runs.data.pagination}
                 t={t}
               />
             ) : null}
@@ -91,17 +92,17 @@ export function AdminBatchTargetDayView({
         <section className={styles.panel}>
           <div className={styles.selectedRunHeading}>
             <PanelHeader title={t('adminBatch.selectedRun')} />
-            {dashboard.runDetail.data ? (
+            {runs.runDetail.data ? (
               <div>
-                <strong>{dashboard.runDetail.data.run.targetDay}</strong>
-                <StatusBadge status={dashboard.runDetail.data.run.status} t={t} />
+                <strong>{runs.runDetail.data.run.targetDay}</strong>
+                <StatusBadge status={runs.runDetail.data.run.status} t={t} />
               </div>
             ) : null}
           </div>
-          <RemoteState onRetry={dashboard.retryRunDetail} state={dashboard.runDetail} t={t}>
-            {dashboard.runDetail.data ? (
+          <RemoteState onRetry={runs.retryRunDetail} state={runs.runDetail} t={t}>
+            {runs.runDetail.data ? (
               <RunSummary
-                detail={dashboard.runDetail.data}
+                detail={runs.runDetail.data}
                 formatNumber={formatters.formatNumber}
                 t={t}
               />
@@ -112,62 +113,62 @@ export function AdminBatchTargetDayView({
 
       <section className={styles.panel}>
         <PanelHeader
-          description={dashboard.targetDay
-            ? `${t('adminBatch.lifecycleEventsTargetDescription')} ${dashboard.targetDay} UTC`
+          description={runs.targetDay
+            ? `${t('adminBatch.lifecycleEventsTargetDescription')} ${runs.targetDay} UTC`
             : t('adminBatch.lifecycleEventsAllDescription')}
           title={t('adminBatch.lifecycleEvents')}
         />
         <RemoteState
-          onRetry={dashboard.retryLifecycleEventSummary}
-          state={dashboard.lifecycleEventSummary}
+          onRetry={events.retryLifecycleEventSummary}
+          state={events.lifecycleEventSummary}
           t={t}
         >
-          {dashboard.lifecycleEventSummary.data ? (
+          {events.lifecycleEventSummary.data ? (
             <LifecycleEventSummary
-              eventType={dashboard.lifecycleEventType}
+              eventType={events.lifecycleEventType}
               formatNumber={formatters.formatNumber}
-              onEventTypeChange={dashboard.setLifecycleEventType}
-              summary={dashboard.lifecycleEventSummary.data}
+              onEventTypeChange={events.setLifecycleEventType}
+              summary={events.lifecycleEventSummary.data}
               t={t}
             />
           ) : null}
         </RemoteState>
         <RemoteState
-          empty={dashboard.lifecycleEvents.data?.items.length === 0}
+          empty={events.lifecycleEvents.data?.items.length === 0}
           emptyDescription={t('adminBatch.emptyLifecycleEventsDescription')}
           emptyTitle={t('adminBatch.emptyLifecycleEventsTitle')}
-          onRetry={dashboard.retryLifecycleEvents}
-          state={dashboard.lifecycleEvents}
+          onRetry={events.retryLifecycleEvents}
+          state={events.lifecycleEvents}
           t={t}
         >
-          {dashboard.lifecycleEvents.data ? (
+          {events.lifecycleEvents.data ? (
             <LifecycleEventList
-              data={dashboard.lifecycleEvents.data}
+              data={events.lifecycleEvents.data}
               formatDateTime={formatters.formatDateTime}
               t={t}
             />
           ) : null}
-          {dashboard.lifecycleEvents.data ? (
+          {events.lifecycleEvents.data ? (
             <Pagination
-              onPageChange={dashboard.setLifecycleEventPage}
-              pagination={dashboard.lifecycleEvents.data.pagination}
+              onPageChange={events.setLifecycleEventPage}
+              pagination={events.lifecycleEvents.data.pagination}
               t={t}
             />
           ) : null}
         </RemoteState>
       </section>
 
-      <SymbolRunsSection dashboard={dashboard} formatters={formatters} t={t} />
+      <SymbolRunsSection controller={symbols} formatters={formatters} t={t} />
     </div>
   )
 }
 
 function SymbolRunsSection({
-  dashboard,
+  controller,
   formatters,
   t,
 }: {
-  dashboard: AdminBatchDashboard
+  controller: AdminBatchTargetDayController['controllers']['symbols']
   formatters: AdminBatchViewFormatters
   t: Translator
 }) {
@@ -178,16 +179,16 @@ function SymbolRunsSection({
         className={styles.filters}
         onSubmit={(event: FormEvent) => {
           event.preventDefault()
-          dashboard.submitSymbolQuery()
+          controller.submitSymbolQuery()
         }}
       >
         <label className={styles.field}>
           <span>{t('adminBatch.status')}</span>
           <select
-            onChange={(event) => dashboard.setSymbolStatus(
+            onChange={(event) => controller.setSymbolStatus(
               event.target.value as AdminBatchSymbolRunStatusFilter,
             )}
-            value={dashboard.symbolStatus}
+            value={controller.symbolStatus}
           >
             <option value="">{t('adminBatch.allStatuses')}</option>
             <option value="UNFINISHED">{t('adminBatch.unfinishedStatusFilter')}</option>
@@ -196,7 +197,7 @@ function SymbolRunsSection({
         </label>
         <label className={styles.field}>
           <span>{t('adminBatch.marketType')}</span>
-          <select onChange={(event) => dashboard.setMarketType(event.target.value)} value={dashboard.marketType}>
+          <select onChange={(event) => controller.setMarketType(event.target.value)} value={controller.marketType}>
             <option value="">{t('adminBatch.allMarkets')}</option>
             <option value="SPOT">SPOT</option>
             <option value="USD_M_FUTURES">USD_M_FUTURES</option>
@@ -205,34 +206,34 @@ function SymbolRunsSection({
         <label className={`${styles.field} ${styles.searchField}`}>
           <span>{t('adminBatch.symbolSearch')}</span>
           <input
-            onChange={(event) => dashboard.setSymbolQueryDraft(event.target.value)}
+            onChange={(event) => controller.setSymbolQueryDraft(event.target.value)}
             placeholder={t('adminBatch.symbolSearchPlaceholder')}
             type="search"
-            value={dashboard.symbolQueryDraft}
+            value={controller.symbolQueryDraft}
           />
         </label>
         <button className={styles.secondaryButton} type="submit">{t('adminBatch.search')}</button>
       </form>
       <RemoteState
-        empty={dashboard.symbolRuns.data?.items.length === 0}
+        empty={controller.symbolRuns.data?.items.length === 0}
         emptyDescription={t('adminBatch.emptySymbolsDescription')}
         emptyTitle={t('adminBatch.emptySymbolsTitle')}
-        onRetry={dashboard.retrySymbolRuns}
-        state={dashboard.symbolRuns}
+        onRetry={controller.retrySymbolRuns}
+        state={controller.symbolRuns}
         t={t}
       >
-        {dashboard.symbolRuns.data ? (
+        {controller.symbolRuns.data ? (
           <SymbolRunTable
-            data={dashboard.symbolRuns.data}
+            data={controller.symbolRuns.data}
             detailContent={(
               <RemoteState
-                onRetry={dashboard.retrySymbolRunDetail}
-                state={dashboard.symbolRunDetail}
+                onRetry={controller.retrySymbolRunDetail}
+                state={controller.symbolRunDetail}
                 t={t}
               >
-                {dashboard.symbolRunDetail.data ? (
+                {controller.symbolRunDetail.data ? (
                   <SymbolRunDetail
-                    detail={dashboard.symbolRunDetail.data}
+                    detail={controller.symbolRunDetail.data}
                     formatDateTime={formatters.formatDateTime}
                     formatDuration={formatters.formatDuration}
                     formatNumber={formatters.formatNumber}
@@ -243,15 +244,15 @@ function SymbolRunsSection({
             )}
             formatDateTime={formatters.formatDateTime}
             formatNumber={formatters.formatNumber}
-            onSelect={dashboard.selectSymbolRun}
-            selectedId={dashboard.selectedSymbolRunId}
+            onSelect={controller.selectSymbolRun}
+            selectedId={controller.selectedSymbolRunId}
             t={t}
           />
         ) : null}
-        {dashboard.symbolRuns.data ? (
+        {controller.symbolRuns.data ? (
           <Pagination
-            onPageChange={dashboard.setSymbolPage}
-            pagination={dashboard.symbolRuns.data.pagination}
+            onPageChange={controller.setSymbolPage}
+            pagination={controller.symbolRuns.data.pagination}
             t={t}
           />
         ) : null}

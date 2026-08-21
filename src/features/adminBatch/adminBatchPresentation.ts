@@ -4,6 +4,8 @@ import type {
   AdminBatchExecutionTargetStatus,
   AdminBatchManualRequestStatus,
   AdminBatchRunStatus,
+  AdminHistoricalRecoveryTaskStatus,
+  AdminJobEffectiveStatus,
   AdminSymbolLifecycleCategory,
 } from '../../lib/api/adminBatch.ts'
 import {
@@ -11,12 +13,15 @@ import {
   adminBatchExecutionStatuses,
   adminBatchManualRequestStatuses,
   adminBatchRunStatuses,
+  adminHistoricalRecoveryTaskStatuses,
   adminSymbolLifecycleCategories,
 } from '../../lib/api/adminBatch.ts'
 import type { Translator } from '../../types'
 
 export const RUN_PAGE_SIZE = 20
 export const EXECUTION_PAGE_SIZE = 20
+export const JOB_EXECUTION_PAGE_SIZE = 20
+export const HISTORICAL_RECOVERY_TASK_PAGE_SIZE = 50
 export const SYMBOL_RUN_PAGE_SIZE = 50
 export const LIFECYCLE_PAGE_SIZE = 98
 
@@ -24,6 +29,7 @@ export const runStatuses = adminBatchRunStatuses
 export const executionStatuses = adminBatchExecutionStatuses
 export const executionStages = adminBatchExecutionStages
 export const manualRequestStatuses = adminBatchManualRequestStatuses
+export const historicalRecoveryTaskStatuses = adminHistoricalRecoveryTaskStatuses
 export const executionPlanningStatuses = ['PLANNED', 'PROCESSING_TARGET'] as const
 export const lifecycleCategories = adminSymbolLifecycleCategories
 
@@ -47,12 +53,18 @@ type KnownStatus =
   | AdminBatchExecutionTargetStatus
   | AdminBatchRunStatus
   | AdminBatchManualRequestStatus
+  | AdminJobEffectiveStatus
+  | AdminHistoricalRecoveryTaskStatus
   | AdminSymbolLifecycleCategory
   | typeof dataFileStatuses[number]
   | typeof sourceFileStatuses[number]
 
 const statusPresentation = {
   UNKNOWN: { descriptionKey: 'adminBatch.executionStatus.UNKNOWN', tone: 'neutral' },
+  COMPLETED_WITH_WARNINGS: {
+    descriptionKey: 'adminBatch.executionStatus.COMPLETED_WITH_WARNINGS',
+    tone: 'warning',
+  },
   STARTING: { descriptionKey: 'adminBatch.executionStatus.STARTING', tone: 'progress' },
   STARTED: { descriptionKey: 'adminBatch.executionStatus.STARTED', tone: 'progress' },
   STOPPING: { descriptionKey: 'adminBatch.executionStatus.STOPPING', tone: 'warning' },
@@ -80,6 +92,10 @@ const statusPresentation = {
   FAILED: { descriptionKey: 'adminBatch.status.FAILED', tone: 'critical' },
   RETRY_EXHAUSTED: { descriptionKey: 'adminBatch.status.RETRY_EXHAUSTED', tone: 'critical' },
   PENDING: { descriptionKey: 'adminBatch.status.PENDING', tone: 'neutral' },
+  SOURCE_INCOMPLETE: {
+    descriptionKey: 'adminBatch.historicalStatus.SOURCE_INCOMPLETE',
+    tone: 'warning',
+  },
   MISSING_ZIP: { descriptionKey: 'adminBatch.status.MISSING_ZIP', tone: 'warning' },
   MISSING_CHECKSUM: { descriptionKey: 'adminBatch.status.MISSING_CHECKSUM', tone: 'warning' },
   CHECK_ERROR: { descriptionKey: 'adminBatch.status.CHECK_ERROR', tone: 'warning' },
@@ -135,6 +151,28 @@ export function executionStatusDescription(status: AdminBatchExecutionStatus, t:
     ABANDONED: 'adminBatch.executionStatus.ABANDONED',
   } as const satisfies Record<AdminBatchExecutionStatus, Parameters<Translator>[0]>
 
+  return t(keys[status])
+}
+
+export function jobEffectiveStatusDescription(status: AdminJobEffectiveStatus, t: Translator) {
+  return status === 'COMPLETED_WITH_WARNINGS'
+    ? t('adminBatch.executionStatus.COMPLETED_WITH_WARNINGS')
+    : executionStatusDescription(status, t)
+}
+
+export function historicalRecoveryStatusDescription(
+  status: AdminHistoricalRecoveryTaskStatus,
+  t: Translator,
+) {
+  const keys = {
+    PENDING: 'adminBatch.historicalStatus.PENDING',
+    SOURCE_INCOMPLETE: 'adminBatch.historicalStatus.SOURCE_INCOMPLETE',
+    INGESTING: 'adminBatch.historicalStatus.INGESTING',
+    AGGREGATING: 'adminBatch.historicalStatus.AGGREGATING',
+    GENERATING_FEATURES: 'adminBatch.historicalStatus.GENERATING_FEATURES',
+    COMPLETED: 'adminBatch.historicalStatus.COMPLETED',
+    FAILED: 'adminBatch.historicalStatus.FAILED',
+  } as const satisfies Record<AdminHistoricalRecoveryTaskStatus, Parameters<Translator>[0]>
   return t(keys[status])
 }
 

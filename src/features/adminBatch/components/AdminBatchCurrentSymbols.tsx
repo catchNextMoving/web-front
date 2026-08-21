@@ -4,7 +4,7 @@ import type {
 } from '../../../lib/api/adminBatch'
 import type { Translator } from '../../../types'
 import type { AdminBatchViewFormatters } from '../adminBatchViewTypes'
-import type { AdminBatchDashboard } from '../useAdminBatchDashboard'
+import type { AdminSymbolLifecycleController } from '../useAdminSymbolLifecycle'
 import { LifecycleSummary, LifecycleTable } from './AdminBatchLifecycle'
 import { Pagination, PanelHeader, RemoteState } from './AdminBatchUi'
 import sharedStyles from '../AdminBatchDashboard.module.css'
@@ -13,11 +13,11 @@ import currentSymbolsStyles from './AdminBatchCurrentSymbols.module.css'
 const styles = { ...sharedStyles, ...currentSymbolsStyles }
 
 export function AdminBatchCurrentSymbols({
-  dashboard,
+  controller,
   formatters,
   t,
 }: {
-  dashboard: AdminBatchDashboard
+  controller: AdminSymbolLifecycleController
   formatters: AdminBatchViewFormatters
   t: Translator
 }) {
@@ -37,10 +37,10 @@ export function AdminBatchCurrentSymbols({
           <label>
             <span>{t('adminBatch.assetClass')}</span>
             <select
-              onChange={(event) => dashboard.setLifecycleAssetClass(
+              onChange={(event) => controller.setLifecycleAssetClass(
                 event.target.value as AdminSymbolAssetClass,
               )}
-              value={dashboard.lifecycleAssetClass}
+              value={controller.lifecycleAssetClass}
             >
               <option value="crypto">{t('adminBatch.assetClassCrypto')}</option>
             </select>
@@ -48,46 +48,46 @@ export function AdminBatchCurrentSymbols({
           <label>
             <span>{t('adminBatch.exchange')}</span>
             <select
-              onChange={(event) => dashboard.setLifecycleExchange(
+              onChange={(event) => controller.setLifecycleExchange(
                 event.target.value as AdminSymbolExchange,
               )}
-              value={dashboard.lifecycleExchange}
+              value={controller.lifecycleExchange}
             >
               <option value="BINANCE">Binance</option>
             </select>
           </label>
         </div>
-        <RemoteState onRetry={dashboard.retryLifecycleSummary} state={dashboard.lifecycleSummary} t={t}>
+        <RemoteState onRetry={controller.retryLifecycleSummary} state={controller.lifecycleSummary} t={t}>
           <LifecycleSummary
-            category={dashboard.lifecycleCategory}
+            category={controller.lifecycleCategory}
             formatDateTime={formatters.formatDateTime}
             formatNumber={formatters.formatNumber}
-            onCategoryChange={dashboard.setLifecycleCategory}
-            state={dashboard.lifecycleSummary}
+            onCategoryChange={controller.setLifecycleCategory}
+            state={controller.lifecycleSummary}
             t={t}
           />
         </RemoteState>
       </div>
       <RemoteState
-        empty={dashboard.lifecycle.data?.items.length === 0}
+        empty={controller.lifecycle.data?.items.length === 0}
         emptyDescription={t('adminBatch.emptyLifecycleDescription')}
         emptyTitle={t('adminBatch.emptyLifecycleTitle')}
-        onRetry={dashboard.retryLifecycle}
-        state={dashboard.lifecycle}
+        onRetry={controller.retryLifecycle}
+        state={controller.lifecycle}
         t={t}
       >
-        {dashboard.lifecycle.data ? (
+        {controller.lifecycle.data ? (
           <LifecycleTable
-            data={dashboard.lifecycle.data}
+            data={controller.lifecycle.data}
             formatDateTime={formatters.formatLifecycleDateTime}
             formatNumber={formatters.formatNumber}
             t={t}
           />
         ) : null}
-        {dashboard.lifecycle.data ? (
+        {controller.lifecycle.data ? (
           <Pagination
-            onPageChange={dashboard.setLifecyclePage}
-            pagination={dashboard.lifecycle.data.pagination}
+            onPageChange={controller.setLifecyclePage}
+            pagination={controller.lifecycle.data.pagination}
             t={t}
           />
         ) : null}

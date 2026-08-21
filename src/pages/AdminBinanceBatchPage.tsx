@@ -4,6 +4,7 @@ import { BusinessFooter } from '../components/BusinessFooter'
 import { AdminBatchCurrentSymbols } from '../features/adminBatch/components/AdminBatchCurrentSymbols'
 import { AdminBatchDashboardNavigation } from '../features/adminBatch/components/AdminBatchDashboardNavigation'
 import { AdminBatchExecutionView } from '../features/adminBatch/components/AdminBatchExecutionView'
+import { AdminBatchJobExecutionView } from '../features/adminBatch/components/AdminBatchJobExecutionView'
 import { AdminBatchManualExecution } from '../features/adminBatch/components/AdminBatchManualExecution'
 import {
   ActiveBatchExecutionCard,
@@ -35,6 +36,7 @@ type AdminBinanceBatchPageProps = AdminPageChromeProps & { user: AuthUser }
 
 export function AdminBinanceBatchPage(props: AdminBinanceBatchPageProps) {
   const dashboard = useAdminBatchDashboard()
+  const { daily, historical, jobs, lifecycle, manual, targetDay } = dashboard.controllers
   const [isStatusGuideOpen, setIsStatusGuideOpen] = useState(false)
   const closeStatusGuide = useCallback(() => setIsStatusGuideOpen(false), [])
   const { locale, t } = props
@@ -76,7 +78,7 @@ export function AdminBinanceBatchPage(props: AdminBinanceBatchPageProps) {
       ? t('adminBatch.noValue')
       : numberFormatter.format(value),
   }
-  const activeExecution = dashboard.currentExecution.data?.execution ?? null
+  const activeExecution = daily.currentExecution.data?.execution ?? null
 
   if (dashboard.forbiddenError) {
     return (
@@ -131,7 +133,7 @@ export function AdminBinanceBatchPage(props: AdminBinanceBatchPageProps) {
         yesterdayInSeoul={getYesterdayInSeoul()}
       />
 
-      {activeExecution ? (
+      {dashboard.viewMode !== 'jobs' && activeExecution ? (
         <ActiveBatchExecutionCard
           execution={activeExecution}
           formatDateTime={formatDateTime}
@@ -139,12 +141,14 @@ export function AdminBinanceBatchPage(props: AdminBinanceBatchPageProps) {
           onOpenManualRequest={dashboard.openManualRequest}
           t={t}
         />
-      ) : dashboard.currentExecution.data ? <InactiveBatchExecutionBadge t={t} /> : null}
-      {dashboard.currentExecution.error ? (
+      ) : dashboard.viewMode !== 'jobs' && daily.currentExecution.data
+        ? <InactiveBatchExecutionBadge t={t} />
+        : null}
+      {dashboard.viewMode !== 'jobs' && daily.currentExecution.error ? (
         <section className={styles.panel}>
           <RemoteState
-            onRetry={dashboard.retryCurrentExecution}
-            state={dashboard.currentExecution}
+            onRetry={daily.retryCurrentExecution}
+            state={daily.currentExecution}
             t={t}
           >
             {null}
@@ -152,13 +156,33 @@ export function AdminBinanceBatchPage(props: AdminBinanceBatchPageProps) {
         </section>
       ) : null}
 
-      {dashboard.viewMode === 'executions' ? (
-        <AdminBatchExecutionView dashboard={dashboard} formatters={formatters} t={t} />
+      {dashboard.viewMode === 'jobs' ? (
+        <AdminBatchJobExecutionView
+          formatters={formatters}
+          historical={historical}
+          jobs={jobs}
+          onOpenTargetDay={(value) => {
+            targetDay.setTargetDay(value)
+            dashboard.setViewMode('targetDays')
+          }}
+          t={t}
+        />
+      ) : dashboard.viewMode === 'executions' ? (
+        <AdminBatchExecutionView
+          daily={daily}
+          formatters={formatters}
+          onOpenManualRequest={dashboard.openManualRequest}
+          onOpenTargetDay={(value) => {
+            targetDay.setTargetDay(value)
+            dashboard.setViewMode('targetDays')
+          }}
+          t={t}
+        />
       ) : dashboard.viewMode === 'targetDays' ? (
-        <AdminBatchTargetDayView dashboard={dashboard} formatters={formatters} t={t} />
-      ) : <AdminBatchManualExecution dashboard={dashboard} formatters={formatters} t={t} />}
+        <AdminBatchTargetDayView controller={targetDay} formatters={formatters} t={t} />
+      ) : <AdminBatchManualExecution controller={manual} formatters={formatters} t={t} />}
 
-      <AdminBatchCurrentSymbols dashboard={dashboard} formatters={formatters} t={t} />
+      <AdminBatchCurrentSymbols controller={lifecycle} formatters={formatters} t={t} />
 
       {isStatusGuideOpen ? (
         <AdminBatchStatusGuideModal onClose={closeStatusGuide} t={t} />

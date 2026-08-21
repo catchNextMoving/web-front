@@ -30,6 +30,7 @@ export function useAdminBatchSymbolRuns(enabled: boolean, selectedRunId: number 
   const [refreshVersion, refreshRequest] = useReducer(increment, 0)
   const [symbolRunsRetryVersion, retrySymbolRunsRequest] = useReducer(increment, 0)
   const [symbolDetailRetryVersion, retrySymbolDetailRequest] = useReducer(increment, 0)
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null)
   const [symbolRunsRunId, setSymbolRunsRunId] = useState<number | null>(null)
   const [symbolRunsState, setSymbolRuns] =
     useState<AdminBatchRemoteState<AdminBatchSymbolRunPage>>(emptyRemoteState)
@@ -58,6 +59,7 @@ export function useAdminBatchSymbolRuns(enabled: boolean, selectedRunId: number 
       .then((data) => {
         setSymbolRunsRunId(selectedRunId)
         setSymbolRuns({ data, error: null, loading: false })
+        setLastUpdatedAt(new Date())
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) setSymbolRunsRunId(selectedRunId)
@@ -81,7 +83,10 @@ export function useAdminBatchSymbolRuns(enabled: boolean, selectedRunId: number 
     }
     const controller = new AbortController()
     getAdminBatchSymbolRun(selectedSymbolRunId, controller.signal)
-      .then((data) => setSymbolRunDetail({ data, error: null, loading: false }))
+      .then((data) => {
+        setSymbolRunDetail({ data, error: null, loading: false })
+        setLastUpdatedAt(new Date())
+      })
       .catch((error: unknown) => setRemoteError(error, controller.signal, setSymbolRunDetail))
     return () => controller.abort()
   }, [enabled, refreshVersion, selectedSymbolRunId, symbolDetailRetryVersion])
@@ -105,6 +110,7 @@ export function useAdminBatchSymbolRuns(enabled: boolean, selectedRunId: number 
   return {
     forbiddenError: enabled ? forbiddenError : null,
     isLoading: enabled && (symbolRuns.loading || symbolRunDetail.loading),
+    lastUpdatedAt,
     marketType,
     refresh: () => {
       if (!enabled) return

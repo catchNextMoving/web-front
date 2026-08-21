@@ -1,18 +1,18 @@
 import type { AdminBatchManualRequestSummary } from '../../../lib/api/adminBatch'
 import type { Translator } from '../../../types'
 import type { AdminBatchViewFormatters } from '../adminBatchViewTypes'
-import type { AdminBatchDashboard } from '../useAdminBatchDashboard'
+import type { AdminBatchManualRequestsController } from '../useAdminBatchManualRequests'
 import { manualRequestStatusDescription } from '../adminBatchPresentation'
 import { ManualExecutionForm } from './AdminBatchManualExecutionForm'
 import { Pagination, PanelHeader, RemoteState, StatusBadge } from './AdminBatchUi'
 import styles from './AdminBatchManualExecution.module.css'
 
 export function AdminBatchManualExecution({
-  dashboard,
+  controller,
   formatters,
   t,
 }: {
-  dashboard: AdminBatchDashboard
+  controller: AdminBatchManualRequestsController
   formatters: AdminBatchViewFormatters
   t: Translator
 }) {
@@ -29,35 +29,35 @@ export function AdminBatchManualExecution({
       />
       <div className={styles.layout}>
         <ManualExecutionForm
-          createRequest={dashboard.createManualRequest}
-          createdRequestId={dashboard.createdRequestId}
-          submitError={dashboard.submitError
-            ? dashboard.submitError.userMessage
-              ? dashboard.submitError.message
+          createRequest={controller.createManualRequest}
+          createdRequestId={controller.createdRequestId}
+          submitError={controller.submitError
+            ? controller.submitError.userMessage
+              ? controller.submitError.message
               : t('adminBatch.manualSubmitError')
             : null}
-          submitting={dashboard.submitting}
+          submitting={controller.submitting}
           t={t}
         />
         <section className={styles.history}>
           <h3>{t('adminBatch.manualHistory')}</h3>
           <RemoteState
-            empty={dashboard.manualRequests.data?.items.length === 0}
+            empty={controller.manualRequests.data?.items.length === 0}
             emptyDescription={t('adminBatch.emptyManualRequestsDescription')}
             emptyTitle={t('adminBatch.emptyManualRequestsTitle')}
-            onRetry={dashboard.retryManualRequests}
-            state={dashboard.manualRequests}
+            onRetry={controller.retryManualRequests}
+            state={controller.manualRequests}
             t={t}
           >
-            {dashboard.manualRequests.data ? (
+            {controller.manualRequests.data ? (
               <>
                 <div className={styles.requestList}>
-                  {dashboard.manualRequests.data.items.map((request) => (
+                  {controller.manualRequests.data.items.map((request) => (
                     <button
-                      aria-pressed={dashboard.selectedManualRequestId === request.requestId}
+                      aria-pressed={controller.selectedManualRequestId === request.requestId}
                       className={styles.requestCard}
                       key={request.requestId}
-                      onClick={() => dashboard.selectManualRequest(request.requestId)}
+                      onClick={() => controller.selectManualRequest(request.requestId)}
                       type="button"
                     >
                       <span className={styles.requestIdentity}>
@@ -82,23 +82,23 @@ export function AdminBatchManualExecution({
                   ))}
                 </div>
                 <Pagination
-                  onPageChange={dashboard.setManualRequestPage}
-                  pagination={dashboard.manualRequests.data.pagination}
+                  onPageChange={controller.setManualRequestPage}
+                  pagination={controller.manualRequests.data.pagination}
                   t={t}
                 />
               </>
             ) : null}
           </RemoteState>
-          {dashboard.selectedManualRequestId !== null ? (
+          {controller.selectedManualRequestId !== null ? (
             <RemoteState
-              onRetry={dashboard.retryManualRequest}
-              state={dashboard.selectedManualRequest}
+              onRetry={controller.retryManualRequest}
+              state={controller.selectedManualRequest}
               t={t}
             >
-              {dashboard.selectedManualRequest.data ? (
+              {controller.selectedManualRequest.data ? (
                 <ManualRequestDetail
                   formatDateTime={formatters.formatDateTime}
-                  request={dashboard.selectedManualRequest.data}
+                  request={controller.selectedManualRequest.data}
                   t={t}
                 />
               ) : null}
