@@ -2,6 +2,7 @@ import { Fragment, type ChangeEvent, type DragEvent, useCallback } from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   authRequiredErrorCode,
+  csrfUnavailableErrorCode,
   type ChatFlowStatus,
   type SearchPreferences,
 } from '../features/search/useChartSearchFlow'
@@ -188,7 +189,7 @@ export function WorkspacePage({
               <p className={styles.composerError}>
                 {sendErrorMessage === authRequiredErrorCode ? t('workspace.authRequired') : t('workspace.sendError')}
                 {sendErrorMessage && sendErrorMessage !== authRequiredErrorCode ? (
-                  <small>{sendErrorMessage}</small>
+                  <small>{formatWorkspaceErrorMessage(sendErrorMessage, t)}</small>
                 ) : null}
               </p>
             ) : null}
@@ -397,7 +398,15 @@ function formatMessage(template: string, values: Record<string, string | number>
 }
 
 function formatWorkspaceErrorMessage(message: string, t: Translator) {
-  return message === authRequiredErrorCode ? t('workspace.authRequired') : message
+  if (message === authRequiredErrorCode) {
+    return t('workspace.authRequired')
+  }
+
+  if (message === csrfUnavailableErrorCode) {
+    return t('workspace.csrfUnavailable')
+  }
+
+  return message
 }
 
 function ThreadList({

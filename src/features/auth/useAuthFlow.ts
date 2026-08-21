@@ -7,7 +7,7 @@ import {
   type AuthUser,
 } from '../../lib/api/auth'
 import { listenSessionExpired } from '../../lib/api/session'
-import { initializeCsrfToken } from '../../lib/api/client.ts'
+import { refreshCsrfCookie } from '../../lib/api/client.ts'
 import {
   getIdentityVerificationErrorMessage,
   runKrIdentityVerification,
@@ -44,7 +44,7 @@ export function useAuthFlow({
     let isMounted = true
 
     if (initialPageRef.current !== 'authCallback') {
-      initializeCsrfToken()
+      refreshCsrfCookie()
         .then(getCurrentUser)
         .then((user) => {
           if (isMounted) {
@@ -82,7 +82,7 @@ export function useAuthFlow({
 
     let isMounted = true
 
-    initializeCsrfToken()
+    refreshCsrfCookie()
       .then(getCurrentUser)
       .then((user) => {
         if (!isMounted) {

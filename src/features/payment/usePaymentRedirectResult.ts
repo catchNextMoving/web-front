@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { SessionApiError } from '../../lib/api/client'
 import {
   confirmOneTimePayment,
   startSubscription,
@@ -81,7 +82,13 @@ export function usePaymentRedirectResult({
         setMessage(t('payment.redirect.confirmPending'))
       } catch (error) {
         setStatus('error')
-        setMessage(error instanceof Error ? error.message : t('payment.redirect.confirmFailed'))
+        setMessage(
+          error instanceof SessionApiError
+            ? t('payment.redirect.confirmFailed')
+            : error instanceof Error
+              ? error.message
+              : t('payment.redirect.confirmFailed'),
+        )
       }
     }
 
@@ -113,7 +120,13 @@ export function usePaymentRedirectResult({
         setMessage(t('payment.redirect.subscriptionPending'))
       } catch (error) {
         setStatus('error')
-        setMessage(error instanceof Error ? error.message : t('payment.redirect.subscriptionFailed'))
+        setMessage(
+          error instanceof SessionApiError
+            ? t('payment.redirect.subscriptionFailed')
+            : error instanceof Error
+              ? error.message
+              : t('payment.redirect.subscriptionFailed'),
+        )
       }
     }
 
