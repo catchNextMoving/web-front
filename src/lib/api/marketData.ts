@@ -1,3 +1,5 @@
+import { sessionFetch } from './client.ts'
+
 export type AssetClass = string
 
 export type MarketDataProvider = string
@@ -90,7 +92,7 @@ export type MarketCandleResponse = {
 const apiBaseUrl = import.meta.env?.VITE_API_BASE_URL ?? ''
 
 export async function fetchMarketCatalog(): Promise<MarketCatalog> {
-  const response = await fetch(`${apiBaseUrl}/api/v1/market/catalog`)
+  const response = await sessionFetch(`${apiBaseUrl}/api/v1/market/catalog`)
 
   if (!response.ok) {
     throw new Error('Failed to load market catalog')
@@ -201,7 +203,7 @@ export async function fetchMarketCandles(
     timeframe: request.timeframe,
   })
 
-  const response = await fetch(`${apiBaseUrl}/api/v1/market/candles?${params.toString()}`, {
+  const response = await sessionFetch(`${apiBaseUrl}/api/v1/market/candles?${params.toString()}`, {
     signal: options.signal,
   })
 
@@ -226,7 +228,7 @@ export async function fetchLatestMarketCandles(
     params.set('endTime', String(request.endTime))
   }
 
-  const response = await fetch(`${apiBaseUrl}/api/v1/market/candles/latest?${params.toString()}`, {
+  const response = await sessionFetch(`${apiBaseUrl}/api/v1/market/candles/latest?${params.toString()}`, {
     signal: options.signal,
   })
 

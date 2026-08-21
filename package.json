@@ -11,6 +11,7 @@
     "test:admin": "npm run test:admin:contract && npm run test:admin:ui",
     "test:admin:contract": "node --experimental-strip-types --test scripts/admin-batch-contract.test.ts scripts/admin-batch-job-contract.test.ts",
     "test:admin:ui": "vitest run scripts/admin-batch-ui.test.tsx",
+    "test:api-client": "node --experimental-strip-types --test scripts/api-client-csrf.test.ts",
     "test:community": "node --experimental-strip-types --test scripts/community-rich-text.test.ts scripts/community-list-contract.test.ts",
     "verify:contracts": "node --experimental-strip-types --test scripts/contract-fixtures.test.ts",
     "preview": "vite preview"

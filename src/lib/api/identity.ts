@@ -1,4 +1,5 @@
 import { notifySessionExpired } from './session'
+import { sessionFetch } from './client.ts'
 
 export type IdentityVerificationCustomer = {
   customerId?: string
@@ -58,9 +59,8 @@ export async function completeKrIdentityVerification(
 }
 
 async function postJson<T>(path: string, body: unknown): Promise<T> {
-  const response = await fetch(`${apiBaseUrl}${path}`, {
+  const response = await sessionFetch(`${apiBaseUrl}${path}`, {
     body: JSON.stringify(body),
-    credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
     },

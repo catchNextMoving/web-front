@@ -1,4 +1,5 @@
 import { notifySessionExpired } from './session'
+import { sessionFetch } from './client.ts'
 
 export type ChatThreadStatus = 'ACTIVE' | 'ARCHIVED' | 'DELETED'
 
@@ -270,9 +271,8 @@ async function fetchWithTimeout(input: RequestInfo | URL, init: RequestInit = {}
   const timeoutId = window.setTimeout(() => controller.abort(), requestTimeoutMs)
 
   try {
-    const response = await fetch(input, {
+    const response = await sessionFetch(input, {
       ...init,
-      credentials: 'include',
       signal: controller.signal,
     })
 
