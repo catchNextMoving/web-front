@@ -728,7 +728,6 @@ function dataFileFixture() {
     deduplicatedRowCount: 4,
     ingestionWarningMessage: '4 duplicate rows were collapsed.',
     errorMessage: null,
-    storagePath: null,
     fileSizeBytes: 2048,
     discoveredAt: null,
     downloadedAt: null,
