@@ -5,18 +5,22 @@ import { useAdminLifecycleEvents } from './useAdminLifecycleEvents'
 
 export function useAdminBatchTargetDay(enabled: boolean) {
   const runs = useAdminBatchRuns(enabled)
-  const symbolRuns = useAdminBatchSymbolRuns(enabled, runs.selectedRunId)
-  const { resetForRun, ...symbols } = symbolRuns
-  const lifecycleEvents = useAdminLifecycleEvents(enabled, runs.targetDay)
-  const { resetForTargetDay, ...events } = lifecycleEvents
+  const symbols = useAdminBatchSymbolRuns(enabled, runs.selectedRunId)
+  const events = useAdminLifecycleEvents(enabled, runs.targetDay)
 
   return {
-    ...runs,
-    ...symbols,
-    ...events,
+    controllers: {
+      events,
+      runs,
+      symbols,
+    },
     forbiddenError: runs.forbiddenError ?? symbols.forbiddenError ?? events.forbiddenError,
     isLoading: runs.isLoading || symbols.isLoading || events.isLoading,
-    lastUpdatedAt: latestUpdatedAt(runs.lastUpdatedAt, events.lastUpdatedAt),
+    lastUpdatedAt: latestUpdatedAt(
+      runs.lastUpdatedAt,
+      symbols.lastUpdatedAt,
+      events.lastUpdatedAt,
+    ),
     refresh: () => {
       runs.refresh()
       symbols.refresh()
@@ -24,18 +28,20 @@ export function useAdminBatchTargetDay(enabled: boolean) {
     },
     selectRun: (runId: number) => {
       if (runId === runs.selectedRunId) return
-      resetForRun(runId)
+      symbols.resetForRun(runId)
       runs.selectRun(runId)
     },
     setRunPage: (page: number) => {
-      resetForRun(null)
+      symbols.resetForRun(null)
       runs.setRunPage(page)
     },
     setTargetDay: (value: string) => {
       if (value === runs.targetDay) return
-      resetForTargetDay()
-      resetForRun(null)
+      events.resetForTargetDay()
+      symbols.resetForRun(null)
       runs.setTargetDay(value)
     },
   }
 }
+
+export type AdminBatchTargetDayController = ReturnType<typeof useAdminBatchTargetDay>

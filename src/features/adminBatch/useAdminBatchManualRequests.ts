@@ -149,3 +149,5 @@ function toApiError(error: unknown) {
       0,
     )
 }
+
+export type AdminBatchManualRequestsController = ReturnType<typeof useAdminBatchManualRequests>

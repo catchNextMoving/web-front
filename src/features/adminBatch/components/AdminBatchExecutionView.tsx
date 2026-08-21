@@ -1,17 +1,21 @@
 import type { Translator } from '../../../types'
 import type { AdminBatchViewFormatters } from '../adminBatchViewTypes'
-import type { AdminBatchDashboard } from '../useAdminBatchDashboard'
+import type { AdminBatchExecutionsController } from '../useAdminBatchExecutions'
 import { BatchExecutionList } from './AdminBatchExecutions'
 import { Pagination, PanelHeader, RemoteState } from './AdminBatchUi'
 import styles from '../AdminBatchDashboard.module.css'
 
 export function AdminBatchExecutionView({
-  dashboard,
+  daily,
   formatters,
+  onOpenManualRequest,
+  onOpenTargetDay,
   t,
 }: {
-  dashboard: AdminBatchDashboard
+  daily: AdminBatchExecutionsController
   formatters: AdminBatchViewFormatters
+  onOpenManualRequest: (requestId: number) => void
+  onOpenTargetDay: (targetDay: string) => void
   t: Translator
 }) {
   return (
@@ -22,37 +26,34 @@ export function AdminBatchExecutionView({
       role="tabpanel"
     >
       <PanelHeader
-        description={dashboard.executionDate
-          ? `${t('adminBatch.executionDateResultDescription')} ${dashboard.executionDate} KST`
+        description={daily.executionDate
+          ? `${t('adminBatch.executionDateResultDescription')} ${daily.executionDate} KST`
           : t('adminBatch.allExecutionHistoryDescription')}
         title={t('adminBatch.executionHistory')}
       />
       <RemoteState
-        empty={dashboard.executions.data?.items.length === 0}
+        empty={daily.executions.data?.items.length === 0}
         emptyDescription={t('adminBatch.emptyExecutionsDescription')}
         emptyTitle={t('adminBatch.emptyExecutionsTitle')}
-        onRetry={dashboard.retryExecutions}
-        state={dashboard.executions}
+        onRetry={daily.retryExecutions}
+        state={daily.executions}
         t={t}
       >
-        {dashboard.executions.data ? (
+        {daily.executions.data ? (
           <BatchExecutionList
-            data={dashboard.executions.data}
+            data={daily.executions.data}
             formatDateTime={formatters.formatDateTime}
             formatDuration={formatters.formatDuration}
             formatNumber={formatters.formatNumber}
-            onOpenTargetDay={(targetDay) => {
-              dashboard.setTargetDay(targetDay)
-              dashboard.setViewMode('targetDays')
-            }}
-            onOpenManualRequest={dashboard.openManualRequest}
+            onOpenTargetDay={onOpenTargetDay}
+            onOpenManualRequest={onOpenManualRequest}
             t={t}
           />
         ) : null}
-        {dashboard.executions.data ? (
+        {daily.executions.data ? (
           <Pagination
-            onPageChange={dashboard.setExecutionPage}
-            pagination={dashboard.executions.data.pagination}
+            onPageChange={daily.setExecutionPage}
+            pagination={daily.executions.data.pagination}
             t={t}
           />
         ) : null}

@@ -118,3 +118,5 @@ export function useAdminSymbolLifecycle() {
     },
   }
 }
+
+export type AdminSymbolLifecycleController = ReturnType<typeof useAdminSymbolLifecycle>
