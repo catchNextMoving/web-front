@@ -13,7 +13,15 @@ import {
   parseAdminSymbolLifecyclePage,
   parseAdminSymbolLifecycleSummary,
 } from './adminBatchParsers.ts'
+import {
+  parseAdminCurrentJobExecutions,
+  parseAdminHistoricalRecoveryTask,
+  parseAdminHistoricalRecoveryTaskPage,
+  parseAdminJobExecutionDetail,
+  parseAdminJobExecutionPage,
+} from './adminBatchJobParsers.ts'
 import type {
+  AdminBatchManualMarketType,
   AdminBatchManualRequestInput,
   AdminBatchRunStatus,
   AdminBatchSymbolRunStatusGroup,
@@ -22,8 +30,14 @@ import type {
   AdminSymbolLifecycleEventQueryType,
   AdminSymbolLifecycleQueryCategory,
 } from './adminBatchTypes.ts'
+import type {
+  AdminHistoricalRecoveryTaskStatus,
+  AdminJobExecutionStatus,
+} from './adminBatchJobTypes.ts'
 
 export * from './adminBatchParsers.ts'
+export * from './adminBatchJobParsers.ts'
+export * from './adminBatchJobTypes.ts'
 export * from './adminBatchTypes.ts'
 
 type AdminBatchErrorBody = {
@@ -64,6 +78,23 @@ type ExecutionListParams = {
   executedOn?: string
   page: number
   size?: number
+}
+
+type JobExecutionListParams = {
+  executedOn?: string
+  jobName?: string
+  page: number
+  size?: number
+  status?: AdminJobExecutionStatus | ''
+}
+
+type HistoricalRecoveryTaskListParams = {
+  marketType?: AdminBatchManualMarketType | ''
+  page: number
+  query?: string
+  size?: number
+  status?: AdminHistoricalRecoveryTaskStatus | ''
+  targetMonth: string
 }
 
 type SymbolRunListParams = {
@@ -127,6 +158,49 @@ export function getAdminBatchCurrentExecution(signal?: AbortSignal) {
   return getJson(
     `${adminBatchBasePath}/executions/current`,
     parseAdminBatchCurrentExecution,
+    signal,
+  )
+}
+
+export function getAdminJobExecutions(params: JobExecutionListParams, signal?: AbortSignal) {
+  return getJson(
+    `${adminBatchBasePath}/job-executions${toQueryString(params)}`,
+    parseAdminJobExecutionPage,
+    signal,
+  )
+}
+
+export function getAdminCurrentJobExecutions(signal?: AbortSignal) {
+  return getJson(
+    `${adminBatchBasePath}/job-executions/current`,
+    parseAdminCurrentJobExecutions,
+    signal,
+  )
+}
+
+export function getAdminJobExecution(executionId: number, signal?: AbortSignal) {
+  return getJson(
+    `${adminBatchBasePath}/job-executions/${executionId}`,
+    parseAdminJobExecutionDetail,
+    signal,
+  )
+}
+
+export function getAdminHistoricalRecoveryTasks(
+  params: HistoricalRecoveryTaskListParams,
+  signal?: AbortSignal,
+) {
+  return getJson(
+    `${adminBatchBasePath}/historical-recovery/tasks${toQueryString(params)}`,
+    parseAdminHistoricalRecoveryTaskPage,
+    signal,
+  )
+}
+
+export function getAdminHistoricalRecoveryTask(taskId: number, signal?: AbortSignal) {
+  return getJson(
+    `${adminBatchBasePath}/historical-recovery/tasks/${taskId}`,
+    parseAdminHistoricalRecoveryTask,
     signal,
   )
 }

@@ -18,11 +18,13 @@ export function getSymbolRunStatusQuery(filter: AdminBatchSymbolRunStatusFilter)
   return filter ? { status: filter } : {}
 }
 
-export type AdminBatchViewMode = 'executions' | 'targetDays' | 'manual'
+export type AdminBatchViewMode = 'jobs' | 'executions' | 'targetDays' | 'manual'
 
 export function getAdminBatchViewRequestPolicy(viewMode: AdminBatchViewMode) {
   return {
+    dailyCurrentExecution: viewMode !== 'jobs',
     executionHistory: viewMode === 'executions',
+    jobExecutions: viewMode === 'jobs',
     manualRequests: viewMode === 'manual',
     targetDayDetails: viewMode === 'targetDays',
   }

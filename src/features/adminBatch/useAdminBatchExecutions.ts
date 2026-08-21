@@ -15,7 +15,7 @@ import {
 
 const increment = (value: number) => value + 1
 
-export function useAdminBatchExecutions(historyEnabled: boolean) {
+export function useAdminBatchExecutions(historyEnabled: boolean, currentEnabled = true) {
   const [executionDate, setExecutionDateValue] = useState(getTodayInSeoul)
   const [executionPage, setExecutionPageValue] = useState(1)
   const [refreshVersion, refresh] = useReducer(increment, 0)
@@ -48,6 +48,9 @@ export function useAdminBatchExecutions(historyEnabled: boolean) {
   }, [executionDate, executionPage, historyEnabled, historyRetryVersion, refreshVersion])
 
   useEffect(() => {
+    if (!currentEnabled) {
+      return
+    }
     const controller = new AbortController()
     getAdminBatchCurrentExecution(controller.signal)
       .then((data) => {
@@ -57,13 +60,13 @@ export function useAdminBatchExecutions(historyEnabled: boolean) {
       .catch((error: unknown) => setRemoteError(error, controller.signal, setCurrentExecution))
 
     return () => controller.abort()
-  }, [currentRetryVersion, refreshVersion])
+  }, [currentEnabled, currentRetryVersion, refreshVersion])
 
-  const isLoading = currentExecution.loading || (historyEnabled && executions.loading)
+  const isLoading = (currentEnabled && currentExecution.loading) || (historyEnabled && executions.loading)
   const forbiddenError = useMemo(
-    () => [currentExecution.error, historyEnabled ? executions.error : null]
+    () => [currentEnabled ? currentExecution.error : null, historyEnabled ? executions.error : null]
       .find((error) => error?.status === 403) ?? null,
-    [currentExecution.error, executions.error, historyEnabled],
+    [currentEnabled, currentExecution.error, executions.error, historyEnabled],
   )
 
   function setExecutionDate(value: string) {
@@ -84,7 +87,9 @@ export function useAdminBatchExecutions(historyEnabled: boolean) {
     isLoading,
     lastUpdatedAt,
     refresh: () => {
-      setCurrentExecution(loadingRemoteState())
+      if (currentEnabled) {
+        setCurrentExecution(loadingRemoteState())
+      }
       if (historyEnabled) {
         setExecutions(loadingRemoteState())
       }
@@ -105,3 +110,5 @@ export function useAdminBatchExecutions(historyEnabled: boolean) {
     },
   }
 }
+
+export type AdminBatchExecutionsController = ReturnType<typeof useAdminBatchExecutions>

@@ -14,9 +14,21 @@ export function AdminBatchDashboardNavigation({
   todayInSeoul: string
   yesterdayInSeoul: string
 }) {
+  const { daily, jobs, targetDay } = dashboard.controllers
   return (
     <section className={styles.dashboardNavigation}>
       <div className={styles.viewTabs} role="tablist" aria-label={t('adminBatch.dashboardView')}>
+        <button
+          aria-controls="admin-batch-jobs-view"
+          aria-selected={dashboard.viewMode === 'jobs'}
+          id="admin-batch-jobs-tab"
+          onClick={() => dashboard.setViewMode('jobs')}
+          role="tab"
+          type="button"
+        >
+          <strong>{t('adminBatch.allJobsView')}</strong>
+          <small>{t('adminBatch.allJobsViewDescription')}</small>
+        </button>
         <button
           aria-controls="admin-batch-execution-view"
           aria-selected={dashboard.viewMode === 'executions'}
@@ -25,7 +37,7 @@ export function AdminBatchDashboardNavigation({
           role="tab"
           type="button"
         >
-          <strong>{t('adminBatch.executionView')}</strong>
+          <strong>{t('adminBatch.dailyExecutionView')}</strong>
           <small>{t('adminBatch.executionViewDescription')}</small>
         </button>
         <button
@@ -52,7 +64,21 @@ export function AdminBatchDashboardNavigation({
         </button>
       </div>
 
-      {dashboard.viewMode === 'executions' ? (
+      {dashboard.viewMode === 'jobs' ? (
+        <DateFilter
+          allLabel={t('adminBatch.allDates')}
+          description={t('adminBatch.jobExecutionDateDescription')}
+          id="admin-job-execution-date"
+          label={t('adminBatch.jobExecutionDate')}
+          max={todayInSeoul}
+          nextLabel={t('adminBatch.nextJobExecutionDate')}
+          onChange={jobs.setJobExecutedOn}
+          previousLabel={t('adminBatch.previousJobExecutionDate')}
+          shortcutLabel={t('adminBatch.today')}
+          shortcutValue={todayInSeoul}
+          value={jobs.executedOn}
+        />
+      ) : dashboard.viewMode === 'executions' ? (
         <DateFilter
           allLabel={t('adminBatch.allDates')}
           description={t('adminBatch.executionDateInlineDescription')}
@@ -60,11 +86,11 @@ export function AdminBatchDashboardNavigation({
           label={t('adminBatch.executionDate')}
           max={todayInSeoul}
           nextLabel={t('adminBatch.nextExecutionDate')}
-          onChange={dashboard.setExecutionDate}
+          onChange={daily.setExecutionDate}
           previousLabel={t('adminBatch.previousExecutionDate')}
           shortcutLabel={t('adminBatch.today')}
           shortcutValue={todayInSeoul}
-          value={dashboard.executionDate}
+          value={daily.executionDate}
         />
       ) : dashboard.viewMode === 'targetDays' ? (
         <DateFilter
@@ -74,11 +100,11 @@ export function AdminBatchDashboardNavigation({
           label={t('adminBatch.utcTargetDay')}
           max={yesterdayInSeoul}
           nextLabel={t('adminBatch.nextUtcTargetDay')}
-          onChange={dashboard.setTargetDay}
+          onChange={targetDay.setTargetDay}
           previousLabel={t('adminBatch.previousUtcTargetDay')}
           shortcutLabel={t('adminBatch.yesterday')}
           shortcutValue={yesterdayInSeoul}
-          value={dashboard.targetDay}
+          value={targetDay.controllers.runs.targetDay}
         />
       ) : <div className={styles.manualHint}>{t('adminBatch.manualNavigationHint')}</div>}
     </section>

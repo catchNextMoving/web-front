@@ -1,14 +1,14 @@
-# Binance 일일 배치 어드민 대시보드
+# Binance 배치 어드민 대시보드
 
-최종 갱신일: 2026-08-19
+최종 갱신일: 2026-08-21
 
 ## 목적과 진입 경로
 
-Binance 일일 배치 어드민은 실제 Spring Batch 실행, UTC 대상일별 처리 결과, 심볼별 작업 결과,
-심볼의 현재 지원 상태를 조회하고 선택한 UTC 하루의 배치를 수동 요청하는 운영 화면이다.
+Binance 배치 어드민은 등록된 모든 Spring Batch Job 실행과 일일 배치의 UTC 대상일·심볼·파일 상세,
+월별 누락복구 상태, 심볼의 현재 지원 상태를 조회하고 선택한 UTC 하루의 배치를 수동 요청하는 운영 화면이다.
 
 - 어드민 홈: `/admin`
-- Binance 일일 배치: `/admin/batch/binance`
+- Binance 배치 운영: `/admin/batch/binance`
 - API 기본 경로: `/api/v1/admin/batch/binance`
 - 권한: 로그인한 `ADMIN` 사용자만 접근 가능
 
@@ -21,12 +21,14 @@ Binance 일일 배치 어드민은 실제 Spring Batch 실행, UTC 대상일별 
 
 | 단위 | 의미 | 날짜 기준 | 시간 필드 |
 | --- | --- | --- | --- |
+| 공통 Job 실행 | Spring Batch metadata에 기록된 모든 Binance Job 실행 | `startedAt`의 KST 날짜인 `executedOn` | Job 전체는 `durationMs` |
 | 실제 배치 실행 | `runDailyMarketDataPipelineJob` 한 번의 Spring Batch 실행 | `startedAt`의 KST 날짜인 `executedOn` | 실행 전체는 `execution.durationMs` |
 | UTC 대상일 run | 특정 UTC 캔들 날짜와 scope의 장기 누적 처리 상태 | `targetDay` | 연결된 실행 대상 스냅샷의 `run.targetDurationMs` |
 | 실행 안의 대상일 | 한 실제 실행이 계획한 각 UTC 대상일의 스냅샷 | `targets[].targetDay` | 대상일별로 `targets[].durationMs` |
 | 현재 심볼 상태 | 조회 시점의 최신 지원 상태 | 날짜 필터 없음 | 응답의 `asOf`가 기준 시각 |
 | 대상일별 심볼 변경 | 특정 UTC 대상일 처리 중 발생한 신규·미지원 확정 이력 | 이벤트의 `targetDay` | 이벤트의 `occurredAt` |
 | 수동 실행 요청 | 운영자가 지정한 하루·시장·기준봉·심볼의 실행 조건과 요청 상태 | 요청의 `targetDay` | 요청의 생성·시작·완료 시각 |
+| 월별 복구 상태 | 대상 월과 심볼별로 재개 가능한 현재 복구 task 상태 | `targetMonth` | task 단계별 완료 시각 |
 
 `execution.durationMs`와 대상일별 시간은 같은 값이 아니다. 여러 대상일을 한 실행에서 처리하면 실행 전체
 시간에는 모든 대상일과 실행 오버헤드가 포함된다. 날짜별 카드의 `targetDurationMs`는 백엔드가 실행 대상
@@ -37,15 +39,35 @@ Binance 일일 배치 어드민은 실제 Spring Batch 실행, UTC 대상일별 
 
 ### 공통 영역
 
-- 현재 수행 중인 실행이 있을 때만 `현재 수행 중인 배치` 카드를 표시한다.
-- 카드에는 현재 UTC 대상일, 현재 단계, 완료/계획 대상일 수, 시작 시각을 표시한다.
-- 현재 실행이 없으면 큰 빈 카드를 만들지 않고 `현재 실행 없음` 중립 배지를 표시한다.
+- `전체 배치` 탭에서는 `/job-executions/current`가 반환한 현재 Job 전체를 표시한다.
+- 기존 세 탭에서는 `/executions/current`의 일일 현재 실행 카드와 기존 표시값을 유지한다.
+- 현재 실행이 없으면 큰 빈 카드를 만들지 않고 작은 중립 배지를 표시한다.
 - `상태 코드 안내`는 제목 옆 버튼으로 열고 모달로 표시한다.
 - 수동 새로고침과 마지막 갱신 시각을 제공한다. 자동 polling은 하지 않는다.
 
-### 실제 배치 실행
+### 전체 배치
 
 기본 탭이다. 기본 날짜는 오늘 KST이며 `오늘`, 이전/다음 날짜, 달력, `전체` 조회를 지원한다.
+
+- `GET /job-executions/current`: 현재 `STARTING`, `STARTED`, `STOPPING`인 모든 Job
+- `GET /job-executions?executedOn=&jobName=&status=&page=1&size=20`: 공통 실행 이력
+- `GET /job-executions/{executionId}`: step과 Job 종류별 상세
+- 목록은 Job 이름·종류·분류, 자동/수동, 원본·운영 상태, 시간, step 진행과 Spring Batch 처리량을 표시한다.
+- `effectiveStatus=COMPLETED_WITH_WARNINGS`는 경고 배지로 표시하지만 `status` 필터로 전송하지 않는다.
+- 실행 또는 step의 `metricsAvailable=false`이면 실행 결과는 유지하고 세부 메트릭 판독 경고를 표시한다.
+- 실행 카드를 선택하면 같은 카드 바로 아래에 상세를 펼친다.
+- `DAILY_PIPELINE`, `MANUAL_DAILY_PIPELINE`은 응답의 `dailyExecution`으로 기존 UTC 대상일 상세에 연결한다.
+- `HISTORICAL_MONTH_RECOVERY`는 `historicalRecovery`와 월별 복구 task를 표시한다.
+- 다른 Job과 미래의 `OTHER` Job은 공통 steps, metrics, parameters와 exit 결과를 표시한다.
+
+공통 `readCount`, `writeCount`, `filterCount`, `skipCount`는 Spring Batch step 처리량 합계다. 기존 일일
+화면의 캔들·Feature 도메인 처리량을 대체하거나 서로 합산하지 않는다. 오류와 metrics는 HTML로 해석하지
+않고 일반 텍스트로 표시한다. `metricsAvailable=false`여도 원본 `status`, `effectiveStatus`, 실행시각과
+기본 처리량은 그대로 표시하며, 빈 `metrics` 객체를 허용하고 판독 실패만으로 실행을 실패 처리하거나 숨기지 않는다.
+
+### 일일 배치 실행
+
+두 번째 탭이다. 기본 날짜는 오늘 KST이며 `오늘`, 이전/다음 날짜, 달력, `전체` 조회를 지원한다.
 
 - `GET /executions/current`: 현재 수행 중인 실행
 - `GET /executions?executedOn=&page=1&size=20`: 실제 실행 이력
@@ -57,9 +79,21 @@ Binance 일일 배치 어드민은 실제 Spring Batch 실행, UTC 대상일별 
 `REQUESTED`는 실행 요청의 기준일이고 `BACKLOG`는 같은 실행에서 함께 복구하도록 계획한 과거 대상일이다.
 계획 대상일 목록은 실행 시작 시 저장된 스냅샷을 사용하며 run 목록에서 역산하지 않는다.
 
+### 월별 누락복구 상세
+
+월 선택과 복구 task UI는 `HISTORICAL_MONTH_RECOVERY` 실행 상세 안에서만 표시한다.
+
+- `GET /historical-recovery/tasks?targetMonth=&status=&marketType=&query=&page=1&size=50`
+- `GET /historical-recovery/tasks/{taskId}`
+- `targetMonth`는 필수이며 상태·시장·심볼 검색은 서버 페이지 조회에 적용한다.
+- task 상태는 `PENDING`, `SOURCE_INCOMPLETE`, `INGESTING`, `AGGREGATING`,
+  `GENERATING_FEATURES`, `COMPLETED`, `FAILED`다.
+- 파일 수, 원본 캔들, 파생봉, Feature, 시도 횟수, 단계별 완료 시각과 실패 내용을 표시한다.
+- `steps[].metrics`는 선택 execution 당시 결과이고 `historicalRecovery`와 task API는 해당 월의 현재 상태다.
+
 ### 수동 실행
 
-세 번째 탭에서 자동 배치와 별도로 UTC 하루의 배치를 요청하고 요청 상태를 확인한다.
+네 번째 탭에서 자동 배치와 별도로 UTC 하루의 배치를 요청하고 요청 상태를 확인한다.
 
 - `POST /manual-requests`: 수동 실행 요청
 - `GET /manual-requests?page=1&size=20`: 요청 이력
@@ -121,13 +155,15 @@ Binance 일일 배치 어드민은 실제 Spring Batch 실행, UTC 대상일별 
 
 탭 전환 시 필요한 API만 조회한다.
 
-| 영역 | 항상 조회 | 실제 실행 탭 | UTC 대상일 탭 | 수동 실행 탭 |
-| --- | --- | --- | --- | --- |
-| 현재 실행 | O | - | - | - |
-| 현재 심볼 상태 | O | - | - | - |
-| 실행 이력 | - | O | - | - |
-| run·심볼 작업·대상일 이벤트 | - | - | O | - |
-| 수동 요청 이력·선택 상세 | - | - | - | O |
+| 영역 | 항상 조회 | 전체 배치 탭 | 일일 실행 탭 | UTC 대상일 탭 | 수동 실행 탭 |
+| --- | --- | --- | --- | --- | --- |
+| 현재 심볼 상태 | O | - | - | - | - |
+| 전체 Job 현재 실행·이력·상세 | - | O | - | - | - |
+| 월별 복구 task | - | 선택한 Job이 월 복구일 때 | - | - | - |
+| 일일 현재 실행 | - | - | O | O | O |
+| 일일 실행 이력 | - | - | O | - | - |
+| run·심볼 작업·대상일 이벤트 | - | - | - | O | - |
+| 수동 요청 이력·선택 상세 | - | - | - | - | O |
 
 - 필터 변경과 페이지 이동은 해당 목록만 다시 조회한다.
 - 상단 새로고침은 공통 영역과 현재 활성 탭을 갱신한다.
@@ -143,16 +179,25 @@ Binance 일일 배치 어드민은 실제 Spring Batch 실행, UTC 대상일별 
 - `src/lib/api/adminBatch.ts`: 외부 import를 유지하는 API 클라이언트와 배럴
 - `src/lib/api/adminBatchTypes.ts`: 실행, 대상일 run, 심볼 run, 생명주기 계약 타입
 - `src/lib/api/adminBatchParsers.ts`: 백엔드 응답의 런타임 검증과 변환
+- `src/lib/api/adminBatchJobTypes.ts`: 모든 Job과 월별 복구 계약 타입
+- `src/lib/api/adminBatchJobParsers.ts`: 공통 Job·step·복구 응답 런타임 검증
+- `src/lib/api/adminBatchResponseReaders.ts`: 배치 응답 파서가 공유하는 원시 타입·페이지 검증기
+- `src/features/adminBatch/useAdminBatchJobExecutions.ts`: 공통 현재 실행, 이력과 선택 상세
+- `src/features/adminBatch/useAdminHistoricalRecoveryTasks.ts`: 월별 복구 task 필터, 목록과 선택 상세
 - `src/features/adminBatch/useAdminBatchExecutions.ts`: 현재 실행과 실제 실행 이력
 - `src/features/adminBatch/useAdminBatchRuns.ts`: 대상일 run 목록과 선택 상세
 - `src/features/adminBatch/useAdminBatchSymbolRuns.ts`: 선택 run의 심볼 목록과 심볼 상세
 - `src/features/adminBatch/useAdminLifecycleEvents.ts`: 대상일별 또는 전체 심볼 변경 이벤트
-- `src/features/adminBatch/useAdminBatchTargetDay.ts`: 대상일 관련 세 훅의 조합
+- `src/features/adminBatch/useAdminBatchTargetDay.ts`: run·심볼·변경 이벤트 컨트롤러를 충돌 없이 묶는 대상일 조합
 - `src/features/adminBatch/useAdminBatchManualRequests.ts`: 수동 요청 생성, 이력과 선택 상세
 - `src/features/adminBatch/adminBatchManual.ts`: 입력 정규화, 생성 봉 계산과 검증
 - `src/features/adminBatch/useAdminSymbolLifecycle.ts`: 최신 심볼 상태
-- `src/features/adminBatch/useAdminBatchDashboard.ts`: 세 영역 조합과 공통 새로고침
-- `src/features/adminBatch/components`: 영역별 표시 컴포넌트
+- `src/features/adminBatch/useAdminBatchDashboard.ts`: 도메인별 컨트롤러 네임스페이스와 공통 새로고침 조합
+- `src/features/adminBatch/components/AdminBatchJobExecutionView.tsx`: 현재 Job과 실행 이력 조합
+- `src/features/adminBatch/components/AdminBatchJobExecutionDetail.tsx`: 공통 step 및 일일 Job 상세
+- `src/features/adminBatch/components/AdminBatchHistoricalRecovery.tsx`: 월별 복구 요약, 필터, task 상세
+- `src/features/adminBatch/components/AdminBatchJobMetrics.tsx`: Job 상세의 공통 지표 표현
+- `src/features/adminBatch/components`: 나머지 영역별 표시 컴포넌트
 - `src/features/adminBatch/AdminBatchDashboard.module.css`: 페이지 셸, 공통 패널, 대상일 작업 스타일
 - `src/features/adminBatch/components/*.module.css`: 실행, 내비게이션, 현재 심볼 등 컴포넌트 전용 스타일
 - `src/i18n/adminBatch.ts`: 한국어·영어 사용자 문구
@@ -167,15 +212,18 @@ Binance 일일 배치 어드민은 실제 Spring Batch 실행, UTC 대상일별 
 - 백엔드 목록 `size` 최대값은 100이다. 현재 심볼 상태는 한 페이지에 98개를 요청한다.
 - 실행 상태, 실행 단계, 실행 대상일 상태, 날짜 run 상태, 심볼 run 상태는 서로 다른 타입으로 검증한다.
 - 실제 실행의 `triggerType`은 `AUTOMATIC` 또는 `MANUAL`이며 수동 실행만 `manualRequestId`를 가진다.
+- 공통 Job의 원본 `status`와 운영 판정 `effectiveStatus`는 분리하며 경고 판정은 서버 필터로 보내지 않는다.
+- 공통 Job과 step의 메트릭 판독 상태는 `metricsAvailable`과 `metricsErrorCode`로 판단하고 실행 상태와 분리한다.
+- `historicalRecovery.scope=CURRENT_TARGET_MONTH_STATE`는 실행 당시 snapshot이 아니라 현재 월 상태다.
 - 실행 단계는 `PREPARING`, `PROCESSING_TARGET`, `COORDINATING`, `FINALIZING`만 허용한다.
 - 실행 대상일 상태는 run 상태 외에 `PLANNED`, `PROCESSING_TARGET`을 허용한다.
 - `INGESTING`은 날짜 run과 심볼 run 상태로만 사용하며 실행 단계로 해석하지 않는다.
 - 날짜 run의 `targetDurationMs`와 이벤트 API의 선택적 `targetDay`는 백엔드 기준 계약에 반영되어 있다.
 - `featureRowCount`는 응답 검증과 타입에는 포함하지만 화면에는 별도 합계로 표시하지 않는다.
 
-백엔드의 기준 문서는
-`backend/weasel/DOCS/ko/batch/daily-binance-batch-admin_ko.md`다. API 변경 시 백엔드 계약 문서와 이 문서를
-같이 갱신한다.
+백엔드의 기준 문서는 `backend/weasel/DOCS/ko/batch/common-binance-batch-admin_ko.md`와
+`backend/weasel/DOCS/ko/batch/daily-binance-batch-admin_ko.md`다. API 변경 시 두 백엔드 계약 문서와
+이 문서를 같이 갱신한다.
 
 ## 검증
 
@@ -191,10 +239,13 @@ npm.cmd run build
 
 수동 확인 항목:
 
-1. `/admin`에서 Binance 일일 배치 화면으로 이동한다.
-2. 실제 실행 날짜와 전체 조회를 반복해서 전환해도 목록이 사라지지 않는다.
-3. 복수 대상일 실행을 펼쳤을 때 각 대상일의 시간과 실행 전체 시간이 구분된다.
-4. 대상일 상세에서 `미완료` 필터와 심볼 상세 행 펼치기가 동작한다.
-5. 날짜별 심볼 변경과 최신 심볼 상태가 서로 다른 영역과 기준으로 표시된다.
-6. 각 영역의 로딩, 빈 결과, 오류, 재시도 상태를 확인한다.
-7. 수동 실행 기본 선택값, 생성 봉 미리보기, 중복 클릭 방지와 요청 이력 상세 연결을 확인한다.
+1. `/admin`에서 Binance 배치 운영 화면으로 이동한다.
+2. 전체 배치 현재 실행 배열과 수행일·Job 이름·상태 필터가 동작한다.
+3. 공통 실행 상세가 일일, 월 복구, 기타 Job 유형에 맞게 분기된다.
+4. 월 복구의 실행 당시 step 지표와 현재 task 상태가 구분된다.
+5. 일일 실행 날짜와 전체 조회를 반복해서 전환해도 목록이 사라지지 않는다.
+6. 복수 대상일 실행을 펼쳤을 때 각 대상일의 시간과 실행 전체 시간이 구분된다.
+7. 대상일 상세에서 `미완료` 필터와 심볼 상세 행 펼치기가 동작한다.
+8. 날짜별 심볼 변경과 최신 심볼 상태가 서로 다른 영역과 기준으로 표시된다.
+9. 각 영역의 로딩, 빈 결과, 오류, 재시도 상태를 확인한다.
+10. 수동 실행 기본 선택값, 생성 봉 미리보기, 중복 클릭 방지와 요청 이력 상세 연결을 확인한다.

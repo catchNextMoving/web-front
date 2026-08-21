@@ -28,7 +28,6 @@ import {
   type AdminBatchManualRequestSummary,
   type AdminBatchManualSourceInterval,
   type AdminBatchManualSymbolSelectionMode,
-  type AdminBatchPagination,
   type AdminBatchRunDetail,
   type AdminBatchRunPage,
   type AdminBatchRunStatus,
@@ -49,6 +48,17 @@ import {
   type AdminSymbolLifecycleReasonCode,
   type AdminSymbolLifecycleSummary,
 } from './adminBatchTypes.ts'
+import {
+  assertNullableNumbers,
+  assertNullableStrings,
+  assertNumbers,
+  assertStrings,
+  parseAdminBatchPagination as parsePagination,
+  readArray,
+  readNumber,
+  readRecord,
+  readStringArray,
+} from './adminBatchResponseReaders.ts'
 
 export function parseAdminBatchRunPage(value: unknown): AdminBatchRunPage {
   const record = readRecord(value, 'run page')
@@ -71,7 +81,7 @@ export function parseAdminBatchRunDetail(value: unknown): AdminBatchRunDetail {
 export function parseAdminBatchExecutionPage(value: unknown): AdminBatchExecutionPage {
   const record = readRecord(value, 'batch execution page')
   return {
-    items: readArray(record.items, 'batch execution page items').map(parseBatchExecutionSummary),
+    items: readArray(record.items, 'batch execution page items').map(parseAdminBatchExecutionSummary),
     pagination: parsePagination(record.pagination),
   }
 }
@@ -79,7 +89,7 @@ export function parseAdminBatchExecutionPage(value: unknown): AdminBatchExecutio
 export function parseAdminBatchCurrentExecution(value: unknown): AdminBatchCurrentExecutionResponse {
   const record = readRecord(value, 'current batch execution')
   return {
-    execution: record.execution === null ? null : parseBatchExecutionSummary(record.execution),
+    execution: record.execution === null ? null : parseAdminBatchExecutionSummary(record.execution),
   }
 }
 
@@ -170,12 +180,6 @@ export function parseAdminSymbolLifecycleEventPage(value: unknown): AdminSymbolL
   }
 }
 
-function parsePagination(value: unknown): AdminBatchPagination {
-  const record = readRecord(value, 'pagination')
-  assertNumbers(record, ['page', 'size', 'totalElements', 'totalPages'])
-  return record as AdminBatchPagination
-}
-
 function parseRunSummary(value: unknown): AdminBatchRunSummary {
   const record = readRecord(value, 'run summary')
   assertNumbers(record, [
@@ -214,7 +218,7 @@ function parseRunSummary(value: unknown): AdminBatchRunSummary {
   return record as AdminBatchRunSummary
 }
 
-function parseBatchExecutionSummary(value: unknown): AdminBatchExecutionSummary {
+export function parseAdminBatchExecutionSummary(value: unknown): AdminBatchExecutionSummary {
   const record = readRecord(value, 'batch execution summary')
   assertNumbers(record, ['batchExecutionId', 'plannedTargetCount', 'completedTargetCount'])
   assertStrings(record, ['triggerType', 'scopeKey', 'status', 'startedAt'])
@@ -527,60 +531,4 @@ function readLifecycleEventType(value: unknown): AdminSymbolLifecycleEventType {
 
 function readLifecycleEventQueryType(value: unknown): AdminSymbolLifecycleEventQueryType {
   return value === 'ALL' ? value : readLifecycleEventType(value)
-}
-
-function readRecord(value: unknown, label: string): Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    throw new Error(`Invalid ${label}`)
-  }
-  return value as Record<string, unknown>
-}
-
-function readArray(value: unknown, label: string): unknown[] {
-  if (!Array.isArray(value)) {
-    throw new Error(`Invalid ${label}`)
-  }
-  return value
-}
-
-function readStringArray(value: unknown, label: string): string[] {
-  return readArray(value, label).map((item, index) => readString(item, `${label}[${index}]`))
-}
-
-function readNumber(value: unknown, label: string): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    throw new Error(`Invalid ${label}`)
-  }
-  return value
-}
-
-function readNullableNumber(value: unknown, label: string): number | null {
-  return value === null ? null : readNumber(value, label)
-}
-
-function readString(value: unknown, label: string): string {
-  if (typeof value !== 'string') {
-    throw new Error(`Invalid ${label}`)
-  }
-  return value
-}
-
-function readNullableString(value: unknown, label: string): string | null {
-  return value === null ? null : readString(value, label)
-}
-
-function assertNumbers(record: Record<string, unknown>, keys: string[]) {
-  keys.forEach((key) => readNumber(record[key], key))
-}
-
-function assertNullableNumbers(record: Record<string, unknown>, keys: string[]) {
-  keys.forEach((key) => readNullableNumber(record[key], key))
-}
-
-function assertStrings(record: Record<string, unknown>, keys: string[]) {
-  keys.forEach((key) => readString(record[key], key))
-}
-
-function assertNullableStrings(record: Record<string, unknown>, keys: string[]) {
-  keys.forEach((key) => readNullableString(record[key], key))
 }

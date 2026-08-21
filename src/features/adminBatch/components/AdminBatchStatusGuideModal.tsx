@@ -9,6 +9,9 @@ import {
   executionStatuses,
   executionTargetStatusDescription,
   lifecycleCategories,
+  historicalRecoveryStatusDescription,
+  historicalRecoveryTaskStatuses,
+  jobEffectiveStatusDescription,
   manualRequestStatusDescription,
   manualRequestStatuses,
   runStatuses,
@@ -26,6 +29,22 @@ export function AdminBatchStatusGuideModal({
   t: Translator
 }) {
   const groups = [
+    {
+      describe: (status: string) => jobEffectiveStatusDescription(
+        status as Parameters<typeof jobEffectiveStatusDescription>[0],
+        t,
+      ),
+      statuses: [...executionStatuses, 'COMPLETED_WITH_WARNINGS'] as const,
+      title: t('adminBatch.jobExecutionStatusesTitle'),
+    },
+    {
+      describe: (status: string) => historicalRecoveryStatusDescription(
+        status as typeof historicalRecoveryTaskStatuses[number],
+        t,
+      ),
+      statuses: historicalRecoveryTaskStatuses,
+      title: t('adminBatch.historicalRecoveryStatusesTitle'),
+    },
     {
       describe: (status: string) => manualRequestStatusDescription(
         status as typeof manualRequestStatuses[number],
