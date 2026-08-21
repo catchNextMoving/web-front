@@ -145,11 +145,13 @@ Flow:
 6. `submitMessage()` sends `multipart/form-data` through `POST /api/v1/chat/threads` or `POST /api/v1/chat/threads/{threadId}/messages`.
 7. `contentJson` includes `resultLimit` and `searchPreferences`.
 8. The backend stores the user message, creates an async chart search request, and returns quickly.
-9. The workspace reloads messages and subscribes to `GET /api/v1/chart-search/stream?threadId={threadId}` with `EventSource`.
-10. `chart-search` SSE events update the matching assistant message by `assistantMessageId`.
-11. If SSE is unavailable or errors, the workspace falls back to polling `GET /api/v1/chart-search/requests/{requestId}` for running requests.
-12. During `RUNNING`, if `contentJson.inputPattern` exists, the workspace renders the input-pattern card first.
-13. When the search becomes `SUCCEEDED`, the same assistant message renders both `contentJson.inputPattern` and `contentJson.resultSet`.
+9. The workspace reloads messages and subscribes to `GET /api/v1/chart-search/stream?threadId={threadId}` with a credentialed `EventSource`.
+10. Initial and reconnect `snapshot` events replace each request by `requestId`; only live `chart-search` events merge with previous state.
+11. Each state updates the matching assistant message by `assistantMessageId` and applies `assistantContentJson`.
+12. If SSE is unavailable or errors, the workspace falls back to polling `GET /api/v1/chart-search/requests/{requestId}` for PENDING/RUNNING requests.
+13. A valid snapshot disables polling fallback. `server-restarting` and `onerror` keep browser auto-reconnect enabled instead of closing the stream.
+14. During `RUNNING`, if `contentJson.inputPattern` exists, the workspace renders the input-pattern card first.
+15. When the search becomes `SUCCEEDED`, the same assistant message renders both `contentJson.inputPattern` and `contentJson.resultSet`.
 14. The workspace message timeline stays pinned to the latest message when new messages or search states arrive.
 
 The recommended chart-search progress contract between frontend, main server, and search server lives in `DOCS/eng/chart-search/PROGRESSIVE_CHART_SEARCH_CONTRACT.md`. It is a baseline proposal; server implementers should review it critically and propose structurally better alternatives when appropriate.

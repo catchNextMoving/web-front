@@ -1,5 +1,9 @@
 import { notifySessionExpired } from './session'
 import { sessionFetch } from './client.ts'
+import {
+  normalizeChartSearchState,
+  type ChartSearchState,
+} from './chartSearchStream'
 
 export type ChatThreadStatus = 'ACTIVE' | 'ARCHIVED' | 'DELETED'
 
@@ -62,18 +66,6 @@ export type ChatMessageInput = {
   title?: string
 }
 
-export type ChartSearchStatus = 'FAILED' | 'RUNNING' | 'SUCCEEDED' | string
-
-export type ChartSearchEvent = {
-  assistantContentJson: Record<string, unknown>
-  assistantMessageId: number
-  completedAt?: number | null
-  requestId: number
-  status: ChartSearchStatus
-  threadId: number
-  userMessageId?: number
-}
-
 export class ChatApiError extends Error {
   code: string | null
   details: Record<string, unknown> | null
@@ -107,11 +99,6 @@ export function chatAttachmentUrl(contentUrl: string) {
   }
 
   return `${apiBaseUrl}${contentUrl}`
-}
-
-export function chartSearchStreamUrl(threadId: number) {
-  const params = new URLSearchParams({ threadId: String(threadId) })
-  return `${apiBaseUrl}/api/v1/chart-search/stream?${params.toString()}`
 }
 
 export async function fetchChatThreads(limit = 40): Promise<ChatThreadListResponse> {
@@ -180,14 +167,14 @@ export async function deleteChatThread(threadId: number): Promise<void> {
   }
 }
 
-export async function fetchChartSearchRequest(requestId: number): Promise<ChartSearchEvent> {
+export async function fetchChartSearchRequest(requestId: number): Promise<ChartSearchState> {
   const response = await fetchWithTimeout(`${apiBaseUrl}/api/v1/chart-search/requests/${requestId}`)
 
   if (!response.ok) {
     throw await toChatApiError(response, 'Failed to load chart search request')
   }
 
-  return normalizeChartSearchEvent(await response.json())
+  return normalizeChartSearchState(await response.json())
 }
 
 function toMessageFormData(input: ChatMessageInput) {
@@ -218,48 +205,8 @@ function toMessageFormData(input: ChatMessageInput) {
   return formData
 }
 
-export function parseChartSearchEventData(data: string): ChartSearchEvent {
-  return normalizeChartSearchEvent(JSON.parse(data) as unknown)
-}
-
-function normalizeChartSearchEvent(value: unknown): ChartSearchEvent {
-  if (!isRecord(value)) {
-    throw new Error('Invalid chart search event')
-  }
-
-  const assistantContentJson = isRecord(value.assistantContentJson)
-    ? value.assistantContentJson
-    : null
-  const assistantMessageId = readNumber(value.assistantMessageId)
-  const requestId = readNumber(value.requestId)
-  const status = readString(value.status)
-  const threadId = readNumber(value.threadId)
-
-  if (!assistantContentJson || assistantMessageId === null || requestId === null || !status || threadId === null) {
-    throw new Error('Invalid chart search event')
-  }
-
-  return {
-    assistantContentJson,
-    assistantMessageId,
-    completedAt: readOptionalNumber(value.completedAt),
-    requestId,
-    status,
-    threadId,
-    userMessageId: readOptionalNumber(value.userMessageId),
-  }
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function readNumber(value: unknown) {
-  return typeof value === 'number' && Number.isFinite(value) ? value : null
-}
-
-function readOptionalNumber(value: unknown) {
-  return typeof value === 'number' && Number.isFinite(value) ? value : undefined
 }
 
 function readString(value: unknown) {

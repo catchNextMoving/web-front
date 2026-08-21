@@ -113,10 +113,11 @@ Responsibilities:
 - Uses `useChartAttachment()` on home and workspace for upload file input, drag-and-drop, preview URL, and image attachment readiness
 - Manage chat thread and message list loading state
 - Submit multipart chat messages with `contentJson` search preferences
-- Subscribe to `chart-search` SSE events for the selected thread
+- Subscribe to credentialed SSE for the selected thread and handle initial/reconnect `snapshot` plus live `chart-search` events
+- Replace snapshot requests completely and merge only live events with previous request state
 - Update assistant message `contentJson` by `assistantMessageId`
 - Reflect assistant snapshots directly so `inputPattern` can render first while the request is still `RUNNING`
-- Fall back to `GET /api/v1/chart-search/requests/{requestId}` polling for running requests when SSE is unavailable or errors
+- Fall back to `GET /api/v1/chart-search/requests/{requestId}` polling for PENDING/RUNNING requests when SSE is unavailable or errors
 - Send upload/search analytics events
 
 ### `src/features/search/useChartAttachment.ts`
