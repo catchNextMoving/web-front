@@ -84,6 +84,13 @@ API:
 POST /api/v1/auth/logout
 ```
 
+호출 순서:
+
+1. 차트 검색 EventSource를 동기적으로 닫고 polling interval 정리
+2. 백엔드 로그아웃 API 호출
+3. 성공하면 인증 상태 정리
+4. 실패하면 로그인 상태를 유지하고 선택 thread의 SSE 재연결
+
 성공 시:
 
 - `authUser`를 `null`로 변경

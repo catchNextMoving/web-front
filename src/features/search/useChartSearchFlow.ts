@@ -96,8 +96,11 @@ export function useChartSearchFlow({
   const [searchPrompt, setSearchPrompt] = useState('')
   const [searchPreferences, setSearchPreferences] = useState<SearchPreferences>(defaultSearchPreferences)
   const [chartSearchStreamStatus, setChartSearchStreamStatus] = useState<ChartSearchStreamStatus>('connecting')
+  const [realtimeLifecycleVersion, setRealtimeLifecycleVersion] = useState(0)
   const messageLoadSequenceRef = useRef(0)
   const messagesRef = useRef<ChatMessage[]>([])
+  const realtimeDisconnectRef = useRef<(() => void) | null>(null)
+  const realtimePollingStopRef = useRef<(() => void) | null>(null)
   const searchStatesRef = useRef(new Map<number, ChartSearchState>())
   const threadLoadSequenceRef = useRef(0)
   const previousPageRef = useRef<Page>(page)
@@ -129,6 +132,15 @@ export function useChartSearchFlow({
     Boolean(selectedFile) &&
     !isFileAttaching &&
     !isResponsePending
+
+  const suspendRealtimeForLogout = useCallback(() => {
+    realtimeDisconnectRef.current?.()
+    realtimePollingStopRef.current?.()
+  }, [])
+
+  const resumeRealtimeAfterLogoutFailure = useCallback(() => {
+    setRealtimeLifecycleVersion((version) => version + 1)
+  }, [])
 
   useEffect(() => {
     const previousPage = previousPageRef.current
@@ -288,7 +300,7 @@ export function useChartSearchFlow({
     const recoveryTimeoutId = window.setTimeout(() => {
       setChartSearchStreamStatus('degraded')
     }, chartSearchStreamRecoveryTimeoutMs)
-    const disconnect = connectChartSearchSse(
+    const disconnectSource = connectChartSearchSse(
       apiBaseUrl,
       selectedThreadId,
       applyChartSearchStates,
@@ -305,13 +317,31 @@ export function useChartSearchFlow({
         },
       },
     )
+    let isDisconnected = false
+    const disconnectRealtime = () => {
+      if (isDisconnected) {
+        return
+      }
 
-    return () => {
+      isDisconnected = true
       window.clearTimeout(connectingTimeoutId)
       window.clearTimeout(recoveryTimeoutId)
-      disconnect()
+      disconnectSource()
+      if (realtimeDisconnectRef.current === disconnectRealtime) {
+        realtimeDisconnectRef.current = null
+      }
     }
-  }, [applyChartSearchStates, isAuthenticated, messageListThreadId, page, selectedThreadId])
+    realtimeDisconnectRef.current = disconnectRealtime
+
+    return disconnectRealtime
+  }, [
+    applyChartSearchStates,
+    isAuthenticated,
+    messageListThreadId,
+    page,
+    realtimeLifecycleVersion,
+    selectedThreadId,
+  ])
 
   useEffect(() => {
     if (
@@ -324,7 +354,7 @@ export function useChartSearchFlow({
       return
     }
 
-    let isMounted = true
+    let isStopped = false
     const requestIds = inProgressRequestIdKey
       .split(',')
       .map((requestId) => Number(requestId))
@@ -335,7 +365,7 @@ export function useChartSearchFlow({
         requestIds.map((requestId) => fetchChartSearchRequest(requestId)),
       )
 
-      if (!isMounted) {
+      if (isStopped) {
         return
       }
 
@@ -352,16 +382,27 @@ export function useChartSearchFlow({
     void refreshInProgressRequests()
     const intervalId = window.setInterval(refreshInProgressRequests, 3000)
 
-    return () => {
-      isMounted = false
+    const stopPolling = () => {
+      if (isStopped) {
+        return
+      }
+
+      isStopped = true
       window.clearInterval(intervalId)
+      if (realtimePollingStopRef.current === stopPolling) {
+        realtimePollingStopRef.current = null
+      }
     }
+    realtimePollingStopRef.current = stopPolling
+
+    return stopPolling
   }, [
     applyChartSearchStates,
     isAuthenticated,
     isSearchStatusFallbackEnabled,
     page,
     inProgressRequestIdKey,
+    realtimeLifecycleVersion,
     selectedThreadId,
   ])
 
@@ -544,6 +585,7 @@ export function useChartSearchFlow({
     messages,
     nextBeforeMessageId,
     previewUrl,
+    resumeRealtimeAfterLogoutFailure,
     searchPreferences,
     searchPrompt,
     selectedFile,
@@ -553,6 +595,7 @@ export function useChartSearchFlow({
     sendErrorMessage,
     setSearchPreferences,
     setSearchPrompt,
+    suspendRealtimeForLogout,
     threadListStatus,
     threadListErrorMessage,
     threads,

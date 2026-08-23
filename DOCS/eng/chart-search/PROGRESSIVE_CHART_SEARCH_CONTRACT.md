@@ -98,8 +98,8 @@ Then update assistant messages by `assistantMessageId`.
 Do not call `EventSource.close()` on deployment `server-restarting` events or `onerror`. Keep the
 browser's automatic reconnect behavior and apply the reconnect snapshot as the durable database
 state. Use polling fallback for PENDING/RUNNING requests while the stream is unavailable, and disable the
-fallback after a valid snapshot arrives. Close explicitly only on component unmount or thread
-change.
+fallback after a valid snapshot arrives. Close explicitly only on component unmount, thread change,
+or immediately before the backend logout request.
 
 Event name:
 

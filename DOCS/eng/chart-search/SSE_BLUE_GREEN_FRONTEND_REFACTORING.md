@@ -3,7 +3,7 @@
 ## Purpose
 
 This document records the problems found while adapting chart-search SSE to blue-green deployment
-and the results of two frontend review/refactoring passes. The normative API contract remains in
+and the results of multiple frontend review/refactoring passes. The normative API contract remains in
 `PROGRESSIVE_CHART_SEARCH_CONTRACT.md`; this document focuses on failure modes, implementation
 decisions, maintainability improvements, and verification evidence.
 
@@ -191,3 +191,20 @@ They were renamed to `inProgress` so the code vocabulary matches the state model
 The remaining operational E2E check is to keep a search running on the blue instance, switch traffic
 to green, and verify that automatic reconnect plus snapshot restores the same request. This depends
 on deployment infrastructure and is not replaceable by frontend unit/integration tests.
+
+## Logout Lifecycle Hardening
+
+Previously, EventSource closed through React effect cleanup only after the backend logout request
+succeeded and removed `authUser`. Because the backend may not immediately force-close existing
+emitters during logout, the order is now:
+
+```text
+synchronously stop SSE/polling -> logout API -> clear auth state on success
+                                           -> reconnect SSE on failure
+```
+
+- A cleanup callback runs synchronously before the logout API.
+- A slow logout request no longer leaves the previous emitter open.
+- An ordinary network failure preserves authentication and reconnects once.
+- No complex retry loop or separate backoff was introduced.
+- The complete current behavior is documented in `SSE_FRONTEND_LIFECYCLE.md`.
