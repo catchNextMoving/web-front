@@ -110,6 +110,20 @@ describe('chart search SSE lifecycle', () => {
     expect(connections[1]?.disconnect).not.toHaveBeenCalled()
   })
 
+  test('logout preparation closes the active EventSource and failure recovery reconnects it', async () => {
+    const { result } = renderChartSearchFlow()
+
+    await selectThread(result, threadOne)
+    const connection = connections[0]!
+
+    act(() => result.current.suspendRealtimeForLogout())
+    expect(connection.disconnect).toHaveBeenCalledTimes(1)
+
+    act(() => result.current.resumeRealtimeAfterLogoutFailure())
+    await waitFor(() => expect(connections).toHaveLength(2))
+    expect(connections[1]?.threadId).toBe(threadOne.id)
+  })
+
   test('a stream error enables polling and a later snapshot disables it without reconnecting', async () => {
     apiMocks.fetchChatMessages.mockImplementation(async (threadId: number) => ({
       messages: [createAssistantMessage(threadId, 100, 'RUNNING')],

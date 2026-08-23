@@ -98,7 +98,8 @@ SSE payload는 delta가 아니라 현재 상태 전체 스냅샷이어야 한다
 배포 종료의 `server-restarting` 이벤트나 `onerror`에서는 `EventSource.close()`를 호출하지
 않는다. 브라우저 자동 재연결을 유지하고 재연결 후 snapshot을 최종 DB 상태로 반영한다.
 연결 오류 동안에는 PENDING/RUNNING 요청의 polling fallback을 사용하며 정상 snapshot을 받으면
-fallback을 해제한다. 명시적인 close는 컴포넌트 unmount 또는 thread 변경 때만 수행한다.
+fallback을 해제한다. 명시적인 close는 컴포넌트 unmount, thread 변경, 또는 백엔드 로그아웃
+요청 직전에 수행한다.
 
 이벤트 이름:
 

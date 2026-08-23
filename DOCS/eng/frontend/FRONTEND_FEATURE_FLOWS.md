@@ -84,6 +84,13 @@ API:
 POST /api/v1/auth/logout
 ```
 
+Call order:
+
+1. Synchronously close chart-search EventSource and clear polling intervals.
+2. Call the backend logout API.
+3. Clear authentication state on success.
+4. Keep authentication and reconnect the selected-thread SSE on failure.
+
 On success:
 
 - Set `authUser` to `null`.

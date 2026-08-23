@@ -25,6 +25,11 @@ type UseAuthFlowOptions = {
   t: Translator
 }
 
+export type LogoutLifecycle = {
+  beforeRequest?: () => void
+  onFailure?: () => void
+}
+
 export function useAuthFlow({
   page,
   routerNavigate,
@@ -142,13 +147,18 @@ export function useAuthFlow({
     }
   }
 
-  async function handleLogout() {
+  async function handleLogout({
+    beforeRequest,
+    onFailure,
+  }: LogoutLifecycle = {}) {
     try {
+      beforeRequest?.()
       await logout()
       pushAnalyticsEvent('logout_complete')
       setAuthUser(null)
       setShowPhoneVerificationPrompt(false)
     } catch {
+      onFailure?.()
       showToast(t('auth.logoutFailed'), 'error')
     }
   }

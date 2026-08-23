@@ -53,7 +53,7 @@ function App() {
     authUser,
     dismissPhoneVerificationPrompt,
     handleGoogleLogin,
-    handleLogout,
+    handleLogout: handleAuthLogout,
     handleStartPhoneVerification,
     refreshCurrentUser,
     showPhoneVerificationPrompt,
@@ -76,6 +76,13 @@ function App() {
     onNavigateWorkspace: () => navigate('workspace'),
     page,
   })
+
+  function handleLogout() {
+    void handleAuthLogout({
+      beforeRequest: chartSearch.suspendRealtimeForLogout,
+      onFailure: chartSearch.resumeRealtimeAfterLogoutFailure,
+    })
+  }
 
   function requireAuth() {
     if (authUser) {
