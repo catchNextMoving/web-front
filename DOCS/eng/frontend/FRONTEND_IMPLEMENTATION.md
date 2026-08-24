@@ -167,6 +167,8 @@ Responsibilities:
 - Lets the user configure search preferences
 - Submits image-required search requests through the chat API
 - Shows user messages and assistant search states
+- Keeps one loading indicator with stage-specific copy immediately after the active user request without duplicating the progressive input-pattern card
+- Adds a thin divider after each completed question-answer turn
 - Opens user-message image attachments only by mouse click, not Enter/Space, in a viewport-sized preview that preserves the original aspect ratio
 - Closes the image preview by close button, backdrop click, or `Escape`, with keyboard focus restored after closing
 - Keeps the message timeline pinned to the latest message when new messages or search states arrive

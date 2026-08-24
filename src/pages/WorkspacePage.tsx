@@ -7,6 +7,7 @@ import {
   type SearchPreferences,
 } from '../features/search/useChartSearchFlow'
 import { readInputPattern } from '../features/search/chartInputPattern'
+import { isInProgressChartSearchStatus } from '../features/search/chartSearchRealtimeState'
 import {
   chatAttachmentUrl,
   type ChatAttachment,
@@ -517,7 +518,7 @@ function ThreadList({
   )
 }
 
-function MessageTimeline({
+export function MessageTimeline({
   isSearchPending,
   messageListStatus,
   messageListErrorMessage,
@@ -539,6 +540,15 @@ function MessageTimeline({
 
     return `${message.id}:${status}:${requestId}:${message.attachments.length}`
   }).join('|')
+  const pendingAssistantMessage = messages.findLast((message) => (
+    message.role === 'ASSISTANT'
+    && isInProgressChartSearchStatus(message.contentJson?.status)
+  )) ?? null
+  const pendingAssistantMessageId = pendingAssistantMessage?.id ?? null
+  const hasPendingInputPattern = Boolean(
+    pendingAssistantMessage?.contentJson
+    && readInputPattern(pendingAssistantMessage.contentJson),
+  )
 
   useEffect(() => {
     const stream = streamRef.current
@@ -576,7 +586,7 @@ function MessageTimeline({
     return (
       <div className={styles.stream} ref={streamRef}>
         {isSearchPending ? (
-          <SearchPendingMessage t={t} />
+          <SearchPendingIndicator t={t} />
         ) : (
           <StateMessage body={t('workspace.readyDescription')} title={t('workspace.readyTitle')} />
         )}
@@ -586,7 +596,7 @@ function MessageTimeline({
 
   return (
     <div className={styles.stream} ref={streamRef}>
-      {messages.map((message) => {
+      {messages.map((message, index) => {
         if (message.role === 'USER') {
           return (
             <div className={styles.messageRail} key={message.id}>
@@ -595,29 +605,50 @@ function MessageTimeline({
           )
         }
 
+        const isAssistantPending = message.role === 'ASSISTANT'
+          && isInProgressChartSearchStatus(message.contentJson?.status)
+        const isLastMessageInTurn = index === messages.length - 1 || messages[index + 1]?.role === 'USER'
+
         return (
           <Fragment key={message.id}>
+            {message.id === pendingAssistantMessageId ? (
+              <SearchPendingIndicator hasInputPattern={hasPendingInputPattern} t={t} />
+            ) : null}
             {message.contentJson ? (
               <InputPatternMessage contentJson={message.contentJson} t={t} />
             ) : null}
-            <MessageArticle message={message} t={t} />
+            {isAssistantPending ? null : <MessageArticle message={message} t={t} />}
+            {!isAssistantPending && isLastMessageInTurn ? (
+              <hr className={styles.conversationDivider} />
+            ) : null}
           </Fragment>
         )
       })}
-      {isSearchPending ? <SearchPendingMessage t={t} /> : null}
+      {isSearchPending && pendingAssistantMessageId === null ? <SearchPendingIndicator t={t} /> : null}
     </div>
   )
 }
 
-function SearchPendingMessage({ t }: { t: Translator }) {
+function SearchPendingIndicator({
+  hasInputPattern = false,
+  t,
+}: {
+  hasInputPattern?: boolean
+  t: Translator
+}) {
+  const description = hasInputPattern
+    ? t('workspace.searchPendingSearching')
+    : t('workspace.searchPendingAnalyzing')
+
   return (
-    <article className={`${styles.message} ${styles.assistantMessage} ${styles.searchPendingMessage}`}>
-      <span>{t('workspace.searchPendingTitle')}</span>
-      <div className={styles.searchPendingBody}>
-        <span className={styles.searchPendingSpinner} aria-hidden="true" />
-        <p>{t('workspace.searchPendingDescription')}</p>
-      </div>
-    </article>
+    <div
+      aria-label={description}
+      className={styles.searchPendingIndicator}
+      role="status"
+    >
+      <span className={styles.searchPendingSpinner} aria-hidden="true" />
+      <span className={styles.searchPendingText}>{description}</span>
+    </div>
   )
 }
 

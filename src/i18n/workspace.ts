@@ -10,8 +10,8 @@ export type WorkspaceMessageKey =
   | 'workspace.historyError'
   | 'workspace.messagesLoading'
   | 'workspace.messagesError'
-  | 'workspace.searchPendingTitle'
-  | 'workspace.searchPendingDescription'
+  | 'workspace.searchPendingAnalyzing'
+  | 'workspace.searchPendingSearching'
   | 'workspace.userRequest'
   | 'workspace.assistantResult'
   | 'workspace.readyTitle'
@@ -83,8 +83,6 @@ export type WorkspaceMessageKey =
   | 'workspace.results.title'
   | 'workspace.results.countSuffix'
   | 'workspace.results.more'
-  | 'workspace.results.running'
-  | 'workspace.results.searchingAfterPattern'
   | 'workspace.results.needsInput'
   | 'workspace.results.needsInputDescription'
   | 'workspace.results.missingFields'
@@ -104,8 +102,8 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.historyError': '분석 세션을 불러오지 못했습니다.',
     'workspace.messagesLoading': '메시지를 불러오는 중입니다.',
     'workspace.messagesError': '메시지를 불러오지 못했습니다.',
-    'workspace.searchPendingTitle': '분석 중',
-    'workspace.searchPendingDescription': '차트 패턴을 분석하고 유사 구간을 찾고 있습니다.',
+    'workspace.searchPendingAnalyzing': '차트 패턴을 분석하고 있습니다.',
+    'workspace.searchPendingSearching': '입력 패턴 분석을 마쳤습니다. 유사 구간을 검색하고 있습니다.',
     'workspace.userRequest': '사용자 요청',
     'workspace.assistantResult': '분석 응답',
     'workspace.readyTitle': '새 분석을 시작하세요',
@@ -177,8 +175,6 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.results.title': '유사 구간 검색 결과',
     'workspace.results.countSuffix': '개',
     'workspace.results.more': '5위 이후 결과 보기',
-    'workspace.results.running': '유사 구간을 검색 중입니다.',
-    'workspace.results.searchingAfterPattern': '입력 패턴 분석을 마치고 유사 구간을 검색 중입니다.',
     'workspace.results.needsInput': '추가 정보가 필요합니다.',
     'workspace.results.needsInputDescription': '심볼, 봉 단위, 기간 정보를 보완한 뒤 다시 검색하세요.',
     'workspace.results.missingFields': '필요한 항목',
@@ -197,8 +193,8 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.historyError': 'Could not load analysis sessions.',
     'workspace.messagesLoading': 'Loading messages.',
     'workspace.messagesError': 'Could not load messages.',
-    'workspace.searchPendingTitle': 'Analyzing',
-    'workspace.searchPendingDescription': 'Analyzing the chart pattern and searching similar windows.',
+    'workspace.searchPendingAnalyzing': 'Analyzing the chart pattern.',
+    'workspace.searchPendingSearching': 'Input pattern analysis is complete. Searching for similar windows.',
     'workspace.userRequest': 'User request',
     'workspace.assistantResult': 'Analysis response',
     'workspace.readyTitle': 'Start a new analysis',
@@ -270,8 +266,6 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.results.title': 'Similar chart results',
     'workspace.results.countSuffix': 'results',
     'workspace.results.more': 'Show results after rank 4',
-    'workspace.results.running': 'Searching similar chart windows.',
-    'workspace.results.searchingAfterPattern': 'Input pattern is ready. Searching similar chart windows.',
     'workspace.results.needsInput': 'More information is needed.',
     'workspace.results.needsInputDescription': 'Add the symbol, timeframe, or date range and search again.',
     'workspace.results.missingFields': 'Required fields',

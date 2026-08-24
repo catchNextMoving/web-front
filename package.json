@@ -16,6 +16,7 @@
     "test:sse": "npm run test:sse:contract && npm run test:sse:ui",
     "test:sse:contract": "node --experimental-strip-types --test scripts/chart-search-sse.test.ts",
     "test:sse:ui": "vitest run scripts/chart-search-flow.test.tsx scripts/auth-logout-flow.test.tsx",
+    "test:workspace": "vitest run scripts/workspace-timeline.test.tsx",
     "verify:contracts": "node --experimental-strip-types --test scripts/contract-fixtures.test.ts",
     "preview": "vite preview"
   },

@@ -480,20 +480,15 @@
   color: #f4f4f5;
 }
 
-.searchPendingMessage {
-  border-color: rgba(53, 210, 255, 0.28);
-}
-
-.searchPendingBody {
+.searchPendingIndicator {
   align-items: center;
+  align-self: center;
+  box-sizing: border-box;
   display: flex;
-  gap: 12px;
+  gap: 10px;
   min-height: 28px;
-}
-
-.searchPendingBody p {
-  color: #d4d4d8;
-  line-height: 1.5;
+  padding: 2px 16px;
+  width: min(100%, 940px);
 }
 
 .searchPendingSpinner {
@@ -504,6 +499,20 @@
   flex: 0 0 auto;
   height: 18px;
   width: 18px;
+}
+
+.searchPendingText {
+  color: #d4d4d8;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.conversationDivider {
+  align-self: center;
+  border: 0;
+  border-top: 1px solid rgba(148, 163, 184, 0.2);
+  margin: 8px 0;
+  width: min(100%, 940px);
 }
 
 .inputPatternMessage {
@@ -765,20 +774,6 @@
   color: #f4f4f5;
 }
 
-.searchStateLoading {
-  border-color: rgba(53, 210, 255, 0.3);
-}
-
-.searchStateSpinner {
-  animation: workspaceSpin 0.82s linear infinite;
-  border: 2px solid rgba(212, 212, 216, 0.18);
-  border-top-color: #38bdf8;
-  border-radius: 999px;
-  flex: 0 0 auto;
-  height: 16px;
-  width: 16px;
-}
-
 .searchState p {
   color: #a1a1aa;
 }
@@ -923,7 +918,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .miniChartLoading {
+  .miniChartLoading,
+  .searchPendingSpinner {
     animation: none;
   }
 }
