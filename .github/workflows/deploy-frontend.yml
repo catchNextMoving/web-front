@@ -1,26 +1,25 @@
-﻿name: Deploy frontend
+name: Publish and request central deployment
 
 on:
   push:
     branches:
       - main
-  workflow_dispatch:
 
 concurrency:
-  group: deploy-frontend
+  group: deploy-web-front-production
   cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE_NAME: ghcr.io/catchnextmoving/web-front
 
 jobs:
   deploy:
-    name: Build and deploy frontend
+    name: Verify, publish image, and dispatch deployment
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    env:
-      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-      DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
-      DEPLOY_PATH: ${{ secrets.FRONTEND_DEPLOY_PATH || '/var/www/catchnexttrading.com' }}
 
     steps:
       - name: Checkout
@@ -35,50 +34,85 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Write production environment
-        env:
-          FRONTEND_PROD_ENV: ${{ secrets.FRONTEND_PROD_ENV }}
-        run: |
-          if [ -n "$FRONTEND_PROD_ENV" ]; then
-            printf '%s\n' "$FRONTEND_PROD_ENV" > .env.production
-          fi
+      - name: Lint
+        run: npm run lint
+
+      - name: Test API contract fixtures
+        run: npm run verify:contracts
+
+      - name: Test API client
+        run: npm run test:api-client
+
+      - name: Test admin features
+        run: npm run test:admin
+
+      - name: Test community features
+        run: npm run test:community
+
+      - name: Test chart search streaming
+        run: npm run test:sse
+
+      - name: Test workspace
+        run: npm run test:workspace
+
+      - name: Typecheck
+        run: npm run typecheck
 
       - name: Build
         run: npm run build
 
-      - name: Pack build output
-        run: tar -czf frontend-dist.tar.gz -C dist .
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
 
-      - name: Configure SSH
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push linux/amd64 image
+        uses: docker/build-push-action@v6
         env:
-          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          FRONTEND_PROD_ENV: ${{ secrets.FRONTEND_PROD_ENV }}
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: ${{ env.IMAGE_NAME }}:${{ github.sha }}
+          secret-envs: |
+            frontend_prod_env=FRONTEND_PROD_ENV
+
+      - name: Resolve pushed image digest from GHCR
+        id: registry-image
+        env:
+          IMAGE_REF: ${{ env.IMAGE_NAME }}:${{ github.sha }}
         run: |
-          mkdir -p ~/.ssh
-          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -p "$DEPLOY_PORT" -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts
+          manifest_json=$(docker buildx imagetools inspect "$IMAGE_REF" --format '{{json .Manifest}}')
+          digest=$(jq -er '.digest | select(test("^sha256:[0-9a-f]{64}$"))' <<<"$manifest_json")
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
-      - name: Upload build output
+      - name: Create deployment GitHub App token
+        id: deployment-app-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.CNT_DEPLOY_APP_ID }}
+          private-key: ${{ secrets.CNT_DEPLOY_APP_PRIVATE_KEY }}
+          owner: catchNextMoving
+          repositories: deployment
+
+      - name: Dispatch central deployment workflow
+        env:
+          GH_TOKEN: ${{ steps.deployment-app-token.outputs.token }}
+          DEPLOY_IMAGE: ${{ env.IMAGE_NAME }}@${{ steps.registry-image.outputs.digest }}
         run: |
-          scp -P "$DEPLOY_PORT" -i ~/.ssh/deploy_key frontend-dist.tar.gz \
-            "$DEPLOY_USER@$DEPLOY_HOST:/tmp/catchnext-frontend-${GITHUB_SHA}.tar.gz"
-
-      - name: Deploy on server
-        run: |
-          ssh -p "$DEPLOY_PORT" -i ~/.ssh/deploy_key "$DEPLOY_USER@$DEPLOY_HOST" \
-            "DEPLOY_PATH='$DEPLOY_PATH' GITHUB_SHA='$GITHUB_SHA' bash -s" <<'EOF'
-          set -euo pipefail
-
-          archive="/tmp/catchnext-frontend-${GITHUB_SHA}.tar.gz"
-          release_dir="/tmp/catchnext-frontend-${GITHUB_SHA}"
-
-          rm -rf "$release_dir"
-          mkdir -p "$release_dir"
-          tar -xzf "$archive" -C "$release_dir"
-
-          sudo mkdir -p "$DEPLOY_PATH"
-          sudo rsync -a --delete "$release_dir"/ "$DEPLOY_PATH"/
-          sudo systemctl reload nginx
-
-          rm -rf "$release_dir" "$archive"
-          EOF
+          gh api \
+            --method POST \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            repos/catchNextMoving/deployment/actions/workflows/deploy-service.yml/dispatches \
+            -f ref=main \
+            -f 'inputs[service]=web-front' \
+            -f "inputs[image]=$DEPLOY_IMAGE" \
+            -f 'inputs[source_repository]=catchNextMoving/web-front' \
+            -f "inputs[source_sha]=$GITHUB_SHA"
