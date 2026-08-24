@@ -10,8 +10,8 @@ export type WorkspaceMessageKey =
   | 'workspace.historyError'
   | 'workspace.messagesLoading'
   | 'workspace.messagesError'
-  | 'workspace.searchPendingTitle'
-  | 'workspace.searchPendingDescription'
+  | 'workspace.searchPendingAnalyzing'
+  | 'workspace.searchPendingSearching'
   | 'workspace.userRequest'
   | 'workspace.assistantResult'
   | 'workspace.readyTitle'
@@ -83,15 +83,18 @@ export type WorkspaceMessageKey =
   | 'workspace.results.title'
   | 'workspace.results.countSuffix'
   | 'workspace.results.more'
-  | 'workspace.results.running'
-  | 'workspace.results.searchingAfterPattern'
   | 'workspace.results.needsInput'
   | 'workspace.results.needsInputDescription'
   | 'workspace.results.missingFields'
   | 'workspace.results.empty'
   | 'workspace.results.emptyDescription'
   | 'workspace.results.failed'
-  | 'workspace.results.failedDescription'
+  | 'workspace.results.error.searchEngineUnavailable'
+  | 'workspace.results.error.searchEngineTimeout'
+  | 'workspace.results.error.imageAnalysisFailed'
+  | 'workspace.results.error.patternExtractionFailed'
+  | 'workspace.results.error.invalidRequest'
+  | 'workspace.results.error.unknownSearchError'
 
 export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
   ko: {
@@ -104,8 +107,8 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.historyError': '분석 세션을 불러오지 못했습니다.',
     'workspace.messagesLoading': '메시지를 불러오는 중입니다.',
     'workspace.messagesError': '메시지를 불러오지 못했습니다.',
-    'workspace.searchPendingTitle': '분석 중',
-    'workspace.searchPendingDescription': '차트 패턴을 분석하고 유사 구간을 찾고 있습니다.',
+    'workspace.searchPendingAnalyzing': '검색에 사용할 차트 패턴을 추출하고 있습니다.',
+    'workspace.searchPendingSearching': '입력 패턴 분석을 마쳤습니다. 유사 구간을 검색하고 있습니다.',
     'workspace.userRequest': '사용자 요청',
     'workspace.assistantResult': '분석 응답',
     'workspace.readyTitle': '새 분석을 시작하세요',
@@ -177,15 +180,18 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.results.title': '유사 구간 검색 결과',
     'workspace.results.countSuffix': '개',
     'workspace.results.more': '5위 이후 결과 보기',
-    'workspace.results.running': '유사 구간을 검색 중입니다.',
-    'workspace.results.searchingAfterPattern': '입력 패턴 분석을 마치고 유사 구간을 검색 중입니다.',
     'workspace.results.needsInput': '추가 정보가 필요합니다.',
     'workspace.results.needsInputDescription': '심볼, 봉 단위, 기간 정보를 보완한 뒤 다시 검색하세요.',
     'workspace.results.missingFields': '필요한 항목',
     'workspace.results.empty': '검색 결과가 없습니다.',
     'workspace.results.emptyDescription': '검색 범위를 넓히거나 다른 차트 이미지로 다시 시도하세요.',
     'workspace.results.failed': '검색에 실패했습니다.',
-    'workspace.results.failedDescription': '잠시 후 다시 시도하세요.',
+    'workspace.results.error.searchEngineUnavailable': '검색 엔진 서버에 연결할 수 없습니다. 잠시 후 다시 시도하세요.',
+    'workspace.results.error.searchEngineTimeout': '검색 엔진의 응답 시간이 초과되었습니다. 잠시 후 다시 시도하세요.',
+    'workspace.results.error.imageAnalysisFailed': '차트 이미지를 분석하지 못했습니다. 이미지가 선명한지 확인한 뒤 다시 시도하세요.',
+    'workspace.results.error.patternExtractionFailed': '검색에 사용할 차트 패턴을 추출하지 못했습니다. 다른 차트 이미지로 다시 시도하세요.',
+    'workspace.results.error.invalidRequest': '검색 요청이 올바르지 않습니다. 첨부 이미지와 검색 설정을 확인한 뒤 다시 시도하세요.',
+    'workspace.results.error.unknownSearchError': '검색 중 알 수 없는 오류가 발생했습니다. 잠시 후 다시 시도하세요.',
   },
   en: {
     'workspace.title': 'Chart analysis workspace',
@@ -197,8 +203,8 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.historyError': 'Could not load analysis sessions.',
     'workspace.messagesLoading': 'Loading messages.',
     'workspace.messagesError': 'Could not load messages.',
-    'workspace.searchPendingTitle': 'Analyzing',
-    'workspace.searchPendingDescription': 'Analyzing the chart pattern and searching similar windows.',
+    'workspace.searchPendingAnalyzing': 'Extracting the chart pattern to use for the search.',
+    'workspace.searchPendingSearching': 'Input pattern analysis is complete. Searching for similar windows.',
     'workspace.userRequest': 'User request',
     'workspace.assistantResult': 'Analysis response',
     'workspace.readyTitle': 'Start a new analysis',
@@ -270,14 +276,17 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.results.title': 'Similar chart results',
     'workspace.results.countSuffix': 'results',
     'workspace.results.more': 'Show results after rank 4',
-    'workspace.results.running': 'Searching similar chart windows.',
-    'workspace.results.searchingAfterPattern': 'Input pattern is ready. Searching similar chart windows.',
     'workspace.results.needsInput': 'More information is needed.',
     'workspace.results.needsInputDescription': 'Add the symbol, timeframe, or date range and search again.',
     'workspace.results.missingFields': 'Required fields',
     'workspace.results.empty': 'No search results.',
     'workspace.results.emptyDescription': 'Try a wider scope or another chart image.',
     'workspace.results.failed': 'Search failed.',
-    'workspace.results.failedDescription': 'Try again in a moment.',
+    'workspace.results.error.searchEngineUnavailable': 'Unable to connect to the search engine. Please try again in a moment.',
+    'workspace.results.error.searchEngineTimeout': 'The search engine took too long to respond. Please try again in a moment.',
+    'workspace.results.error.imageAnalysisFailed': "We couldn't analyze the chart image. Check that the image is clear and try again.",
+    'workspace.results.error.patternExtractionFailed': "We couldn't extract a chart pattern for the search. Try again with a different chart image.",
+    'workspace.results.error.invalidRequest': 'The search request is invalid. Check the attached image and search settings, then try again.',
+    'workspace.results.error.unknownSearchError': 'An unexpected error occurred during the search. Please try again in a moment.',
   },
 }

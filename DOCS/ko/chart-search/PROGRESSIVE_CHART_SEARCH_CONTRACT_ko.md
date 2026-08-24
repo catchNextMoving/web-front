@@ -279,7 +279,6 @@ chart-search
 - `inputPattern`
 - `resultSet`
 - `errorCode`
-- `errorMessage`
 - `createdAt`, `updatedAt`, `completedAt`
 
 SSE 이벤트 발행 전에 DB를 먼저 갱신한다. 그래야 SSE 수신 실패 또는 새로고침 후에도 message 조회와 polling endpoint가 같은 상태를 복구할 수 있다.
@@ -293,7 +292,7 @@ SSE 이벤트 발행 전에 DB를 먼저 갱신한다. 그래야 SSE 수신 실�
 
 ## 실패 처리
 
-입력 패턴까지 준비된 뒤 검색이 실패할 수 있다. 이때는 `FAILED` 스냅샷에도 가능하면 `inputPattern`을 포함한다.
+입력 패턴까지 준비된 뒤 검색이 실패할 수 있다. 이때는 `FAILED`의 `assistantContentJson`에도 가능하면 `inputPattern`을 포함한다.
 
 ```json
 {
@@ -302,11 +301,22 @@ SSE 이벤트 발행 전에 DB를 먼저 갱신한다. 그래야 SSE 수신 실�
   "requestId": 123,
   "inputPattern": {},
   "errorCode": "SEARCH_ENGINE_TIMEOUT",
-  "errorMessage": "검색 엔진 응답 시간이 초과되었습니다."
+  "message": null
 }
 ```
 
-프론트는 입력 패턴 카드를 유지하고 실패 메시지를 표시한다.
+`FAILED`에서 지원하는 `errorCode`는 다음과 같다.
+
+- `SEARCH_ENGINE_UNAVAILABLE`
+- `SEARCH_ENGINE_TIMEOUT`
+- `IMAGE_ANALYSIS_FAILED`
+- `PATTERN_EXTRACTION_FAILED`
+- `INVALID_REQUEST`
+- `UNKNOWN_SEARCH_ERROR`
+
+`errorMessage`는 `assistantContentJson`에 포함하지 않는다. 프론트는 입력 패턴 카드를 유지하고
+`errorCode`를 현재 언어의 i18n 문구로 변환한다. 코드가 없거나 알 수 없는 값이면
+`UNKNOWN_SEARCH_ERROR` 문구를 사용하며, 백엔드의 `message`는 실패 안내 문구로 표시하지 않는다.
 
 ## 필드 이름 정책
 
@@ -332,6 +342,7 @@ SSE 이벤트 발행 전에 DB를 먼저 갱신한다. 그래야 SSE 수신 실�
 
 - `RUNNING` 중 `inputPattern`이 있으면 입력 패턴 카드를 먼저 렌더링한다.
 - `FAILED`, `NOT_FOUND`에도 `inputPattern`이 있으면 카드를 유지한다.
+- `FAILED`는 `assistantContentJson.errorCode`를 한·영 i18n 문구로 변환하고 백엔드 문장을 직접 노출하지 않는다.
 - `SUCCEEDED`에는 `inputPattern`과 `resultSet`을 함께 렌더링한다.
 - 알려진 `inputPattern.extractionMethod`가 있으면 입력 패턴 카드 제목에 추출 방식 배지를 표시한다.
 - `extractionMethod`가 없거나 `null`이거나 알 수 없는 값이면 배지를 생략한다.

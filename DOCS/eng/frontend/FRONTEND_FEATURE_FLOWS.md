@@ -205,13 +205,14 @@ Flow:
 
 1. `USER` messages are rendered as user requests.
 2. `ASSISTANT` messages are rendered as backend search responses.
-3. `RUNNING` assistant messages show a loading state and render an input-pattern card first when `inputPattern` exists.
+3. `RUNNING` assistant messages keep one loading indicator with stage-specific copy immediately after the user request, switch the copy to similarity search when `inputPattern` becomes ready, and render the card below without a duplicate loading card.
 4. SSE `chart-search` events replace the matching assistant message `contentJson` with `assistantContentJson`.
-5. `FAILED` or `NOT_FOUND` assistant messages keep the input-pattern card visible when `inputPattern` exists.
+5. `FAILED` assistant messages map `errorCode` to the active locale, while both `FAILED` and `NOT_FOUND` keep the input-pattern card visible when available.
 6. `SUCCEEDED` assistant messages read the input pattern and results from `message.contentJson.inputPattern` and `message.contentJson.resultSet`.
 7. The frontend shows up to 4 valid results as small chart cards.
 8. Remaining results are shown in a collapsible text list.
-9. Clicking a card or text result navigates to `/charts` with the result `chartTarget` query params.
+9. A thin divider marks each completed assistant response as the end of a question-answer turn.
+10. Clicking a card or text result navigates to `/charts` with the result `chartTarget` query params.
 
 ## Market Chart Viewer
 

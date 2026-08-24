@@ -247,6 +247,8 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 - 검색 환경설정 구성
 - chat API를 통해 이미지 필수 검색 요청 제출
 - USER 메시지와 ASSISTANT 검색 상태 표시
+- 진행 중인 질문에는 사용자 요청 직후 단일 로딩 표시와 단계별 문구를 유지하고 중간 입력 패턴 카드와 중복되지 않게 표시
+- 완료된 질문-응답 단위 끝에 얇은 구분선 표시
 - USER 메시지 첨부 이미지를 마우스로 클릭하면 원본 비율을 유지한 확대 미리보기 표시하며, Enter/Space 키로는 열지 않음
 - 확대 미리보기는 닫기 버튼, 배경 클릭, `Escape` 키로 닫고 열기/닫기 후 키보드 포커스 복원
 - 새 메시지나 검색 상태 갱신 시 메시지 타임라인을 최신 메시지 위치로 유지
@@ -259,6 +261,7 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 - ASSISTANT 검색 상태별 렌더링 조립
 - `src/features/search/chartSearchResponse.ts`의 파서로 `contentJson.inputPattern`과 `contentJson.resultSet` 조회
 - `RUNNING`, `FAILED`, `NOT_FOUND`, `SUCCEEDED` 상태에서 `inputPattern`이 있으면 `WorkspaceInputPatternCard` 표시
+- `FAILED`의 `errorCode`를 `chartSearchErrorPresentation.ts`에서 한·영 i18n 문구로 변환하고 백엔드 문장은 직접 표시하지 않음
 - 유효한 검색 결과 중 최대 4개를 `WorkspaceSearchResultCard`의 작은 차트 카드로 표시
 - 나머지 결과를 접히는 목록으로 표시
 - 결과 클릭 시 `chartTarget` query params로 `/charts` 이동

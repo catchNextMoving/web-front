@@ -92,6 +92,8 @@ Service identity: "Historical Market Chart Similarity Search"
 - If requirements are unclear, ask first instead of assuming.
 - Check impact before changes; share verification results after changes.
 - If blocked or failed, provide the cause and 1-2 alternatives.
+- When writing a handoff prompt for another project, such as the main server, keep it concise and include only the core cross-project contracts, required context, and completion criteria.
+- Do not prescribe implementation details that the receiving project can decide internally.
 
 ## 6) Language Note
 - The user's overall working language for this project is Korean.

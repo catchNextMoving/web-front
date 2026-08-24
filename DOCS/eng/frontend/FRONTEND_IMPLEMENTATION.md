@@ -167,6 +167,8 @@ Responsibilities:
 - Lets the user configure search preferences
 - Submits image-required search requests through the chat API
 - Shows user messages and assistant search states
+- Keeps one loading indicator with stage-specific copy immediately after the active user request without duplicating the progressive input-pattern card
+- Adds a thin divider after each completed question-answer turn
 - Opens user-message image attachments only by mouse click, not Enter/Space, in a viewport-sized preview that preserves the original aspect ratio
 - Closes the image preview by close button, backdrop click, or `Escape`, with keyboard focus restored after closing
 - Keeps the message timeline pinned to the latest message when new messages or search states arrive
@@ -179,6 +181,7 @@ Responsibilities:
 - Composes assistant search rendering by status
 - Reads `contentJson.inputPattern` and `contentJson.resultSet` through parsers in `src/features/search/chartSearchResponse.ts`
 - Shows `WorkspaceInputPatternCard` for `RUNNING`, `FAILED`, `NOT_FOUND`, and `SUCCEEDED` states when `inputPattern` exists
+- Maps `FAILED` `errorCode` values to Korean/English i18n copy through `chartSearchErrorPresentation.ts` without rendering backend-authored messages
 - Shows up to 4 valid results as small chart cards through `WorkspaceSearchResultCard`
 - Shows remaining results as a collapsible list
 - Navigates to `/charts` with `chartTarget` query params when a result is clicked
