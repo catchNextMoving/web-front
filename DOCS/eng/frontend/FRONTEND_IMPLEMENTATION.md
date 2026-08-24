@@ -181,6 +181,7 @@ Responsibilities:
 - Composes assistant search rendering by status
 - Reads `contentJson.inputPattern` and `contentJson.resultSet` through parsers in `src/features/search/chartSearchResponse.ts`
 - Shows `WorkspaceInputPatternCard` for `RUNNING`, `FAILED`, `NOT_FOUND`, and `SUCCEEDED` states when `inputPattern` exists
+- Maps `FAILED` `errorCode` values to Korean/English i18n copy through `chartSearchErrorPresentation.ts` without rendering backend-authored messages
 - Shows up to 4 valid results as small chart cards through `WorkspaceSearchResultCard`
 - Shows remaining results as a collapsible list
 - Navigates to `/charts` with `chartTarget` query params when a result is clicked

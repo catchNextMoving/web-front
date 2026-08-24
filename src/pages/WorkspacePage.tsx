@@ -663,10 +663,12 @@ function MessageArticle({
     return <UserMessageArticle message={message} t={t} />
   }
 
+  const hasStructuredSearchContent = typeof message.contentJson?.status === 'string'
+
   return (
     <article className={`${styles.message} ${styles.assistantMessage}`}>
       <span>{t('workspace.assistantResult')}</span>
-      {message.content ? <p>{message.content}</p> : null}
+      {message.content && !hasStructuredSearchContent ? <p>{message.content}</p> : null}
       {message.contentJson ? (
         <AssistantSearchContent contentJson={message.contentJson} t={t} />
       ) : null}

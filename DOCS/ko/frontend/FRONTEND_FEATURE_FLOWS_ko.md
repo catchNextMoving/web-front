@@ -213,7 +213,7 @@ image/jpeg
 2. `ASSISTANT` 메시지는 백엔드 검색 응답으로 렌더링
 3. `RUNNING` ASSISTANT 메시지는 사용자 요청 바로 다음에 단일 로딩 표시와 단계별 문구를 유지하며, `inputPattern`이 준비되면 문구를 유사 구간 검색 상태로 바꾸고 중복 로딩 카드 없이 그 아래에 입력 패턴 카드를 표시
 4. SSE `chart-search` 이벤트는 기존 ASSISTANT 메시지의 `contentJson`을 `assistantContentJson`으로 교체
-5. `FAILED` 또는 `NOT_FOUND` ASSISTANT 메시지도 `inputPattern`이 있으면 카드를 유지하고 상태 메시지를 표시
+5. `FAILED` ASSISTANT 메시지는 `errorCode`를 현재 언어의 i18n 문구로 변환하고, `NOT_FOUND`와 함께 `inputPattern`이 있으면 카드를 유지
 6. `SUCCEEDED` ASSISTANT 메시지는 `message.contentJson.inputPattern`과 `message.contentJson.resultSet`에서 입력 패턴과 결과를 조회
 7. 프론트는 유효한 결과 중 최대 4개를 작은 차트 카드로 표시
 8. 나머지 결과는 접히는 텍스트 목록으로 표시

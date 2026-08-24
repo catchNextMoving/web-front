@@ -279,7 +279,6 @@ The main server should persist at least:
 - `inputPattern`
 - `resultSet`
 - `errorCode`
-- `errorMessage`
 - `createdAt`, `updatedAt`, `completedAt`
 
 Persist before publishing SSE. Then message loading and polling can restore the same state after SSE loss or page refresh.
@@ -293,7 +292,7 @@ Persist before publishing SSE. Then message loading and polling can restore the 
 
 ## Failure Handling
 
-Search can fail after the input pattern is ready. In that case, include `inputPattern` in the `FAILED` snapshot when possible.
+Search can fail after the input pattern is ready. In that case, include `inputPattern` in the `FAILED` `assistantContentJson` when possible.
 
 ```json
 {
@@ -302,11 +301,22 @@ Search can fail after the input pattern is ready. In that case, include `inputPa
   "requestId": 123,
   "inputPattern": {},
   "errorCode": "SEARCH_ENGINE_TIMEOUT",
-  "errorMessage": "The search engine timed out."
+  "message": null
 }
 ```
 
-The frontend keeps the input-pattern card and shows the failure message.
+Supported `FAILED` error codes are:
+
+- `SEARCH_ENGINE_UNAVAILABLE`
+- `SEARCH_ENGINE_TIMEOUT`
+- `IMAGE_ANALYSIS_FAILED`
+- `PATTERN_EXTRACTION_FAILED`
+- `INVALID_REQUEST`
+- `UNKNOWN_SEARCH_ERROR`
+
+`assistantContentJson` does not include `errorMessage`. The frontend keeps the input-pattern card
+and maps `errorCode` to copy in the active locale. Missing or unrecognized codes use the
+`UNKNOWN_SEARCH_ERROR` copy, and backend `message` is not rendered as the failure description.
 
 ## Field Naming Policy
 
@@ -332,6 +342,7 @@ For transition compatibility, the frontend can read some aliases such as `extrac
 
 - Renders `inputPattern` during `RUNNING` when available.
 - Keeps `inputPattern` visible for `FAILED` and `NOT_FOUND` when available.
+- Maps `FAILED` `assistantContentJson.errorCode` values to Korean/English i18n copy without exposing backend-authored messages.
 - Renders `inputPattern` and `resultSet` together for `SUCCEEDED`.
 - Shows an extraction-method badge in the input-pattern card title when `inputPattern.extractionMethod` is recognized.
 - Omits the badge when `extractionMethod` is missing, `null`, or unknown.

@@ -5,6 +5,7 @@ import {
   chartTargetPath,
   formatScore,
 } from '../features/search/chartSearchPresentation'
+import { getChartSearchFailureMessage } from '../features/search/chartSearchErrorPresentation'
 import { readResultSet } from '../features/search/chartSearchResponse'
 import {
   readString,
@@ -60,7 +61,7 @@ export function AssistantSearchContent({
     return (
       <SearchProgressState
         isError
-        message={readString(contentJson.errorMessage) ?? message ?? t('workspace.results.failedDescription')}
+        message={getChartSearchFailureMessage(contentJson.errorCode ?? normalizedStatus, t)}
         title={t('workspace.results.failed')}
       />
     )
