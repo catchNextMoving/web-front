@@ -124,6 +124,7 @@ API 호출은 `src/lib/api` 아래 도메인 파일에 둔다.
 
 - 서비스 첫 화면
 - 차트 이미지 업로드
+- 업로드 컨트롤 아래 깨끗한 차트 원본 사용 안내
 - 분석 시작
 - 사업자 푸터 표시
 
@@ -133,6 +134,8 @@ API 호출은 `src/lib/api` 아래 도메인 파일에 둔다.
 - composer의 `+` 버튼 또는 입력창 드래그 앤 드롭으로 현재 이미지 입력
 - 프롬프트 입력
 - 검색 환경설정 컨트롤
+- 빈 세션의 베타, 이미지 품질, 검색 옵션, 지원 시장 안내
+- 메시지 영역을 줄이지 않고 composer 위에 겹쳐지는 검색 환경설정 오버레이
 - USER/ASSISTANT 메시지 타임라인
 - ASSISTANT 결과 렌더링은 `WorkspaceSearchResults`가 담당
 
@@ -188,7 +191,7 @@ API 호출은 `src/lib/api` 아래 도메인 파일에 둔다.
 
 ## 공통 컴포넌트 책임
 
-- `AppHeader`: 브랜드, 주요 이동, 로그인/로그아웃, 언어 전환
+- `AppHeader`: 브랜드와 제품 단계 배지, 역할 기반 주요 이동, 로그인/로그아웃, 언어 전환
 - `BusinessFooter`: 사업자 정보, 약관/정책 링크, 고객지원 링크
 - `MarketCandlestickChart`: Lightweight Charts 기반 캔들, 거래량, 이동평균, lazy loading callback 처리
 - `PhoneVerificationPromptModal`: 로그인 직후 본인인증 유도

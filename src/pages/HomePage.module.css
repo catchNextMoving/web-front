@@ -87,6 +87,14 @@
   white-space: nowrap;
 }
 
+.uploadArea {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  max-width: 1180px;
+  width: 100%;
+}
+
 .uploadPanel {
   background: linear-gradient(135deg, rgba(9, 22, 38, 0.94), rgba(7, 17, 30, 0.82));
   border: 1px solid rgba(111, 189, 255, 0.24);
@@ -136,6 +144,33 @@
   line-height: 1.45;
   margin-top: 3px;
   white-space: nowrap;
+}
+
+.cleanChartHint {
+  box-sizing: border-box;
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(330px, 0.9fr) minmax(420px, 1.45fr) 190px;
+  margin: 0;
+  padding: 0 14px;
+  width: 100%;
+}
+
+.cleanChartHintContent {
+  align-items: center;
+  color: #f5cb78;
+  display: flex;
+  font-size: 12px;
+  gap: 7px;
+  grid-column: 2;
+  line-height: 1.45;
+  text-align: left;
+  white-space: normal;
+}
+
+.cleanChartHintContent > span {
+  color: #65cbff;
+  font-size: 14px;
 }
 
 .panelHeading h2 {
@@ -367,6 +402,14 @@
     max-width: 760px;
   }
 
+  .cleanChartHint {
+    grid-template-columns: minmax(0, 1fr) 170px;
+  }
+
+  .cleanChartHintContent {
+    grid-column: 1;
+  }
+
   .panelHeading {
     grid-column: 1;
     grid-row: 1;
@@ -397,6 +440,12 @@
     grid-template-columns: 1fr;
     max-width: 520px;
     padding: 12px;
+  }
+
+
+  .cleanChartHint {
+    grid-template-columns: 1fr;
+    padding: 0 12px;
   }
 
   .panelHeading,

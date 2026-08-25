@@ -2,7 +2,10 @@
 
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { MemoryRouter } from 'react-router-dom'
+import { AppHeader } from '../src/components/AppHeader.tsx'
 import { createTranslator } from '../src/i18n/messages.ts'
+import type { AuthUser } from '../src/lib/api/auth.ts'
 import type { ChatMessage } from '../src/lib/api/chat.ts'
 import { MessageTimeline } from '../src/pages/WorkspacePage.tsx'
 import { AssistantSearchContent } from '../src/pages/WorkspaceSearchResults.tsx'
@@ -23,6 +26,18 @@ afterEach(() => {
 })
 
 describe('workspace message timeline', () => {
+  test('shows beta, clean-image, and search-option guidance in an empty analysis', () => {
+    renderTimeline([], false)
+
+    expect(screen.getByText(t('workspace.betaDescription'))).not.toBeNull()
+    expect(screen.getByText(t('workspace.cleanChartDescription'))).not.toBeNull()
+    expect(screen.getByText(t('workspace.preferenceGuideTitle'))).not.toBeNull()
+    expect(screen.getByText(t('workspace.preferences.timeframe.description'))).not.toBeNull()
+    expect(screen.getByText(t('workspace.preferences.timeframe.sameUnit.summary'))).not.toBeNull()
+    expect(screen.getByText(t('workspace.coverageTimeframes'))).not.toBeNull()
+    expect(screen.getByText(t('workspace.coverageStockInput'))).not.toBeNull()
+  })
+
   test('shows analysis copy before the input pattern is ready', () => {
     renderTimeline([
       createMessage(1, 'USER'),
@@ -68,6 +83,21 @@ describe('workspace message timeline', () => {
 
     expect(screen.queryByRole('status')).toBeNull()
     expect(screen.getAllByRole('separator')).toHaveLength(2)
+  })
+})
+
+describe('beta header navigation', () => {
+  test('shows the beta badge but hides pricing from a regular user', () => {
+    renderHeader({ ...baseUser, role: 'USER' })
+
+    expect(screen.getByText(t('app.beta'))).not.toBeNull()
+    expect(screen.queryByRole('link', { name: t('nav.pricing') })).toBeNull()
+  })
+
+  test('shows pricing to an admin user', () => {
+    renderHeader({ ...baseUser, role: 'ADMIN' })
+
+    expect(screen.getByRole('link', { name: t('nav.pricing') })).not.toBeNull()
   })
 })
 
@@ -160,6 +190,30 @@ function renderTimeline(messages: ChatMessage[], isSearchPending: boolean) {
       selectedThreadId={1}
       t={t}
     />,
+  )
+}
+
+const baseUser: AuthUser = {
+  email: 'user@example.com',
+  emailVerified: true,
+  id: 'user-1',
+  name: '테스트 사용자',
+  provider: 'google',
+}
+
+function renderHeader(user: AuthUser) {
+  return render(
+    <MemoryRouter>
+      <AppHeader
+        locale="ko"
+        onGoogleLogin={vi.fn()}
+        onLocaleChange={vi.fn()}
+        onLogout={vi.fn()}
+        onWorkspaceClick={vi.fn()}
+        t={t}
+        user={user}
+      />
+    </MemoryRouter>,
   )
 }
 

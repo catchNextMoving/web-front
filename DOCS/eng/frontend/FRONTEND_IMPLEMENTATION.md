@@ -153,6 +153,7 @@ Responsibilities:
 - Renders the app header
 - Renders responsive hero copy
 - Shows the chart image upload UI
+- Shows clean-source chart guidance below the upload panel
 - Provides the analysis start action
 - Displays business/footer information
 
@@ -165,6 +166,8 @@ Responsibilities:
 - Accepts the prompt
 - Auto-expands the prompt input up to 3 lines, then switches to internal scrolling
 - Lets the user configure search preferences
+- Shows beta, clean-chart, search-option, and current coverage guidance in an empty analysis session
+- Opens search preferences as an overlay above the composer without shrinking the message timeline
 - Submits image-required search requests through the chat API
 - Shows user messages and assistant search states
 - Keeps one loading indicator with stage-specific copy immediately after the active user request without duplicating the progressive input-pattern card
@@ -279,7 +282,8 @@ The global header component.
 
 Responsibilities:
 - Brand logo
-- Primary navigation. The header currently exposes Pricing, Charts, and Workspace links.
+- Product-stage badge controlled by `VITE_PRODUCT_MODE` (`beta` by default)
+- Primary navigation. Pricing is visible only to admin users; Charts and Workspace remain available to regular navigation.
 - On mobile, primary navigation is shown as a single-row horizontal scroll list.
 - Google login button
 - Logout button

@@ -16,6 +16,16 @@ export type WorkspaceMessageKey =
   | 'workspace.assistantResult'
   | 'workspace.readyTitle'
   | 'workspace.readyDescription'
+  | 'workspace.betaTitle'
+  | 'workspace.betaDescription'
+  | 'workspace.cleanChartTitle'
+  | 'workspace.cleanChartDescription'
+  | 'workspace.preferenceGuideTitle'
+  | 'workspace.coverageTitle'
+  | 'workspace.coverageMarkets'
+  | 'workspace.coverageTimeframes'
+  | 'workspace.coverageFuture'
+  | 'workspace.coverageStockInput'
   | 'workspace.composerPlaceholder'
   | 'workspace.attach'
   | 'workspace.send'
@@ -113,6 +123,16 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.assistantResult': '분석 응답',
     'workspace.readyTitle': '새 분석을 시작하세요',
     'workspace.readyDescription': '차트 이미지와 요청을 함께 보내면 이 작업실에 메시지로 저장됩니다.',
+    'workspace.betaTitle': '베타 버전 안내',
+    'workspace.betaDescription': '현재 베타 버전으로 운영 중이며 검색 품질이 매끄럽지 않을 수 있습니다.',
+    'workspace.cleanChartTitle': '깨끗한 원본 차트를 사용해 주세요',
+    'workspace.cleanChartDescription': '추세선이나 도형 표시가 없는 차트 이미지를 첨부하면 패턴 인식 정확도가 높아집니다.',
+    'workspace.preferenceGuideTitle': '검색 옵션 안내',
+    'workspace.coverageTitle': '현재 검색 결과 지원 범위',
+    'workspace.coverageMarkets': '검색 결과는 Binance 현물과 USDT-M 무기한 선물 차트를 지원합니다.',
+    'workspace.coverageTimeframes': '지원 봉은 1시간봉, 4시간봉, 1일봉, 3일봉, 1주봉이며, BTCUSDT와 ETHUSDT는 5분봉, 15분봉, 30분봉도 추가로 지원합니다.',
+    'workspace.coverageFuture': '그 밖의 봉 단위와 한국·미국 주식 차트 결과는 추후 지원할 예정입니다.',
+    'workspace.coverageStockInput': '주식 차트 이미지도 검색 이미지로 첨부하여 유사한 코인 차트를 찾을 수 있습니다. 다만 현재 결과에는 주식 차트가 반환되지 않고 지원 범위 내 Binance 코인 차트만 표시됩니다.',
     'workspace.composerPlaceholder': '분석 요청을 입력하세요. 예: 최근 급등 이후 눌림목과 비슷한 구간을 찾아줘.',
     'workspace.attach': '이미지 첨부',
     'workspace.send': '보내기',
@@ -140,10 +160,10 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.preferences.timeframe': '봉 단위',
     'workspace.preferences.timeframe.description': '업로드한 차트와 비교할 봉 단위 범위입니다.',
     'workspace.preferences.timeframe.exact': '완전 동일',
-    'workspace.preferences.timeframe.exact.summary': '동일한 봉 사이즈 안에서만 검색합니다.',
+    'workspace.preferences.timeframe.exact.summary': '동일한 봉 사이즈 안에서만 검색합니다. 예: 1시간봉 → 1시간봉',
     'workspace.preferences.timeframe.sameUnit': '같은 단위',
-    'workspace.preferences.timeframe.sameUnit.summary': '같은 분/시간/일 단위 안에서 검색합니다.',
-    'workspace.preferences.timeframe.any.summary': '모든 봉 단위를 함께 비교합니다.',
+    'workspace.preferences.timeframe.sameUnit.summary': '같은 분/시간/일 단위 안에서 검색합니다. 예: 1시간봉 → 모든 시간봉',
+    'workspace.preferences.timeframe.any.summary': '입력 봉과 상관없이 모든 지원 봉을 비교합니다. 예: 전체 지원 봉',
     'workspace.preferences.symbol': '심볼',
     'workspace.preferences.symbol.description': '같은 종목 안에서만 찾을지 정합니다.',
     'workspace.preferences.symbol.same': '같은 심볼',
@@ -164,7 +184,7 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.preferences.productForm.same': '현물/선물 동일',
     'workspace.preferences.productForm.same.summary': '현물 또는 파생상품 형태가 같은 차트만 검색합니다.',
     'workspace.preferences.productForm.any.summary': '현물과 파생상품을 모두 비교합니다.',
-    'workspace.preferences.any': '상관없음',
+    'workspace.preferences.any': '상관 없음',
     'workspace.inputPattern.title': '검색에 사용된 입력 패턴',
     'workspace.inputPattern.details': '자세히 보기',
     'workspace.inputPattern.pointCount': '점 개수',
@@ -209,6 +229,16 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.assistantResult': 'Analysis response',
     'workspace.readyTitle': 'Start a new analysis',
     'workspace.readyDescription': 'Send a chart image and request together to save them in this workspace.',
+    'workspace.betaTitle': 'Beta version notice',
+    'workspace.betaDescription': 'This service is currently in beta, so search quality may not always be smooth or consistent.',
+    'workspace.cleanChartTitle': 'Use a clean original chart',
+    'workspace.cleanChartDescription': 'For more accurate pattern recognition, attach a chart image without trendlines or drawing overlays.',
+    'workspace.preferenceGuideTitle': 'Search option guide',
+    'workspace.coverageTitle': 'Current search-result coverage',
+    'workspace.coverageMarkets': 'Search results currently support Binance Spot and USDT-M perpetual futures charts.',
+    'workspace.coverageTimeframes': 'Supported timeframes are 1h, 4h, 1d, 3d, and 1w. BTCUSDT and ETHUSDT additionally support 5m, 15m, and 30m.',
+    'workspace.coverageFuture': 'Other timeframes and Korean or U.S. stock-chart results are planned for future support.',
+    'workspace.coverageStockInput': 'You can upload a stock chart image to find similarly shaped crypto charts. However, current results return only supported Binance crypto charts, not stock charts.',
     'workspace.composerPlaceholder': 'Describe what to search for. Example: find similar pullbacks after a sharp impulse move.',
     'workspace.attach': 'Attach image',
     'workspace.send': 'Send',
@@ -236,10 +266,10 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.preferences.timeframe': 'Timeframe',
     'workspace.preferences.timeframe.description': 'Controls which timeframes are compared with the uploaded chart.',
     'workspace.preferences.timeframe.exact': 'Exact',
-    'workspace.preferences.timeframe.exact.summary': 'Searches only matching candle sizes.',
+    'workspace.preferences.timeframe.exact.summary': 'Searches only matching candle sizes. Example: 1h → 1h.',
     'workspace.preferences.timeframe.sameUnit': 'Same unit',
-    'workspace.preferences.timeframe.sameUnit.summary': 'Searches within the same minute/hour/day unit.',
-    'workspace.preferences.timeframe.any.summary': 'Compares all timeframes together.',
+    'workspace.preferences.timeframe.sameUnit.summary': 'Searches within the same minute/hour/day unit. Example: 1h → all supported hourly timeframes.',
+    'workspace.preferences.timeframe.any.summary': 'Compares all supported timeframes regardless of the input. Example: all supported timeframes.',
     'workspace.preferences.symbol': 'Symbol',
     'workspace.preferences.symbol.description': 'Choose whether to search only within the same symbol.',
     'workspace.preferences.symbol.same': 'Same symbol',

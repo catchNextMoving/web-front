@@ -3,6 +3,7 @@ import type { LocalizedMessages } from './schema'
 export type CommonMessageKey =
   | 'app.badge'
   | 'app.brand'
+  | 'app.beta'
   | 'app.routeLoading'
   | 'app.localeKo'
   | 'app.localeEn'
@@ -18,6 +19,7 @@ export const commonMessages: LocalizedMessages<CommonMessageKey> = {
   ko: {
     'app.badge': 'Historical Market Chart Similarity Search',
     'app.brand': 'Catch Next Trading',
+    'app.beta': 'Beta',
     'app.routeLoading': '화면을 불러오는 중입니다.',
     'app.localeKo': '한국어',
     'app.localeEn': 'English',
@@ -32,6 +34,7 @@ export const commonMessages: LocalizedMessages<CommonMessageKey> = {
   en: {
     'app.badge': 'Historical Market Chart Similarity Search',
     'app.brand': 'Catch Next Trading',
+    'app.beta': 'Beta',
     'app.routeLoading': 'Loading page.',
     'app.localeKo': '한국어',
     'app.localeEn': 'English',

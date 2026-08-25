@@ -56,6 +56,8 @@
 
 Windows PowerShell에서 `npm` 실행 정책 문제가 있으면 `npm.cmd`를 사용합니다.
 
+제품 단계는 `VITE_PRODUCT_MODE=beta` 또는 `stable`로 설정합니다. 설정하지 않으면 베타 안내를 표시합니다.
+
 ```powershell
 npm.cmd run dev
 npm.cmd run build
@@ -79,6 +81,8 @@ npm.cmd run lint
 ## Web Frontend
 
 `catchnexttrading` is a chart similarity search service. Users upload a chart screenshot, and the system searches for historically similar chart flows.
+
+Set the product stage with `VITE_PRODUCT_MODE=beta` or `stable`. When omitted, the beta experience is shown.
 
 The first implementation focuses on crypto candle data, especially Binance-based market data. However, the service should be designed as a multi-asset chart similarity platform so it can later support stocks, ETFs, indices, forex, and other market data sources.
 
