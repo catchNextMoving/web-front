@@ -239,14 +239,15 @@ Search-result deep link:
 Flow:
 
 1. User enters from the header chart navigation or directly visits `/charts`.
-2. `fetchMarketCatalog()` loads supported asset classes, exchanges, instrument types, symbols, and timeframes.
-3. If query params include `listingId` or `symbol`, the page selects that market listing after the catalog loads.
+2. `fetchMarketCatalog()` loads asset classes, exchanges, instrument types, symbols, timeframes, the server default listing, and each listing's trading status.
+3. Initial selection follows URL `listingId`, server `defaultListingId`, then the first catalog symbol.
 4. If query params include a supported `timeframe`, the page selects that timeframe.
 5. If query params include a valid `startTime` and `endTime`, `fetchMarketCandles()` loads that exact range.
-6. User can still choose asset class, exchange, instrument type, symbol, timeframe, and range size manually.
+6. User can still choose asset class, exchange, instrument type, symbol, and timeframe manually.
 7. Without an exact-range query, normal entry uses `fetchLatestMarketCandles()` to load the requested number of latest available OHLCV candles for the selected `listingId` and `timeframe`.
-8. `MarketCandlestickChart` renders candles, volume, and the 20 moving average with Lightweight Charts.
+8. `MarketCandlestickChart` renders candles and selected overlay or lower-pane indicators with Lightweight Charts.
 9. Panning near the loaded range edges requests older or newer candle ranges and merges them into the chart.
+10. Unsupported and delisted symbols remain selectable for historical charts, with warning treatment in the symbol list and price summary.
 
 `highlightStartTime` and `highlightEndTime` are preserved in the URL contract for search-result navigation, but the chart highlight overlay is not rendered yet.
 

@@ -28,7 +28,6 @@
 - 주식, ETF, 지수, 외환
 - Upbit, Coinbase, NASDAQ, NYSE, KRX
 - 실시간 candle update
-- 보조지표
 - 즐겨찾기, 최근 조회 심볼
 - 대량 심볼 검색 UI
 
@@ -54,8 +53,8 @@
 - [x] 현재 선택 범위 안에서 심볼 검색형 combobox 제공
 - [x] listing별 지원 타임프레임만 표시
 - [x] Lightweight Charts 기반 캔들 차트 표시
-- [x] 거래량 표시 toggle
-- [x] 20 이동평균 표시 toggle
+- [x] 거래량과 MA 기본 toggle
+- [x] OHLCV 기반 보조지표 선택·설정·localStorage 저장
 - [x] 데이터 없음 상태 표시
 - [x] 과거/미래 방향 lazy loading
 - [x] lazy loading 중복 요청 방지
@@ -65,7 +64,8 @@
 
 ### 1. Catalog 품질 보강
 
-- [ ] 실제 조회 가능한 listing만 `symbols`에 포함한다.
+- [x] 거래 지원·미지원 listing을 모두 `symbols`에 포함하고 `tradingSupported`, `status`로 구분한다.
+- [x] 일반 진입용 `defaultListingId`를 catalog 최상위에 제공한다.
 - [ ] listing id는 안정적으로 유지한다. 예: `binance-spot-btcusdt`.
 - [ ] `displayName`은 사용자에게 보일 이름으로 제공한다. 예: `BTC/USDT`, `BTC/USDT Perp`.
 - [ ] `supportedTimeframes`는 해당 listing에서 실제 조회 가능한 값만 포함한다.
@@ -85,9 +85,13 @@
   "baseSymbol": "BTC",
   "quoteSymbol": "USDT",
   "dataProvider": "binance",
+  "tradingSupported": true,
+  "status": "TRADING",
   "supportedTimeframes": ["5m", "15m", "30m", "1h", "2h", "4h", "6h", "8h", "12h", "1d", "3d", "1w"]
 }
 ```
+
+`DELISTED`를 포함한 미지원 listing도 과거 차트 조회를 위해 목록에 유지한다.
 
 ### 2. Candle range query 안정화
 
@@ -175,15 +179,15 @@ GET /api/v1/market/candles/latest?listingId=binance-spot-btcusdt&timeframe=5m&li
 ### 우선순위 중간
 
 - [ ] lazy loading 중 작은 로딩 표시 추가 검토
-- [ ] lazy loading 실패를 전체 차트 에러로 만들지 않고 비차단 안내로 표시
+- [x] lazy loading 실패를 전체 차트 에러로 만들지 않고 비차단 안내와 재시도로 표시
 - [x] 현재 catalog 하위 symbol 목록을 프론트 검색형 combobox로 필터링
 - [ ] API 에러 `code`별 i18n 메시지 추가
-- [ ] 한 번에 보관하는 candle 수 상한 검토
+- [x] 동일 심볼·타임프레임의 표시 candle을 최대 1,000개로 제한하고 양방향 sliding window 적용
 
 ### 우선순위 낮음
 
 - [ ] 실시간 candle update 방식 설계. 예: polling, SSE, WebSocket
-- [ ] 보조지표 구조 설계. 예: MA 기간 선택, RSI, MACD
+- [x] 보조지표 구조와 설정 정책 구현. 상세 기준은 `CHART_INDICATOR_POLICY_ko.md` 참고
 - [ ] 최근 조회 심볼 저장
 - [ ] 관심 심볼 또는 즐겨찾기
 

@@ -235,10 +235,10 @@ The market chart viewer.
 
 Responsibilities:
 - Loads the market catalog from the backend
-- Composes asset class, exchange, instrument type, searchable symbol, timeframe, and range state from the catalog
+- Composes catalog selection, chart preferences, symbol-combobox interaction, candle loading, and chart presentation
 - Reads search result query params such as `listingId`, `timeframe`, `startTime`, and `endTime`
 - Queries the latest N candles for normal entry and an exact OHLCV time range for search-result entry
-- Shows candles, volume, and 20 moving average with Lightweight Charts
+- Composes `MarketIndicatorToolbar`, `MarketChartMetrics`, and `MarketCandlestickChart`
 - Loads older/newer candle ranges while the chart is panned
 
 ### `src/pages/MarketChartControls.tsx`
@@ -246,10 +246,19 @@ Owns the control area for the market chart viewer.
 
 Responsibilities:
 - Asset class, exchange, and instrument type selects
-- Searchable symbol combobox
 - Timeframe buttons
-- Range-size buttons
-- Selected listing metadata display
+
+### `src/features/market/useMarketSymbolCombobox.ts`
+Owns symbol filtering, open/close state, keyboard navigation, and active-option synchronization for the searchable symbol combobox.
+
+### `src/features/market/useMarketChartPreferences.ts`
+Owns persisted active indicators, calculation and appearance settings, moving-average settings, and the dynamic warmup derived from enabled calculations.
+
+### `src/features/market/components/MarketIndicatorToolbar.tsx`
+Owns quick indicator toggles, the categorized indicator picker, and settings-dialog interaction.
+
+### `src/features/market/components/MarketChartMetrics.tsx`
+Presents selected-listing metadata and OHLCV summary values calculated in one pass over the displayed candles.
 
 ### `src/pages/PricingPage.tsx`
 The pricing page.
@@ -271,10 +280,12 @@ The chart page uses `listingId`, `symbol`, and `timeframe` for initial selection
 The chart rendering component for market candles.
 
 Responsibilities:
-- Converts backend OHLCV candles into Lightweight Charts series data
-- Renders candlestick, volume, and moving-average series
+- Owns the Lightweight Charts instance and keeps it stable across locale changes
 - Subscribes to visible range changes and calls lazy-loading callbacks
 - Keeps the visible chart position stable when older candles are prepended
+
+### `src/components/marketChartRenderer.ts`
+Applies typed candle and indicator data, appearance options, and registry-defined pane assignments to the chart series. Calculation inputs exclude color and line-width settings so appearance-only changes do not recompute indicator values.
 
 ## Shared Components
 ### `src/components/AppHeader.tsx`
@@ -372,6 +383,7 @@ Handles market catalog and candle APIs for `/charts`.
 Current main types:
 - `MarketCatalog`
 - `MarketListing`
+- `MarketListingStatus`
 - `MarketCandle`
 - `MarketCandleRequest`
 - `MarketCandleResponse`
@@ -391,6 +403,8 @@ GET /api/v1/market/candles/latest?listingId={listingId}&timeframe={timeframe}&li
 ```
 
 `VITE_API_BASE_URL` is used as the API origin. There is no localhost fallback in this API file.
+
+The catalog parser preserves `defaultListingId`, `tradingSupported`, and the detailed listing `status`. Unsupported and delisted listings remain selectable for historical charts; the UI distinguishes them without disabling candle requests.
 
 ## Identity Verification Flow
 Current frontend flow:

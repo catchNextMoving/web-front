@@ -245,14 +245,15 @@ image/jpeg
 흐름:
 
 1. 사용자가 헤더의 차트 메뉴 또는 `/charts`로 진입
-2. `fetchMarketCatalog()`로 지원 자산군/거래소/상품 유형/심볼 catalog 조회
-3. query params에 `listingId` 또는 `symbol`이 있으면 catalog 로드 후 해당 market listing 선택
+2. `fetchMarketCatalog()`로 자산군/거래소/상품 유형/심볼/타임프레임, 서버 기본 listing, 각 listing의 거래 상태 조회
+3. URL `listingId`, 서버 `defaultListingId`, catalog 첫 심볼 순서로 초기 listing 선택
 4. query params에 지원되는 `timeframe`이 있으면 해당 타임프레임 선택
 5. query params에 유효한 `startTime`, `endTime`이 있으면 `fetchMarketCandles()`로 해당 정확한 구간을 조회
-6. 사용자는 이후에도 자산군, 거래소, 상품 유형, 심볼, 타임프레임, 조회 개수를 직접 변경 가능
+6. 사용자는 이후에도 자산군, 거래소, 상품 유형, 심볼, 타임프레임을 직접 변경 가능
 7. 정확한 구간 query가 없는 일반 진입은 `fetchLatestMarketCandles()`로 선택된 `listingId`, `timeframe`의 실제 최신 OHLCV 캔들을 조회 개수만큼 조회
-8. Lightweight Charts로 캔들, 거래량, 20 이동평균 표시
+8. Lightweight Charts로 캔들 및 선택한 오버레이·하단 패널 지표 표시
 9. 차트를 과거/미래 끝에 가깝게 이동하면 `useMarketCandles()`가 추가 range를 조회하고 기존 candle 목록에 병합
+10. 거래 미지원·상장폐지 심볼도 과거 차트 조회를 위해 선택할 수 있고 심볼 목록과 가격 요약 영역에는 경고 스타일 표시
 
 `highlightStartTime`, `highlightEndTime`은 검색 결과 이동 URL 계약에는 포함되어 있지만, 차트에서 강조 구간 overlay 렌더링은 아직 구현하지 않았다.
 

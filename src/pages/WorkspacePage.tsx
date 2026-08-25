@@ -900,6 +900,8 @@ function WorkspaceWelcome({ t }: { t: Translator }) {
           {isBetaMode ? <span className={styles.betaBadge}>{t('app.beta')}</span> : null}
         </header>
 
+        <p className={styles.searchRateLimitNotice}>{t('workspace.searchRateLimitNotice')}</p>
+
         <div className={styles.welcomeNotices}>
           {isBetaMode ? (
             <section className={`${styles.welcomeNotice} ${styles.betaNotice}`}>

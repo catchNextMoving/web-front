@@ -8,6 +8,7 @@ import {
   type MarketProductForm,
   type MarketTimeframe,
 } from '../../lib/api/marketData'
+import { getInitialMarketListing } from './marketCatalogSelection'
 import { getDefaultTimeframe } from './marketTimeframes'
 
 export type CatalogStatus = 'empty' | 'error' | 'loading' | 'success'
@@ -54,8 +55,7 @@ export function useMarketCatalogSelection({
           return
         }
 
-        const initialListing = nextCatalog.symbols.find((listing) => listing.id === requestedListingId)
-          ?? nextCatalog.symbols[0]
+        const initialListing = getInitialMarketListing(nextCatalog, requestedListingId)
         setCatalog(nextCatalog)
 
         if (!initialListing) {

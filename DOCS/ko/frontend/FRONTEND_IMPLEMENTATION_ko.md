@@ -320,10 +320,10 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 
 주요 역할:
 - 백엔드에서 market catalog 조회
-- catalog 기반 자산군, 거래소, 상품 유형, 검색형 심볼, 타임프레임, 조회 개수 상태 조립
+- catalog 선택, 차트 설정, 심볼 combobox 상호작용, 캔들 조회, 차트 표시 상태 조립
 - 검색 결과 이동 query params인 `listingId`, `timeframe`, `startTime`, `endTime` 조회
 - 일반 진입은 최신 N개 API, 검색 결과 진입은 정확한 시간 구간 API로 OHLCV candle 조회
-- Lightweight Charts로 캔들, 거래량, 20 이동평균 표시
+- `MarketIndicatorToolbar`, `MarketChartMetrics`, `MarketCandlestickChart` 조립
 - 차트 이동 시 과거/미래 candle range 추가 조회
 
 ### `src/pages/MarketChartControls.tsx`
@@ -331,10 +331,19 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 
 주요 역할:
 - 자산군, 거래소, 상품 유형 select
-- 검색형 심볼 combobox
 - 타임프레임 버튼
-- 조회 개수 버튼
-- 선택된 listing 메타데이터 표시
+
+### `src/features/market/useMarketSymbolCombobox.ts`
+검색형 심볼 combobox의 필터링, 열림 상태, 키보드 이동, 활성 option 동기화를 담당한다.
+
+### `src/features/market/useMarketChartPreferences.ts`
+활성 지표, 계산·표시 설정, 이동평균 설정을 저장하고 활성 계산에 필요한 동적 워밍업 개수를 제공한다.
+
+### `src/features/market/components/MarketIndicatorToolbar.tsx`
+지표 빠른 토글, 분류별 지표 선택 패널, 설정 dialog 상호작용을 담당한다.
+
+### `src/features/market/components/MarketChartMetrics.tsx`
+선택 listing 메타데이터와 표시 캔들을 한 번 순회해 계산한 OHLCV 요약값을 표시한다.
 
 ### `src/pages/PricingPage.tsx`
 요금제 화면이다.
@@ -376,10 +385,12 @@ PortOne 다날 본인인증 모바일/redirect 복귀 화면이다.
 시장 candle 차트 렌더링 컴포넌트다.
 
 주요 역할:
-- 백엔드 OHLCV candle을 Lightweight Charts series 데이터로 변환
-- candlestick, volume, moving average series 표시
+- Lightweight Charts instance를 소유하고 언어 변경에도 instance를 유지
 - visible range 변경을 구독해 lazy loading callback 호출
 - 과거 candle prepend 시 기존 차트 위치 보정
+
+### `src/components/marketChartRenderer.ts`
+타입이 보장된 캔들·지표 데이터와 표시 설정을 series에 적용하고 registry 정의에 따라 패널을 배치한다. 색상·선 굵기 설정은 계산 입력에서 제외해 표시만 바뀔 때 지표 값을 다시 계산하지 않는다.
 
 ## 공통 컴포넌트
 ### `src/components/AppHeader.tsx`
@@ -523,6 +534,7 @@ POST /api/v1/subscriptions/change-plan
 현재 주요 타입:
 - `MarketCatalog`
 - `MarketListing`
+- `MarketListingStatus`
 - `MarketCandle`
 - `MarketCandleRequest`
 - `MarketCandleResponse`
@@ -542,6 +554,8 @@ GET /api/v1/market/candles/latest?listingId={listingId}&timeframe={timeframe}&li
 ```
 
 API origin은 `VITE_API_BASE_URL`을 사용한다. 이 API 파일에는 localhost fallback을 두지 않는다.
+
+catalog parser는 `defaultListingId`, `tradingSupported`, listing 상세 `status`를 보존한다. 거래 미지원·상장폐지 listing도 과거 차트 조회를 위해 선택 가능하며 UI에서 경고 상태만 구분하고 캔들 요청은 막지 않는다.
 
 ## 본인인증 플로우
 현재 프론트엔드 기준 플로우:
