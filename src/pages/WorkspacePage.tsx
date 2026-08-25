@@ -8,6 +8,7 @@ import {
 } from '../features/search/useChartSearchFlow'
 import { readInputPattern } from '../features/search/chartInputPattern'
 import { isInProgressChartSearchStatus } from '../features/search/chartSearchRealtimeState'
+import { isBetaMode } from '../config/productMode'
 import {
   chatAttachmentUrl,
   type ChatAttachment,
@@ -96,7 +97,10 @@ export function WorkspacePage({
         <aside className={styles.sidebar} aria-label={t('workspace.history')}>
           <button className={styles.brand} onClick={onNavigateHome} type="button">
             <img src="/catchnexttrading_logo.png" alt={t('app.brand')} />
-            <span>{t('app.brand')}</span>
+            <span className={styles.brandName}>
+              <span className={styles.brandTitle}>{t('app.brand')}</span>
+              {isBetaMode ? <small>{t('app.beta')}</small> : null}
+            </span>
           </button>
           <div className={styles.heading}>
             <span>{t('workspace.history')}</span>
@@ -588,7 +592,7 @@ export function MessageTimeline({
         {isSearchPending ? (
           <SearchPendingIndicator t={t} />
         ) : (
-          <StateMessage body={t('workspace.readyDescription')} title={t('workspace.readyTitle')} />
+          <WorkspaceWelcome t={t} />
         )}
       </div>
     )
@@ -832,6 +836,121 @@ function StateMessage({ body, title }: { body: string; title: string }) {
       <span>{title}</span>
       <p>{body}</p>
     </article>
+  )
+}
+
+function WorkspaceWelcome({ t }: { t: Translator }) {
+  const preferenceItems = [
+    {
+      descriptionKey: 'workspace.preferences.resultLimit.description',
+      labelKey: 'workspace.preferences.resultLimit',
+      options: [],
+    },
+    {
+      descriptionKey: 'workspace.preferences.timeframe.description',
+      labelKey: 'workspace.preferences.timeframe',
+      options: [
+        ['workspace.preferences.timeframe.exact', 'workspace.preferences.timeframe.exact.summary'],
+        ['workspace.preferences.timeframe.sameUnit', 'workspace.preferences.timeframe.sameUnit.summary'],
+        ['workspace.preferences.any', 'workspace.preferences.timeframe.any.summary'],
+      ],
+    },
+    {
+      descriptionKey: 'workspace.preferences.symbol.description',
+      labelKey: 'workspace.preferences.symbol',
+      options: [
+        ['workspace.preferences.symbol.same', 'workspace.preferences.symbol.same.summary'],
+        ['workspace.preferences.any', 'workspace.preferences.symbol.any.summary'],
+      ],
+    },
+    {
+      descriptionKey: 'workspace.preferences.assetClass.description',
+      labelKey: 'workspace.preferences.assetClass',
+      options: [
+        ['workspace.preferences.assetClass.same', 'workspace.preferences.assetClass.same.summary'],
+        ['workspace.preferences.any', 'workspace.preferences.assetClass.any.summary'],
+      ],
+    },
+    {
+      descriptionKey: 'workspace.preferences.productForm.description',
+      labelKey: 'workspace.preferences.productForm',
+      options: [
+        ['workspace.preferences.productForm.same', 'workspace.preferences.productForm.same.summary'],
+        ['workspace.preferences.any', 'workspace.preferences.productForm.any.summary'],
+      ],
+    },
+    {
+      descriptionKey: 'workspace.preferences.instrumentType.description',
+      labelKey: 'workspace.preferences.instrumentType',
+      options: [
+        ['workspace.preferences.instrumentType.same', 'workspace.preferences.instrumentType.same.summary'],
+        ['workspace.preferences.any', 'workspace.preferences.instrumentType.any.summary'],
+      ],
+    },
+  ] as const
+
+  return (
+    <>
+      <article className={styles.welcomeCard}>
+        <header className={styles.welcomeHeader}>
+          <div>
+            <h3>{t('workspace.readyTitle')}</h3>
+            <p>{t('workspace.readyDescription')}</p>
+          </div>
+          {isBetaMode ? <span className={styles.betaBadge}>{t('app.beta')}</span> : null}
+        </header>
+
+        <div className={styles.welcomeNotices}>
+          {isBetaMode ? (
+            <section className={`${styles.welcomeNotice} ${styles.betaNotice}`}>
+              <strong>{t('workspace.betaTitle')}</strong>
+              <p>{t('workspace.betaDescription')}</p>
+            </section>
+          ) : null}
+          <section className={styles.welcomeNotice}>
+            <strong>{t('workspace.cleanChartTitle')}</strong>
+            <p>{t('workspace.cleanChartDescription')}</p>
+          </section>
+        </div>
+
+        <section className={styles.preferenceGuide}>
+          <h4>{t('workspace.preferenceGuideTitle')}</h4>
+          <dl>
+            {preferenceItems.map((item) => (
+              <div key={item.labelKey}>
+                <dt>{t(item.labelKey)}</dt>
+                <dd>
+                  <p>{t(item.descriptionKey)}</p>
+                  {item.options.length > 0 ? (
+                    <ul>
+                      {item.options.map(([optionLabelKey, optionSummaryKey]) => (
+                        <li key={optionSummaryKey}>
+                          <strong>{t(optionLabelKey)}</strong>
+                          <span>{t(optionSummaryKey)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      </article>
+
+      <aside className={styles.coverageCard}>
+        <div className={styles.coverageHeader}>
+          <h3>{t('workspace.coverageTitle')}</h3>
+          {isBetaMode ? <span className={styles.coverageBetaBadge}>{t('app.beta')}</span> : null}
+        </div>
+        <ul>
+          <li>{t('workspace.coverageMarkets')}</li>
+          <li>{t('workspace.coverageTimeframes')}</li>
+          <li>{t('workspace.coverageFuture')}</li>
+          <li>{t('workspace.coverageStockInput')}</li>
+        </ul>
+      </aside>
+    </>
   )
 }
 

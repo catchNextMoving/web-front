@@ -3,6 +3,7 @@ import type { MouseEvent } from 'react'
 import type { Locale } from '../i18n/messages'
 import type { AuthUser } from '../lib/api/auth'
 import type { Translator } from '../types'
+import { isBetaMode } from '../config/productMode'
 import styles from './AppHeader.module.css'
 
 type AppHeaderProps = {
@@ -27,6 +28,7 @@ export function AppHeader({
   const location = useLocation()
   const isCommunityActive = location.pathname === '/community'
     || location.pathname.startsWith('/community/')
+  const isAdmin = user?.role?.toUpperCase() === 'ADMIN'
 
   function handleWorkspaceClick(event: MouseEvent<HTMLAnchorElement>) {
     if (user) {
@@ -44,13 +46,16 @@ export function AppHeader({
           src="/catchnexttrading_logo.png"
           alt={t('app.brand')}
         />
-        <span>
+        <span className={styles.brandCopy}>
           <span className="eyebrow">{t('app.badge')}</span>
-          <strong>{t('app.brand')}</strong>
+          <span className={styles.brandTitle}>
+            <strong>{t('app.brand')}</strong>
+            {isBetaMode ? <small>{t('app.beta')}</small> : null}
+          </span>
         </span>
       </Link>
       <nav className={styles.nav} aria-label="Primary navigation">
-        <RouterNavLink to="/pricing">{t('nav.pricing')}</RouterNavLink>
+        {isAdmin ? <RouterNavLink to="/pricing">{t('nav.pricing')}</RouterNavLink> : null}
         <RouterNavLink to="/charts">{t('nav.marketChart')}</RouterNavLink>
         <RouterNavLink onClick={handleWorkspaceClick} to="/workspace">{t('nav.analysis')}</RouterNavLink>
         <RouterNavLink

@@ -117,6 +117,7 @@ Rules:
 
 - Landing screen
 - Chart image upload
+- Clean-source chart guidance below the upload controls
 - Start analysis
 - Business footer
 
@@ -126,6 +127,8 @@ Rules:
 - Current image input through the composer `+` button or drag-and-drop onto the input
 - Prompt input
 - Search preference controls
+- Empty-session beta, image-quality, preference, and supported-market guidance
+- Preference overlay anchored above the composer without consuming timeline space
 - USER and ASSISTANT message timeline
 - Assistant result rendering through `WorkspaceSearchResults`
 
@@ -160,7 +163,7 @@ Rules:
 
 ## Shared Component Responsibilities
 
-- `AppHeader`: brand, navigation, login/logout, locale switcher
+- `AppHeader`: brand and product-stage badge, role-aware navigation, login/logout, locale switcher
 - `BusinessFooter`: business information, legal/policy links, support link
 - `MarketCandlestickChart`: Lightweight Charts wrapper for candles, volume, moving average, and lazy-loading callbacks
 - `PhoneVerificationPromptModal`: post-login identity verification prompt
