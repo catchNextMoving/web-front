@@ -1,0 +1,76 @@
+# Chart Indicator Policy
+
+## Purpose and scope
+
+This document defines the data source, calculation rules, defaults, placement, and persistence policy for indicators on `/charts`.
+
+- The backend provides OHLCV candles only.
+- The frontend calculates indicators from OHLCV.
+- Indicators requiring individual trades or order-book data are excluded.
+- Indicators from the same family may be selected together. The UI only warns about redundant signal interpretation.
+
+## Candle loading and warmup
+
+- The initial display and lazy-loading batch size is 180 candles.
+- The client retains at least 200 earlier candles for indicator warmup. The required warmup expands from the active indicators and their current periods, including nested periods such as StochRSI and MACD signal smoothing.
+- The displayed candle window retains at most 1,000 candles for the current symbol and timeframe. Loading toward one edge evicts candles from the opposite edge, and returning to an evicted range fetches it again.
+- Indicator calculation data is bounded to the retained display window plus its setting-derived earlier warmup.
+- A failed pagination request keeps the existing chart visible and shows a non-blocking error with a retry action.
+- Inactive indicators and disabled plots are not calculated.
+
+## Defaults and persistence
+
+- Default active indicators: `VOL`, `MA`
+- Quick toggles: `MA`, `BOLL`, `RSI`, `VOL`
+- Other indicators are managed through the Indicators panel.
+- Indicators are not mutually exclusive.
+- Preferences are stored in localStorage under `catch-next-trading:market-chart-preferences:v5`.
+- Per-account server persistence is not currently supported.
+
+## Supported indicator contract
+
+| Category | Indicator | Default calculation/plots | Placement |
+| --- | --- | --- | --- |
+| Trend | MA | 7, 20, and 100 enabled; up to five lines | Price chart |
+| Trend | EMA | 7, 25, and 99 enabled; up to five lines | Price chart |
+| Trend | MACD | 12, 26, 9 / DIF, DEA, positive and negative histogram | Separate pane |
+| Trend | DMI | 14 / +DI, -DI, ADX | Separate pane |
+| Trend | SAR | step 0.02, maximum 0.2 | Price chart |
+| Trend | Supertrend | 10, 3 / up and down trend | Price chart |
+| Momentum | RSI | 6, 12, 24 / guides 70 and 30 | Separate pane |
+| Momentum | KDJ | 9, 3, 3 / K, D, J | Separate pane |
+| Momentum | StochRSI | 14, 14, 3, 3 / K, D | Separate pane |
+| Momentum | WR | 14 | Separate pane |
+| Momentum | CCI | 20 | Separate pane |
+| Momentum | MTM | 10, 10 / MTM and MTM average | Separate pane |
+| Volatility | BOLL | 20, 2 / upper, basis, lower | Price chart |
+| Volatility | ATR | 14 | Separate pane |
+| Volume and average price | VOL | Up/down volume histogram without an average line | Separate pane |
+| Volume and average price | VWAP | Daily cumulative VWAP reset at UTC 00:00 | Price chart |
+| Volume and average price | OBV | OBV, MA 7, EMA 7 | Separate pane |
+| Volume and average price | MFI | 7, 14, 21 | Separate pane |
+| Volume and average price | EMV | 14, 9 / EMV and EMV average | Separate pane |
+
+## VWAP policy
+
+VWAP is not a rolling fixed-candle average. For each UTC day, it cumulatively weights the typical price `(high + low + close) / 3` by candle volume and resets at UTC 00:00.
+
+- If the first UTC day is missing its opening candle, that incomplete day is not rendered.
+- A complete daily VWAP is rendered from the next UTC 00:00 boundary.
+
+## Presentation policy
+
+- Current-value labels and price lines are disabled for candles and all indicator series.
+- The price scale follows the precision of loaded OHLC prices up to eight decimal places.
+- Volume uses a pane and right scale separate from price and includes the base-asset unit.
+- Each selected pane indicator receives an independent lower pane.
+
+## Verification requirements
+
+- Calculation functions reject invalid periods and ranges.
+- Stored legacy preferences migrate safely to the current schema.
+- Reference tests cover daily UTC VWAP, MTM and EMV average lines, and low-priced asset precision.
+- Maximum-period regression tests verify that the dynamic warmup produces initialized values in the displayed range.
+- Registry tests verify that every indicator has a complete, typed series-definition and default-appearance contract.
+- Renderer tests cover chart lifecycle cleanup, pane assignment, locale updates, and viewport preservation when older candles are prepended.
+- UI tests cover pagination failure, retry, successful candle merging, bidirectional eviction/refetch, and the calculation-data bound.

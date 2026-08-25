@@ -1,0 +1,242 @@
+.chartIndicators {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: 6px;
+  margin-left: auto;
+  max-width: 100%;
+  min-width: 0;
+  padding: 8px 12px;
+  position: relative;
+}
+
+.activeIndicators {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  justify-content: flex-end;
+  padding: 2px;
+  white-space: nowrap;
+}
+
+.activeIndicatorChip,
+.indicatorPickerItem {
+  display: inline-flex;
+}
+
+.configurableIndicatorChip .indicatorToggle {
+  border-radius: 8px 0 0 8px;
+}
+
+.indicatorSettingsButton {
+  align-items: center;
+  background: rgba(30, 91, 166, 0.34);
+  border: 1px solid rgba(72, 148, 255, 0.7);
+  border-left: 0;
+  border-radius: 0 8px 8px 0;
+  color: rgba(222, 236, 255, 0.8);
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 11px;
+  justify-content: center;
+  padding: 0 8px;
+}
+
+.indicatorSettingsButton:hover {
+  background: rgba(48, 112, 194, 0.48);
+  color: #fff;
+}
+
+.indicatorSettingsButton:focus-visible,
+.indicatorPickerButton:focus-visible,
+.indicatorPickerHeader button:focus-visible {
+  outline: 2px solid #67b4ff;
+  outline-offset: 2px;
+}
+
+.indicatorToggle {
+  align-items: center;
+  background: rgba(13, 28, 48, 0.46);
+  border: 1px solid rgba(148, 177, 216, 0.2);
+  border-radius: 8px;
+  color: rgba(195, 211, 232, 0.68);
+  cursor: pointer;
+  display: inline-flex;
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 800;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 10px;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    box-shadow 140ms ease,
+    color 140ms ease,
+    transform 140ms ease;
+}
+
+.indicatorToggle:hover {
+  background: rgba(20, 42, 70, 0.68);
+  border-color: rgba(148, 177, 216, 0.38);
+  color: rgba(230, 240, 255, 0.9);
+}
+
+.indicatorToggle[aria-pressed="true"] {
+  background: rgba(30, 91, 166, 0.34);
+  border-color: rgba(72, 148, 255, 0.7);
+  box-shadow:
+    inset 0 0 0 1px rgba(96, 165, 250, 0.12),
+    0 5px 16px rgba(2, 13, 28, 0.24);
+  color: #f5f9ff;
+}
+
+.indicatorToggle:active {
+  transform: translateY(1px);
+}
+
+.indicatorToggle:focus-visible {
+  outline: 2px solid #67b4ff;
+  outline-offset: 2px;
+}
+
+.indicatorSwatch {
+  background: rgba(148, 177, 216, 0.42);
+  border-radius: 999px;
+  height: 7px;
+  transition: background-color 140ms ease, box-shadow 140ms ease;
+  width: 7px;
+}
+
+.indicatorToggle[aria-pressed="true"] .indicatorSwatch {
+  background: var(--indicator-color);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--indicator-color) 48%, transparent);
+}
+
+.indicatorPickerButton {
+  align-items: center;
+  background: rgba(30, 91, 166, 0.16);
+  border: 1px dashed rgba(96, 165, 250, 0.48);
+  border-radius: 8px;
+  color: #b9d9ff;
+  cursor: pointer;
+  display: inline-flex;
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 900;
+  gap: 4px;
+  min-height: 34px;
+  padding: 0 11px;
+}
+
+.indicatorPickerButton:hover {
+  background: rgba(30, 91, 166, 0.28);
+}
+
+.indicatorPickerButton[data-active="true"] {
+  background: rgba(30, 91, 166, 0.3);
+  border-style: solid;
+  color: #eef6ff;
+}
+
+.indicatorCount {
+  align-items: center;
+  background: rgba(96, 165, 250, 0.24);
+  border-radius: 999px;
+  color: #e7f2ff;
+  display: inline-flex;
+  font-size: 10px;
+  height: 18px;
+  justify-content: center;
+  min-width: 18px;
+  padding: 0 5px;
+}
+
+.indicatorPicker {
+  background: rgba(7, 17, 31, 0.98);
+  border: 1px solid rgba(96, 165, 250, 0.36);
+  border-radius: 12px;
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.42);
+  padding: 16px;
+  position: absolute;
+  right: 12px;
+  top: calc(100% + 4px);
+  width: min(780px, calc(100vw - 64px));
+  z-index: 12;
+}
+
+.indicatorPickerHeader {
+  align-items: flex-start;
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.indicatorPickerHeader strong {
+  color: #f4f8ff;
+  font-size: 15px;
+}
+
+.indicatorPickerHeader p,
+.indicatorCompatibilityNote {
+  color: rgba(188, 206, 230, 0.7);
+  font-size: 11px;
+  margin: 4px 0 0;
+}
+
+.indicatorPickerHeader button {
+  background: transparent;
+  border: 0;
+  color: rgba(220, 232, 248, 0.78);
+  cursor: pointer;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.indicatorCategoryGrid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.indicatorCategory h3 {
+  color: #8dbdff;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  margin: 0 0 8px;
+}
+
+.indicatorCategory > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.indicatorCompatibilityNote {
+  border-top: 1px solid rgba(148, 177, 216, 0.14);
+  margin-top: 14px;
+  padding-top: 10px;
+}
+
+@media (max-width: 680px) {
+  .chartIndicators {
+    border-top: 1px solid rgba(148, 177, 216, 0.14);
+    flex-wrap: wrap;
+  }
+
+  .activeIndicators {
+    justify-content: flex-start;
+  }
+
+  .indicatorPicker {
+    left: 8px;
+    max-height: min(70vh, 620px);
+    overflow-y: auto;
+    right: 8px;
+    width: auto;
+  }
+
+  .indicatorCategoryGrid {
+    grid-template-columns: 1fr;
+  }
+}

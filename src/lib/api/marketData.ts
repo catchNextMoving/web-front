@@ -10,6 +10,16 @@ export type MarketProductForm = string
 
 export type MarketTimeframe = string
 
+export const marketListingStatuses = [
+  'TRADING',
+  'BREAK',
+  'HALT',
+  'DELISTED',
+  'UNKNOWN',
+] as const
+
+export type MarketListingStatus = typeof marketListingStatuses[number]
+
 export type MarketListing = {
   assetClass: AssetClass
   baseSymbol: string | null
@@ -23,8 +33,10 @@ export type MarketListing = {
   marketType: string
   productForm: MarketProductForm
   quoteSymbol: string | null
+  status: MarketListingStatus
   symbol: string
   supportedTimeframes: MarketTimeframe[]
+  tradingSupported: boolean
 }
 
 export type MarketCatalogAssetClass = {
@@ -49,6 +61,7 @@ export type MarketCatalogInstrumentType = {
 
 export type MarketCatalog = {
   assetClasses: MarketCatalogAssetClass[]
+  defaultListingId: string | null
   exchanges: MarketCatalogExchange[]
   instrumentTypes: MarketCatalogInstrumentType[]
   symbols: MarketListing[]
@@ -123,6 +136,7 @@ export function parseMarketCatalog(value: unknown): MarketCatalog {
         ? [{ assetClasses: readStringArray(record?.assetClasses), id, label }]
         : []
     }),
+    defaultListingId: readString(catalog.defaultListingId),
     instrumentTypes: readArray(catalog.instrumentTypes).flatMap((item) => {
       const record = asRecord(item)
       const id = readString(record?.id)
@@ -158,6 +172,8 @@ function readMarketListing(value: unknown): MarketListing[] {
   const displayName = readString(listing.displayName)
   const dataProvider = readString(listing.dataProvider)
   const supportedTimeframes = readStringArray(listing.supportedTimeframes)
+  const status = readMarketListingStatus(listing.status)
+  const tradingSupported = readBoolean(listing.tradingSupported)
 
   if (
     !id
@@ -169,6 +185,7 @@ function readMarketListing(value: unknown): MarketListing[] {
     || !symbol
     || !displayName
     || !dataProvider
+    || tradingSupported === null
     || supportedTimeframes.length === 0
   ) {
     return []
@@ -187,8 +204,10 @@ function readMarketListing(value: unknown): MarketListing[] {
     marketType,
     productForm,
     quoteSymbol: readString(listing.quoteSymbol),
+    status,
     symbol,
     supportedTimeframes,
+    tradingSupported,
   }]
 }
 
@@ -251,6 +270,16 @@ function readArray(value: unknown) {
 
 function readString(value: unknown) {
   return typeof value === 'string' && value.trim() ? value : null
+}
+
+function readBoolean(value: unknown) {
+  return typeof value === 'boolean' ? value : null
+}
+
+function readMarketListingStatus(value: unknown): MarketListingStatus {
+  return typeof value === 'string' && marketListingStatuses.includes(value as MarketListingStatus)
+    ? value as MarketListingStatus
+    : 'UNKNOWN'
 }
 
 function readStringArray(value: unknown) {

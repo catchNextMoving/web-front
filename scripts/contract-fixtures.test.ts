@@ -9,6 +9,7 @@ import {
   createSearchContentJson,
   defaultSearchPreferences,
 } from '../src/features/search/searchPreferences.ts'
+import { getInitialMarketListing } from '../src/features/market/marketCatalogSelection.ts'
 import { parseMarketCatalog } from '../src/lib/api/marketData.ts'
 
 test('default search preferences send the complete ANY contract', () => {
@@ -156,6 +157,7 @@ test('legacy result.market is adapted only when candidateListing is absent', () 
 test('catalog parser preserves future classification and provider values', () => {
   const catalog = parseMarketCatalog({
     assetClasses: [{ id: 'carbon_credit', label: 'Carbon credits' }],
+    defaultListingId: 'futurex-carbon-001',
     exchanges: [{ id: 'FUTUREX', label: 'Future X', assetClasses: ['carbon_credit'] }],
     instrumentTypes: [{
       id: 'tokenized_forward',
@@ -177,15 +179,22 @@ test('catalog parser preserves future classification and provider values', () =>
       quoteSymbol: 'USD',
       dataProvider: 'future-provider',
       currency: 'USD',
+      status: 'DELISTED',
       supportedTimeframes: ['2d'],
+      tradingSupported: false,
     }],
   })
 
   assert.equal(catalog.assetClasses[0]?.id, 'carbon_credit')
+  assert.equal(catalog.defaultListingId, 'futurex-carbon-001')
   assert.equal(catalog.instrumentTypes[0]?.id, 'tokenized_forward')
   assert.equal(catalog.symbols[0]?.dataProvider, 'future-provider')
   assert.equal(catalog.symbols[0]?.market, null)
+  assert.equal(catalog.symbols[0]?.status, 'DELISTED')
   assert.deepEqual(catalog.symbols[0]?.supportedTimeframes, ['2d'])
+  assert.equal(catalog.symbols[0]?.tradingSupported, false)
+  assert.equal(getInitialMarketListing(catalog, null)?.id, 'futurex-carbon-001')
+  assert.equal(getInitialMarketListing({ ...catalog, defaultListingId: 'missing' }, null)?.id, 'futurex-carbon-001')
 })
 
 function currentResultFixture(): Record<string, unknown> {

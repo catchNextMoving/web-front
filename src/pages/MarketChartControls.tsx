@@ -1,4 +1,4 @@
-import type { KeyboardEvent, ReactNode } from 'react'
+import type { KeyboardEvent } from 'react'
 import type { Locale } from '../i18n/messages'
 import type {
   AssetClass,
@@ -14,6 +14,7 @@ import type { Translator } from '../types'
 import {
   getAssetClassLabel,
   getInstrumentTypeLabel,
+  getMarketListingStatusLabel,
   getProductFormLabel,
 } from '../features/market/marketLabels'
 import {
@@ -26,7 +27,6 @@ type MarketChartControlsProps = {
   activeSymbolIndex: number
   assetClass: AssetClass | ''
   assetClassOptions: MarketCatalogAssetClass[]
-  availableTimeframeGroups: TimeframeGroup[]
   catalogStatus: 'empty' | 'error' | 'loading' | 'success'
   exchange: string
   exchangeOptions: MarketCatalogExchange[]
@@ -34,8 +34,6 @@ type MarketChartControlsProps = {
   instrumentType: MarketInstrumentType | ''
   instrumentTypeOptions: MarketCatalogInstrumentType[]
   isSymbolComboboxOpen: boolean
-  limit: number
-  limits: number[]
   listingId: string
   locale: Locale
   onAssetClassChange: (assetClass: AssetClass) => void
@@ -48,12 +46,16 @@ type MarketChartControlsProps = {
   onSymbolInputChange: (query: string) => void
   onSymbolKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void
   onSymbolToggle: () => void
-  onLimitChange: (limit: number) => void
-  onTimeframeChange: (timeframe: MarketTimeframe) => void
   productForm: MarketProductForm | ''
   productFormOptions: MarketProductForm[]
   symbolOptionsCount: number
   symbolQuery: string
+  t: Translator
+}
+
+type MarketTimeframeControlsProps = {
+  availableTimeframeGroups: TimeframeGroup[]
+  onTimeframeChange: (timeframe: MarketTimeframe) => void
   t: Translator
   timeframe: MarketTimeframe
 }
@@ -62,7 +64,6 @@ export function MarketChartControls({
   activeSymbolIndex,
   assetClass,
   assetClassOptions,
-  availableTimeframeGroups,
   catalogStatus,
   exchange,
   exchangeOptions,
@@ -70,8 +71,6 @@ export function MarketChartControls({
   instrumentType,
   instrumentTypeOptions,
   isSymbolComboboxOpen,
-  limit,
-  limits,
   listingId,
   locale,
   onAssetClassChange,
@@ -79,19 +78,16 @@ export function MarketChartControls({
   onInstrumentTypeChange,
   onProductFormChange,
   onListingChange,
-  onLimitChange,
   onSymbolBlur,
   onSymbolFocus,
   onSymbolInputChange,
   onSymbolKeyDown,
   onSymbolToggle,
-  onTimeframeChange,
   productForm,
   productFormOptions,
   symbolOptionsCount,
   symbolQuery,
   t,
-  timeframe,
 }: MarketChartControlsProps) {
   return (
     <div className={styles.form}>
@@ -200,15 +196,21 @@ export function MarketChartControls({
                     }
                     id={`market-symbol-${listing.id}`}
                     key={listing.id}
+                    data-trading-supported={listing.tradingSupported}
+                    aria-label={
+                      listing.tradingSupported
+                        ? listing.symbol
+                        : `${listing.symbol}: ${t('marketChart.tradingUnsupported')}, ${getMarketListingStatusLabel(listing.status, t)}`
+                    }
                     onMouseDown={(event) => {
                       event.preventDefault()
                       onListingChange(listing.id)
                     }}
                     role="option"
+                    title={listing.tradingSupported ? undefined : getMarketListingStatusLabel(listing.status, t)}
                     type="button"
                   >
-                    <strong>{listing.displayName}</strong>
-                    <span>{listing.symbol}</span>
+                    <strong>{listing.symbol}</strong>
                   </button>
                 ))
               ) : (
@@ -219,49 +221,36 @@ export function MarketChartControls({
         </div>
       </label>
 
-      <div className={styles.timeframeGroup}>
-        <span>{t('marketChart.timeframe')}</span>
-        {availableTimeframeGroups.map((group) => (
-          <div className={styles.timeframeRow} key={group.label}>
-            <small>{group.label}</small>
-            <div>
-              {group.items.map((item) => (
-                <button
-                  className={timeframe === item ? `${styles.segment} ${styles.active}` : styles.segment}
-                  key={item}
-                  onClick={() => onTimeframeChange(item)}
-                  type="button"
-                >
-                  {formatTimeframeOption(item)}
-                </button>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <ControlGroup label={t('marketChart.range')}>
-        {limits.map((item) => (
-          <button
-            className={limit === item ? `${styles.segment} ${styles.active}` : styles.segment}
-            disabled={catalogStatus !== 'success'}
-            key={item}
-            onClick={() => onLimitChange(item)}
-            type="button"
-          >
-            {item}
-          </button>
-        ))}
-      </ControlGroup>
     </div>
   )
 }
 
-function ControlGroup({ children, label }: { children: ReactNode; label: string }) {
+export function MarketTimeframeControls({
+  availableTimeframeGroups,
+  onTimeframeChange,
+  t,
+  timeframe,
+}: MarketTimeframeControlsProps) {
   return (
-    <div className={styles.controlGroup}>
-      <span>{label}</span>
-      <div>{children}</div>
+    <div className={styles.timeframeGroup}>
+      <span>{t('marketChart.timeframe')}</span>
+      {availableTimeframeGroups.map((group) => (
+        <div className={styles.timeframeRow} key={group.label}>
+          <small>{group.label}</small>
+          <div>
+            {group.items.map((item) => (
+              <button
+                className={timeframe === item ? `${styles.segment} ${styles.active}` : styles.segment}
+                key={item}
+                onClick={() => onTimeframeChange(item)}
+                type="button"
+              >
+                {formatTimeframeOption(item)}
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
     </div>
   )
 }

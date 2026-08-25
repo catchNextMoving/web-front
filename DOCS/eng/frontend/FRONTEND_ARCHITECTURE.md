@@ -143,11 +143,15 @@ Rules:
 ### `MarketChartPage`
 
 - Market catalog loading
-- Asset class, exchange, instrument type, symbol, timeframe, and range controls through `MarketChartControls`
+- Asset class, exchange, instrument type, symbol, and timeframe controls through `MarketChartControls`
+- Catalog selection through `useMarketCatalogSelection` and searchable-symbol interaction through `useMarketSymbolCombobox`
+- Indicator preference persistence and setting-derived candle warmup through `useMarketChartPreferences`
 - Latest available N-candle loading for normal entry and exact URL range loading for search-result entry
 - Candle chart rendering through the market data API
-- Volume and 20 moving average display toggles
-- Past/future candle lazy loading through `useMarketCandles`
+- OHLCV-based trend, momentum, volatility, and volume indicator selection through `MarketIndicatorToolbar`
+- Selected-listing and candle summary presentation through `MarketChartMetrics`
+- Past/future candle lazy loading, non-blocking errors, and retry through `useMarketCandles`
+- See `../market-data/CHART_INDICATOR_POLICY.md` for the detailed indicator contract
 
 ### `PricingPage`
 
@@ -165,7 +169,8 @@ Rules:
 
 - `AppHeader`: brand and product-stage badge, role-aware navigation, login/logout, locale switcher
 - `BusinessFooter`: business information, legal/policy links, support link
-- `MarketCandlestickChart`: Lightweight Charts wrapper for candles, volume, moving average, and lazy-loading callbacks
+- `MarketCandlestickChart`: Lightweight Charts lifecycle and viewport-interaction wrapper
+- `marketChartRenderer`: typed candle and indicator series data application, appearance, and pane assignment
 - `PhoneVerificationPromptModal`: post-login identity verification prompt
 - `ToastViewport`: global toast display
 - `Summary`: analysis summary and metric display

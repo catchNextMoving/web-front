@@ -1,0 +1,72 @@
+import {
+  getCandleChangePercent,
+  getMarketPriceFractionDigits,
+} from '../features/market/marketPricePresentation'
+import type { Locale } from '../i18n/messages'
+import type { MarketCandle } from '../lib/api/marketData'
+import type { Translator } from '../types'
+import styles from './MarketCandlestickChart.module.css'
+
+export function MarketCandleTooltip({
+  candle,
+  locale,
+  position,
+  t,
+  volumeUnit,
+}: {
+  candle: MarketCandle
+  locale: Locale
+  position: { left: number; top: number }
+  t: Translator
+  volumeUnit?: string | null
+}) {
+  const fractionDigits = getMarketPriceFractionDigits([candle])
+  const numberLocale = locale === 'ko' ? 'ko-KR' : 'en-US'
+  const changePercent = getCandleChangePercent(candle)
+  const priceFormatter = new Intl.NumberFormat(numberLocale, {
+    maximumFractionDigits: fractionDigits,
+    minimumFractionDigits: 2,
+  })
+  const volumeFormatter = new Intl.NumberFormat(numberLocale, {
+    maximumFractionDigits: 4,
+  })
+  const dateTimeFormatter = new Intl.DateTimeFormat(numberLocale, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  })
+  const changeTone = changePercent >= 0 ? styles.positive : styles.negative
+
+  return (
+    <aside className={styles.candleTooltip} style={position}>
+      <div className={styles.tooltipHeader}>
+        <time dateTime={new Date(candle.time * 1000).toISOString()}>
+          {dateTimeFormatter.format(candle.time * 1000)}
+        </time>
+      </div>
+      <dl className={styles.tooltipValues}>
+        <TooltipValue label={t('marketChart.open')} value={priceFormatter.format(candle.open)} />
+        <TooltipValue label={t('marketChart.high')} value={priceFormatter.format(candle.high)} />
+        <TooltipValue label={t('marketChart.low')} value={priceFormatter.format(candle.low)} />
+        <TooltipValue label={t('marketChart.close')} value={priceFormatter.format(candle.close)} />
+        <TooltipValue
+          label={t('marketChart.candleChange')}
+          tone={changeTone}
+          value={`${changePercent >= 0 ? '+' : ''}${changePercent.toFixed(2)}%`}
+        />
+        <TooltipValue
+          label={t('marketChart.volume')}
+          value={`${volumeFormatter.format(candle.volume)}${volumeUnit ? ` ${volumeUnit}` : ''}`}
+        />
+      </dl>
+    </aside>
+  )
+}
+
+function TooltipValue({ label, tone, value }: { label: string; tone?: string; value: string }) {
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd className={tone}>{value}</dd>
+    </div>
+  )
+}

@@ -19,9 +19,10 @@
 2. 백엔드 catalog 응답으로 자산군, 거래소, 상품 유형, 심볼, 지원 타임프레임 선택지를 구성한다.
 3. 일반 차트 진입은 선택한 `listingId`, `timeframe`, 조회 개수로 `GET /api/v1/market/candles/latest`를 호출한다.
 4. 검색 결과에서 유효한 `startTime`, `endTime`을 전달한 경우에만 `GET /api/v1/market/candles`로 해당 정확한 OHLCV 구간을 조회한다.
-5. Lightweight Charts로 캔들, 거래량, 20 이동평균선을 표시한다.
+5. Lightweight Charts로 캔들과 선택한 오버레이·하단 패널 지표를 표시한다.
 6. 차트를 과거 또는 미래 방향으로 이동했을 때 현재 로컬 데이터가 부족하면 추가 candle range를 요청해 병합한다.
-7. 응답 캔들이 비어 있으면 차트 영역에 "데이터가 없습니다" 상태를 표시한다.
+7. 추가 range 요청 실패 시 기존 차트를 유지하고 비차단 안내와 재시도를 제공한다.
+8. 응답 캔들이 비어 있으면 차트 영역에 "데이터가 없습니다" 상태를 표시한다.
 
 환경 변수:
 
@@ -59,11 +60,14 @@ type MarketCatalog = {
     exchange: string
     market: string
   }>
+  defaultListingId: string | null
   symbols: MarketListing[]
 }
 ```
 
 `symbols[].id`는 캔들 조회에 사용하는 안정적인 listing id다.
+
+`defaultListingId`가 `symbols[].id`와 일치하면 일반 진입의 기본 listing으로 사용한다. 선택 우선순위는 URL `listingId`, 서버 `defaultListingId`, catalog 첫 심볼 순서다.
 
 예시:
 
@@ -74,6 +78,8 @@ binance-coinm-perp-btcusd
 ```
 
 `symbols[].supportedTimeframes`는 해당 listing에서 실제 조회 가능한 타임프레임만 포함해야 한다. 프론트는 이 값에 있는 버튼만 렌더링한다.
+
+`symbols[].tradingSupported`는 현재 거래 지원 여부이며, `symbols[].status`는 `TRADING`, `BREAK`, `HALT`, `DELISTED`, `UNKNOWN` 중 하나다. 거래 미지원 또는 상장폐지 listing도 과거 차트 조회를 위해 catalog에서 제거하지 않으며, 프론트는 목록과 가격 요약 영역에 경고 상태를 표시하되 선택과 조회를 막지 않는다.
 
 현재 프론트 타임프레임 그룹:
 
@@ -208,12 +214,14 @@ Query parameter:
 - [x] 차트 이동 시 과거/미래 range lazy loading
 - [x] lazy loading 중복 요청 방지
 - [x] 과거 데이터 prepend 시 차트 위치 보정
+- [x] 서버 `defaultListingId` 기반 기본 listing 선택
+- [x] 거래 미지원·상장폐지 listing 유지 및 상태 표시
 
 ## 남은 작업
 
 ### 백엔드
 
-- [ ] catalog에 실제 제공 가능한 listing만 내려주기
+- [x] 거래 지원·미지원 listing을 함께 내려주고 `tradingSupported`, `status`로 구분하기
 - [ ] 각 listing의 `supportedTimeframes`를 실제 조회 가능한 값으로 제한하기
 - [ ] `/api/v1/market/candles`가 `startTime/endTime` range query를 안정적으로 처리하기
 - [ ] empty range는 에러가 아니라 `candles: []`로 반환하기
@@ -224,16 +232,16 @@ Query parameter:
 
 ### 프론트
 
-- [ ] lazy loading 실패 시 작은 비차단 안내 UI 추가 검토
+- [x] lazy loading 실패 시 작은 비차단 안내와 재시도 UI 제공
 - [ ] API 에러 `code`별 사용자 메시지 분기 검토
 - [ ] 미래 방향 empty 처리 정책 개선 검토. 예: 일정 시간 뒤 재시도, 실시간 stream 도입 후 재활성화
 - [x] 현재 catalog 하위 symbol 목록을 프론트 검색형 combobox로 필터링
-- [ ] 거래량/이동평균 외 지표 추가 방식 설계
-- [ ] 캔들 수가 매우 커질 때 메모리 관리 정책 검토. 예: 최대 보관 캔들 수, 오래된 구간 제거
+- [x] 거래량/이동평균 외 지표 구조와 설정 정책 구현. `CHART_INDICATOR_POLICY_ko.md` 참고
+- [x] 표시 캔들을 최대 1,000개로 제한하고 이동 방향 반대쪽 구간을 제거하는 양방향 sliding window 적용
 
 ### 검증
 
-- [ ] 실제 백엔드 로컬 서버와 `/charts` 수동 검증
+- [x] 실제 백엔드 로컬 서버와 `/charts` 수동 검증
 - [ ] 최근 구간은 비어 있지만 과거 분봉이 있는 listing에서 일반 차트가 최신 저장 candle을 표시하는지 확인
 - [ ] 검색 결과의 `startTime`, `endTime` 진입이 기존처럼 정확한 구간만 조회하는지 확인
 - [ ] 과거 방향으로 여러 번 이동했을 때 중복 호출이 없는지 Network 탭에서 확인

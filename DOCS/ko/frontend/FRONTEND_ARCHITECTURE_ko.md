@@ -155,11 +155,15 @@ API 호출은 `src/lib/api` 아래 도메인 파일에 둔다.
 ### `MarketChartPage`
 
 - 시장 catalog 조회
-- 자산군, 거래소, 상품 유형, 심볼, 타임프레임, 조회 개수 선택은 `MarketChartControls`가 담당
+- 자산군, 거래소, 상품 유형, 심볼, 타임프레임 선택은 `MarketChartControls`가 담당
+- catalog 선택은 `useMarketCatalogSelection`, 검색형 심볼 상호작용은 `useMarketSymbolCombobox`가 담당
+- 지표 설정 저장과 현재 설정 기반 캔들 워밍업 계산은 `useMarketChartPreferences`가 담당
 - 일반 진입은 실제로 존재하는 최신 N개 candle을 조회하고, 검색 결과 진입은 URL의 정확한 시간 구간을 조회
 - market data API 기반 캔들 차트 표시
-- 거래량과 20 이동평균 표시 토글
-- 과거/미래 candle lazy loading은 `useMarketCandles`가 담당
+- OHLCV 기반 추세·모멘텀·변동성·거래량 지표 선택과 설정은 `MarketIndicatorToolbar`가 담당
+- 선택 listing과 캔들 요약 표시는 `MarketChartMetrics`가 담당
+- 과거/미래 candle lazy loading, 비차단 오류 안내와 재시도는 `useMarketCandles`가 담당
+- 지표 상세 계약은 `../market-data/CHART_INDICATOR_POLICY_ko.md` 참고
 
 ### `PricingPage`
 
@@ -193,7 +197,8 @@ API 호출은 `src/lib/api` 아래 도메인 파일에 둔다.
 
 - `AppHeader`: 브랜드와 제품 단계 배지, 역할 기반 주요 이동, 로그인/로그아웃, 언어 전환
 - `BusinessFooter`: 사업자 정보, 약관/정책 링크, 고객지원 링크
-- `MarketCandlestickChart`: Lightweight Charts 기반 캔들, 거래량, 이동평균, lazy loading callback 처리
+- `MarketCandlestickChart`: Lightweight Charts lifecycle과 viewport 상호작용 처리
+- `marketChartRenderer`: 타입이 보장된 캔들·지표 series 데이터 적용, 표시 설정, 패널 배치
 - `PhoneVerificationPromptModal`: 로그인 직후 본인인증 유도
 - `ToastViewport`: 전역 토스트 표시
 - `Summary`: 분석 요약/지표 표시
