@@ -549,6 +549,18 @@
   margin-top: 6px;
 }
 
+.searchRateLimitNotice {
+  background: rgba(47, 135, 255, 0.08);
+  border: 1px solid rgba(47, 135, 255, 0.22);
+  border-radius: 8px;
+  color: #a8cdfd;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.5;
+  margin: 0;
+  padding: 10px 12px;
+}
+
 .betaBadge {
   background: rgba(53, 210, 255, 0.1);
   border: 1px solid rgba(53, 210, 255, 0.42);

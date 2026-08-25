@@ -16,6 +16,7 @@ export type WorkspaceMessageKey =
   | 'workspace.assistantResult'
   | 'workspace.readyTitle'
   | 'workspace.readyDescription'
+  | 'workspace.searchRateLimitNotice'
   | 'workspace.betaTitle'
   | 'workspace.betaDescription'
   | 'workspace.cleanChartTitle'
@@ -123,6 +124,7 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.assistantResult': '분석 응답',
     'workspace.readyTitle': '새 분석을 시작하세요',
     'workspace.readyDescription': '차트 이미지와 요청을 함께 보내면 이 작업실에 메시지로 저장됩니다.',
+    'workspace.searchRateLimitNotice': '현재 검색은 1시간에 20회로 제한합니다.',
     'workspace.betaTitle': '베타 버전 안내',
     'workspace.betaDescription': '현재 베타 버전으로 운영 중이며 검색 품질이 매끄럽지 않을 수 있습니다.',
     'workspace.cleanChartTitle': '깨끗한 원본 차트를 사용해 주세요',
@@ -229,6 +231,7 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.assistantResult': 'Analysis response',
     'workspace.readyTitle': 'Start a new analysis',
     'workspace.readyDescription': 'Send a chart image and request together to save them in this workspace.',
+    'workspace.searchRateLimitNotice': 'Searches are currently limited to 20 per hour.',
     'workspace.betaTitle': 'Beta version notice',
     'workspace.betaDescription': 'This service is currently in beta, so search quality may not always be smooth or consistent.',
     'workspace.cleanChartTitle': 'Use a clean original chart',

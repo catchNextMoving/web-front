@@ -26,9 +26,10 @@ afterEach(() => {
 })
 
 describe('workspace message timeline', () => {
-  test('shows beta, clean-image, and search-option guidance in an empty analysis', () => {
+  test('shows rate-limit, beta, clean-image, and search-option guidance in an empty analysis', () => {
     renderTimeline([], false)
 
+    expect(screen.getByText(t('workspace.searchRateLimitNotice'))).not.toBeNull()
     expect(screen.getByText(t('workspace.betaDescription'))).not.toBeNull()
     expect(screen.getByText(t('workspace.cleanChartDescription'))).not.toBeNull()
     expect(screen.getByText(t('workspace.preferenceGuideTitle'))).not.toBeNull()
