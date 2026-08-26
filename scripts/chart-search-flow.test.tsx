@@ -17,6 +17,7 @@ const apiMocks = vi.hoisted(() => ({
   fetchChartSearchRequest: vi.fn(),
   fetchChatMessages: vi.fn(),
   fetchChatThreads: vi.fn(),
+  updateChatThreadTitle: vi.fn(),
 }))
 
 const streamMocks = vi.hoisted(() => ({
@@ -31,6 +32,7 @@ vi.mock('../src/lib/api/chat.ts', async (importOriginal) => ({
   fetchChartSearchRequest: apiMocks.fetchChartSearchRequest,
   fetchChatMessages: apiMocks.fetchChatMessages,
   fetchChatThreads: apiMocks.fetchChatThreads,
+  updateChatThreadTitle: apiMocks.updateChatThreadTitle,
 }))
 
 vi.mock('../src/lib/api/chartSearchStream.ts', async (importOriginal) => ({
@@ -209,6 +211,26 @@ describe('chart search SSE lifecycle', () => {
       await firstResponse.promise
     })
     expect(result.current.threads.map((thread) => thread.id)).toEqual([2])
+  })
+})
+
+describe('chat thread title updates', () => {
+  test('replaces the matching sidebar thread with the PATCH response', async () => {
+    const updatedThread = {
+      ...threadOne,
+      title: 'Renamed analysis',
+      updatedAt: 100,
+    }
+    apiMocks.updateChatThreadTitle.mockResolvedValue(updatedThread)
+    const { result } = renderChartSearchFlow()
+
+    await waitFor(() => expect(result.current.threads).toHaveLength(2))
+    await act(async () => {
+      await result.current.handleThreadRename(threadOne, 'Renamed analysis')
+    })
+
+    expect(apiMocks.updateChatThreadTitle).toHaveBeenCalledWith(threadOne.id, 'Renamed analysis')
+    expect(result.current.threads.find(({ id }) => id === threadOne.id)).toEqual(updatedThread)
   })
 })
 

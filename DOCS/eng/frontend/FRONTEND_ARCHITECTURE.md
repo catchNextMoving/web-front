@@ -78,7 +78,7 @@ Current state ownership:
 - `App.tsx`: locale, toast message, global modal composition, router/analytics wiring
 - `src/features/auth/useAuthFlow.ts`: authenticated user, auth callback handling, logout, identity verification prompt state
 - `src/features/search/useChartAttachment.ts`: upload validation, preview URL, image attachment readiness
-- `src/features/search/useChartSearchFlow.ts`: chat thread/message state, search preferences, assistant search SSE updates, request polling fallback
+- `src/features/search/useChartSearchFlow.ts`: chat thread/message state and thread title updates, search preferences, assistant search SSE updates, request polling fallback
 - `src/features/market/useMarketCandles.ts`: `/charts` latest-N or exact-range candle loading, older/newer lazy loading, stale response protection
 
 Rules:
@@ -96,7 +96,7 @@ Current files:
 
 - `auth.ts`: login URL, current user, logout, temporary identity verification start
 - `marketData.ts`: market catalog, latest-candle, and exact-range candle queries for `/charts`
-- `chat.ts`: workspace chat threads, messages, multipart image search requests, attachment URLs
+- `chat.ts`: workspace chat thread queries/title updates, messages, multipart image search requests, attachment URLs
 
 Planned files:
 
@@ -124,6 +124,8 @@ Rules:
 ### `WorkspacePage`
 
 - Backend chat thread list
+- Thread rename plus outside-click/`Escape` menu dismissal
+- Original uploaded filenames for USER image attachments
 - Current image input through the composer `+` button or drag-and-drop onto the input
 - Prompt input
 - Search preference controls

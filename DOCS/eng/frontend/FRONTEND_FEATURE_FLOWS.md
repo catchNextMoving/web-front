@@ -159,11 +159,15 @@ Flow:
 13. A valid snapshot disables polling fallback. `server-restarting` and `onerror` keep browser auto-reconnect enabled instead of closing the stream.
 14. During `RUNNING`, if `contentJson.inputPattern` exists, the workspace renders the input-pattern card first.
 15. When the search becomes `SUCCEEDED`, the same assistant message renders both `contentJson.inputPattern` and `contentJson.resultSet`.
-14. The workspace message timeline stays pinned to the latest message when new messages or search states arrive.
+16. The workspace message timeline stays pinned to the latest message when new messages or search states arrive.
 
 The recommended chart-search progress contract between frontend, main server, and search server lives in `DOCS/eng/chart-search/PROGRESSIVE_CHART_SEARCH_CONTRACT.md`. It is a baseline proposal; server implementers should review it critically and propose structurally better alternatives when appropriate.
 
 The workspace composer starts at 1 line, auto-expands up to 3 lines, and uses internal scrolling from the fourth line onward.
+
+The workspace preserves the response order from `GET /api/v1/chat/threads`. Thread cards show the title, last-message time, and message count without rendering `lastMessagePreview`. Rename from the `...` menu normalizes and validates 1–40 characters in the frontend, calls `PATCH /api/v1/chat/threads/{threadId}`, and replaces the matching thread with the successful response. Outside click or `Escape` closes the menu.
+
+User-message images render from `attachments[].contentUrl`, and request details show each non-empty `attachments[].originalFilename`.
 
 Current search preference payload:
 

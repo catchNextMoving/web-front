@@ -167,6 +167,25 @@ export async function deleteChatThread(threadId: number): Promise<void> {
   }
 }
 
+export async function updateChatThreadTitle(
+  threadId: number,
+  title: string,
+): Promise<ChatThread> {
+  const response = await fetchWithTimeout(`${apiBaseUrl}/api/v1/chat/threads/${threadId}`, {
+    body: JSON.stringify({ title }),
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    method: 'PATCH',
+  })
+
+  if (!response.ok) {
+    throw await toChatApiError(response, 'Failed to update chat thread title')
+  }
+
+  return (await response.json()) as ChatThread
+}
+
 export async function fetchChartSearchRequest(requestId: number): Promise<ChartSearchState> {
   const response = await fetchWithTimeout(`${apiBaseUrl}/api/v1/chart-search/requests/${requestId}`)
 

@@ -145,6 +145,7 @@ PortOne 다날 본인인증 redirect 복귀 결과 확인 흐름을 담당한다
 주요 역할:
 - 홈과 워크스페이스에서 `useChartAttachment()`를 통해 업로드 파일, 드래그 앤 드롭, 미리보기 URL, 이미지 첨부 준비 상태를 사용
 - chat thread와 message 목록 로딩 상태 관리
+- `PATCH /api/v1/chat/threads/{threadId}` 응답으로 좌측 thread 제목 상태 갱신
 - 검색 환경설정을 담은 `contentJson`과 이미지를 multipart 메시지로 전송
 - 선택 thread의 credentialed SSE를 구독하고 최초/재연결 `snapshot`과 실시간 `chart-search` 이벤트 처리
 - snapshot request는 전체 교체하고 실시간 이벤트만 이전 request 상태와 부분 병합
@@ -242,6 +243,9 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 
 주요 역할:
 - 백엔드 chat thread 표시
+- thread 카드에는 제목, 마지막 메시지 시각, 메시지 수만 표시하고 `lastMessagePreview`는 렌더링하지 않음
+- thread `...` 메뉴에서 이름변경 모달을 열고, 메뉴 바깥 클릭 또는 `Escape`로 메뉴 닫기
+- 이름변경 입력은 프론트에서 공백 정리 후 1~40자로 제한하고 성공 응답으로 좌측 목록 갱신
 - composer 입력창의 `+` 버튼 또는 입력창 드래그 앤 드롭으로 현재 첨부 이미지 입력
 - 프롬프트 입력
 - 프롬프트 입력창은 최대 3줄까지 자동 확장하고 이후 내부 스크롤로 전환
@@ -250,6 +254,7 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 - 검색 환경설정을 메시지 영역 높이를 줄이지 않는 composer 상단 오버레이로 표시
 - chat API를 통해 이미지 필수 검색 요청 제출
 - USER 메시지와 ASSISTANT 검색 상태 표시
+- USER 메시지 첨부의 `originalFilename`을 요청 정보에 표시
 - 진행 중인 질문에는 사용자 요청 직후 단일 로딩 표시와 단계별 문구를 유지하고 중간 입력 패턴 카드와 중복되지 않게 표시
 - 완료된 질문-응답 단위 끝에 얇은 구분선 표시
 - USER 메시지 첨부 이미지를 마우스로 클릭하면 원본 비율을 유지한 확대 미리보기 표시하며, Enter/Space 키로는 열지 않음
@@ -526,6 +531,7 @@ POST /api/v1/subscriptions/change-plan
 - `fetchChatMessages()`
 - `createChatThread()`
 - `createChatMessage()`
+- `updateChatThreadTitle()`
 - `chatAttachmentUrl()`
 
 ### `src/lib/api/marketData.ts`

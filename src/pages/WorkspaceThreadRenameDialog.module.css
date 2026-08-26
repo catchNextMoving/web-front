@@ -1,0 +1,147 @@
+.backdrop {
+  align-items: center;
+  background: rgba(0, 0, 0, 0.72);
+  display: flex;
+  inset: 0;
+  justify-content: center;
+  padding: 20px;
+  position: fixed;
+  z-index: 1000;
+}
+
+.dialog {
+  background: #18181b;
+  border: 1px solid #3f3f46;
+  border-radius: 10px;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.56);
+  color: #e4e4e7;
+  padding: 24px;
+  width: min(100%, 460px);
+}
+
+.dialog header {
+  display: grid;
+  gap: 8px;
+}
+
+.dialog h2 {
+  color: #ffffff;
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.25;
+  margin: 0;
+}
+
+.dialog p {
+  color: #a1a1aa;
+  font-size: 14px;
+  line-height: 1.55;
+  margin: 0;
+}
+
+.dialog form {
+  display: grid;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.dialog label {
+  color: #f4f4f5;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.dialog input {
+  background: #09090b;
+  border: 1px solid #52525b;
+  border-radius: 8px;
+  color: #ffffff;
+  font: inherit;
+  min-height: 44px;
+  padding: 0 12px;
+  width: 100%;
+}
+
+.dialog input:focus {
+  border-color: #2f87ff;
+  box-shadow: 0 0 0 3px rgba(47, 135, 255, 0.2);
+  outline: none;
+}
+
+.dialog input[aria-invalid='true'] {
+  border-color: #ff7777;
+}
+
+.inputMeta {
+  align-items: start;
+  display: flex;
+  justify-content: space-between;
+  min-height: 20px;
+}
+
+.inputMeta span {
+  color: #ff8b8b;
+  font-size: 12px;
+}
+
+.inputMeta small {
+  color: #71717a;
+  font-variant-numeric: tabular-nums;
+  margin-left: auto;
+}
+
+.inputMeta .countInvalid {
+  color: #ff7777;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+.actions button {
+  background: #27272a;
+  border: 1px solid #3f3f46;
+  border-radius: 7px;
+  color: #e4e4e7;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  min-height: 40px;
+  padding: 0 15px;
+}
+
+.actions .primaryButton {
+  background: #1677ff;
+  border-color: #2f87ff;
+  color: #ffffff;
+}
+
+.actions button:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.actions button:focus-visible {
+  outline: 3px solid rgba(53, 167, 255, 0.56);
+  outline-offset: 2px;
+}
+
+.actions button:disabled,
+.dialog input:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+
+@media (max-width: 520px) {
+  .dialog {
+    padding: 20px;
+  }
+
+  .actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}

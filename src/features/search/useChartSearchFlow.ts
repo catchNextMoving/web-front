@@ -7,6 +7,7 @@ import {
   fetchChartSearchRequest,
   fetchChatMessages,
   fetchChatThreads,
+  updateChatThreadTitle,
   type ChatMessage,
   type ChatThread,
   type ChatThreadListResponse,
@@ -552,6 +553,13 @@ export function useChartSearchFlow({
     }
   }
 
+  async function handleThreadRename(thread: ChatThread, title: string) {
+    const updatedThread = await updateChatThreadTitle(thread.id, title)
+    setThreads((items) => items.map((item) => (
+      item.id === updatedThread.id ? updatedThread : item
+    )))
+  }
+
   function handleNewAnalysis() {
     messageLoadSequenceRef.current += 1
     searchStatesRef.current.clear()
@@ -578,6 +586,7 @@ export function useChartSearchFlow({
     handleSearch,
     handleThreadSelect,
     handleThreadDelete,
+    handleThreadRename,
     isFileAttaching,
     isResponsePending,
     messageListStatus,

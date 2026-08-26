@@ -13,6 +13,7 @@ export type WorkspaceMessageKey =
   | 'workspace.searchPendingAnalyzing'
   | 'workspace.searchPendingSearching'
   | 'workspace.userRequest'
+  | 'workspace.userRequestImageNames'
   | 'workspace.assistantResult'
   | 'workspace.readyTitle'
   | 'workspace.readyDescription'
@@ -42,6 +43,17 @@ export type WorkspaceMessageKey =
   | 'workspace.loginRequiredTitle'
   | 'workspace.loginRequiredDescription'
   | 'workspace.threadActions'
+  | 'workspace.threadRename'
+  | 'workspace.threadRenameTitle'
+  | 'workspace.threadRenameDescription'
+  | 'workspace.threadRenameLabel'
+  | 'workspace.threadRenamePlaceholder'
+  | 'workspace.threadRenameCancel'
+  | 'workspace.threadRenameSubmit'
+  | 'workspace.threadRenaming'
+  | 'workspace.threadRenameRequired'
+  | 'workspace.threadRenameTooLong'
+  | 'workspace.threadRenameError'
   | 'workspace.threadSave'
   | 'workspace.threadDelete'
   | 'workspace.questionLimitExceeded'
@@ -121,6 +133,7 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.searchPendingAnalyzing': '검색에 사용할 차트 패턴을 추출하고 있습니다.',
     'workspace.searchPendingSearching': '입력 패턴 분석을 마쳤습니다. 유사 구간을 검색하고 있습니다.',
     'workspace.userRequest': '사용자 요청',
+    'workspace.userRequestImageNames': '첨부 이미지 원본 파일명',
     'workspace.assistantResult': '분석 응답',
     'workspace.readyTitle': '새 분석을 시작하세요',
     'workspace.readyDescription': '차트 이미지와 요청을 함께 보내면 이 작업실에 메시지로 저장됩니다.',
@@ -150,6 +163,17 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.loginRequiredTitle': '작업실은 로그인이 필요합니다',
     'workspace.loginRequiredDescription': '차트 이미지 검색 세션과 메시지는 로그인한 계정에 저장됩니다.',
     'workspace.threadActions': '세션 작업',
+    'workspace.threadRename': '이름변경',
+    'workspace.threadRenameTitle': '세션 이름변경',
+    'workspace.threadRenameDescription': '목록에서 알아보기 쉽도록 분석 세션의 이름을 변경합니다.',
+    'workspace.threadRenameLabel': '새 세션 이름',
+    'workspace.threadRenamePlaceholder': '세션 이름을 입력하세요.',
+    'workspace.threadRenameCancel': '취소',
+    'workspace.threadRenameSubmit': '변경하기',
+    'workspace.threadRenaming': '변경 중',
+    'workspace.threadRenameRequired': '세션 이름을 입력해 주세요.',
+    'workspace.threadRenameTooLong': '세션 이름은 40자 이하여야 합니다.',
+    'workspace.threadRenameError': '세션 이름을 변경하지 못했습니다. 잠시 후 다시 시도하세요.',
     'workspace.threadSave': '저장하기',
     'workspace.threadDelete': '삭제하기',
     'workspace.questionLimitExceeded': '한 세션 내 최대 질문 가능 수는 40개입니다. 새 세션을 열어 작업을 시작해 주세요.',
@@ -228,6 +252,7 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.searchPendingAnalyzing': 'Extracting the chart pattern to use for the search.',
     'workspace.searchPendingSearching': 'Input pattern analysis is complete. Searching for similar windows.',
     'workspace.userRequest': 'User request',
+    'workspace.userRequestImageNames': 'Original uploaded image filenames',
     'workspace.assistantResult': 'Analysis response',
     'workspace.readyTitle': 'Start a new analysis',
     'workspace.readyDescription': 'Send a chart image and request together to save them in this workspace.',
@@ -257,6 +282,17 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.loginRequiredTitle': 'Sign in to use the workspace',
     'workspace.loginRequiredDescription': 'Chart image search sessions and messages are saved to your account.',
     'workspace.threadActions': 'Session actions',
+    'workspace.threadRename': 'Rename',
+    'workspace.threadRenameTitle': 'Rename session',
+    'workspace.threadRenameDescription': 'Change the analysis session name so it is easier to recognize in the list.',
+    'workspace.threadRenameLabel': 'New session name',
+    'workspace.threadRenamePlaceholder': 'Enter a session name.',
+    'workspace.threadRenameCancel': 'Cancel',
+    'workspace.threadRenameSubmit': 'Save name',
+    'workspace.threadRenaming': 'Saving',
+    'workspace.threadRenameRequired': 'Enter a session name.',
+    'workspace.threadRenameTooLong': 'Session names must be 40 characters or fewer.',
+    'workspace.threadRenameError': 'Could not rename the session. Please try again in a moment.',
     'workspace.threadSave': 'Save',
     'workspace.threadDelete': 'Delete',
     'workspace.questionLimitExceeded': 'A session can contain up to 40 questions. Start a new session to continue.',

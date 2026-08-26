@@ -161,6 +161,7 @@ function App() {
           onPromptChange: chartSearch.setSearchPrompt,
           onSubmit: handleProtectedSubmit,
           onThreadDelete: chartSearch.handleThreadDelete,
+          onThreadRename: chartSearch.handleThreadRename,
           onThreadSelect: chartSearch.handleThreadSelect,
           previewUrl: chartSearch.previewUrl,
           prompt: chartSearch.searchPrompt,

@@ -98,6 +98,7 @@ type WorkspaceRouteProps = {
   onPromptChange: (prompt: string) => void
   onSubmit: () => void
   onThreadDelete: (thread: ChatThread) => void
+  onThreadRename: (thread: ChatThread, title: string) => Promise<void>
   onThreadSelect: (thread: ChatThread) => void
   previewUrl: string | null
   prompt: string
@@ -180,6 +181,7 @@ export function AppRoutes({
       onPromptChange={workspace.onPromptChange}
       onSubmit={workspace.onSubmit}
       onThreadDelete={workspace.onThreadDelete}
+      onThreadRename={workspace.onThreadRename}
       onThreadSelect={workspace.onThreadSelect}
       prompt={workspace.prompt}
       previewUrl={workspace.previewUrl}
