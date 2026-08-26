@@ -1,4 +1,4 @@
-name: Release PR validation
+name: PR 릴리즈 검증
 
 on:
   pull_request:
@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   validate-release:
-    name: Validate production release metadata
+    name: 배포용 릴리즈 정보 검증
     runs-on: ubuntu-latest
     steps:
       - name: Check out source and tags

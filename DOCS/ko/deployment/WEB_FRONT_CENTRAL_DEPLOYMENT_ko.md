@@ -84,7 +84,7 @@ Workflow의 기본 `GITHUB_TOKEN` 권한은 `contents: read`다. 각 job은 필�
 ```yaml
 release:
   contents: write
-  statuses: read
+  actions: read
 publish:
   contents: read
   packages: write

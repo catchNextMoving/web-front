@@ -84,7 +84,7 @@ The workflow defaults `GITHUB_TOKEN` to `contents: read` and grants only the add
 ```yaml
 release:
   contents: write
-  statuses: read
+  actions: read
 publish:
   contents: read
   packages: write

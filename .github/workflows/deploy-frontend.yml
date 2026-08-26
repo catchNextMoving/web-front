@@ -23,8 +23,8 @@ jobs:
     if: github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: write
-      statuses: read
     outputs:
       release-tag: ${{ steps.release.outputs.release-tag }}
       release-version: ${{ steps.release.outputs.release-version }}
@@ -40,14 +40,20 @@ jobs:
       - name: Require successful PR tests
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
+          if [[ ! "$PR_NUMBER" =~ ^[0-9]+$ ]]; then
+            echo "Invalid pull request number: $PR_NUMBER" >&2
+            exit 1
+          fi
+
           test_state="$(gh api \
-            "/repos/${GITHUB_REPOSITORY}/commits/${PR_HEAD_SHA}/statuses?per_page=100" \
-            --jq '[.[] | select(.context == "ci/pull-request-test/main")][0].state // "missing"')"
+            "/repos/${GITHUB_REPOSITORY}/actions/workflows/verify-frontend.yml/runs?event=pull_request&head_sha=${PR_HEAD_SHA}&status=completed&per_page=100" \
+            --jq ".workflow_runs | map(select(any(.pull_requests[]?; .number == ${PR_NUMBER}))) | .[0].conclusion // \"missing\"")"
 
           if [[ "$test_state" != "success" ]]; then
-            echo "Release requires successful PR tests for ${PR_HEAD_SHA}; current state: ${test_state}." >&2
+            echo "Release requires a successful main PR test run for ${PR_HEAD_SHA}; current conclusion: ${test_state}." >&2
             exit 1
           fi
 

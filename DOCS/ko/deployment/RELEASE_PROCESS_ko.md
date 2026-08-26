@@ -30,10 +30,10 @@ GitHub Release (separate explicit request)
 
 ## PR 자동 검증
 
-`.github/workflows/verify-frontend.yml`은 다음 PR에서 실행한다.
+PR 검증 Workflow는 역할별로 분리한다.
 
-- 기능·수정 브랜치에서 `develop`으로 보내는 PR
-- `develop`에서 `main`으로 보내는 릴리스 PR
+- `.github/workflows/verify-frontend.yml`의 `전체 자동 테스트`: `develop`과 `main` 대상 PR에서 실행
+- `.github/workflows/release-metadata-validation.yml`의 `배포용 릴리즈 정보 검증`: `main` 대상 PR에서만 실행
 
 검증 항목은 다음과 같다.
 
@@ -46,18 +46,18 @@ GitHub Release (separate explicit request)
 
 현재 `test:ci`의 테스트는 실제 백엔드, PostgreSQL, Redis, 외부 API 또는 실제 브라우저를 사용하지 않는다. 향후 실제 실행 환경이 필요한 테스트는 현재 테스트와 섞지 않고 `test:integration` 또는 `test:e2e` 같은 별도 명령과 Workflow로 분리한다.
 
-Workflow는 PR head commit에 대상 브랜치를 포함한 다음 상태를 기록한다.
+develop 대상 PR에는 `PR 자동 테스트 / 전체 자동 테스트` 하나만 표시한다. main 대상 릴리스 PR에는 다음 두 검증이 표시된다.
 
 ```text
-ci/pull-request-test/develop
-ci/pull-request-test/main
+PR 자동 테스트 / 전체 자동 테스트
+PR 릴리즈 검증 / 배포용 릴리즈 정보 검증
 ```
 
-main PR이 머지된 뒤 배포 Workflow는 PR head commit의 최신 `ci/pull-request-test/main` 상태가 `success`인지 확인한다. 이미 통과한 lint, 테스트, typecheck, Vite build와 Docker build 검증은 머지 후 다시 실행하지 않는다.
+main PR이 머지된 뒤 배포 Workflow는 해당 PR 번호와 head commit에 연결된 최신 `verify-frontend.yml` 실행 결과가 `success`인지 GitHub Actions API로 직접 확인한다. 이미 통과한 lint, 테스트, typecheck, Vite build와 Docker build 검증은 머지 후 다시 실행하지 않는다.
 
 PR 제목 수정은 코드나 테스트 결과를 바꾸지 않으므로 릴리스 정보 검증만 다시 실행한다.
 
-저장소 요금제나 설정 때문에 branch protection으로 필수 상태를 강제할 수 없다면, 사용자가 `ci/pull-request-test/main`과 릴리스 정보 검증의 성공을 직접 확인한 뒤에만 릴리스 PR을 머지한다. 상태가 실패, 대기 또는 누락이면 머지 후 배포 Workflow도 태그 생성 전에 중단한다.
+저장소 요금제나 설정 때문에 branch protection으로 필수 상태를 강제할 수 없다면, 사용자가 `전체 자동 테스트`와 `배포용 릴리즈 정보 검증`의 성공을 직접 확인한 뒤에만 릴리스 PR을 머지한다. 테스트 Workflow가 실패했거나 성공 기록이 누락되면 머지 후 배포 Workflow도 태그 생성 전에 중단한다.
 
 ## 버전 정책
 
@@ -97,7 +97,7 @@ release: v0.1.1
 
 `.github/workflows/deploy-frontend.yml`은 main 대상 PR의 `closed` 이벤트를 수신하고 실제로 머지된 경우에만 실행한다.
 
-1. PR head의 `ci/pull-request-test/main` 성공 상태를 확인한다.
+1. PR 번호와 head commit에 연결된 `전체 자동 테스트` Workflow의 성공 기록을 확인한다.
 2. PR 제목의 버전과 merge commit의 main 포함 여부 및 부모 관계를 검증한다.
 3. merge commit에 annotated tag를 생성해 push한다.
 4. `linux/amd64` 정적 아티팩트 이미지를 빌드한다.

@@ -30,10 +30,10 @@ GitHub Release (separate explicit request)
 
 ## Automatic PR verification
 
-`.github/workflows/verify-frontend.yml` runs for:
+PR verification workflows are separated by responsibility:
 
-- Feature or fix PRs targeting `develop`
-- Release PRs from `develop` to `main`
+- `전체 자동 테스트` in `.github/workflows/verify-frontend.yml`: PRs targeting `develop` or `main`
+- `배포용 릴리즈 정보 검증` in `.github/workflows/release-metadata-validation.yml`: only PRs targeting `main`
 
 The workflow performs:
 
@@ -46,18 +46,18 @@ The workflow performs:
 
 The current `test:ci` suite does not use a real backend, PostgreSQL, Redis, external APIs, or a real browser. Future tests that require a running environment must be separated into commands and workflows such as `test:integration` or `test:e2e` instead of being mixed into this suite.
 
-The workflow records one of these statuses on the PR head commit:
+Develop PRs display only `PR 자동 테스트 / 전체 자동 테스트`. Release PRs targeting main display these two checks:
 
 ```text
-ci/pull-request-test/develop
-ci/pull-request-test/main
+PR 자동 테스트 / 전체 자동 테스트
+PR 릴리즈 검증 / 배포용 릴리즈 정보 검증
 ```
 
-After a main PR is merged, the deployment workflow requires the latest `ci/pull-request-test/main` status on the PR head to be `success`. It does not repeat lint, tests, typecheck, the Vite build, or the validated Docker build after merge.
+After a main PR is merged, the deployment workflow queries the GitHub Actions API for the latest successful `verify-frontend.yml` run associated with the exact PR number and head commit. It does not repeat lint, tests, typecheck, the Vite build, or the validated Docker build after merge.
 
 Editing a PR title reruns only release metadata validation because it does not change code or test results.
 
-If the repository plan or settings cannot enforce required statuses through branch protection, the user must manually confirm successful `ci/pull-request-test/main` and release metadata checks before merging. A failed, pending, or missing status also stops the post-merge deployment workflow before it creates a tag.
+If the repository plan or settings cannot enforce required checks through branch protection, the user must manually confirm successful `전체 자동 테스트` and `배포용 릴리즈 정보 검증` checks before merging. A failed or missing test workflow run also stops the post-merge deployment workflow before it creates a tag.
 
 ## Version policy
 
@@ -97,7 +97,7 @@ Feature PRs may be squashed when appropriate, but a `develop -> main` release PR
 
 `.github/workflows/deploy-frontend.yml` listens for the `closed` event on PRs targeting main and proceeds only when the PR was merged.
 
-1. Require the PR head's successful `ci/pull-request-test/main` status.
+1. Require a successful `전체 자동 테스트` workflow run associated with the PR number and head commit.
 2. Validate the title version, main ancestry, and merge-parent relationship.
 3. Create and push an annotated tag on the merge commit.
 4. Build the `linux/amd64` static artifact image.
