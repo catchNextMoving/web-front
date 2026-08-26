@@ -185,7 +185,6 @@
   white-space: nowrap;
 }
 
-.historyItemButton span,
 .historyItemButton small {
   color: #a1a1aa;
   font-size: 12px;
@@ -240,7 +239,7 @@
   border-radius: 6px;
   color: #e4e4e7;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 400;
   padding: 8px 10px;
   text-align: left;
 }
@@ -345,7 +344,7 @@
 .userMessageBody {
   display: grid;
   gap: 8px;
-  grid-template-rows: auto auto 1fr;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100%;
   min-width: 0;
 }
@@ -382,6 +381,31 @@
   font-weight: 900;
   line-height: 1.45;
   overflow-wrap: anywhere;
+}
+
+.userMessageContent {
+  align-content: start;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.userMessageFileNames {
+  display: grid;
+  gap: 4px;
+  list-style: none;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+
+.userMessageFileNames li {
+  color: #cbd5e1;
+  font-size: 13px;
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .userMessageBody small {

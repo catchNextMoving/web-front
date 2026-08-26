@@ -82,7 +82,7 @@ try_files $uri $uri/ /index.html;
 - `src/features/identity/identityVerificationFlow.ts`: 한국 다날 본인인증 prepare, PortOne SDK 실행, complete 처리
 - `src/features/identity/useIdentityVerificationRedirectResult.ts`: `/identity-verification/redirect` 복귀 결과 확인, complete, 사용자 상태 갱신
 - `src/features/search/useChartAttachment.ts`: 업로드 파일 검증, 미리보기 URL, 이미지 첨부 준비 상태
-- `src/features/search/useChartSearchFlow.ts`: chat thread/message 상태, 검색 환경설정, ASSISTANT 검색 SSE 갱신, request polling fallback
+- `src/features/search/useChartSearchFlow.ts`: chat thread/message 상태와 thread 제목 갱신, 검색 환경설정, ASSISTANT 검색 SSE 갱신, request polling fallback
 - `src/features/market/useMarketCandles.ts`: `/charts` 최신 N개 또는 지정 구간 candle 조회, 과거/미래 lazy loading, stale response 방지
 - `src/features/payment/usePricingPayment.ts`: `/pricing` 결제 준비, PortOne SDK 호출, confirm/start, 사용자 상태 갱신
 - `src/features/payment/useAccountPayment.ts`: `/account` 구독/결제 내역 조회, 구독 해지/변경, 단건 환불 처리
@@ -104,7 +104,7 @@ API 호출은 `src/lib/api` 아래 도메인 파일에 둔다.
 - `auth.ts`: 로그인 URL, 현재 사용자 조회, 로그아웃
 - `identity.ts`: PortOne 다날 한국 본인인증 prepare/complete
 - `marketData.ts`: `/charts` 시장 catalog, 최신 candle, 정확한 candle range 조회
-- `chat.ts`: 작업실 chat thread, message, multipart 이미지 검색 요청, 첨부 URL
+- `chat.ts`: 작업실 chat thread 조회/제목 수정, message, multipart 이미지 검색 요청, 첨부 URL
 - `payment.ts`: 단건 토큰 결제, 구독, 환불/해지, 결제 내역
 
 추가 예정:
@@ -131,6 +131,8 @@ API 호출은 `src/lib/api` 아래 도메인 파일에 둔다.
 ### `WorkspacePage`
 
 - 백엔드 chat thread 목록 표시
+- thread 이름변경과 바깥 클릭/`Escape` 메뉴 닫기
+- USER 첨부 이미지 원본 파일명 표시
 - composer의 `+` 버튼 또는 입력창 드래그 앤 드롭으로 현재 이미지 입력
 - 프롬프트 입력
 - 검색 환경설정 컨트롤

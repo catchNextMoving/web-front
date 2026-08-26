@@ -26,6 +26,18 @@ afterEach(() => {
 })
 
 describe('workspace message timeline', () => {
+  test('shows original image filenames supplied with a user message', () => {
+    const userMessage = {
+      ...createMessage(1, 'USER'),
+      attachments: [createImageAttachment(201, 'bitcoin chart 2026.png')],
+    }
+
+    renderTimeline([userMessage], false)
+
+    expect(screen.getByText('bitcoin chart 2026.png')).not.toBeNull()
+    expect(screen.getByRole('list', { name: t('workspace.userRequestImageNames') })).not.toBeNull()
+  })
+
   test('shows rate-limit, beta, clean-image, and search-option guidance in an empty analysis', () => {
     renderTimeline([], false)
 
@@ -232,5 +244,23 @@ function createMessage(
     role,
     threadId: 1,
     userTurnIndex: role === 'USER' ? Math.ceil(id / 2) : null,
+  }
+}
+
+function createImageAttachment(id: number, originalFilename: string) {
+  return {
+    contentUrl: `/api/v1/chat/attachments/${id}/content`,
+    createdAt: 1,
+    fileSizeBytes: 1024,
+    height: 1080,
+    id,
+    metadataJson: null,
+    mimeType: 'image/png',
+    originalFilename,
+    sha256: null,
+    storageKey: `chat-attachments/${id}/display.png`,
+    storageProvider: 'LOCAL',
+    type: 'IMAGE',
+    width: 1920,
   }
 }

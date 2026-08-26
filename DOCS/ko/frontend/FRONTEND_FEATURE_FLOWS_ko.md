@@ -165,11 +165,15 @@ prepare API -> PortOne requestIdentityVerification -> complete API -> /me 재조
 13. 정상 snapshot을 받으면 polling fallback을 해제하며, `server-restarting`과 `onerror`에서는 연결을 닫지 않고 브라우저 자동 재연결 유지
 14. `RUNNING` 중에도 `contentJson.inputPattern`이 있으면 검색에 사용된 입력 패턴 카드를 먼저 렌더링
 15. 검색이 `SUCCEEDED`가 되면 같은 ASSISTANT 메시지의 `contentJson.inputPattern`과 `contentJson.resultSet`을 함께 렌더링
-14. 워크스페이스 메시지 타임라인은 새 메시지와 검색 상태 갱신 시 최신 메시지 위치로 스크롤 유지
+16. 워크스페이스 메시지 타임라인은 새 메시지와 검색 상태 갱신 시 최신 메시지 위치로 스크롤 유지
 
 차트 검색 진행 상태와 메인 서버/검색 서버 간 권장 계약은 `DOCS/ko/chart-search/PROGRESSIVE_CHART_SEARCH_CONTRACT_ko.md`를 기준으로 본다. 단, 해당 문서는 구현 기준안이며 서버 구현자는 더 나은 구조가 있으면 비판적으로 검토하고 대안을 제시할 수 있다.
 
 워크스페이스 composer 입력창은 1줄에서 시작해 최대 3줄까지 자동 확장하고, 4번째 줄부터는 입력창 내부 스크롤로 표시한다.
+
+워크스페이스 좌측 thread 목록은 `GET /api/v1/chat/threads` 응답 순서를 유지한다. 카드에는 제목, 마지막 메시지 시각, 메시지 수를 표시하고 `lastMessagePreview`는 표시하지 않는다. `...` 메뉴의 이름변경은 프론트에서 공백 정리 후 1~40자로 검증한 뒤 `PATCH /api/v1/chat/threads/{threadId}`를 호출하며, 성공 응답으로 해당 thread를 교체한다. 메뉴는 바깥 클릭 또는 `Escape`로 닫힌다.
+
+USER 메시지의 첨부 이미지는 `attachments[].contentUrl`로 렌더링하고 요청 정보에는 값이 있는 `attachments[].originalFilename`을 표시한다.
 
 현재 검색 환경설정 payload:
 

@@ -20,6 +20,7 @@ import { acceptedImageTypes } from '../types'
 import styles from './WorkspacePage.module.css'
 import { InputPatternCard } from './WorkspaceInputPatternCard'
 import { AssistantSearchContent } from './WorkspaceSearchResults'
+import { WorkspaceThreadRenameDialog } from './WorkspaceThreadRenameDialog'
 
 type WorkspacePageProps = {
   canSubmit: boolean
@@ -37,6 +38,7 @@ type WorkspacePageProps = {
   onPromptChange: (value: string) => void
   onSubmit: () => void
   onThreadDelete: (thread: ChatThread) => void
+  onThreadRename: (thread: ChatThread, title: string) => Promise<void>
   onThreadSelect: (thread: ChatThread) => void
   previewUrl: string | null
   prompt: string
@@ -67,6 +69,7 @@ export function WorkspacePage({
   onPromptChange,
   onSubmit,
   onThreadDelete,
+  onThreadRename,
   onThreadSelect,
   previewUrl,
   prompt,
@@ -111,6 +114,7 @@ export function WorkspacePage({
           <ThreadList
             deletingThreadIds={deletingThreadIds}
             onThreadDelete={onThreadDelete}
+            onThreadRename={onThreadRename}
             onThreadSelect={onThreadSelect}
             selectedThreadId={selectedThreadId}
             status={threadListStatus}
@@ -417,6 +421,7 @@ function formatWorkspaceErrorMessage(message: string, t: Translator) {
 function ThreadList({
   deletingThreadIds,
   onThreadDelete,
+  onThreadRename,
   onThreadSelect,
   selectedThreadId,
   status,
@@ -426,6 +431,7 @@ function ThreadList({
 }: {
   deletingThreadIds: number[]
   onThreadDelete: (thread: ChatThread) => void
+  onThreadRename: (thread: ChatThread, title: string) => Promise<void>
   onThreadSelect: (thread: ChatThread) => void
   selectedThreadId: number | null
   status: ChatFlowStatus
@@ -434,6 +440,33 @@ function ThreadList({
   threads: ChatThread[]
 }) {
   const [openThreadMenuId, setOpenThreadMenuId] = useState<number | null>(null)
+  const [renamingThread, setRenamingThread] = useState<ChatThread | null>(null)
+  const openThreadMenuRef = useRef<HTMLDivElement>(null)
+  const closeRenameDialog = useCallback(() => setRenamingThread(null), [])
+
+  useEffect(() => {
+    if (openThreadMenuId === null) return
+
+    const closeMenuOnOutsidePointer = (event: PointerEvent) => {
+      if (
+        event.target instanceof Node
+        && !openThreadMenuRef.current?.contains(event.target)
+      ) {
+        setOpenThreadMenuId(null)
+      }
+    }
+    const closeMenuOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpenThreadMenuId(null)
+    }
+
+    document.addEventListener('pointerdown', closeMenuOnOutsidePointer)
+    document.addEventListener('keydown', closeMenuOnEscape)
+
+    return () => {
+      document.removeEventListener('pointerdown', closeMenuOnOutsidePointer)
+      document.removeEventListener('keydown', closeMenuOnEscape)
+    }
+  }, [openThreadMenuId])
 
   if (status === 'loading' && threads.length === 0) {
     return <div className={styles.historyList}><p>{t('workspace.historyLoading')}</p></div>
@@ -480,12 +513,14 @@ function ThreadList({
               type="button"
             >
               <strong>{thread.title}</strong>
-              <span>{thread.lastMessagePreview}</span>
               <small>
                 {formatTimestamp(thread.lastMessageAt)} / {thread.messageCount}
               </small>
             </button>
-            <div className={styles.historyMenu}>
+            <div
+              className={styles.historyMenu}
+              ref={openThreadMenuId === thread.id ? openThreadMenuRef : undefined}
+            >
               <button
                 aria-expanded={openThreadMenuId === thread.id}
                 aria-label={t('workspace.threadActions')}
@@ -498,6 +533,16 @@ function ThreadList({
               </button>
               {openThreadMenuId === thread.id ? (
                 <div className={styles.historyMenuPanel}>
+                  <button
+                    disabled={isDeleting}
+                    onClick={() => {
+                      setOpenThreadMenuId(null)
+                      setRenamingThread(thread)
+                    }}
+                    type="button"
+                  >
+                    {t('workspace.threadRename')}
+                  </button>
                   <button disabled type="button">
                     {t('workspace.threadSave')}
                   </button>
@@ -518,6 +563,14 @@ function ThreadList({
           </div>
         )
       })}
+      {renamingThread ? (
+        <WorkspaceThreadRenameDialog
+          onClose={closeRenameDialog}
+          onRename={onThreadRename}
+          t={t}
+          thread={renamingThread}
+        />
+      ) : null}
     </div>
   )
 }
@@ -689,6 +742,10 @@ function UserMessageArticle({
   t: Translator
 }) {
   const userTurnLabel = typeof message.userTurnIndex === 'number' ? `#${message.userTurnIndex}` : null
+  const attachmentFileNames = message.attachments.flatMap((attachment) => {
+    const fileName = attachment.originalFilename?.trim()
+    return fileName ? [{ id: attachment.id, fileName }] : []
+  })
   const [previewAttachment, setPreviewAttachment] = useState<ChatAttachment | null>(null)
   const closeImagePreview = useCallback(() => setPreviewAttachment(null), [])
 
@@ -717,7 +774,21 @@ function UserMessageArticle({
             <span>{t('workspace.userRequest')}</span>
             {userTurnLabel ? <span className={styles.userTurnBadge}>{userTurnLabel}</span> : null}
           </div>
-          {message.content ? <p>{message.content}</p> : null}
+          {attachmentFileNames.length > 0 || message.content ? (
+            <div className={styles.userMessageContent}>
+              {attachmentFileNames.length > 0 ? (
+                <ul
+                  aria-label={t('workspace.userRequestImageNames')}
+                  className={styles.userMessageFileNames}
+                >
+                  {attachmentFileNames.map(({ fileName, id }) => (
+                    <li key={id} title={fileName}>{fileName}</li>
+                  ))}
+                </ul>
+              ) : null}
+              {message.content ? <p>{message.content}</p> : null}
+            </div>
+          ) : null}
           <small>{formatTimestamp(message.createdAt)}</small>
         </div>
       </article>
