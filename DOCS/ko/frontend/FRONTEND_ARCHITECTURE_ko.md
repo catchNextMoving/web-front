@@ -85,8 +85,9 @@ try_files $uri $uri/ /index.html;
 - `src/features/search/useChartSearchFlow.ts`: chat thread/message 상태와 thread 제목 갱신, 검색 환경설정, ASSISTANT 검색 SSE 갱신, request polling fallback
 - `src/features/market/useMarketCandles.ts`: `/charts` 최신 N개 또는 지정 구간 candle 조회, 과거/미래 lazy loading, stale response 방지
 - `src/features/payment/usePricingPayment.ts`: `/pricing` 결제 준비, PortOne SDK 호출, confirm/start, 사용자 상태 갱신
-- `src/features/payment/useAccountPayment.ts`: `/account` 구독/결제 내역 조회, 구독 해지/변경, 단건 환불 처리
 - `src/features/payment/usePaymentRedirectResult.ts`: `/payment/redirect` 복귀 결과 확인, confirm/start, pending 상태 정리
+- `src/pages/AccountProfileForm.tsx`: 프로필 폼과 서버 오류 상태
+- `src/pages/AccountCommunityActivity.tsx`: 마이페이지 커뮤니티 탭, 페이지, 조회 상태
 
 규칙:
 
@@ -144,15 +145,14 @@ API 호출은 `src/lib/api` 아래 도메인 파일에 둔다.
 ### `AccountPage`
 
 - 로그인 필요 상태
-- 프로필 정보
-- 본인인증 상태
-- 토큰 잔액
-- 현재 구독 상태
-- 구독 해지와 플랜 변경
-- 결제 내역
-- 단건 결제 환불 요청
+- 읽기 전용 이름/이메일과 수정 가능한 닉네임/전화번호
+- 프로필 변경 API와 전역 인증 사용자 갱신
+- `AccountCountryCallingCodeDropdown`의 국가번호 선택과 키보드 상호작용
+- `accountPhoneNumber`의 `libphonenumber-js` 기반 검증 및 E.164 정규화
+- `AccountCommunityActivity`의 탭별 10개 단위 서버 페이지네이션
+- 본인인증, 토큰 잔액, 결제 정보, 결제 내역의 현재 이용 불가 표시
 
-토큰 원장 조회는 아직 연결되어 있지 않다.
+프로필, 국가번호 입력, 커뮤니티 활동은 페이지에서 분리된 컴포넌트와 CSS Module이 담당한다. 이용 불가 패널은 관련 API를 호출하지 않는다.
 
 ### `MarketChartPage`
 
@@ -220,7 +220,6 @@ src/features
 |-- payment
 |   |-- portone.ts
 |   |-- pricingPlans.ts
-|   |-- useAccountPayment.ts
 |   |-- usePaymentRedirectResult.ts
 |   `-- usePricingPayment.ts
 `-- token
@@ -230,7 +229,7 @@ src/features
 
 현재 feature 폴더에는 인증 흐름, 차트 검색 흐름, 시장 데이터 흐름, 결제 SDK 래퍼와 결제 화면 흐름 훅이 있다. 결제 화면 자체는 `src/pages`에 있고, 요금제 카탈로그와 결제/구독/redirect 동작은 `src/features/payment`가 담당한다. 본인인증 redirect와 토큰 원장처럼 화면과 상태가 커지는 기능은 같은 경계로 확장한다.
 
-현재 페이지 내부 보조 컴포넌트가 커지는 경우에도 같은 원칙을 적용한다. 예를 들어 워크스페이스의 검색 결과 렌더링은 `src/pages/WorkspaceSearchResults.tsx`, 시장 차트 컨트롤은 `src/pages/MarketChartControls.tsx`로 분리해 라우트 페이지가 데이터 조립과 화면 배치에 집중하도록 한다.
+현재 페이지 내부 보조 컴포넌트가 커지는 경우에도 같은 원칙을 적용한다. 예를 들어 워크스페이스의 검색 결과 렌더링은 `src/pages/WorkspaceSearchResults.tsx`, 시장 차트 컨트롤은 `src/pages/MarketChartControls.tsx`, 마이페이지 프로필과 커뮤니티 활동은 `src/pages/AccountProfileForm.tsx`와 `src/pages/AccountCommunityActivity.tsx`로 분리해 라우트 페이지가 데이터 조립과 화면 배치에 집중하도록 한다.
 
 ## 작업 전 체크리스트
 

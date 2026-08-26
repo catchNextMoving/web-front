@@ -268,9 +268,12 @@ image/jpeg
 관련 파일:
 
 - `src/pages/AccountPage.tsx`
-- `src/features/payment/useAccountPayment.ts`
+- `src/pages/AccountProfileForm.tsx`
+- `src/pages/AccountCountryCallingCodeDropdown.tsx`
+- `src/pages/accountPhoneNumber.ts`
+- `src/pages/AccountCommunityActivity.tsx`
 - `src/lib/api/auth.ts`
-- `src/lib/api/payment.ts`
+- `src/lib/api/community.ts`
 
 로그아웃 상태:
 
@@ -279,28 +282,22 @@ image/jpeg
 
 로그인 상태:
 
-- 사용자 이름/이메일/상태
-- 본인인증 상태
-- 보유 토큰
-- 현재 구독 상태
-- 다음 결제일
-- 기간 토큰 잔여량
-- 구독 해지
-- 구독 플랜 변경
-- 결제 내역
-- 단건 결제 환불 요청
+- 읽기 전용 이름/이메일
+- 수정 가능한 닉네임/전화번호
+- 닉네임 변경 가능 시각과 서버 오류 안내
+- `libphonenumber-js` 기반 국가별 전화번호 검증과 E.164 저장
+- 작성한 글/댓글, 좋아요한 글/댓글, 스크랩한 글을 10개 단위로 조회
+- 댓글 활동에서 원문 게시글의 정확한 댓글 위치로 이동
+- 본인인증, 보유 토큰, 결제 정보와 결제 내역은 현재 이용 불가 상태로 표시
 
-마이페이지 진입 시:
+프로필 변경:
 
-1. `GET /api/v1/subscriptions/me`로 현재 구독 상태 조회
-2. `GET /api/v1/payments`로 결제 내역 조회
-3. 구독이 있으면 플랜, 기간 토큰, 다음 결제일 표시
-4. 구독 해지 버튼은 `POST /api/v1/subscriptions/cancel` 호출
-5. 플랜 변경 버튼은 `POST /api/v1/subscriptions/change-plan` 호출
-6. 환불 가능한 단건 결제는 `POST /api/v1/payments/one-time/refund` 호출
-7. 구독/환불 동작 후 `/api/v1/auth/me`를 다시 조회해 보유 토큰 갱신
+1. 닉네임과 전화번호 중 변경된 필드만 `PATCH /api/v1/auth/me`로 전송
+2. 닉네임은 15자 제한과 변경 가능 시각을 프론트에서도 확인
+3. 전화번호는 선택한 국가번호를 포함해 검증하고 E.164 형식으로 전송
+4. 성공 응답으로 전역 인증 사용자와 폼 상태를 함께 갱신
 
-토큰 원장 조회는 아직 연결되어 있지 않다. 추후 `GET /api/v1/token-ledger`를 별도 목록으로 표시한다.
+커뮤니티 활동은 `/api/v1/community/me/*` API를 탭별로 조회한다. 결제/구독과 토큰 원장 API는 마이페이지 진입 시 호출하지 않으며, 기능을 다시 활성화할 때 별도 패널과 서버 상태 경계를 복원한다.
 
 ## 단건 토큰 결제
 
@@ -346,10 +343,8 @@ token_max
 
 - `src/pages/PricingPage.tsx`
 - `src/pages/PaymentRedirectPage.tsx`
-- `src/pages/AccountPage.tsx`
 - `src/features/payment/portone.ts`
 - `src/features/payment/pricingPlans.ts`
-- `src/features/payment/useAccountPayment.ts`
 - `src/features/payment/usePaymentRedirectResult.ts`
 - `src/features/payment/usePricingPayment.ts`
 - `src/lib/api/payment.ts`

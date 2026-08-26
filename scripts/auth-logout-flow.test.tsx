@@ -1,15 +1,17 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, renderHook } from '@testing-library/react'
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import type { NavigateFunction } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { useAuthFlow } from '../src/features/auth/useAuthFlow.ts'
+import type { AuthUser } from '../src/lib/api/auth.ts'
 import type { Translator } from '../src/types.ts'
 
 const authApiMocks = vi.hoisted(() => ({
   getCurrentUser: vi.fn(),
   getGoogleLoginUrl: vi.fn(),
   logout: vi.fn(),
+  updateMyProfile: vi.fn(),
 }))
 
 const clientMocks = vi.hoisted(() => ({
@@ -21,6 +23,7 @@ vi.mock('../src/lib/api/auth.ts', async (importOriginal) => ({
   getCurrentUser: authApiMocks.getCurrentUser,
   getGoogleLoginUrl: authApiMocks.getGoogleLoginUrl,
   logout: authApiMocks.logout,
+  updateMyProfile: authApiMocks.updateMyProfile,
 }))
 
 vi.mock('../src/lib/api/client.ts', async (importOriginal) => ({
@@ -34,10 +37,12 @@ beforeEach(() => {
   authApiMocks.getCurrentUser.mockReset()
   authApiMocks.getGoogleLoginUrl.mockReset()
   authApiMocks.logout.mockReset()
+  authApiMocks.updateMyProfile.mockReset()
   clientMocks.refreshCsrfCookie.mockReset()
   authApiMocks.getCurrentUser.mockResolvedValue(null)
   authApiMocks.getGoogleLoginUrl.mockReturnValue('/oauth2/authorization/google')
   authApiMocks.logout.mockResolvedValue(undefined)
+  authApiMocks.updateMyProfile.mockResolvedValue(null)
   clientMocks.refreshCsrfCookie.mockResolvedValue(undefined)
 })
 
@@ -76,6 +81,33 @@ describe('logout realtime lifecycle', () => {
   })
 })
 
+describe('profile update lifecycle', () => {
+  test('replaces the global auth user with the profile PATCH response', async () => {
+    const initialUser = createAuthUser({ nickname: '기존 닉네임' })
+    const updatedUser = createAuthUser({
+      nickname: '새 닉네임',
+      phoneNumber: '+821012345678',
+    })
+    authApiMocks.getCurrentUser.mockResolvedValue(initialUser)
+    authApiMocks.updateMyProfile.mockResolvedValue(updatedUser)
+    const { result } = renderAuthFlow()
+
+    await waitFor(() => expect(result.current.authUser).toEqual(initialUser))
+    await act(async () => {
+      await result.current.updateCurrentUserProfile({
+        nickname: '새 닉네임',
+        phoneNumber: '010-1234-5678',
+      })
+    })
+
+    expect(authApiMocks.updateMyProfile).toHaveBeenCalledWith({
+      nickname: '새 닉네임',
+      phoneNumber: '010-1234-5678',
+    })
+    expect(result.current.authUser).toEqual(updatedUser)
+  })
+})
+
 function renderAuthFlow() {
   const showToast = vi.fn()
   const rendered = renderHook(() => useAuthFlow({
@@ -86,4 +118,15 @@ function renderAuthFlow() {
   }))
 
   return { ...rendered, showToast }
+}
+
+function createAuthUser(overrides: Partial<AuthUser> = {}): AuthUser {
+  return {
+    email: 'user@example.com',
+    emailVerified: true,
+    id: 'google-sub',
+    name: 'Google Name',
+    provider: 'google',
+    ...overrides,
+  }
 }

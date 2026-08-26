@@ -57,6 +57,7 @@ function App() {
     handleStartPhoneVerification,
     refreshCurrentUser,
     showPhoneVerificationPrompt,
+    updateCurrentUserProfile,
   } = useAuthFlow({
     page,
     routerNavigate,
@@ -117,7 +118,7 @@ function App() {
           onClose={dismissPhoneVerificationPrompt}
           onStart={handleStartPhoneVerification}
           t={t}
-          userName={authUser.name}
+          userName={authUser.nickname ?? authUser.name}
         />
       ) : null}
       <AppRoutes
@@ -144,7 +145,7 @@ function App() {
         onAuthUserRefresh={async () => {
           await refreshCurrentUser()
         }}
-        onStartPhoneVerification={handleStartPhoneVerification}
+        onProfileUpdate={updateCurrentUserProfile}
         showToast={showToast}
         workspace={{
           canSubmit: chartSearch.canSubmit,

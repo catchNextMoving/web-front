@@ -876,6 +876,14 @@
   display: grid;
   gap: 9px;
   min-width: 0;
+  scroll-margin-top: 96px;
+}
+
+.commentCard:target,
+.commentCard:focus {
+  border-radius: 10px;
+  outline: 2px solid var(--accent);
+  outline-offset: 8px;
 }
 
 .commentCard > header {

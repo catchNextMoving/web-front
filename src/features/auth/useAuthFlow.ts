@@ -4,7 +4,9 @@ import {
   getCurrentUser,
   getGoogleLoginUrl,
   logout,
+  updateMyProfile,
   type AuthUser,
+  type UpdateMyProfileInput,
 } from '../../lib/api/auth'
 import { listenSessionExpired } from '../../lib/api/session'
 import { refreshCsrfCookie } from '../../lib/api/client.ts'
@@ -169,6 +171,13 @@ export function useAuthFlow({
     return user
   }
 
+  async function updateCurrentUserProfile(input: UpdateMyProfileInput) {
+    const user = await updateMyProfile(input)
+    authUserRef.current = user
+    setAuthUser(user)
+    return user
+  }
+
   function dismissPhoneVerificationPrompt() {
     if (authUser) {
       markPhoneVerificationPromptSeen(authUser.id)
@@ -212,6 +221,7 @@ export function useAuthFlow({
     handleStartPhoneVerification,
     refreshCurrentUser,
     showPhoneVerificationPrompt,
+    updateCurrentUserProfile,
   }
 }
 

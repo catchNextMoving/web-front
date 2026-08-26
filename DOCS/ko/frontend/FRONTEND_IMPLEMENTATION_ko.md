@@ -207,15 +207,6 @@ PortOne 브라우저 SDK 실행과 redirect 복귀용 pending 상태를 담당�
 - 결제/구독 성공 후 `/api/v1/auth/me` 재조회 트리거
 - 결제 처리 중인 상품 코드 관리와 toast 처리
 
-### `src/features/payment/useAccountPayment.ts`
-마이페이지의 결제/구독 관리 흐름을 담당한다.
-
-주요 역할:
-- 현재 구독 상태와 결제 내역 조회
-- 로딩/오류/성공 상태 관리
-- 구독 해지, 플랜 변경, 단건 결제 환불 요청 처리
-- 결제 관리 동작 후 `/api/v1/auth/me` 재조회 트리거
-
 ### `src/features/payment/usePaymentRedirectResult.ts`
 PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 
@@ -308,17 +299,16 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 
 주요 역할:
 - 로그인 필요 상태 표시
-- 사용자 기본 정보 표시
-- 휴대폰 본인인증 상태 표시
-- 보유 토큰 표시
-- 현재 구독 상태 표시
-- 다음 결제일과 기간 토큰 표시
-- `useAccountPayment()`를 통한 구독 해지
-- `useAccountPayment()`를 통한 구독 플랜 변경
-- `useAccountPayment()`를 통한 결제 내역 조회
-- `useAccountPayment()`를 통한 단건 결제 환불 요청
+- 읽기 전용 이름/이메일과 수정 가능한 닉네임/전화번호 표시
+- `PATCH /api/v1/auth/me` 성공 응답으로 전역 인증 사용자 갱신
+- 커뮤니티 활동 패널 조합
+- 본인인증, 보유 토큰, 결제 정보, 결제 내역의 현재 이용 불가 표시
 
-토큰 원장 조회는 아직 연결되어 있지 않다.
+`AccountProfileForm`은 프로필 폼 상태와 서버 오류를 담당하고, `AccountCountryCallingCodeDropdown`은 국가번호 선택과 키보드 상호작용을 담당한다. `accountPhoneNumber`는 `libphonenumber-js`를 이용해 국가별 번호를 검증하고 E.164로 정규화한다.
+
+`AccountCommunityActivity`는 작성한 글/댓글, 좋아요한 글/댓글, 스크랩한 글을 탭별로 조회한다. 서버 페이지 크기는 10개이며 현재 페이지 재선택은 무시한다. 댓글 항목은 `postCategory`, `postId`, 댓글 ID를 사용해 원문 댓글 위치로 연결한다.
+
+현재 이용 불가 패널은 결제, 구독, 토큰 원장 API를 호출하지 않는다.
 
 ### `src/pages/MarketChartPage.tsx`
 시장 차트 조회 화면이다.
@@ -417,7 +407,7 @@ PortOne 다날 본인인증 모바일/redirect 복귀 화면이다.
 - 사용자가 로그인되어 있고 `identityVerified`가 false인 경우 대상이 된다.
 - 사용자별 localStorage 키로 1회 노출 여부를 기록한다.
 - 닫은 사용자는 자동 모달이 다시 뜨지 않는다.
-- 마이페이지에서는 언제든 다시 인증을 시작할 수 있다.
+- 현재 마이페이지 본인인증 패널은 이용 불가 상태이므로 인증 시작 동작은 로그인 직후 모달에서만 제공한다.
 
 현재 localStorage 키:
 
@@ -581,14 +571,10 @@ catalog parser는 `defaultListingId`, `tradingSupported`, listing 상세 `status
 ## 토큰과 결제 화면 정책
 현재 마이페이지는 다음 정보를 표시한다.
 
-- 보유 토큰
-- 휴대폰 본인인증 상태
 - 기본 계정 정보
-- 현재 구독 상태
-- 다음 결제일
-- 기간 토큰
-- 결제 내역
-- 환불 요청 동작
+- 닉네임/전화번호 수정
+- 커뮤니티 활동
+- 현재 이용 불가 상태의 보유 토큰, 휴대폰 본인인증, 결제 정보, 결제 내역 패널
 
 현재 요금제 화면은 다음 결제 시작 동작을 담당한다.
 
@@ -599,7 +585,7 @@ catalog parser는 `defaultListingId`, `tradingSupported`, listing 상세 `status
 - PortOne 빌링키 발급 요청
 - 결제/구독 성공 후 `/api/v1/auth/me` 재조회
 
-아직 토큰 원장 API는 연결되어 있지 않다. 백엔드 정책상 결제 거래 기록과 토큰 원장은 분리되어야 하므로, 추후 `GET /api/v1/token-ledger`를 연결할 때도 결제 내역과 토큰 사용/지급 내역을 같은 목록으로 섞지 않는다.
+마이페이지는 현재 결제/구독/토큰 원장 API를 호출하지 않는다. 기능을 다시 활성화할 때도 백엔드 정책에 따라 결제 거래 기록과 토큰 원장을 분리하고, 결제 내역과 토큰 사용/지급 내역을 같은 목록으로 섞지 않는다.
 
 ## i18n
 문구는 `src/i18n` 아래에서 관리한다.
@@ -631,7 +617,7 @@ catalog parser는 `defaultListingId`, `tradingSupported`, listing 상세 `status
 - 카드 반경은 대부분 8px 이하 유지
 - 홈 화면은 배경 이미지 기반 히어로 레이아웃
 - 워크스페이스는 어두운 작업 화면
-- 마이페이지는 계정/결제 정보를 스캔하기 쉬운 패널형 레이아웃
+- 마이페이지는 프로필과 커뮤니티 활동을 스캔하기 쉬운 패널형 레이아웃
 
 ## 앞으로 정리하면 좋은 지점
 - 토큰 원장 API가 확정되면 `src/lib/api/credit.ts` 또는 `src/lib/api/token.ts` 추가

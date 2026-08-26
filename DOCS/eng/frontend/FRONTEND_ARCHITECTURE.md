@@ -80,6 +80,8 @@ Current state ownership:
 - `src/features/search/useChartAttachment.ts`: upload validation, preview URL, image attachment readiness
 - `src/features/search/useChartSearchFlow.ts`: chat thread/message state and thread title updates, search preferences, assistant search SSE updates, request polling fallback
 - `src/features/market/useMarketCandles.ts`: `/charts` latest-N or exact-range candle loading, older/newer lazy loading, stale response protection
+- `src/pages/AccountProfileForm.tsx`: profile form and server-error state
+- `src/pages/AccountCommunityActivity.tsx`: account community tabs, page, and request state
 
 Rules:
 
@@ -137,10 +139,14 @@ Rules:
 ### `AccountPage`
 
 - Logged-out state
-- Profile information
-- Identity verification status
-- Token balance
-- Placeholder areas for payment and token usage history
+- Read-only name/email and editable nickname/phone fields
+- Profile API updates and global authenticated-user replacement
+- Country-code selection and keyboard interaction through `AccountCountryCallingCodeDropdown`
+- Country-aware validation and E.164 normalization through `accountPhoneNumber` and `libphonenumber-js`
+- Server-paginated community activity through `AccountCommunityActivity`
+- Currently unavailable treatment for identity verification, token balance, payment information, and payment history
+
+Profile, calling-code input, and community activity own separate components and CSS Modules. Unavailable panels do not issue their related API requests.
 
 ### `MarketChartPage`
 
@@ -200,7 +206,7 @@ src/features
 
 The `features` directory currently contains auth and chart search flow hooks. Larger flows such as payment, identity redirect handling, and token ledger screens should grow within the same boundary.
 
-When route pages become too large, split page-owned helpers without moving route ownership. Current examples are `src/pages/WorkspaceSearchResults.tsx` for workspace result rendering and `src/pages/MarketChartControls.tsx` for chart controls.
+When route pages become too large, split page-owned helpers without moving route ownership. Current examples are `src/pages/WorkspaceSearchResults.tsx` for workspace result rendering, `src/pages/MarketChartControls.tsx` for chart controls, and `src/pages/AccountProfileForm.tsx` plus `src/pages/AccountCommunityActivity.tsx` for account features.
 
 ## Pre-Work Checklist
 
