@@ -139,8 +139,10 @@ Owns candle data loading for the market chart page.
 Responsibilities:
 - Loads the latest available candles for normal entry using the selected `listingId`, `timeframe`, and range size
 - Loads the exact `startTime`/`endTime` candle range for search-result entry
-- Lazy-loads older/newer ranges while the chart is panned
+- Converts the visible logical-range shortage plus an off-screen buffer into one older/newer lazy-loading request of at least 180 and at most 1,000 candles
+- Bounds the display window at 5,000 candles and reuses candles evicted from the opposite edge through a current-symbol/timeframe in-memory cache of at most 5,000 candles
 - Deduplicates identical range requests
+- Resets the in-memory cache and lazy-loading state when the symbol or timeframe changes
 - Prevents stale responses from a previous symbol/timeframe from entering the active chart
 
 ### `src/features/market/marketLabels.ts`
@@ -290,11 +292,19 @@ The chart rendering component for market candles.
 
 Responsibilities:
 - Owns the Lightweight Charts instance and keeps it stable across locale changes
-- Subscribes to visible range changes and calls lazy-loading callbacks
-- Keeps the visible chart position stable when older candles are prepended
+- Subscribes to visible-range changes and passes the actual missing candle count and movement direction to lazy-loading callbacks
+- Restores the viewport from a candle-time anchor after prepending or trimming either edge
+- Rebuilds chart/series topology only when active or visible indicator topology changes and preserves existing series for candle updates
+- Updates the tooltip, highlight range, and Bollinger background overlay through DOM refs and animation frames to limit React rendering during pointer movement and panning
+
+### `src/components/marketChartLazyLoading.ts`, `src/components/marketChartViewport.ts`
+Convert visible logical-range shortage and off-screen buffer into a request count, and restore the logical viewport from candle-time anchors across prepend/trim updates.
+
+### `src/features/market/marketCandleCache.ts`
+Retains at most 5,000 candles evicted from the current symbol/timeframe display window. It restores data without an API call only when it can satisfy the complete requested batch, and prefers cached candles nearest to the active display range.
 
 ### `src/components/marketChartRenderer.ts`
-Applies typed candle and indicator data, appearance options, and registry-defined pane assignments to the chart series. Calculation inputs exclude color and line-width settings so appearance-only changes do not recompute indicator values.
+Creates typed series only for active and visible candle/indicator plots, applies data and appearance, and assigns panes from the registry. Data updates are separated from pane placement, while color and line-width settings stay out of calculation inputs to avoid unnecessary series recreation and indicator recomputation.
 
 ## Shared Components
 ### `src/components/AppHeader.tsx`

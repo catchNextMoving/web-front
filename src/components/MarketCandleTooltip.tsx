@@ -1,3 +1,4 @@
+import { forwardRef, memo } from 'react'
 import {
   getCandleChangePercent,
   getMarketPriceFractionDigits,
@@ -7,19 +8,17 @@ import type { MarketCandle } from '../lib/api/marketData'
 import type { Translator } from '../types'
 import styles from './MarketCandlestickChart.module.css'
 
-export function MarketCandleTooltip({
-  candle,
-  locale,
-  position,
-  t,
-  volumeUnit,
-}: {
+export const MarketCandleTooltip = memo(forwardRef<HTMLElement, {
   candle: MarketCandle
   locale: Locale
-  position: { left: number; top: number }
   t: Translator
   volumeUnit?: string | null
-}) {
+}>(function MarketCandleTooltip({
+  candle,
+  locale,
+  t,
+  volumeUnit,
+}, ref) {
   const fractionDigits = getMarketPriceFractionDigits([candle])
   const numberLocale = locale === 'ko' ? 'ko-KR' : 'en-US'
   const changePercent = getCandleChangePercent(candle)
@@ -37,7 +36,7 @@ export function MarketCandleTooltip({
   const changeTone = changePercent >= 0 ? styles.positive : styles.negative
 
   return (
-    <aside className={styles.candleTooltip} style={position}>
+    <aside className={styles.candleTooltip} ref={ref}>
       <div className={styles.tooltipHeader}>
         <time dateTime={new Date(candle.time * 1000).toISOString()}>
           {dateTimeFormatter.format(candle.time * 1000)}
@@ -60,7 +59,7 @@ export function MarketCandleTooltip({
       </dl>
     </aside>
   )
-}
+}))
 
 function TooltipValue({ label, tone, value }: { label: string; tone?: string; value: string }) {
   return (

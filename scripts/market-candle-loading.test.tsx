@@ -16,10 +16,22 @@ vi.mock('../src/lib/api/marketData.ts', async (importOriginal) => ({
 }))
 
 import { useMarketCandles } from '../src/features/market/useMarketCandles.ts'
+import { updateMarketCandleCache } from '../src/features/market/marketCandleCache.ts'
 
 afterEach(() => vi.clearAllMocks())
 
 describe('market candle pagination', () => {
+  test('bounds inactive candle cache and retains candles nearest to the active window', () => {
+    const cachedCandles = updateMarketCandleCache({
+      activeCandles: [candle(10), candle(11), candle(12)],
+      cachedCandles: [],
+      calculationCandles: Array.from({ length: 21 }, (_, index) => candle(index + 1)),
+      maximumCachedCandleCount: 5,
+    })
+
+    expect(cachedCandles.map((item) => item.time)).toEqual([7, 8, 9, 13, 14])
+  })
+
   test('failed historical loading exposes a retry and merges the successful retry', async () => {
     apiMocks.fetchLatestMarketCandles
       .mockResolvedValueOnce(response([candle(3), candle(4), candle(5)]))
@@ -46,18 +58,43 @@ describe('market candle pagination', () => {
     expect(apiMocks.fetchLatestMarketCandles).toHaveBeenCalledTimes(3)
   })
 
-  test('keeps a bounded bidirectional window and refetches candles trimmed from the other edge', async () => {
+  test('caps the calculated historical shortage at one thousand candles in one request', async () => {
     apiMocks.fetchLatestMarketCandles
-      .mockResolvedValueOnce(response([candleAtHour(3), candleAtHour(4), candleAtHour(5)]))
-      .mockResolvedValueOnce(response([candleAtHour(1), candleAtHour(2)]))
-      .mockResolvedValueOnce(response([candleAtHour(-1), candleAtHour(0)]))
-    apiMocks.fetchMarketCandles.mockResolvedValueOnce(
-      response([candleAtHour(4), candleAtHour(5), candleAtHour(6)]),
-    )
+      .mockResolvedValueOnce(response([candle(3), candle(4), candle(5)]))
+      .mockResolvedValueOnce(response([candle(1), candle(2)]))
 
     const { result } = renderHook(() => useMarketCandles({
       chartTargetRange: null,
       limit: 3,
+      selectedListing: listing,
+      timeframe: '1h',
+      warmupCandleCount: 0,
+    }))
+
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    act(() => result.current.handleLoadMoreBefore(4_000))
+
+    await waitFor(() => expect(apiMocks.fetchLatestMarketCandles).toHaveBeenCalledTimes(2))
+    expect(apiMocks.fetchLatestMarketCandles).toHaveBeenNthCalledWith(2, {
+      endTime: 3 - 3_600,
+      limit: 1_000,
+      listingId: listing.id,
+      timeframe: '1h',
+    })
+    await waitFor(() => expect(result.current.candles.map((item) => item.time)).toEqual([1, 2, 3, 4, 5]))
+    expect(apiMocks.fetchLatestMarketCandles).toHaveBeenCalledTimes(2)
+  })
+
+  test('restores candles trimmed from the other edge without another network request', async () => {
+    apiMocks.fetchLatestMarketCandles
+      .mockResolvedValueOnce(response([candleAtHour(3), candleAtHour(4), candleAtHour(5)]))
+      .mockResolvedValueOnce(response([candleAtHour(0), candleAtHour(1), candleAtHour(2)]))
+      .mockResolvedValueOnce(response([candleAtHour(-3), candleAtHour(-2), candleAtHour(-1)]))
+
+    const { result } = renderHook(() => useMarketCandles({
+      chartTargetRange: null,
+      limit: 3,
+      maximumCachedCandleCount: 5,
       maximumRetainedCandleCount: 5,
       selectedListing: listing,
       timeframe: '1h',
@@ -67,17 +104,49 @@ describe('market candle pagination', () => {
     await waitFor(() => expect(result.current.status).toBe('success'))
 
     act(() => result.current.handleLoadMoreBefore())
-    await waitFor(() => expect(candleHours(result.current.candles)).toEqual([1, 2, 3, 4, 5]))
+    await waitFor(() => expect(candleHours(result.current.candles)).toEqual([0, 1, 2, 3, 4]))
 
     act(() => result.current.handleLoadMoreBefore())
-    await waitFor(() => expect(candleHours(result.current.candles)).toEqual([-1, 0, 1, 2, 3]))
+    await waitFor(() => expect(candleHours(result.current.candles)).toEqual([-3, -2, -1, 0, 1]))
 
     act(() => result.current.handleLoadMoreAfter())
-    await waitFor(() => expect(candleHours(result.current.candles)).toEqual([2, 3, 4, 5, 6]))
-    expect(apiMocks.fetchMarketCandles).toHaveBeenCalledWith({
-      endTime: 6 * 3_600,
-      listingId: listing.id,
-      startTime: 4 * 3_600,
+    await waitFor(() => expect(candleHours(result.current.candles)).toEqual([0, 1, 2, 3, 4]))
+    expect(apiMocks.fetchMarketCandles).not.toHaveBeenCalled()
+  })
+
+  test('clears the candle cache when the selected symbol changes', async () => {
+    apiMocks.fetchLatestMarketCandles
+      .mockResolvedValueOnce(response([candleAtHour(3), candleAtHour(4), candleAtHour(5)]))
+      .mockResolvedValueOnce(response([candleAtHour(0), candleAtHour(1), candleAtHour(2)]))
+      .mockResolvedValueOnce(response([candleAtHour(10), candleAtHour(11), candleAtHour(12)]))
+      .mockResolvedValueOnce(response([candleAtHour(7), candleAtHour(8), candleAtHour(9)]))
+
+    const { result, rerender } = renderHook(
+      ({ selectedListing }: { selectedListing: MarketListing }) => useMarketCandles({
+        chartTargetRange: null,
+        limit: 3,
+        maximumCachedCandleCount: 3,
+        maximumRetainedCandleCount: 3,
+        selectedListing,
+        timeframe: '1h',
+        warmupCandleCount: 0,
+      }),
+      { initialProps: { selectedListing: listing } },
+    )
+
+    await waitFor(() => expect(candleHours(result.current.candles)).toEqual([3, 4, 5]))
+    act(() => result.current.handleLoadMoreBefore())
+    await waitFor(() => expect(candleHours(result.current.candles)).toEqual([0, 1, 2]))
+
+    rerender({ selectedListing: secondListing })
+    await waitFor(() => expect(candleHours(result.current.candles)).toEqual([10, 11, 12]))
+    act(() => result.current.handleLoadMoreBefore())
+
+    await waitFor(() => expect(candleHours(result.current.candles)).toEqual([7, 8, 9]))
+    expect(apiMocks.fetchLatestMarketCandles).toHaveBeenNthCalledWith(4, {
+      endTime: 10 * 3_600 - 3_600,
+      limit: 3,
+      listingId: secondListing.id,
       timeframe: '1h',
     })
   })
@@ -124,6 +193,13 @@ const listing: MarketListing = {
   symbol: 'BTCUSDT',
   supportedTimeframes: ['1h'],
   tradingSupported: true,
+}
+
+const secondListing: MarketListing = {
+  ...listing,
+  displayName: 'ETH/USDT Perp',
+  id: 'binance-perp-ethusdt',
+  symbol: 'ETHUSDT',
 }
 
 function candle(time: number): MarketCandle {

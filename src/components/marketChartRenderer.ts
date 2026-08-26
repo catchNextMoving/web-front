@@ -31,11 +31,9 @@ import type {
 } from './marketChartSeries'
 
 type ApplyMarketChartSeriesDataOptions = {
-  activeIndicators: MarketIndicatorId[]
   appearanceSettings: MarketIndicatorAppearanceSettings
   candleData: CandlestickData<Time>[]
   candles: MarketCandle[]
-  chart: IChartApi
   indicatorData: MarketIndicatorData
   movingAverageLines: MarketMovingAverageLine[]
   priceFormat: PriceFormat
@@ -45,11 +43,9 @@ type ApplyMarketChartSeriesDataOptions = {
 }
 
 export function applyMarketChartSeriesData({
-  activeIndicators,
   appearanceSettings,
   candleData,
   candles,
-  chart,
   indicatorData,
   movingAverageLines,
   priceFormat,
@@ -57,8 +53,6 @@ export function applyMarketChartSeriesData({
   volumeData,
   volumePriceFormat,
 }: ApplyMarketChartSeriesDataOptions) {
-  const active = new Set(activeIndicators)
-  const isActive = (indicatorId: MarketIndicatorId) => active.has(indicatorId)
   const appearance = <Id extends MarketIndicatorId>(indicatorId: Id, seriesKey: MarketIndicatorSeriesKey<Id>) => (
     appearanceSettings[indicatorId][seriesKey]
   )
@@ -66,41 +60,10 @@ export function applyMarketChartSeriesData({
 
   series.candleSeries.applyOptions({ priceFormat })
   series.candleSeries.setData(candleData)
-  series.volumeSeries.applyOptions({ priceFormat: volumePriceFormat })
-
-  const paneSeriesByIndicator: Partial<Record<
-    MarketIndicatorId,
-    Array<ISeriesApi<'Histogram'> | ISeriesApi<'Line'>>
-  >> = {
-    atr: Object.values(additionalSeries.atr ?? {}),
-    cci: Object.values(additionalSeries.cci ?? {}),
-    dmi: Object.values(additionalSeries.dmi ?? {}),
-    emv: Object.values(additionalSeries.emv ?? {}),
-    kdj: Object.values(additionalSeries.kdj ?? {}),
-    macd: [series.macdHistogramSeries, series.macdSeries, series.macdSignalSeries],
-    mfi: Object.values(additionalSeries.mfi ?? {}),
-    momentum: Object.values(additionalSeries.momentum ?? {}),
-    obv: Object.values(additionalSeries.obv ?? {}),
-    rsi: [...series.rsiSeries, series.rsiUpperGuideSeries, series.rsiLowerGuideSeries],
-    stochRsi: Object.values(additionalSeries.stochRsi ?? {}),
-    volume: [series.volumeSeries],
-    williamsR: Object.values(additionalSeries.williamsR ?? {}),
-  }
-  const paneGroups = marketPaneIndicatorIds.map((indicatorId) => ({
-    active: isActive(indicatorId),
-    series: paneSeriesByIndicator[indicatorId] ?? [],
-  })).filter((group) => group.series.length > 0)
-
-  paneGroups.flatMap((group) => group.series).forEach((paneSeries) => {
-    if (paneSeries.getPane().paneIndex() !== 0) paneSeries.moveToPane(0)
-  })
-  paneGroups.filter((group) => group.active).forEach((group, index) => {
-    group.series.forEach((paneSeries) => paneSeries.moveToPane(index + 1))
-  })
-  chart.panes().forEach((pane, index) => pane.setStretchFactor(index === 0 ? 3 : 1))
-
-  series.volumeSeries.setData(isActive('volume') ? volumeData : [])
+  series.volumeSeries?.applyOptions({ priceFormat: volumePriceFormat })
+  series.volumeSeries?.setData(volumeData)
   series.movingAverageSeries.forEach((movingAverageSeries, index) => {
+    if (!movingAverageSeries) return
     const line = movingAverageLines[index]
     movingAverageSeries.applyOptions({
       color: line.color,
@@ -108,9 +71,10 @@ export function applyMarketChartSeriesData({
       priceFormat,
       title: '',
     })
-    movingAverageSeries.setData(isActive('sma') && line.enabled
-      ? toLineData(indicatorData.sma[index] ?? [], Number.NEGATIVE_INFINITY)
-      : [])
+    movingAverageSeries.setData(toLineData(
+      indicatorData.sma[index] ?? [],
+      Number.NEGATIVE_INFINITY,
+    ))
   })
 
   ;([
@@ -118,54 +82,59 @@ export function applyMarketChartSeriesData({
     ['middle', series.bollingerMiddleSeries],
     ['lower', series.bollingerLowerSeries],
   ] as const).forEach(([seriesKey, bollingerSeries]) => {
+    if (!bollingerSeries) return
     const style = appearance('bollinger', seriesKey)
     applyLineAppearance(bollingerSeries, style, priceFormat)
-    bollingerSeries.setData(isActive('bollinger') && style.enabled
-      ? toBollingerLineData(indicatorData.bollinger, seriesKey)
-      : [])
+    bollingerSeries.setData(toBollingerLineData(indicatorData.bollinger, seriesKey))
   })
 
   ;(['rsi1', 'rsi2', 'rsi3'] as const).forEach((seriesKey, index) => {
+    const rsiSeries = series.rsiSeries[index]
+    if (!rsiSeries) return
     const style = appearance('rsi', seriesKey)
-    applyLineAppearance(series.rsiSeries[index], style)
-    series.rsiSeries[index].setData(isActive('rsi') && style.enabled
-      ? toLineData(indicatorData.rsi[index] ?? [], Number.NEGATIVE_INFINITY)
-      : [])
+    applyLineAppearance(rsiSeries, style)
+    rsiSeries.setData(toLineData(
+      indicatorData.rsi[index] ?? [],
+      Number.NEGATIVE_INFINITY,
+    ))
   })
   const upperStyle = appearance('rsi', 'upper')
   const lowerStyle = appearance('rsi', 'lower')
-  applyLineAppearance(series.rsiUpperGuideSeries, upperStyle)
-  applyLineAppearance(series.rsiLowerGuideSeries, lowerStyle)
-  series.rsiUpperGuideSeries.setData(isActive('rsi') && upperStyle.enabled
-    ? toGuideLineData(candles, upperStyle.value ?? 70)
-    : [])
-  series.rsiLowerGuideSeries.setData(isActive('rsi') && lowerStyle.enabled
-    ? toGuideLineData(candles, lowerStyle.value ?? 30)
-    : [])
+  if (series.rsiUpperGuideSeries) {
+    applyLineAppearance(series.rsiUpperGuideSeries, upperStyle)
+    series.rsiUpperGuideSeries.setData(toGuideLineData(candles, upperStyle.value ?? 70))
+  }
+  if (series.rsiLowerGuideSeries) {
+    applyLineAppearance(series.rsiLowerGuideSeries, lowerStyle)
+    series.rsiLowerGuideSeries.setData(toGuideLineData(candles, lowerStyle.value ?? 30))
+  }
 
   const macdDifStyle = appearance('macd', 'dif')
   const macdDeaStyle = appearance('macd', 'dea')
-  applyLineAppearance(series.macdSeries, macdDifStyle)
-  applyLineAppearance(series.macdSignalSeries, macdDeaStyle)
-  series.macdSeries.setData(isActive('macd') && macdDifStyle.enabled
-    ? indicatorData.macd.map((point) => ({ time: point.time as UTCTimestamp, value: point.macd }))
-    : [])
-  series.macdSignalSeries.setData(isActive('macd') && macdDeaStyle.enabled
-    ? indicatorData.macd.flatMap((point) => point.signal === null
+  if (series.macdSeries) {
+    applyLineAppearance(series.macdSeries, macdDifStyle)
+    series.macdSeries.setData(indicatorData.macd.map((point) => ({
+      time: point.time as UTCTimestamp,
+      value: point.macd,
+    })))
+  }
+  if (series.macdSignalSeries) {
+    applyLineAppearance(series.macdSignalSeries, macdDeaStyle)
+    series.macdSignalSeries.setData(indicatorData.macd.flatMap((point) => point.signal === null
       ? []
-      : [{ time: point.time as UTCTimestamp, value: point.signal }])
-    : [])
-  series.macdHistogramSeries.setData(isActive('macd')
-    ? indicatorData.macd.flatMap((point) => point.histogram === null ? [] : [{
-        color: point.histogram >= 0
-          ? appearance('macd', 'positive').color
-          : appearance('macd', 'negative').color,
-        time: point.time as UTCTimestamp,
-        value: point.histogram,
-      }]).filter((point) => point.value >= 0
-        ? appearance('macd', 'positive').enabled
-        : appearance('macd', 'negative').enabled)
-    : [])
+      : [{ time: point.time as UTCTimestamp, value: point.signal }]))
+  }
+  series.macdHistogramSeries?.setData(
+    indicatorData.macd.flatMap((point) => point.histogram === null ? [] : [{
+      color: point.histogram >= 0
+        ? appearance('macd', 'positive').color
+        : appearance('macd', 'negative').color,
+      time: point.time as UTCTimestamp,
+      value: point.histogram,
+    }]).filter((point) => point.value >= 0
+      ? appearance('macd', 'positive').enabled
+      : appearance('macd', 'negative').enabled),
+  )
 
   const setLineData = <Id extends MarketIndicatorId>(
     indicatorId: Id,
@@ -180,7 +149,7 @@ export function applyMarketChartSeriesData({
       style,
       ['ema', 'sar', 'supertrend', 'vwap'].includes(indicatorId) ? priceFormat : undefined,
     )
-    lineSeries.setData(isActive(indicatorId) && style.enabled ? data : [])
+    lineSeries.setData(data)
   }
 
   ;(['ema1', 'ema2', 'ema3', 'ema4', 'ema5'] as const).forEach((seriesKey, index) => {
@@ -195,9 +164,7 @@ export function applyMarketChartSeriesData({
       lineWidth: Math.max(upStyle.lineWidth, downStyle.lineWidth) as MarketIndicatorSeriesSetting['lineWidth'],
       priceFormat,
     })
-    supertrendSeries.setData(isActive('supertrend')
-      ? toSupertrendLineData(indicatorData.supertrend, upStyle, downStyle)
-      : [])
+    supertrendSeries.setData(toSupertrendLineData(indicatorData.supertrend, upStyle, downStyle))
   }
   setLineData('vwap', 'vwap', toLineData(indicatorData.vwap, Number.NEGATIVE_INFINITY))
   setLineData('dmi', 'plusDi', toNamedLineData(indicatorData.dmi, 'plusDi'))
@@ -221,6 +188,53 @@ export function applyMarketChartSeriesData({
   })
   setLineData('emv', 'emv', toNamedLineData(indicatorData.emv, 'emv'))
   setLineData('emv', 'signal', toNamedLineData(indicatorData.emv, 'signal'))
+}
+
+export function applyMarketChartPaneLayout({
+  activeIndicators,
+  chart,
+  series,
+}: {
+  activeIndicators: MarketIndicatorId[]
+  chart: IChartApi
+  series: MarketChartSeries
+}) {
+  const active = new Set(activeIndicators)
+  const additionalSeries = series.additionalSeries
+  const paneSeriesByIndicator: Partial<Record<
+    MarketIndicatorId,
+    Array<ISeriesApi<'Histogram'> | ISeriesApi<'Line'>>
+  >> = {
+    atr: Object.values(additionalSeries.atr ?? {}),
+    cci: Object.values(additionalSeries.cci ?? {}),
+    dmi: Object.values(additionalSeries.dmi ?? {}),
+    emv: Object.values(additionalSeries.emv ?? {}),
+    kdj: Object.values(additionalSeries.kdj ?? {}),
+    macd: [series.macdHistogramSeries, series.macdSeries, series.macdSignalSeries].filter(isPresent),
+    mfi: Object.values(additionalSeries.mfi ?? {}),
+    momentum: Object.values(additionalSeries.momentum ?? {}),
+    obv: Object.values(additionalSeries.obv ?? {}),
+    rsi: [...series.rsiSeries, series.rsiUpperGuideSeries, series.rsiLowerGuideSeries].filter(isPresent),
+    stochRsi: Object.values(additionalSeries.stochRsi ?? {}),
+    volume: [series.volumeSeries].filter(isPresent),
+    williamsR: Object.values(additionalSeries.williamsR ?? {}),
+  }
+  const paneGroups = marketPaneIndicatorIds.map((indicatorId) => ({
+    active: active.has(indicatorId),
+    series: paneSeriesByIndicator[indicatorId] ?? [],
+  })).filter((group) => group.series.length > 0)
+
+  paneGroups.flatMap((group) => group.series).forEach((paneSeries) => {
+    if (paneSeries.getPane().paneIndex() !== 0) paneSeries.moveToPane(0)
+  })
+  paneGroups.filter((group) => group.active).forEach((group, index) => {
+    group.series.forEach((paneSeries) => paneSeries.moveToPane(index + 1))
+  })
+  chart.panes().forEach((pane, index) => pane.setStretchFactor(index === 0 ? 3 : 1))
+}
+
+function isPresent<Series>(series: Series | null): series is Series {
+  return series !== null
 }
 
 function getAdditionalSeries<Id extends MarketIndicatorId>(

@@ -171,8 +171,10 @@ PortOne 다날 본인인증 redirect 복귀 결과 확인 흐름을 담당한다
 주요 역할:
 - 일반 진입에서는 선택된 `listingId`, `timeframe`, 조회 개수를 기준으로 실제 최신 candle 조회
 - 검색 결과 진입에서는 query의 `startTime`, `endTime`으로 정확한 candle range 조회
-- 차트 이동 시 과거/미래 range lazy loading
+- visible logical range의 부족분과 화면 밖 버퍼를 계산해 최소 180개, 최대 1,000개의 과거/미래 range를 한 번 lazy loading
+- 표시 candle은 최대 5,000개로 제한하고 반대쪽에서 제거된 candle은 현재 심볼·타임프레임 전용 최대 5,000개 메모리 캐시에서 재사용
 - 동일 range 중복 요청 방지
+- 심볼·타임프레임 변경 시 메모리 캐시와 lazy loading 상태 초기화
 - 선택 종목/타임프레임 변경 직후 이전 응답이 새 차트에 섞이지 않도록 stale response 방지
 
 ### `src/features/market/marketLabels.ts`
@@ -381,11 +383,19 @@ PortOne 다날 본인인증 모바일/redirect 복귀 화면이다.
 
 주요 역할:
 - Lightweight Charts instance를 소유하고 언어 변경에도 instance를 유지
-- visible range 변경을 구독해 lazy loading callback 호출
-- 과거 candle prepend 시 기존 차트 위치 보정
+- visible range 변경을 구독해 실제 부족 캔들 수와 이동 방향을 lazy loading callback으로 전달
+- candle prepend와 양쪽 끝 trimming 후 시간 anchor 기준으로 기존 viewport 복원
+- 활성·표시 중인 지표 topology가 바뀔 때만 chart/series를 재구성하고 candle 갱신에서는 기존 series 유지
+- tooltip, 강조 구간, Bollinger 배경 overlay를 DOM ref와 animation frame으로 갱신해 pointer·pan 중 React 렌더링을 제한
+
+### `src/components/marketChartLazyLoading.ts`, `src/components/marketChartViewport.ts`
+visible logical range의 실제 부족분·화면 밖 버퍼를 요청 개수로 변환하고, 캔들 prepend/trimming 전후의 시간 anchor로 viewport logical range를 복원한다.
+
+### `src/features/market/marketCandleCache.ts`
+현재 심볼·타임프레임의 표시 창에서 제거된 캔들을 최대 5,000개까지 메모리에 보관한다. 요청 수량 전체를 캐시로 충족할 수 있을 때만 API 없이 복원하며 활성 표시 범위에 가까운 캔들을 우선 유지한다.
 
 ### `src/components/marketChartRenderer.ts`
-타입이 보장된 캔들·지표 데이터와 표시 설정을 series에 적용하고 registry 정의에 따라 패널을 배치한다. 색상·선 굵기 설정은 계산 입력에서 제외해 표시만 바뀔 때 지표 값을 다시 계산하지 않는다.
+활성·표시 중인 캔들·지표에 대해서만 타입이 보장된 series를 생성하고 데이터와 표시 설정을 적용하며 registry 정의에 따라 패널을 배치한다. 데이터 갱신과 패널 배치를 분리하고 색상·선 굵기 설정은 계산 입력에서 제외해 불필요한 series 재생성·지표 재계산을 막는다.
 
 ## 공통 컴포넌트
 ### `src/components/AppHeader.tsx`
