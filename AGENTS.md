@@ -82,7 +82,7 @@ Service identity: "Historical Market Chart Similarity Search"
 - An implementation request authorizes creating a branch, editing files, and verification only. Commit, push, and PR creation require an explicit user request.
 - When the user explicitly requests a PR, inspect every document related to all changes accumulated on the branch, not only the latest request. Before committing, update any stale contract, implementation, operational, and language-counterpart documents so they match the final code.
 - The PR delivery flow is: documentation sync audit and update -> verify -> commit -> push -> open a PR -> report the PR and check status -> stop.
-- Use Conventional Commits for commits and provide the change rationale, verification results, and known limitations in the PR description.
+- Use Conventional Commits for commits and provide the change rationale and any known limitations in the PR description. Do not add a verification or test-results section to PR descriptions.
 - The agent must never merge a PR. PR review, approval, and merge are performed exclusively by the user.
 - Do not delete a PR branch after the user merges it unless the user explicitly requests branch cleanup.
 - If branch creation, push, PR creation, or checks are blocked by permissions, remote configuration, or external failures, do not bypass the workflow. Report the blocker and the next safe action.
