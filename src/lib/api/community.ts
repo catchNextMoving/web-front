@@ -5,6 +5,7 @@ import type { CommunityRichTextDocument } from '../../features/community/communi
 export const COMMUNITY_PAGE_SIZE = 15
 export const COMMUNITY_NOTICE_PAGE_SIZE = 10
 export const COMMUNITY_PAGE_GROUP_SIZE = 10
+export const COMMUNITY_MY_ACTIVITY_PAGE_SIZE = 10
 
 export type CommunityCategory = 'notices' | 'suggestions' | 'free'
 export type CommunityGeneralCategory = Exclude<CommunityCategory, 'notices'>
@@ -53,6 +54,7 @@ export type CommunityPost = {
   likeCount: number
   dislikeCount: number
   myReaction: CommunityReaction | null
+  isBookmarked: boolean
   isAuthor: boolean
   isPinned: boolean
   imageAttachments: CommunityImageAttachment[]
@@ -73,13 +75,16 @@ export type CommunityPostSummary = {
   likeCount: number
   dislikeCount: number
   myReaction: CommunityReaction | null
+  isBookmarked: boolean
   isAuthor: boolean
   isPinned: boolean
+  isDeleted: boolean
 }
 
 export type CommunityComment = {
   id: string
   postId: string
+  postCategory: CommunityCategory
   parentCommentId: string | null
   depth: 0 | 1
   author: CommunityAuthor
@@ -91,6 +96,7 @@ export type CommunityComment = {
   myReaction: CommunityReaction | null
   isAuthor: boolean
   isDeleted: boolean
+  isPostDeleted: boolean
 }
 
 export type CommunityPostListResponse = {
@@ -100,6 +106,17 @@ export type CommunityPostListResponse = {
   totalItems: number
   totalPages: number
 }
+
+export type CommunityCommentListResponse = {
+  items: CommunityComment[]
+  page: number
+  pageSize: number
+  totalItems: number
+  totalPages: number
+}
+
+export type CommunityMyPostActivity = 'authored' | 'liked' | 'bookmarked'
+export type CommunityMyCommentActivity = 'authored' | 'liked'
 
 type CommunityGeneralPostContentRequest = {
   title: string
@@ -196,6 +213,61 @@ export async function getCommunityPosts({
   return {
     ...response,
     items: response.items.map(normalizePostSummary),
+  }
+}
+
+export async function getMyCommunityPosts({
+  activity,
+  page,
+  pageSize = COMMUNITY_MY_ACTIVITY_PAGE_SIZE,
+}: {
+  activity: CommunityMyPostActivity
+  page: number
+  pageSize?: number
+}): Promise<CommunityPostListResponse> {
+  const paths: Record<CommunityMyPostActivity, string> = {
+    authored: 'posts',
+    bookmarked: 'bookmarked-posts',
+    liked: 'liked-posts',
+  }
+  const params = new URLSearchParams({
+    page: String(page),
+    size: String(pageSize),
+  })
+  const response = await requestJson<CommunityPostListResponse>(
+    `/me/${paths[activity]}?${params.toString()}`,
+  )
+
+  return {
+    ...response,
+    items: response.items.map(normalizePostSummary),
+  }
+}
+
+export async function getMyCommunityComments({
+  activity,
+  page,
+  pageSize = COMMUNITY_MY_ACTIVITY_PAGE_SIZE,
+}: {
+  activity: CommunityMyCommentActivity
+  page: number
+  pageSize?: number
+}): Promise<CommunityCommentListResponse> {
+  const paths: Record<CommunityMyCommentActivity, string> = {
+    authored: 'comments',
+    liked: 'liked-comments',
+  }
+  const params = new URLSearchParams({
+    page: String(page),
+    size: String(pageSize),
+  })
+  const response = await requestJson<CommunityCommentListResponse>(
+    `/me/${paths[activity]}?${params.toString()}`,
+  )
+
+  return {
+    ...response,
+    items: response.items.map(normalizeComment),
   }
 }
 
@@ -393,6 +465,7 @@ async function toCommunityApiError(response: Response) {
 function normalizePost(post: CommunityPost): CommunityPost {
   return {
     ...post,
+    isBookmarked: Boolean(post.isBookmarked),
     isAuthor: Boolean(post.isAuthor),
     imageAttachments: (post.imageAttachments ?? []).map(normalizeAttachment),
     noticeContents: post.noticeContents ?? {},
@@ -403,7 +476,9 @@ function normalizePostSummary(post: CommunityPostSummary): CommunityPostSummary 
   return {
     ...post,
     imageAttachmentCount: Number(post.imageAttachmentCount ?? 0),
+    isBookmarked: Boolean(post.isBookmarked),
     isAuthor: Boolean(post.isAuthor),
+    isDeleted: Boolean(post.isDeleted),
     noticeContents: post.noticeContents ?? {},
   }
 }
@@ -413,6 +488,8 @@ function normalizeComment(comment: CommunityComment): CommunityComment {
     ...comment,
     editedAt: comment.editedAt ?? null,
     isAuthor: Boolean(comment.isAuthor),
+    isDeleted: Boolean(comment.isDeleted),
+    isPostDeleted: Boolean(comment.isPostDeleted),
   }
 }
 

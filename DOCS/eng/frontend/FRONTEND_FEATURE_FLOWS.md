@@ -262,7 +262,12 @@ The detailed backend contract and remaining TODOs live in `DOCS/ko/market-data/M
 Related files:
 
 - `src/pages/AccountPage.tsx`
+- `src/pages/AccountProfileForm.tsx`
+- `src/pages/AccountCountryCallingCodeDropdown.tsx`
+- `src/pages/accountPhoneNumber.ts`
+- `src/pages/AccountCommunityActivity.tsx`
 - `src/lib/api/auth.ts`
+- `src/lib/api/community.ts`
 
 Logged-out state:
 
@@ -271,13 +276,15 @@ Logged-out state:
 
 Logged-in state:
 
-- User name, email, and status
-- Identity verification status
-- Token balance
-- Payment placeholder
-- Token usage placeholder
+- Read-only name and email
+- Editable nickname and phone number
+- Nickname cooldown and server validation feedback
+- Country-aware phone validation through `libphonenumber-js`, stored as E.164
+- Ten-item pages for authored, liked, and bookmarked community activity
+- Exact-comment navigation from comment activity
+- Identity verification, token balance, payment information, and payment history shown as currently unavailable
 
-Once payment/token APIs are finalized, connect product selection, payment history, and token ledger around `AccountPage`.
+Profile updates send only changed fields to `PATCH /api/v1/auth/me`, then replace the global authenticated user with the response. Community tabs call the matching `/api/v1/community/me/*` endpoint. The account page does not call payment, subscription, or token-ledger APIs while those panels remain unavailable.
 
 ## Legal and Policy Pages
 

@@ -323,7 +323,7 @@ function CommentCard({
     .format(new Date(comment.createdAt))
 
   return (
-    <div className={styles.commentCard}>
+    <div className={styles.commentCard} id={`comment-${comment.id}`} tabIndex={-1}>
       <header>
         <strong>{comment.author.name}</strong>
         {comment.author.role === 'admin' ? (

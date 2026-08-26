@@ -1,6 +1,9 @@
+import { notifySessionExpired } from './session.ts'
 import { sessionFetch } from './client.ts'
 
 export type AuthProvider = 'google'
+
+export const NICKNAME_MAX_LENGTH = 15
 
 type AuthMeResponse = {
   provider: string
@@ -10,6 +13,8 @@ type AuthMeResponse = {
   emailVerified?: boolean
   phoneNumber?: string | null
   nickname?: string | null
+  nicknameChangedAt?: string | null
+  nicknameChangeAvailableAt?: string | null
   name?: string | null
   picture?: string | null
   identityVerified?: boolean
@@ -26,12 +31,49 @@ export type AuthUser = {
   phoneNumber?: string
   name: string
   nickname?: string
+  nicknameChangedAt?: string
+  nicknameChangeAvailableAt?: string
   avatarUrl?: string
   provider: AuthProvider
   identityVerified?: boolean
   role?: string
   status?: string
   tokenBalance?: number
+}
+
+export type UpdateMyProfileInput = {
+  nickname?: string
+  phoneNumber?: string
+}
+
+type AuthErrorResponse = {
+  code?: string
+  details?: Record<string, unknown>
+  message?: string
+}
+
+export class AuthApiError extends Error {
+  code: string | null
+  details: Record<string, unknown> | null
+  status: number
+
+  constructor({
+    code,
+    details,
+    message,
+    status,
+  }: {
+    code?: string | null
+    details?: Record<string, unknown> | null
+    message: string
+    status: number
+  }) {
+    super(message)
+    this.name = 'AuthApiError'
+    this.code = code ?? null
+    this.details = details ?? null
+    this.status = status
+  }
 }
 
 const apiBaseUrl = import.meta.env?.VITE_API_BASE_URL ?? ''
@@ -55,6 +97,25 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
   return toAuthUser(user)
 }
 
+export async function updateMyProfile(input: UpdateMyProfileInput): Promise<AuthUser> {
+  const response = await sessionFetch(`${apiBaseUrl}/api/v1/auth/me`, {
+    body: JSON.stringify(input),
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    method: 'PATCH',
+  })
+
+  if (response.status === 401) {
+    notifySessionExpired()
+  }
+  if (!response.ok) {
+    throw await toAuthApiError(response, 'Failed to update profile')
+  }
+
+  return toAuthUser((await response.json()) as AuthMeResponse)
+}
+
 export async function logout(): Promise<void> {
   const response = await sessionFetch(`${apiBaseUrl}/api/v1/auth/logout`, {
     method: 'POST',
@@ -66,21 +127,38 @@ export async function logout(): Promise<void> {
 }
 
 function toAuthUser(user: AuthMeResponse): AuthUser {
-  const displayName = user.nickname || user.name || user.email
-
   return {
     id: user.sub,
     accountId: user.userId === undefined ? undefined : String(user.userId),
     email: user.email,
     emailVerified: Boolean(user.emailVerified),
     phoneNumber: user.phoneNumber ?? undefined,
-    name: displayName,
+    name: user.name || user.email,
     nickname: user.nickname ?? undefined,
+    nicknameChangedAt: user.nicknameChangedAt ?? undefined,
+    nicknameChangeAvailableAt: user.nicknameChangeAvailableAt ?? undefined,
     avatarUrl: user.picture ?? undefined,
     provider: 'google',
     identityVerified: user.identityVerified,
     role: user.role,
     status: user.status,
     tokenBalance: user.tokenBalance,
+  }
+}
+
+async function toAuthApiError(response: Response, fallbackMessage: string) {
+  try {
+    const body = (await response.json()) as AuthErrorResponse
+    return new AuthApiError({
+      code: body.code,
+      details: body.details,
+      message: body.message || fallbackMessage,
+      status: response.status,
+    })
+  } catch {
+    return new AuthApiError({
+      message: fallbackMessage,
+      status: response.status,
+    })
   }
 }

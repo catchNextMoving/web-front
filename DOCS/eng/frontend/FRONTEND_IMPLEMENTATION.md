@@ -228,12 +228,16 @@ The user account page.
 
 Responsibilities:
 - Shows the logged-out state
-- Displays profile information
-- Displays phone identity verification status
-- Displays token balance
-- Provides sections for payment information and token usage history
+- Displays read-only name/email and editable nickname/phone fields
+- Replaces the global authenticated user from the successful `PATCH /api/v1/auth/me` response
+- Composes the community activity panel
+- Shows identity verification, token balance, payment information, and payment history as currently unavailable
 
-Payment history and token usage history currently have placeholder UI and should be connected to real APIs once backend contracts are finalized.
+`AccountProfileForm` owns profile form state and server errors. `AccountCountryCallingCodeDropdown` owns country-code selection and keyboard interaction. `accountPhoneNumber` validates country-specific numbers with `libphonenumber-js` and normalizes them to E.164.
+
+`AccountCommunityActivity` loads authored, liked, and bookmarked posts/comments in ten-item server pages. Selecting the current page is ignored. Comment activity links use `postCategory`, `postId`, and the comment id to navigate to the exact source comment.
+
+Unavailable panels do not call payment, subscription, or token-ledger APIs.
 
 ### `src/pages/MarketChartPage.tsx`
 The market chart viewer.
@@ -312,7 +316,7 @@ Policy:
 - The user is eligible when they are logged in and `identityVerified` is false.
 - A per-user localStorage key records whether the prompt has been shown.
 - Once dismissed, the automatic prompt is not shown again for that user.
-- The user can still start identity verification from the account page.
+- The account verification panel is currently unavailable, so verification can only be started from the post-login prompt.
 
 Current localStorage key:
 
@@ -436,11 +440,10 @@ Recommended final flow:
 ## Token and Payment UI Policy
 The account page is structured around:
 
-- Token balance
-- Phone identity verification status
 - Basic account information
-- Payment information
-- Token usage history
+- Nickname and phone editing
+- Community activity
+- Currently unavailable panels for token balance, phone identity verification, payment information, and payment history
 
 Once payment/top-up contracts are finalized, the frontend can add:
 
@@ -450,7 +453,7 @@ Once payment/top-up contracts are finalized, the frontend can add:
 - Payment history
 - Cancellation/refund status
 
-Backend policy keeps payment transaction records separate from the token ledger. The frontend should follow the same separation and avoid mixing payment history with token usage/grant history in one list.
+The account page currently does not call payment, subscription, or token-ledger APIs. When those features return, backend policy keeps payment transaction records separate from the token ledger, so the frontend must avoid mixing payment history with token usage/grant history in one list.
 
 ## i18n
 User-facing messages are managed under `src/i18n`.
@@ -480,7 +483,7 @@ Current styling approach:
 - Most cards use border radii of 8px or less
 - The home page uses a background-image hero layout
 - The workspace uses a dark work-surface layout
-- The account page uses scannable panels for account and billing information
+- The account page uses scannable panels for profile and community activity
 
 ## Useful Next Cleanup Points
 - Align identity verification API calls with the backend PortOne prepare/complete flow

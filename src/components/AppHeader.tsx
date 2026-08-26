@@ -110,7 +110,7 @@ function AuthControls({
       <details className={styles.authMenu}>
         <summary className={styles.authMenuTrigger}>
           <span>{t('auth.signedInAs')}</span>
-          <strong>{user.name}</strong>
+          <strong>{user.nickname ?? user.name}</strong>
         </summary>
         <div className={styles.authMenuPanel}>
           <Link to="/account">
