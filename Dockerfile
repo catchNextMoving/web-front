@@ -4,6 +4,9 @@ FROM node:22-alpine AS build
 
 WORKDIR /app
 
+ARG RELEASE_VERSION=0.0.0-dev
+ENV VITE_APP_VERSION=$RELEASE_VERSION
+
 COPY package.json package-lock.json ./
 RUN npm ci
 

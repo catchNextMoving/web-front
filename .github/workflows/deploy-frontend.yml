@@ -1,118 +1,186 @@
-name: Publish and request central deployment
+name: Create release tag, publish and deploy
 
 on:
-  push:
+  pull_request:
     branches:
       - main
+    types:
+      - closed
 
 concurrency:
-  group: deploy-web-front-production
-  cancel-in-progress: true
+  group: production-${{ github.repository }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
-  packages: write
 
 env:
   IMAGE_NAME: ghcr.io/catchnextmoving/web-front
 
 jobs:
-  deploy:
-    name: Verify, publish image, and dispatch deployment
+  release:
+    name: Create release tag
+    if: github.event.pull_request.merged == true
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      statuses: read
+    outputs:
+      release-tag: ${{ steps.release.outputs.release-tag }}
+      release-version: ${{ steps.release.outputs.release-version }}
+      source-sha: ${{ steps.release.outputs.source-sha }}
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v5
+      - name: Check out source
+        uses: actions/checkout@v6
         with:
-          node-version: 22
-          cache: npm
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Require successful PR tests
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test_state="$(gh api \
+            "/repos/${GITHUB_REPOSITORY}/commits/${PR_HEAD_SHA}/statuses?per_page=100" \
+            --jq '[.[] | select(.context == "ci/pull-request-test/main")][0].state // "missing"')"
 
-      - name: Lint
-        run: npm run lint
+          if [[ "$test_state" != "success" ]]; then
+            echo "Release requires successful PR tests for ${PR_HEAD_SHA}; current state: ${test_state}." >&2
+            exit 1
+          fi
 
-      - name: Test API contract fixtures
-        run: npm run verify:contracts
+      - name: Validate release version and main ancestry
+        id: release
+        shell: bash
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          SOURCE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          tag="$(bash .github/scripts/resolve-release-tag.sh "$PR_TITLE")"
 
-      - name: Test API client
-        run: npm run test:api-client
+          git fetch origin main --no-tags
+          if ! git merge-base --is-ancestor "$SOURCE_SHA" origin/main; then
+            echo "Merged release commit must be contained in main." >&2
+            exit 1
+          fi
 
-      - name: Test admin features
-        run: npm run test:admin
+          parent_count="$(git rev-list --parents -n 1 "$SOURCE_SHA" | awk '{print NF - 1}')"
+          second_parent="$(git rev-parse "$SOURCE_SHA^2" 2>/dev/null || true)"
+          if [[ "$parent_count" -ne 2 || "$second_parent" != "$PR_HEAD_SHA" ]]; then
+            echo "Release PR must be merged with 'Create a merge commit'." >&2
+            exit 1
+          fi
 
-      - name: Test community features
-        run: npm run test:community
+          if ! git show-ref --verify --quiet "refs/tags/$tag"; then
+            bash .github/scripts/validate-release-tag-order.sh "$tag"
+          fi
 
-      - name: Test chart search streaming
-        run: npm run test:sse
+          echo "release-tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "release-version=${tag#v}" >> "$GITHUB_OUTPUT"
+          echo "source-sha=$SOURCE_SHA" >> "$GITHUB_OUTPUT"
 
-      - name: Test workspace
-        run: npm run test:workspace
+      - name: Create annotated release tag
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ steps.release.outputs.release-tag }}
+          SOURCE_SHA: ${{ steps.release.outputs.source-sha }}
+        run: |
+          if git show-ref --verify --quiet "refs/tags/$RELEASE_TAG"; then
+            existing_sha="$(git rev-list -n 1 "refs/tags/$RELEASE_TAG")"
+            if [[ "$existing_sha" != "$SOURCE_SHA" ]]; then
+              echo "Release tag already points to a different commit." >&2
+              exit 1
+            fi
+            if [[ "$(git cat-file -t "refs/tags/$RELEASE_TAG")" != "tag" ]]; then
+              echo "Existing release tag is not annotated." >&2
+              exit 1
+            fi
+            echo "Release tag already exists on the expected commit; continuing the rerun."
+            exit 0
+          fi
 
-      - name: Typecheck
-        run: npm run typecheck
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              tag -a "$RELEASE_TAG" "$SOURCE_SHA" -m "release: $RELEASE_TAG"
+          git push origin "refs/tags/$RELEASE_TAG"
 
-      - name: Build
-        run: npm run build
+  publish:
+    name: Publish production artifact image
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image-digest: ${{ steps.publish-image.outputs.digest }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.release.outputs.source-sha }}
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Log in to GHCR
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push linux/amd64 image
-        uses: docker/build-push-action@v6
+      - name: Build and publish linux/amd64 artifact image
+        id: publish-image
+        uses: docker/build-push-action@v7
         env:
           FRONTEND_PROD_ENV: ${{ secrets.FRONTEND_PROD_ENV }}
         with:
           context: .
           platforms: linux/amd64
           push: true
-          tags: ${{ env.IMAGE_NAME }}:${{ github.sha }}
+          build-args: RELEASE_VERSION=${{ needs.release.outputs.release-version }}
+          tags: |
+            ${{ env.IMAGE_NAME }}:${{ needs.release.outputs.release-tag }}
+            ${{ env.IMAGE_NAME }}:${{ needs.release.outputs.source-sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ needs.release.outputs.source-sha }}
+            org.opencontainers.image.version=${{ needs.release.outputs.release-version }}
+            org.opencontainers.image.title=web-front
           secret-envs: |
             frontend_prod_env=FRONTEND_PROD_ENV
 
-      - name: Resolve pushed image digest from GHCR
-        id: registry-image
-        env:
-          IMAGE_REF: ${{ env.IMAGE_NAME }}:${{ github.sha }}
-        run: |
-          manifest_json=$(docker buildx imagetools inspect "$IMAGE_REF" --format '{{json .Manifest}}')
-          digest=$(jq -er '.digest | select(test("^sha256:[0-9a-f]{64}$"))' <<<"$manifest_json")
-          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+  dispatch:
+    name: Dispatch central deployment
+    needs:
+      - release
+      - publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out dispatch script
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.release.outputs.source-sha }}
 
       - name: Create deployment GitHub App token
-        id: deployment-app-token
-        uses: actions/create-github-app-token@v2
+        id: app-token
+        uses: actions/create-github-app-token@v3
         with:
           app-id: ${{ vars.CNT_DEPLOY_APP_ID }}
           private-key: ${{ secrets.CNT_DEPLOY_APP_PRIVATE_KEY }}
           owner: catchNextMoving
           repositories: deployment
+          permission-actions: write
 
       - name: Dispatch central deployment workflow
         env:
-          GH_TOKEN: ${{ steps.deployment-app-token.outputs.token }}
-          DEPLOY_IMAGE: ${{ env.IMAGE_NAME }}@${{ steps.registry-image.outputs.digest }}
-        run: |
-          gh api \
-            --method POST \
-            -H "Accept: application/vnd.github+json" \
-            -H "X-GitHub-Api-Version: 2022-11-28" \
-            repos/catchNextMoving/deployment/actions/workflows/deploy-service.yml/dispatches \
-            -f ref=main \
-            -f 'inputs[service]=web-front' \
-            -f "inputs[image]=$DEPLOY_IMAGE" \
-            -f 'inputs[source_repository]=catchNextMoving/web-front' \
-            -f "inputs[source_sha]=$GITHUB_SHA"
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          IMAGE: ${{ env.IMAGE_NAME }}@${{ needs.publish.outputs.image-digest }}
+          SOURCE_REPOSITORY: ${{ github.repository }}
+          SOURCE_SHA: ${{ needs.release.outputs.source-sha }}
+        run: bash .github/scripts/dispatch-deployment.sh web-front "$IMAGE" "$SOURCE_REPOSITORY" "$SOURCE_SHA"

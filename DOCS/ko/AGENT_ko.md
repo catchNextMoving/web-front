@@ -88,6 +88,13 @@ Python 서버는 차트 이미지 분석, 패턴 추출, 데이터 분석, 유�
 - 권한, 원격 저장소 설정, 외부 실패 때문에 브랜치 생성, 푸시, PR 생성 또는 체크가 막히면 절차를 우회하지 않습니다. 막힌 원인과 다음으로 가능한 안전한 조치를 보고합니다.
 - 기본 브랜치 직접 변경은 사용자가 예외를 명시적으로 요청한 경우에만 허용합니다.
 
+## 4-2) 운영 릴리스 작업 흐름
+- `develop -> main` 릴리스 PR을 준비하거나 검토하기 전에 `DOCS/ko/deployment/RELEASE_PROCESS_ko.md`와 `DOCS/ko/deployment/WEB_FRONT_CENTRAL_DEPLOYMENT_ko.md`를 읽습니다.
+- 운영 릴리스 PR은 사용자의 명시적 요청이 있어야 만들며 제목은 `release: vMAJOR.MINOR.PATCH` 또는 `release: vMAJOR.MINOR.PATCH-beta.NUMBER` 형식을 사용합니다.
+- 사용자의 릴리스 PR 수동 머지를 최종 운영 배포 승인으로 간주합니다. 릴리스 PR은 **Create a merge commit** 방식으로 머지해야 하며 에이전트는 절대 머지하지 않습니다.
+- 릴리스 PR 제목을 운영 버전의 기준으로 사용합니다. 운영 버전을 기록하기 위한 목적으로만 `package.json`을 수정하지 않습니다.
+- 운영 검증 후 사용자가 명시적으로 요청한 경우에만 GitHub Release를 게시합니다. main 머지와 자동배포는 GitHub Release 게시 권한을 포함하지 않습니다.
+
 ## 5) 에이전트 작업 원칙
 - 요구사항이 불명확하면 가정하지 말고 먼저 질문합니다.
 - 변경 전 영향 범위를 확인하고, 변경 후 검증 결과를 공유합니다.
