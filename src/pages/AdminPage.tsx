@@ -44,7 +44,7 @@ export function AdminPage(props: AdminPageProps) {
             </article>
           </div>
         </section>
-        <BusinessFooter />
+        <BusinessFooter t={props.t} />
       </div>
     </section>
   )

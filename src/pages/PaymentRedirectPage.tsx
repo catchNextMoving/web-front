@@ -64,7 +64,7 @@ export function PaymentRedirectPage({
           </div>
         </section>
 
-        <BusinessFooter />
+        <BusinessFooter t={t} />
       </div>
     </section>
   )

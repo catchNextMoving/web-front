@@ -324,7 +324,7 @@ export function MarketChartPage({
           </section>
         </section>
 
-        <BusinessFooter />
+        <BusinessFooter t={t} />
       </div>
     </section>
   )

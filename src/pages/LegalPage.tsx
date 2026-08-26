@@ -92,7 +92,7 @@ export function LegalPage({
             )}
           </article>
 
-          <BusinessFooter />
+          <BusinessFooter t={t} />
         </div>
       </div>
     </section>
