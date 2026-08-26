@@ -88,6 +88,13 @@ Service identity: "Historical Market Chart Similarity Search"
 - If branch creation, push, PR creation, or checks are blocked by permissions, remote configuration, or external failures, do not bypass the workflow. Report the blocker and the next safe action.
 - Direct changes to the default branch are allowed only when the user explicitly requests an exception.
 
+## 4-2) Production Release Workflow
+- Before preparing or reviewing a `develop -> main` release PR, read `DOCS/ko/deployment/RELEASE_PROCESS_ko.md` and `DOCS/ko/deployment/WEB_FRONT_CENTRAL_DEPLOYMENT_ko.md`.
+- A production release PR requires an explicit user request and must use `release: vMAJOR.MINOR.PATCH` or `release: vMAJOR.MINOR.PATCH-beta.NUMBER` as its title.
+- Treat the user's manual merge of the release PR as final production deployment approval. Release PRs must use **Create a merge commit**, and the agent must never merge them.
+- The release PR title is the authoritative release version. Do not update `package.json` only to carry the production version.
+- Publish a GitHub Release only after production validation and only when the user explicitly requests it; main merge and automatic deployment do not authorize GitHub Release publication.
+
 ## 5) Agent Working Principles
 - If requirements are unclear, ask first instead of assuming.
 - Check impact before changes; share verification results after changes.

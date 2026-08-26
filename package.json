@@ -21,6 +21,7 @@
     "test:sse:contract": "node --experimental-strip-types --test scripts/chart-search-sse.test.ts",
     "test:sse:ui": "vitest run scripts/chart-search-flow.test.tsx scripts/auth-logout-flow.test.tsx",
     "test:workspace": "vitest run scripts/workspace-timeline.test.tsx scripts/workspace-thread-rename.test.tsx",
+    "test:ci": "npm run verify:contracts && npm run test:api-client && npm run test:admin && npm run test:account && npm run test:community && npm run test:market-chart && npm run test:sse && npm run test:workspace",
     "verify:contracts": "node --experimental-strip-types --test scripts/contract-fixtures.test.ts",
     "preview": "vite preview"
   },
