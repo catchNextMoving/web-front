@@ -83,7 +83,8 @@ try_files $uri $uri/ /index.html;
 - `src/features/identity/useIdentityVerificationRedirectResult.ts`: `/identity-verification/redirect` 복귀 결과 확인, complete, 사용자 상태 갱신
 - `src/features/search/useChartAttachment.ts`: 업로드 파일 검증, 미리보기 URL, 이미지 첨부 준비 상태
 - `src/features/search/useChartSearchFlow.ts`: chat thread/message 상태와 thread 제목 갱신, 검색 환경설정, ASSISTANT 검색 SSE 갱신, request polling fallback
-- `src/features/market/useMarketCandles.ts`: `/charts` 최신 N개 또는 지정 구간 candle 조회, 과거/미래 lazy loading, stale response 방지
+- `src/features/market/useMarketCandles.ts`: `/charts` 최신 N개 또는 지정 구간 candle 조회, 부족분 기반 과거/미래 lazy loading, 활성 심볼 캐시 조립, stale response 방지
+- `src/features/market/marketCandleCache.ts`: 표시 창에서 제거된 캔들의 현재 심볼·타임프레임 전용 메모리 캐시 선택·상한 관리
 - `src/features/payment/usePricingPayment.ts`: `/pricing` 결제 준비, PortOne SDK 호출, confirm/start, 사용자 상태 갱신
 - `src/features/payment/usePaymentRedirectResult.ts`: `/payment/redirect` 복귀 결과 확인, confirm/start, pending 상태 정리
 - `src/pages/AccountProfileForm.tsx`: 프로필 폼과 서버 오류 상태
@@ -164,7 +165,7 @@ API 호출은 `src/lib/api` 아래 도메인 파일에 둔다.
 - market data API 기반 캔들 차트 표시
 - OHLCV 기반 추세·모멘텀·변동성·거래량 지표 선택과 설정은 `MarketIndicatorToolbar`가 담당
 - 선택 listing과 캔들 요약 표시는 `MarketChartMetrics`가 담당
-- 과거/미래 candle lazy loading, 비차단 오류 안내와 재시도는 `useMarketCandles`가 담당
+- 부족분 기반 과거/미래 candle lazy loading, 최대 5,000개 표시 창과 활성 심볼 캐시, 비차단 오류 안내와 재시도는 `useMarketCandles`가 담당
 - 지표 상세 계약은 `../market-data/CHART_INDICATOR_POLICY_ko.md` 참고
 
 ### `PricingPage`
@@ -199,8 +200,8 @@ API 호출은 `src/lib/api` 아래 도메인 파일에 둔다.
 
 - `AppHeader`: 브랜드와 제품 단계 배지, 역할 기반 주요 이동, 로그인/로그아웃, 언어 전환
 - `BusinessFooter`: 사업자 정보, 약관/정책 링크, 고객지원 링크
-- `MarketCandlestickChart`: Lightweight Charts lifecycle과 viewport 상호작용 처리
-- `marketChartRenderer`: 타입이 보장된 캔들·지표 series 데이터 적용, 표시 설정, 패널 배치
+- `MarketCandlestickChart`: Lightweight Charts lifecycle, 부족분 계산 callback, viewport anchor 복원, DOM/RAF 기반 tooltip·overlay 상호작용 처리
+- `marketChartRenderer`: 활성·표시 중인 캔들·지표 series 데이터 적용, 표시 설정, 패널 배치
 - `PhoneVerificationPromptModal`: 로그인 직후 본인인증 유도
 - `ToastViewport`: 전역 토스트 표시
 - `Summary`: 분석 요약/지표 표시

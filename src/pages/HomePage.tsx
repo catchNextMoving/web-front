@@ -77,7 +77,7 @@ export function HomePage({
           />
         </div>
 
-        <BusinessFooter />
+        <BusinessFooter t={t} />
       </div>
     </section>
   )

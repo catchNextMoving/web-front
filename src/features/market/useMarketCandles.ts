@@ -13,8 +13,14 @@ import {
   selectRangeDisplayCandles,
   selectSlidingCandleWindow,
 } from './marketCandleWindow'
+import {
+  selectCachedMarketCandleBatch,
+  updateMarketCandleCache,
+} from './marketCandleCache'
 
-export const maximumRetainedMarketCandleCount = 1_000
+export const maximumMarketCandleRequestCount = 1_000
+export const maximumRetainedMarketCandleCount = 5_000
+export const maximumCachedMarketCandleCount = 5_000
 
 export type ChartStatus = 'empty' | 'error' | 'loading' | 'success'
 
@@ -31,6 +37,7 @@ type LoadDirection = 'after' | 'before'
 
 type LoadMoreError = {
   direction: LoadDirection
+  minimumCandleCount: number
   requestKey: string
 }
 
@@ -42,6 +49,7 @@ type LoadedCandleRange = {
 type UseMarketCandlesOptions = {
   chartTargetRange: ChartTargetRange | null
   limit: number
+  maximumCachedCandleCount?: number
   maximumRetainedCandleCount?: number
   selectedListing: MarketListing | null
   timeframe: MarketTimeframe
@@ -51,6 +59,7 @@ type UseMarketCandlesOptions = {
 export function useMarketCandles({
   chartTargetRange,
   limit,
+  maximumCachedCandleCount = maximumCachedMarketCandleCount,
   maximumRetainedCandleCount = maximumRetainedMarketCandleCount,
   selectedListing,
   timeframe,
@@ -68,10 +77,11 @@ export function useMarketCandles({
     status: 'loading',
   })
   const [loadMoreError, setLoadMoreError] = useState<LoadMoreError | null>(null)
+  const cachedCandlesRef = useRef<MarketCandle[]>([])
+  const lastCacheApplicationKeyRef = useRef('')
   const loadedRangeRef = useRef<LoadedCandleRange | null>(null)
   const inFlightRangeKeysRef = useRef<Set<string>>(new Set())
-  const isLoadingMoreBeforeRef = useRef(false)
-  const isLoadingMoreAfterRef = useRef(false)
+  const loadingDirectionRef = useRef<LoadDirection | null>(null)
   const hasMoreBeforeRef = useRef(true)
   const hasMoreAfterRef = useRef(true)
   const activeRequestKeyRef = useRef('')
@@ -82,24 +92,18 @@ export function useMarketCandles({
     limit,
     chartTargetRange,
     warmupCandleCount,
+    maximumCachedCandleCount,
     maximumRetainedCandleCount,
   )
 
   function resetLazyLoadingState() {
     loadedRangeRef.current = null
+    cachedCandlesRef.current = []
+    lastCacheApplicationKeyRef.current = ''
     inFlightRangeKeysRef.current.clear()
-    isLoadingMoreBeforeRef.current = false
-    isLoadingMoreAfterRef.current = false
+    loadingDirectionRef.current = null
     hasMoreBeforeRef.current = true
     hasMoreAfterRef.current = true
-  }
-
-  function markDirectionLoading(direction: LoadDirection, isLoading: boolean) {
-    if (direction === 'before') {
-      isLoadingMoreBeforeRef.current = isLoading
-    } else {
-      isLoadingMoreAfterRef.current = isLoading
-    }
   }
 
   useEffect(() => {
@@ -172,14 +176,21 @@ export function useMarketCandles({
           return
         }
 
+        const indicatorCandles = selectIndicatorCalculationCandles(
+          calculationCandles,
+          displayCandles,
+          warmupCandleCount,
+        )
         loadedRangeRef.current = getLoadedCandleRange(displayCandles)
+        cachedCandlesRef.current = updateMarketCandleCache({
+          activeCandles: displayCandles,
+          cachedCandles: [],
+          calculationCandles,
+          maximumCachedCandleCount,
+        })
         setCandleState({
           candles: displayCandles,
-          indicatorCandles: selectIndicatorCalculationCandles(
-            calculationCandles,
-            displayCandles,
-            warmupCandleCount,
-          ),
+          indicatorCandles,
           requestKey: currentRequestKey,
           status: displayCandles.length > 0 ? 'success' : 'empty',
         })
@@ -205,14 +216,68 @@ export function useMarketCandles({
     chartTargetRange,
     currentRequestKey,
     limit,
+    maximumCachedCandleCount,
     maximumRetainedCandleCount,
     selectedListing,
     timeframe,
     warmupCandleCount,
   ])
 
+  const applyLoadedCandleBatch = useCallback((
+    direction: LoadDirection,
+    nextDisplayCandles: MarketCandle[],
+    nextCalculationCandles: MarketCandle[],
+  ) => {
+    setCandleState((current) => {
+      if (current.requestKey !== currentRequestKey) {
+        return current
+      }
+
+      const mergedCandles = mergeCandles(current.candles, nextDisplayCandles)
+      const candleWindow = selectSlidingCandleWindow(
+        mergedCandles,
+        maximumRetainedCandleCount,
+        direction,
+      )
+      const mergedCalculationCandles = mergeCandles(
+        current.indicatorCandles,
+        nextCalculationCandles,
+      )
+      const indicatorCandles = selectIndicatorCalculationCandles(
+        mergedCalculationCandles,
+        candleWindow.candles,
+        warmupCandleCount,
+      )
+
+      if (candleWindow.trimmedBefore) {
+        hasMoreBeforeRef.current = true
+      }
+      if (candleWindow.trimmedAfter) {
+        hasMoreAfterRef.current = true
+      }
+
+      cachedCandlesRef.current = updateMarketCandleCache({
+        activeCandles: candleWindow.candles,
+        cachedCandles: cachedCandlesRef.current,
+        calculationCandles: mergedCalculationCandles,
+        maximumCachedCandleCount,
+      })
+      loadedRangeRef.current = getLoadedCandleRange(candleWindow.candles)
+      return {
+        ...current,
+        candles: candleWindow.candles,
+        indicatorCandles,
+      }
+    })
+  }, [
+    currentRequestKey,
+    maximumCachedCandleCount,
+    maximumRetainedCandleCount,
+    warmupCandleCount,
+  ])
+
   const loadMoreCandles = useCallback(
-    (direction: LoadDirection) => {
+    (direction: LoadDirection, minimumCandleCount = limit) => {
       if (
         !selectedListing ||
         candleState.requestKey !== currentRequestKey ||
@@ -227,28 +292,59 @@ export function useMarketCandles({
         return
       }
 
-      if (direction === 'before') {
-        if (isLoadingMoreBeforeRef.current || !hasMoreBeforeRef.current) {
-          return
-        }
-        isLoadingMoreBeforeRef.current = true
-      } else {
-        if (isLoadingMoreAfterRef.current || !hasMoreAfterRef.current) {
-          return
-        }
-        isLoadingMoreAfterRef.current = true
+      if (
+        loadingDirectionRef.current !== null ||
+        (direction === 'before' ? !hasMoreBeforeRef.current : !hasMoreAfterRef.current)
+      ) {
+        return
       }
 
+      const normalizedMinimumCandleCount = Number.isFinite(minimumCandleCount)
+        ? Math.max(0, Math.ceil(minimumCandleCount))
+        : limit
+      const requestedCandleCount = Math.min(
+        maximumMarketCandleRequestCount,
+        maximumRetainedCandleCount,
+        Math.max(limit, normalizedMinimumCandleCount),
+      )
+      const cachedBatch = selectCachedMarketCandleBatch({
+        cachedCandles: cachedCandlesRef.current,
+        direction,
+        loadedRange,
+        requestedCandleCount,
+        warmupCandleCount,
+      })
+
+      if (cachedBatch) {
+        const cacheApplicationKey = [
+          direction,
+          loadedRange.startTime,
+          loadedRange.endTime,
+          requestedCandleCount,
+        ].join(':')
+        if (lastCacheApplicationKeyRef.current === cacheApplicationKey) return
+
+        lastCacheApplicationKeyRef.current = cacheApplicationKey
+        setLoadMoreError(null)
+        applyLoadedCandleBatch(
+          direction,
+          cachedBatch.displayCandles,
+          cachedBatch.calculationCandles,
+        )
+        return
+      }
+
+      loadingDirectionRef.current = direction
       const stepSeconds = getTimeframeStepSeconds(timeframe)
       const startTime = loadedRange.endTime + stepSeconds
-      const endTime = loadedRange.endTime + stepSeconds * limit
+      const endTime = loadedRange.endTime + stepSeconds * requestedCandleCount
       const seriesKey = `${selectedListing.id}:${timeframe}`
       const requestKey = direction === 'before'
-        ? `${selectedListing.id}:${timeframe}:before:${loadedRange.startTime}:${limit}:${warmupCandleCount}`
+        ? `${selectedListing.id}:${timeframe}:before:${loadedRange.startTime}:${requestedCandleCount}:${warmupCandleCount}`
         : `${selectedListing.id}:${timeframe}:${startTime}:${endTime}`
 
       if (inFlightRangeKeysRef.current.has(requestKey)) {
-        markDirectionLoading(direction, false)
+        loadingDirectionRef.current = null
         return
       }
 
@@ -258,7 +354,10 @@ export function useMarketCandles({
       const candleRequest = direction === 'before'
         ? fetchLatestMarketCandles({
             endTime: loadedRange.startTime - stepSeconds,
-            limit: limit + warmupCandleCount,
+            limit: Math.min(
+              maximumMarketCandleRequestCount,
+              requestedCandleCount + warmupCandleCount,
+            ),
             listingId: selectedListing.id,
             timeframe,
           })
@@ -280,10 +379,14 @@ export function useMarketCandles({
 
           const nextCandles = sortCandles(response.candles)
           const nextDisplayCandles = direction === 'before'
-            ? selectLatestDisplayCandles(nextCandles, limit)
+            ? selectLatestDisplayCandles(nextCandles, requestedCandleCount)
             : nextCandles
 
-          if (nextDisplayCandles.length === 0) {
+          const madeProgress = direction === 'before'
+            ? (nextDisplayCandles[0]?.time ?? loadedRange.startTime) < loadedRange.startTime
+            : (nextDisplayCandles[nextDisplayCandles.length - 1]?.time ?? loadedRange.endTime) > loadedRange.endTime
+
+          if (nextDisplayCandles.length === 0 || !madeProgress) {
             if (direction === 'before') {
               hasMoreBeforeRef.current = false
             } else {
@@ -292,51 +395,26 @@ export function useMarketCandles({
             return
           }
 
-          setCandleState((current) => {
-            if (current.requestKey !== currentRequestKey) {
-              return current
-            }
-
-            const mergedCandles = mergeCandles(current.candles, nextDisplayCandles)
-            const candleWindow = selectSlidingCandleWindow(
-              mergedCandles,
-              maximumRetainedCandleCount,
-              direction,
-            )
-            const mergedCalculationCandles = mergeCandles(current.indicatorCandles, nextCandles)
-
-            if (candleWindow.trimmedBefore) {
-              hasMoreBeforeRef.current = true
-            }
-            if (candleWindow.trimmedAfter) {
-              hasMoreAfterRef.current = true
-            }
-
-            loadedRangeRef.current = getLoadedCandleRange(candleWindow.candles)
-            return {
-              ...current,
-              candles: candleWindow.candles,
-              indicatorCandles: selectIndicatorCalculationCandles(
-                mergedCalculationCandles,
-                candleWindow.candles,
-                warmupCandleCount,
-              ),
-            }
-          })
+          applyLoadedCandleBatch(direction, nextDisplayCandles, nextCandles)
         })
         .catch(() => {
           if (activeRequestKeyRef.current === currentRequestKey) {
-            setLoadMoreError({ direction, requestKey: currentRequestKey })
+            setLoadMoreError({
+              direction,
+              minimumCandleCount: requestedCandleCount,
+              requestKey: currentRequestKey,
+            })
           }
         })
         .finally(() => {
           if (activeRequestKeyRef.current === currentRequestKey) {
             inFlightRangeKeysRef.current.delete(requestKey)
-            markDirectionLoading(direction, false)
+            loadingDirectionRef.current = null
           }
         })
     },
     [
+      applyLoadedCandleBatch,
       candleState.requestKey,
       candleState.status,
       currentRequestKey,
@@ -348,12 +426,12 @@ export function useMarketCandles({
     ],
   )
 
-  const handleLoadMoreBefore = useCallback(() => {
-    loadMoreCandles('before')
+  const handleLoadMoreBefore = useCallback((minimumCandleCount?: number) => {
+    loadMoreCandles('before', minimumCandleCount)
   }, [loadMoreCandles])
 
-  const handleLoadMoreAfter = useCallback(() => {
-    loadMoreCandles('after')
+  const handleLoadMoreAfter = useCallback((minimumCandleCount?: number) => {
+    loadMoreCandles('after', minimumCandleCount)
   }, [loadMoreCandles])
 
   const activeLoadMoreErrorDirection = loadMoreError?.requestKey === currentRequestKey
@@ -361,9 +439,12 @@ export function useMarketCandles({
     : null
   const retryLoadMore = useCallback(() => {
     if (activeLoadMoreErrorDirection) {
-      loadMoreCandles(activeLoadMoreErrorDirection)
+      loadMoreCandles(
+        activeLoadMoreErrorDirection,
+        loadMoreError?.minimumCandleCount,
+      )
     }
-  }, [activeLoadMoreErrorDirection, loadMoreCandles])
+  }, [activeLoadMoreErrorDirection, loadMoreCandles, loadMoreError?.minimumCandleCount])
 
   return {
     candles: selectedListing && candleState.requestKey === currentRequestKey ? candleState.candles : [],
@@ -384,6 +465,7 @@ function getInitialRequestKey(
   limit: number,
   chartTargetRange: ChartTargetRange | null,
   warmupCandleCount: number,
+  maximumCachedCandleCount: number,
   maximumRetainedCandleCount: number,
 ) {
   if (!selectedListing) {
@@ -395,10 +477,10 @@ function getInitialRequestKey(
     chartTargetRange.listingId === selectedListing.id &&
     chartTargetRange.timeframe === timeframe
   ) {
-    return `${selectedListing.id}:${timeframe}:${chartTargetRange.startTime}:${chartTargetRange.endTime}:warmup:${warmupCandleCount}:retained:${maximumRetainedCandleCount}`
+    return `${selectedListing.id}:${timeframe}:${chartTargetRange.startTime}:${chartTargetRange.endTime}:warmup:${warmupCandleCount}:cached:${maximumCachedCandleCount}:retained:${maximumRetainedCandleCount}`
   }
 
-  return `${selectedListing.id}:${timeframe}:latest:${limit}:warmup:${warmupCandleCount}:retained:${maximumRetainedCandleCount}`
+  return `${selectedListing.id}:${timeframe}:latest:${limit}:warmup:${warmupCandleCount}:cached:${maximumCachedCandleCount}:retained:${maximumRetainedCandleCount}`
 }
 
 function getLoadedCandleRange(candles: MarketCandle[]): LoadedCandleRange | null {

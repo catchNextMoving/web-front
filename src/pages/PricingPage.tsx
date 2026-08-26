@@ -271,7 +271,7 @@ export function PricingPage({
           </div>
         </section>
 
-        <BusinessFooter />
+        <BusinessFooter t={t} />
       </div>
     </section>
   )

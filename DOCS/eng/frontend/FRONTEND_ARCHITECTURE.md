@@ -79,7 +79,8 @@ Current state ownership:
 - `src/features/auth/useAuthFlow.ts`: authenticated user, auth callback handling, logout, identity verification prompt state
 - `src/features/search/useChartAttachment.ts`: upload validation, preview URL, image attachment readiness
 - `src/features/search/useChartSearchFlow.ts`: chat thread/message state and thread title updates, search preferences, assistant search SSE updates, request polling fallback
-- `src/features/market/useMarketCandles.ts`: `/charts` latest-N or exact-range candle loading, older/newer lazy loading, stale response protection
+- `src/features/market/useMarketCandles.ts`: `/charts` latest-N or exact-range candle loading, shortage-based older/newer lazy loading, active-series cache composition, stale response protection
+- `src/features/market/marketCandleCache.ts`: selection and bounds for the current symbol/timeframe in-memory cache of candles evicted from the display window
 - `src/pages/AccountProfileForm.tsx`: profile form and server-error state
 - `src/pages/AccountCommunityActivity.tsx`: account community tabs, page, and request state
 
@@ -158,7 +159,7 @@ Profile, calling-code input, and community activity own separate components and 
 - Candle chart rendering through the market data API
 - OHLCV-based trend, momentum, volatility, and volume indicator selection through `MarketIndicatorToolbar`
 - Selected-listing and candle summary presentation through `MarketChartMetrics`
-- Past/future candle lazy loading, non-blocking errors, and retry through `useMarketCandles`
+- Shortage-based past/future candle lazy loading, a 5,000-candle display window and active-series cache, non-blocking errors, and retry through `useMarketCandles`
 - See `../market-data/CHART_INDICATOR_POLICY.md` for the detailed indicator contract
 
 ### `PricingPage`
@@ -177,8 +178,8 @@ Profile, calling-code input, and community activity own separate components and 
 
 - `AppHeader`: brand and product-stage badge, role-aware navigation, login/logout, locale switcher
 - `BusinessFooter`: business information, legal/policy links, support link
-- `MarketCandlestickChart`: Lightweight Charts lifecycle and viewport-interaction wrapper
-- `marketChartRenderer`: typed candle and indicator series data application, appearance, and pane assignment
+- `MarketCandlestickChart`: Lightweight Charts lifecycle, shortage callbacks, viewport-anchor restoration, and DOM/RAF tooltip and overlay interaction
+- `marketChartRenderer`: typed data application, appearance, and pane assignment for active and visible candle/indicator series
 - `PhoneVerificationPromptModal`: post-login identity verification prompt
 - `ToastViewport`: global toast display
 - `Summary`: analysis summary and metric display

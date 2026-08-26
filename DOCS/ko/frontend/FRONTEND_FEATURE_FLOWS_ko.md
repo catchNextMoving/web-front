@@ -231,6 +231,7 @@ image/jpeg
 - `src/pages/MarketChartPage.tsx`
 - `src/pages/MarketChartControls.tsx`
 - `src/features/market/useMarketCandles.ts`
+- `src/features/market/marketCandleCache.ts`
 - `src/components/MarketCandlestickChart.tsx`
 - `src/lib/api/marketData.ts`
 
@@ -256,8 +257,9 @@ image/jpeg
 6. 사용자는 이후에도 자산군, 거래소, 상품 유형, 심볼, 타임프레임을 직접 변경 가능
 7. 정확한 구간 query가 없는 일반 진입은 `fetchLatestMarketCandles()`로 선택된 `listingId`, `timeframe`의 실제 최신 OHLCV 캔들을 조회 개수만큼 조회
 8. Lightweight Charts로 캔들 및 선택한 오버레이·하단 패널 지표 표시
-9. 차트를 과거/미래 끝에 가깝게 이동하면 `useMarketCandles()`가 추가 range를 조회하고 기존 candle 목록에 병합
-10. 거래 미지원·상장폐지 심볼도 과거 차트 조회를 위해 선택할 수 있고 심볼 목록과 가격 요약 영역에는 경고 스타일 표시
+9. 차트를 과거/미래 끝에 가깝게 이동하면 visible logical range의 부족분과 화면 밖 버퍼를 계산해 최대 1,000개를 한 번 조회하고 기존 candle 목록에 병합
+10. 표시 창은 최대 5,000개를 유지하고 반대쪽에서 밀려난 캔들은 현재 심볼·타임프레임 전용 5,000개 메모리 캐시에 저장해 역방향 이동에서 우선 복원
+11. 거래 미지원·상장폐지 심볼도 과거 차트 조회를 위해 선택할 수 있고 심볼 목록과 가격 요약 영역에는 경고 스타일 표시
 
 `highlightStartTime`, `highlightEndTime`은 검색 결과 이동 URL 계약에는 포함되어 있지만, 차트에서 강조 구간 overlay 렌더링은 아직 구현하지 않았다.
 

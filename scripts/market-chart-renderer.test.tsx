@@ -8,10 +8,12 @@ const chartMocks = vi.hoisted(() => {
   const state: {
     chart: ReturnType<typeof createChartApi> | null
     createChart: ReturnType<typeof vi.fn>
+    emitVisibleRangeOnSetData: boolean
     series: MockSeries[]
   } = {
     chart: null,
     createChart: vi.fn(),
+    emitVisibleRangeOnSetData: false,
     series: [],
   }
 
@@ -24,7 +26,9 @@ const chartMocks = vi.hoisted(() => {
       moveToPane: vi.fn((nextPane: number) => { paneIndex = nextPane }),
       priceScale: vi.fn(() => ({ applyOptions: vi.fn() })),
       priceToCoordinate: vi.fn((value: number) => value),
-      setData: vi.fn(),
+      setData: vi.fn(() => {
+        if (state.emitVisibleRangeOnSetData) state.chart?.emitVisibleRange()
+      }),
     }
   }
 
@@ -34,9 +38,11 @@ const chartMocks = vi.hoisted(() => {
     const timeScale = {
       fitContent: vi.fn(),
       getVisibleLogicalRange: vi.fn(() => visibleRange),
+      getVisibleRange: vi.fn(() => ({ from: 1, to: 3 })),
       logicalToCoordinate: vi.fn((value: number) => value * 10),
       options: vi.fn(() => ({ barSpacing: 6 })),
       setVisibleLogicalRange: vi.fn((range: { from: number; to: number }) => { visibleRange = range }),
+      setVisibleRange: vi.fn(),
       subscribeVisibleLogicalRangeChange: vi.fn((handler) => { visibleRangeHandler = handler }),
       timeToCoordinate: vi.fn((value: number) => value * 10),
       unsubscribeVisibleLogicalRangeChange: vi.fn(),
@@ -68,6 +74,7 @@ const chartMocks = vi.hoisted(() => {
     createChart: state.createChart,
     reset() {
       state.chart = null
+      state.emitVisibleRangeOnSetData = false
       state.series = []
       state.createChart.mockClear()
     },
@@ -90,6 +97,7 @@ import {
   defaultMarketIndicatorAppearanceSettings,
 } from '../src/features/market/marketIndicatorAppearance.ts'
 import { defaultMarketIndicatorSettings } from '../src/features/market/marketIndicatorSettings.ts'
+import type { MarketIndicatorId } from '../src/features/market/marketIndicatorDefinitions.ts'
 import { defaultMarketMovingAverageLines } from '../src/features/market/marketMovingAverageSettings.ts'
 import { createTranslator } from '../src/i18n/messages.ts'
 import type { MarketCandle } from '../src/lib/api/marketData.ts'
@@ -109,6 +117,33 @@ afterEach(() => {
 })
 
 describe('market chart renderer lifecycle', () => {
+  test('creates series only for active and enabled indicators', async () => {
+    render(chart(createCandles(3), createTranslator('ko'), {
+      activeIndicators: ['sma', 'volume'],
+    }))
+
+    await waitFor(() => expect(chartMocks.state.chart?.addSeries).toHaveBeenCalledTimes(5))
+  })
+
+  test('rebuilds the chart topology when an indicator is activated', async () => {
+    const candles = createCandles(3)
+    const { rerender } = render(chart(candles, createTranslator('ko'), {
+      activeIndicators: ['volume'],
+    }))
+
+    await waitFor(() => expect(chartMocks.state.chart?.addSeries).toHaveBeenCalledTimes(2))
+    rerender(chart(candles, createTranslator('ko'), {
+      activeIndicators: ['volume', 'rsi'],
+    }))
+
+    await waitFor(() => expect(chartMocks.createChart).toHaveBeenCalledTimes(2))
+    expect(chartMocks.state.chart?.addSeries).toHaveBeenCalledTimes(7)
+    expect(chartMocks.state.chart?.timeScale().setVisibleRange).toHaveBeenCalledWith({
+      from: 1,
+      to: 3,
+    })
+  })
+
   test('locale changes update React overlays without recreating the chart', async () => {
     const candles = createCandles(3)
     const { rerender } = renderChart(candles, createTranslator('ko'))
@@ -146,16 +181,111 @@ describe('market chart renderer lifecycle', () => {
       to: 4,
     }))
   })
+
+  test('trimming candles before the viewport preserves the anchored candle time', async () => {
+    const initialCandles = createCandles(5, 1)
+    const { rerender } = renderChart(initialCandles, createTranslator('ko'))
+    const chartApi = chartMocks.state.chart
+
+    await waitFor(() => expect(chartApi?.timeScale().fitContent).toHaveBeenCalled())
+    rerender(chart(createCandles(5, 3), createTranslator('ko')))
+
+    await waitFor(() => expect(chartApi?.timeScale().setVisibleLogicalRange).toHaveBeenCalledWith({
+      from: -1,
+      to: 1,
+    }))
+  })
+
+  test('series replacement events do not trigger lazy loading callbacks', async () => {
+    const onLoadMoreAfter = vi.fn()
+    const onLoadMoreBefore = vi.fn()
+    const initialCandles = createCandles(3, 2)
+    const { rerender } = render(
+      chart(initialCandles, createTranslator('ko'), { onLoadMoreAfter, onLoadMoreBefore }),
+    )
+
+    await waitFor(() => expect(chartMocks.state.chart?.timeScale().fitContent).toHaveBeenCalled())
+    chartMocks.state.series[0].barsInLogicalRange.mockReturnValue({ barsAfter: 0, barsBefore: 0 })
+    chartMocks.state.emitVisibleRangeOnSetData = true
+    rerender(chart(createCandles(4, 1), createTranslator('ko'), {
+      onLoadMoreAfter,
+      onLoadMoreBefore,
+    }))
+
+    await waitFor(() => expect(chartMocks.state.series[0].setData).toHaveBeenCalledTimes(2))
+    expect(onLoadMoreAfter).not.toHaveBeenCalled()
+    expect(onLoadMoreBefore).not.toHaveBeenCalled()
+  })
+
+  test('requests the full visible historical shortage once without an automatic recheck', async () => {
+    const onLoadMoreAfter = vi.fn()
+    const onLoadMoreBefore = vi.fn()
+    const initialCandles = createCandles(3, 2)
+    const { rerender } = render(
+      chart(initialCandles, createTranslator('ko'), { onLoadMoreAfter, onLoadMoreBefore }),
+    )
+    const chartApi = chartMocks.state.chart
+
+    await waitFor(() => expect(chartApi?.timeScale().fitContent).toHaveBeenCalled())
+    chartMocks.state.series[0].barsInLogicalRange.mockReturnValue({
+      barsAfter: 300,
+      barsBefore: -500,
+    })
+    chartApi?.timeScale().setVisibleLogicalRange({ from: -599, to: 400 })
+    chartApi?.emitVisibleRange()
+
+    expect(onLoadMoreBefore).toHaveBeenCalledOnce()
+    expect(onLoadMoreBefore).toHaveBeenCalledWith(750)
+    expect(onLoadMoreAfter).not.toHaveBeenCalled()
+
+    chartMocks.state.emitVisibleRangeOnSetData = true
+    rerender(chart(createCandles(4, 1), createTranslator('ko'), {
+      onLoadMoreAfter,
+      onLoadMoreBefore,
+    }))
+
+    await waitFor(() => expect(chartMocks.state.series[0].setData).toHaveBeenCalledTimes(2))
+    expect(onLoadMoreBefore).toHaveBeenCalledOnce()
+    expect(onLoadMoreAfter).not.toHaveBeenCalled()
+  })
+
+  test('candle updates do not rebuild indicator pane placement', async () => {
+    const initialCandles = createCandles(3, 2)
+    const { rerender } = renderChart(initialCandles, createTranslator('ko'))
+
+    await waitFor(() => expect(chartMocks.state.series.some((series) => series.moveToPane.mock.calls.length > 0)).toBe(true))
+    const initialMoveCount = chartMocks.state.series.reduce(
+      (count, series) => count + series.moveToPane.mock.calls.length,
+      0,
+    )
+    rerender(chart(createCandles(4, 1), createTranslator('ko')))
+
+    await waitFor(() => expect(chartMocks.state.series[0].setData).toHaveBeenCalledTimes(2))
+    expect(chartMocks.state.series.reduce(
+      (count, series) => count + series.moveToPane.mock.calls.length,
+      0,
+    )).toBe(initialMoveCount)
+  })
 })
 
 function renderChart(candles: MarketCandle[], t: ReturnType<typeof createTranslator>) {
   return render(chart(candles, t))
 }
 
-function chart(candles: MarketCandle[], t: ReturnType<typeof createTranslator>) {
+const activeIndicators: MarketIndicatorId[] = ['volume', 'rsi', 'dmi']
+
+function chart(
+  candles: MarketCandle[],
+  t: ReturnType<typeof createTranslator>,
+  options: {
+    activeIndicators?: MarketIndicatorId[]
+    onLoadMoreAfter?: (minimumCandleCount?: number) => void
+    onLoadMoreBefore?: (minimumCandleCount?: number) => void
+  } = {},
+) {
   return (
     <MarketCandlestickChart
-      activeIndicators={['volume', 'rsi', 'dmi']}
+      activeIndicators={options.activeIndicators ?? activeIndicators}
       candles={candles}
       indicatorAppearanceSettings={cloneMarketIndicatorAppearanceSettings(
         defaultMarketIndicatorAppearanceSettings,
@@ -164,6 +294,8 @@ function chart(candles: MarketCandle[], t: ReturnType<typeof createTranslator>) 
       indicatorSettings={defaultMarketIndicatorSettings}
       locale="ko"
       movingAverageLines={defaultMarketMovingAverageLines}
+      onLoadMoreAfter={options.onLoadMoreAfter}
+      onLoadMoreBefore={options.onLoadMoreBefore}
       resetKey="renderer-test"
       t={t}
       volumeUnit="BTC"

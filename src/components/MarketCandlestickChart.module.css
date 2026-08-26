@@ -73,8 +73,7 @@
 }
 
 .candleTooltip {
-  backdrop-filter: blur(7px);
-  background: rgba(8, 20, 38, 0.54);
+  background: rgba(8, 20, 38, 0.92);
   border: 1px solid rgba(148, 177, 216, 0.2);
   border-radius: 8px;
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.34);
@@ -84,7 +83,9 @@
   padding: 9px 11px;
   pointer-events: none;
   position: absolute;
-  transition: left 60ms linear, top 60ms linear;
+  left: 0;
+  top: 0;
+  will-change: transform;
   width: max-content;
   z-index: 4;
 }

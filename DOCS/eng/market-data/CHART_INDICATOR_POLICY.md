@@ -11,9 +11,10 @@ This document defines the data source, calculation rules, defaults, placement, a
 
 ## Candle loading and warmup
 
-- The initial display and lazy-loading batch size is 180 candles.
+- The initial display size is 180 candles. Lazy loading calculates the actual shortage from the visible logical range plus a buffer of 25% of the visible width or at least 40 candles, then makes one directional request for at least 180 and at most 1,000 candles. Applying data does not trigger an automatic same-direction recheck or chained refill.
 - The client retains at least 200 earlier candles for indicator warmup. The required warmup expands from the active indicators and their current periods, including nested periods such as StochRSI and MACD signal smoothing.
-- The displayed candle window retains at most 1,000 candles for the current symbol and timeframe. Loading toward one edge evicts candles from the opposite edge, and returning to an evicted range fetches it again.
+- The displayed candle window retains at most 5,000 candles for the current symbol and timeframe. Loading toward one edge evicts candles from the opposite edge.
+- Evicted candles are retained in an in-memory cache of at most 5,000 candles scoped to the current symbol and timeframe. A reverse pan restores a complete requested batch from this cache without an API call; changing the symbol/timeframe or leaving the page discards the cache.
 - Indicator calculation data is bounded to the retained display window plus its setting-derived earlier warmup.
 - A failed pagination request keeps the existing chart visible and shows a non-blocking error with a retry action.
 - Inactive indicators and disabled plots are not calculated.
@@ -72,5 +73,5 @@ VWAP is not a rolling fixed-candle average. For each UTC day, it cumulatively we
 - Reference tests cover daily UTC VWAP, MTM and EMV average lines, and low-priced asset precision.
 - Maximum-period regression tests verify that the dynamic warmup produces initialized values in the displayed range.
 - Registry tests verify that every indicator has a complete, typed series-definition and default-appearance contract.
-- Renderer tests cover chart lifecycle cleanup, pane assignment, locale updates, and viewport preservation when older candles are prepended.
-- UI tests cover pagination failure, retry, successful candle merging, bidirectional eviction/refetch, and the calculation-data bound.
+- Renderer tests cover chart lifecycle cleanup, creation of active and visible series only, pane assignment, locale updates, and viewport preservation across data replacement and bidirectional movement.
+- UI tests cover pagination failure, retry, shortage-based request caps, bidirectional eviction/cache restoration, cache disposal on symbol change, and the calculation-data bound.

@@ -225,6 +225,7 @@ Related files:
 - `src/pages/MarketChartPage.tsx`
 - `src/pages/MarketChartControls.tsx`
 - `src/features/market/useMarketCandles.ts`
+- `src/features/market/marketCandleCache.ts`
 - `src/components/MarketCandlestickChart.tsx`
 - `src/lib/api/marketData.ts`
 
@@ -250,8 +251,9 @@ Flow:
 6. User can still choose asset class, exchange, instrument type, symbol, and timeframe manually.
 7. Without an exact-range query, normal entry uses `fetchLatestMarketCandles()` to load the requested number of latest available OHLCV candles for the selected `listingId` and `timeframe`.
 8. `MarketCandlestickChart` renders candles and selected overlay or lower-pane indicators with Lightweight Charts.
-9. Panning near the loaded range edges requests older or newer candle ranges and merges them into the chart.
-10. Unsupported and delisted symbols remain selectable for historical charts, with warning treatment in the symbol list and price summary.
+9. Panning near a loaded edge calculates the shortage plus an off-screen buffer, requests at most 1,000 candles once, and merges the result into the chart.
+10. The display window retains at most 5,000 candles; candles evicted from the opposite edge enter a 5,000-candle in-memory cache scoped to the current symbol and timeframe and are preferred on reverse pans.
+11. Unsupported and delisted symbols remain selectable for historical charts, with warning treatment in the symbol list and price summary.
 
 `highlightStartTime` and `highlightEndTime` are preserved in the URL contract for search-result navigation, but the chart highlight overlay is not rendered yet.
 

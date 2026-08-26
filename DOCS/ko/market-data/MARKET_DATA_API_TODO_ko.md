@@ -130,7 +130,7 @@ GET /api/v1/market/candles/latest?listingId=binance-spot-btcusdt&timeframe=5m&li
 
 ### 4. Lazy loading 대응
 
-프론트는 차트 이동 중 아래와 같은 요청을 반복적으로 보낼 수 있다.
+프론트는 차트 이동 중 visible logical range의 부족분과 화면 밖 버퍼를 계산해 한 방향으로 한 번, 최대 1,000개의 아래 요청을 보낼 수 있다.
 
 - 과거 방향: 현재 보유한 가장 오래된 candle 이전 구간
 - 미래 방향: 현재 보유한 가장 최신 candle 이후 구간
@@ -170,7 +170,7 @@ GET /api/v1/market/candles/latest?listingId=binance-spot-btcusdt&timeframe=5m&li
 
 ### 우선순위 높음
 
-- [ ] 실제 백엔드 서버와 `/charts` 수동 검증
+- [x] 실제 백엔드 서버와 `/charts` 수동 검증
 - [ ] catalog 응답이 비어 있을 때 선택 UI가 자연스럽게 비활성화되는지 확인
 - [ ] candle 응답이 빈 배열일 때 "데이터가 없습니다" 상태 확인
 - [ ] 과거 lazy loading이 여러 번 연속으로 동작하는지 확인
@@ -182,7 +182,9 @@ GET /api/v1/market/candles/latest?listingId=binance-spot-btcusdt&timeframe=5m&li
 - [x] lazy loading 실패를 전체 차트 에러로 만들지 않고 비차단 안내와 재시도로 표시
 - [x] 현재 catalog 하위 symbol 목록을 프론트 검색형 combobox로 필터링
 - [ ] API 에러 `code`별 i18n 메시지 추가
-- [x] 동일 심볼·타임프레임의 표시 candle을 최대 1,000개로 제한하고 양방향 sliding window 적용
+- [x] 동일 심볼·타임프레임의 표시 candle을 최대 5,000개로 제한하고 양방향 sliding window 적용
+- [x] 표시 창에서 제거된 candle을 현재 심볼·타임프레임 전용 최대 5,000개 메모리 캐시에서 재사용
+- [x] visible range 부족분 기반 요청량을 최소 180개, 최대 1,000개로 제한하고 데이터 반영 후 자동 보충하지 않음
 
 ### 우선순위 낮음
 

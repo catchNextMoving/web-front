@@ -69,7 +69,7 @@ export function CommunityLayout({
         ) : null}
 
         <section className={styles.content}>{children}</section>
-        <BusinessFooter />
+        <BusinessFooter t={t} />
       </div>
     </section>
   )
