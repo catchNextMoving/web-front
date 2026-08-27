@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { NavigateFunction } from 'react-router-dom'
+import { isPhoneVerificationPromptEnabled } from '../../config/featureFlags'
 import {
   getCurrentUser,
   getGoogleLoginUrl,
@@ -103,7 +104,7 @@ export function useAuthFlow({
             method: user.provider,
             user_status: user.status ?? 'unknown',
           })
-          if (shouldShowPhoneVerificationPrompt(user)) {
+          if (isPhoneVerificationPromptEnabled && shouldShowPhoneVerificationPrompt(user)) {
             pushAnalyticsEvent('phone_verification_prompt_shown', {
               source: 'auth_callback',
             })

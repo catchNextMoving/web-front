@@ -202,7 +202,7 @@ API 호출은 `src/lib/api` 아래 도메인 파일에 둔다.
 - `BusinessFooter`: 사업자 정보, 약관/정책 링크, 고객지원 링크
 - `MarketCandlestickChart`: Lightweight Charts lifecycle, 부족분 계산 callback, viewport anchor 복원, DOM/RAF 기반 tooltip·overlay 상호작용 처리
 - `marketChartRenderer`: 활성·표시 중인 캔들·지표 series 데이터 적용, 표시 설정, 패널 배치
-- `PhoneVerificationPromptModal`: 로그인 직후 본인인증 유도
+- `PhoneVerificationPromptModal`: 로그인 직후 본인인증 유도. `VITE_PHONE_VERIFICATION_PROMPT_ENABLED`로 제어하며 현재 기본값은 비활성화
 - `ToastViewport`: 전역 토스트 표시
 - `Summary`: 분석 요약/지표 표시
 
