@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import type { Translator } from '../types'
 import styles from './BusinessFooter.module.css'
 
 const businessInfo = [
@@ -12,7 +13,7 @@ const businessInfo = [
   { label: '개인정보보호책임자', value: '심경보' },
 ]
 
-export function BusinessFooter() {
+export function BusinessFooter({ t }: { t: Translator }) {
   return (
     <footer className={styles.footer} aria-label="사업자 정보">
       <strong className={styles.brand}>Catch Next Trading</strong>
@@ -25,7 +26,7 @@ export function BusinessFooter() {
         ))}
       </dl>
       <p className={styles.disclaimer}>
-        본 서비스는 사용자가 업로드한 차트 이미지와 유사한 과거 차트 구간을 검색하는 데이터 도구입니다. 특정 자산의 매수·매도 추천, 투자 자문, 수익 예측을 제공하지 않습니다.
+        {t('footer.disclaimer')}
       </p>
       <div className={styles.bottomBar}>
         <p className={styles.copyright}>

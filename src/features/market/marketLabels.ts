@@ -1,3 +1,4 @@
+import type { MarketListingStatus } from '../../lib/api/marketData'
 import type { Translator } from '../../types'
 
 export function getAssetClassLabel(assetClass: string, t: Translator) {
@@ -38,4 +39,8 @@ export function getProductFormLabel(productForm: string, t: Translator) {
   return Object.hasOwn(messageKey, productForm)
     ? t(messageKey[productForm as keyof typeof messageKey])
     : productForm
+}
+
+export function getMarketListingStatusLabel(status: MarketListingStatus, t: Translator) {
+  return t(`marketChart.listingStatus.${status}`)
 }

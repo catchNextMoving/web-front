@@ -10,18 +10,31 @@ export type WorkspaceMessageKey =
   | 'workspace.historyError'
   | 'workspace.messagesLoading'
   | 'workspace.messagesError'
-  | 'workspace.searchPendingTitle'
-  | 'workspace.searchPendingDescription'
+  | 'workspace.searchPendingAnalyzing'
+  | 'workspace.searchPendingSearching'
   | 'workspace.userRequest'
+  | 'workspace.userRequestImageNames'
   | 'workspace.assistantResult'
   | 'workspace.readyTitle'
   | 'workspace.readyDescription'
+  | 'workspace.searchRateLimitNotice'
+  | 'workspace.betaTitle'
+  | 'workspace.betaDescription'
+  | 'workspace.cleanChartTitle'
+  | 'workspace.cleanChartDescription'
+  | 'workspace.preferenceGuideTitle'
+  | 'workspace.coverageTitle'
+  | 'workspace.coverageMarkets'
+  | 'workspace.coverageTimeframes'
+  | 'workspace.coverageFuture'
+  | 'workspace.coverageStockInput'
   | 'workspace.composerPlaceholder'
   | 'workspace.attach'
   | 'workspace.send'
   | 'workspace.sending'
   | 'workspace.sendError'
   | 'workspace.authRequired'
+  | 'workspace.csrfUnavailable'
   | 'workspace.filePreparing'
   | 'workspace.imagePreview.alt'
   | 'workspace.imagePreview.close'
@@ -30,6 +43,17 @@ export type WorkspaceMessageKey =
   | 'workspace.loginRequiredTitle'
   | 'workspace.loginRequiredDescription'
   | 'workspace.threadActions'
+  | 'workspace.threadRename'
+  | 'workspace.threadRenameTitle'
+  | 'workspace.threadRenameDescription'
+  | 'workspace.threadRenameLabel'
+  | 'workspace.threadRenamePlaceholder'
+  | 'workspace.threadRenameCancel'
+  | 'workspace.threadRenameSubmit'
+  | 'workspace.threadRenaming'
+  | 'workspace.threadRenameRequired'
+  | 'workspace.threadRenameTooLong'
+  | 'workspace.threadRenameError'
   | 'workspace.threadSave'
   | 'workspace.threadDelete'
   | 'workspace.questionLimitExceeded'
@@ -82,15 +106,18 @@ export type WorkspaceMessageKey =
   | 'workspace.results.title'
   | 'workspace.results.countSuffix'
   | 'workspace.results.more'
-  | 'workspace.results.running'
-  | 'workspace.results.searchingAfterPattern'
   | 'workspace.results.needsInput'
   | 'workspace.results.needsInputDescription'
   | 'workspace.results.missingFields'
   | 'workspace.results.empty'
   | 'workspace.results.emptyDescription'
   | 'workspace.results.failed'
-  | 'workspace.results.failedDescription'
+  | 'workspace.results.error.searchEngineUnavailable'
+  | 'workspace.results.error.searchEngineTimeout'
+  | 'workspace.results.error.imageAnalysisFailed'
+  | 'workspace.results.error.patternExtractionFailed'
+  | 'workspace.results.error.invalidRequest'
+  | 'workspace.results.error.unknownSearchError'
 
 export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
   ko: {
@@ -103,18 +130,31 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.historyError': '분석 세션을 불러오지 못했습니다.',
     'workspace.messagesLoading': '메시지를 불러오는 중입니다.',
     'workspace.messagesError': '메시지를 불러오지 못했습니다.',
-    'workspace.searchPendingTitle': '분석 중',
-    'workspace.searchPendingDescription': '차트 패턴을 분석하고 유사 구간을 찾고 있습니다.',
+    'workspace.searchPendingAnalyzing': '검색에 사용할 차트 패턴을 추출하고 있습니다.',
+    'workspace.searchPendingSearching': '입력 패턴 분석을 마쳤습니다. 유사 구간을 검색하고 있습니다.',
     'workspace.userRequest': '사용자 요청',
+    'workspace.userRequestImageNames': '첨부 이미지 원본 파일명',
     'workspace.assistantResult': '분석 응답',
     'workspace.readyTitle': '새 분석을 시작하세요',
     'workspace.readyDescription': '차트 이미지와 요청을 함께 보내면 이 작업실에 메시지로 저장됩니다.',
+    'workspace.searchRateLimitNotice': '현재 검색은 1시간에 20회로 제한합니다.',
+    'workspace.betaTitle': '베타 버전 안내',
+    'workspace.betaDescription': '현재 베타 버전으로 운영 중이며 검색 품질이 매끄럽지 않을 수 있습니다.',
+    'workspace.cleanChartTitle': '깨끗한 원본 차트를 사용해 주세요',
+    'workspace.cleanChartDescription': '추세선이나 도형 표시가 없는 차트 이미지를 첨부하면 패턴 인식 정확도가 높아집니다.',
+    'workspace.preferenceGuideTitle': '검색 옵션 안내',
+    'workspace.coverageTitle': '현재 검색 결과 지원 범위',
+    'workspace.coverageMarkets': '검색 결과는 Binance 현물과 USDT-M 무기한 선물 차트를 지원합니다.',
+    'workspace.coverageTimeframes': '지원 봉은 1시간봉, 4시간봉, 1일봉, 3일봉, 1주봉이며, BTCUSDT와 ETHUSDT는 5분봉, 15분봉, 30분봉도 추가로 지원합니다.',
+    'workspace.coverageFuture': '그 밖의 봉 단위와 한국·미국 주식 차트 결과는 추후 지원할 예정입니다.',
+    'workspace.coverageStockInput': '주식 차트 이미지도 검색 이미지로 첨부하여 유사한 코인 차트를 찾을 수 있습니다. 다만 현재 결과에는 주식 차트가 반환되지 않고 지원 범위 내 Binance 코인 차트만 표시됩니다.',
     'workspace.composerPlaceholder': '분석 요청을 입력하세요. 예: 최근 급등 이후 눌림목과 비슷한 구간을 찾아줘.',
     'workspace.attach': '이미지 첨부',
     'workspace.send': '보내기',
     'workspace.sending': '전송 중',
     'workspace.sendError': '전송에 실패했습니다. 입력 내용과 이미지는 유지되니 다시 시도하세요.',
     'workspace.authRequired': '로그인이 만료되었습니다. 다시 로그인해 주세요.',
+    'workspace.csrfUnavailable': '보안 요청 정보를 준비하지 못했습니다. 페이지를 새로고침한 뒤 다시 시도하세요.',
     'workspace.filePreparing': '첨부 준비 중',
     'workspace.imagePreview.alt': '사용자 요청에 첨부된 차트 이미지',
     'workspace.imagePreview.close': '확대 이미지 닫기',
@@ -123,6 +163,17 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.loginRequiredTitle': '작업실은 로그인이 필요합니다',
     'workspace.loginRequiredDescription': '차트 이미지 검색 세션과 메시지는 로그인한 계정에 저장됩니다.',
     'workspace.threadActions': '세션 작업',
+    'workspace.threadRename': '이름변경',
+    'workspace.threadRenameTitle': '세션 이름변경',
+    'workspace.threadRenameDescription': '목록에서 알아보기 쉽도록 분석 세션의 이름을 변경합니다.',
+    'workspace.threadRenameLabel': '새 세션 이름',
+    'workspace.threadRenamePlaceholder': '세션 이름을 입력하세요.',
+    'workspace.threadRenameCancel': '취소',
+    'workspace.threadRenameSubmit': '변경하기',
+    'workspace.threadRenaming': '변경 중',
+    'workspace.threadRenameRequired': '세션 이름을 입력해 주세요.',
+    'workspace.threadRenameTooLong': '세션 이름은 40자 이하여야 합니다.',
+    'workspace.threadRenameError': '세션 이름을 변경하지 못했습니다. 잠시 후 다시 시도하세요.',
     'workspace.threadSave': '저장하기',
     'workspace.threadDelete': '삭제하기',
     'workspace.questionLimitExceeded': '한 세션 내 최대 질문 가능 수는 40개입니다. 새 세션을 열어 작업을 시작해 주세요.',
@@ -135,10 +186,10 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.preferences.timeframe': '봉 단위',
     'workspace.preferences.timeframe.description': '업로드한 차트와 비교할 봉 단위 범위입니다.',
     'workspace.preferences.timeframe.exact': '완전 동일',
-    'workspace.preferences.timeframe.exact.summary': '동일한 봉 사이즈 안에서만 검색합니다.',
+    'workspace.preferences.timeframe.exact.summary': '동일한 봉 사이즈 안에서만 검색합니다. 예: 1시간봉 → 1시간봉',
     'workspace.preferences.timeframe.sameUnit': '같은 단위',
-    'workspace.preferences.timeframe.sameUnit.summary': '같은 분/시간/일 단위 안에서 검색합니다.',
-    'workspace.preferences.timeframe.any.summary': '모든 봉 단위를 함께 비교합니다.',
+    'workspace.preferences.timeframe.sameUnit.summary': '같은 분/시간/일 단위 안에서 검색합니다. 예: 1시간봉 → 모든 시간봉',
+    'workspace.preferences.timeframe.any.summary': '입력 봉과 상관없이 모든 지원 봉을 비교합니다. 예: 전체 지원 봉',
     'workspace.preferences.symbol': '심볼',
     'workspace.preferences.symbol.description': '같은 종목 안에서만 찾을지 정합니다.',
     'workspace.preferences.symbol.same': '같은 심볼',
@@ -159,7 +210,7 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.preferences.productForm.same': '현물/선물 동일',
     'workspace.preferences.productForm.same.summary': '현물 또는 파생상품 형태가 같은 차트만 검색합니다.',
     'workspace.preferences.productForm.any.summary': '현물과 파생상품을 모두 비교합니다.',
-    'workspace.preferences.any': '상관없음',
+    'workspace.preferences.any': '상관 없음',
     'workspace.inputPattern.title': '검색에 사용된 입력 패턴',
     'workspace.inputPattern.details': '자세히 보기',
     'workspace.inputPattern.pointCount': '점 개수',
@@ -175,15 +226,18 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.results.title': '유사 구간 검색 결과',
     'workspace.results.countSuffix': '개',
     'workspace.results.more': '5위 이후 결과 보기',
-    'workspace.results.running': '유사 구간을 검색 중입니다.',
-    'workspace.results.searchingAfterPattern': '입력 패턴 분석을 마치고 유사 구간을 검색 중입니다.',
     'workspace.results.needsInput': '추가 정보가 필요합니다.',
     'workspace.results.needsInputDescription': '심볼, 봉 단위, 기간 정보를 보완한 뒤 다시 검색하세요.',
     'workspace.results.missingFields': '필요한 항목',
     'workspace.results.empty': '검색 결과가 없습니다.',
     'workspace.results.emptyDescription': '검색 범위를 넓히거나 다른 차트 이미지로 다시 시도하세요.',
     'workspace.results.failed': '검색에 실패했습니다.',
-    'workspace.results.failedDescription': '잠시 후 다시 시도하세요.',
+    'workspace.results.error.searchEngineUnavailable': '검색 엔진 서버에 연결할 수 없습니다. 잠시 후 다시 시도하세요.',
+    'workspace.results.error.searchEngineTimeout': '검색 엔진의 응답 시간이 초과되었습니다. 잠시 후 다시 시도하세요.',
+    'workspace.results.error.imageAnalysisFailed': '차트 이미지를 분석하지 못했습니다. 이미지가 선명한지 확인한 뒤 다시 시도하세요.',
+    'workspace.results.error.patternExtractionFailed': '검색에 사용할 차트 패턴을 추출하지 못했습니다. 다른 차트 이미지로 다시 시도하세요.',
+    'workspace.results.error.invalidRequest': '검색 요청이 올바르지 않습니다. 첨부 이미지와 검색 설정을 확인한 뒤 다시 시도하세요.',
+    'workspace.results.error.unknownSearchError': '검색 중 알 수 없는 오류가 발생했습니다. 잠시 후 다시 시도하세요.',
   },
   en: {
     'workspace.title': 'Chart analysis workspace',
@@ -195,18 +249,31 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.historyError': 'Could not load analysis sessions.',
     'workspace.messagesLoading': 'Loading messages.',
     'workspace.messagesError': 'Could not load messages.',
-    'workspace.searchPendingTitle': 'Analyzing',
-    'workspace.searchPendingDescription': 'Analyzing the chart pattern and searching similar windows.',
+    'workspace.searchPendingAnalyzing': 'Extracting the chart pattern to use for the search.',
+    'workspace.searchPendingSearching': 'Input pattern analysis is complete. Searching for similar windows.',
     'workspace.userRequest': 'User request',
+    'workspace.userRequestImageNames': 'Original uploaded image filenames',
     'workspace.assistantResult': 'Analysis response',
     'workspace.readyTitle': 'Start a new analysis',
     'workspace.readyDescription': 'Send a chart image and request together to save them in this workspace.',
+    'workspace.searchRateLimitNotice': 'Searches are currently limited to 20 per hour.',
+    'workspace.betaTitle': 'Beta version notice',
+    'workspace.betaDescription': 'This service is currently in beta, so search quality may not always be smooth or consistent.',
+    'workspace.cleanChartTitle': 'Use a clean original chart',
+    'workspace.cleanChartDescription': 'For more accurate pattern recognition, attach a chart image without trendlines or drawing overlays.',
+    'workspace.preferenceGuideTitle': 'Search option guide',
+    'workspace.coverageTitle': 'Current search-result coverage',
+    'workspace.coverageMarkets': 'Search results currently support Binance Spot and USDT-M perpetual futures charts.',
+    'workspace.coverageTimeframes': 'Supported timeframes are 1h, 4h, 1d, 3d, and 1w. BTCUSDT and ETHUSDT additionally support 5m, 15m, and 30m.',
+    'workspace.coverageFuture': 'Other timeframes and Korean or U.S. stock-chart results are planned for future support.',
+    'workspace.coverageStockInput': 'You can upload a stock chart image to find similarly shaped crypto charts. However, current results return only supported Binance crypto charts, not stock charts.',
     'workspace.composerPlaceholder': 'Describe what to search for. Example: find similar pullbacks after a sharp impulse move.',
     'workspace.attach': 'Attach image',
     'workspace.send': 'Send',
     'workspace.sending': 'Sending',
     'workspace.sendError': 'Send failed. Your text and image are still here so you can retry.',
     'workspace.authRequired': 'Your session has expired. Please sign in again.',
+    'workspace.csrfUnavailable': 'Could not prepare the secure request. Refresh the page and try again.',
     'workspace.filePreparing': 'Preparing attachment',
     'workspace.imagePreview.alt': 'Chart image attached to the user request',
     'workspace.imagePreview.close': 'Close enlarged image',
@@ -215,6 +282,17 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.loginRequiredTitle': 'Sign in to use the workspace',
     'workspace.loginRequiredDescription': 'Chart image search sessions and messages are saved to your account.',
     'workspace.threadActions': 'Session actions',
+    'workspace.threadRename': 'Rename',
+    'workspace.threadRenameTitle': 'Rename session',
+    'workspace.threadRenameDescription': 'Change the analysis session name so it is easier to recognize in the list.',
+    'workspace.threadRenameLabel': 'New session name',
+    'workspace.threadRenamePlaceholder': 'Enter a session name.',
+    'workspace.threadRenameCancel': 'Cancel',
+    'workspace.threadRenameSubmit': 'Save name',
+    'workspace.threadRenaming': 'Saving',
+    'workspace.threadRenameRequired': 'Enter a session name.',
+    'workspace.threadRenameTooLong': 'Session names must be 40 characters or fewer.',
+    'workspace.threadRenameError': 'Could not rename the session. Please try again in a moment.',
     'workspace.threadSave': 'Save',
     'workspace.threadDelete': 'Delete',
     'workspace.questionLimitExceeded': 'A session can contain up to 40 questions. Start a new session to continue.',
@@ -227,10 +305,10 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.preferences.timeframe': 'Timeframe',
     'workspace.preferences.timeframe.description': 'Controls which timeframes are compared with the uploaded chart.',
     'workspace.preferences.timeframe.exact': 'Exact',
-    'workspace.preferences.timeframe.exact.summary': 'Searches only matching candle sizes.',
+    'workspace.preferences.timeframe.exact.summary': 'Searches only matching candle sizes. Example: 1h → 1h.',
     'workspace.preferences.timeframe.sameUnit': 'Same unit',
-    'workspace.preferences.timeframe.sameUnit.summary': 'Searches within the same minute/hour/day unit.',
-    'workspace.preferences.timeframe.any.summary': 'Compares all timeframes together.',
+    'workspace.preferences.timeframe.sameUnit.summary': 'Searches within the same minute/hour/day unit. Example: 1h → all supported hourly timeframes.',
+    'workspace.preferences.timeframe.any.summary': 'Compares all supported timeframes regardless of the input. Example: all supported timeframes.',
     'workspace.preferences.symbol': 'Symbol',
     'workspace.preferences.symbol.description': 'Choose whether to search only within the same symbol.',
     'workspace.preferences.symbol.same': 'Same symbol',
@@ -267,14 +345,17 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.results.title': 'Similar chart results',
     'workspace.results.countSuffix': 'results',
     'workspace.results.more': 'Show results after rank 4',
-    'workspace.results.running': 'Searching similar chart windows.',
-    'workspace.results.searchingAfterPattern': 'Input pattern is ready. Searching similar chart windows.',
     'workspace.results.needsInput': 'More information is needed.',
     'workspace.results.needsInputDescription': 'Add the symbol, timeframe, or date range and search again.',
     'workspace.results.missingFields': 'Required fields',
     'workspace.results.empty': 'No search results.',
     'workspace.results.emptyDescription': 'Try a wider scope or another chart image.',
     'workspace.results.failed': 'Search failed.',
-    'workspace.results.failedDescription': 'Try again in a moment.',
+    'workspace.results.error.searchEngineUnavailable': 'Unable to connect to the search engine. Please try again in a moment.',
+    'workspace.results.error.searchEngineTimeout': 'The search engine took too long to respond. Please try again in a moment.',
+    'workspace.results.error.imageAnalysisFailed': "We couldn't analyze the chart image. Check that the image is clear and try again.",
+    'workspace.results.error.patternExtractionFailed': "We couldn't extract a chart pattern for the search. Try again with a different chart image.",
+    'workspace.results.error.invalidRequest': 'The search request is invalid. Check the attached image and search settings, then try again.',
+    'workspace.results.error.unknownSearchError': 'An unexpected error occurred during the search. Please try again in a moment.',
   },
 }

@@ -1,3 +1,5 @@
+import { sessionFetch } from './client.ts'
+
 export type AssetClass = string
 
 export type MarketDataProvider = string
@@ -7,6 +9,16 @@ export type MarketInstrumentType = string
 export type MarketProductForm = string
 
 export type MarketTimeframe = string
+
+export const marketListingStatuses = [
+  'TRADING',
+  'BREAK',
+  'HALT',
+  'DELISTED',
+  'UNKNOWN',
+] as const
+
+export type MarketListingStatus = typeof marketListingStatuses[number]
 
 export type MarketListing = {
   assetClass: AssetClass
@@ -21,8 +33,10 @@ export type MarketListing = {
   marketType: string
   productForm: MarketProductForm
   quoteSymbol: string | null
+  status: MarketListingStatus
   symbol: string
   supportedTimeframes: MarketTimeframe[]
+  tradingSupported: boolean
 }
 
 export type MarketCatalogAssetClass = {
@@ -47,6 +61,7 @@ export type MarketCatalogInstrumentType = {
 
 export type MarketCatalog = {
   assetClasses: MarketCatalogAssetClass[]
+  defaultListingId: string | null
   exchanges: MarketCatalogExchange[]
   instrumentTypes: MarketCatalogInstrumentType[]
   symbols: MarketListing[]
@@ -90,7 +105,7 @@ export type MarketCandleResponse = {
 const apiBaseUrl = import.meta.env?.VITE_API_BASE_URL ?? ''
 
 export async function fetchMarketCatalog(): Promise<MarketCatalog> {
-  const response = await fetch(`${apiBaseUrl}/api/v1/market/catalog`)
+  const response = await sessionFetch(`${apiBaseUrl}/api/v1/market/catalog`)
 
   if (!response.ok) {
     throw new Error('Failed to load market catalog')
@@ -121,6 +136,7 @@ export function parseMarketCatalog(value: unknown): MarketCatalog {
         ? [{ assetClasses: readStringArray(record?.assetClasses), id, label }]
         : []
     }),
+    defaultListingId: readString(catalog.defaultListingId),
     instrumentTypes: readArray(catalog.instrumentTypes).flatMap((item) => {
       const record = asRecord(item)
       const id = readString(record?.id)
@@ -156,6 +172,8 @@ function readMarketListing(value: unknown): MarketListing[] {
   const displayName = readString(listing.displayName)
   const dataProvider = readString(listing.dataProvider)
   const supportedTimeframes = readStringArray(listing.supportedTimeframes)
+  const status = readMarketListingStatus(listing.status)
+  const tradingSupported = readBoolean(listing.tradingSupported)
 
   if (
     !id
@@ -167,6 +185,7 @@ function readMarketListing(value: unknown): MarketListing[] {
     || !symbol
     || !displayName
     || !dataProvider
+    || tradingSupported === null
     || supportedTimeframes.length === 0
   ) {
     return []
@@ -185,8 +204,10 @@ function readMarketListing(value: unknown): MarketListing[] {
     marketType,
     productForm,
     quoteSymbol: readString(listing.quoteSymbol),
+    status,
     symbol,
     supportedTimeframes,
+    tradingSupported,
   }]
 }
 
@@ -201,7 +222,7 @@ export async function fetchMarketCandles(
     timeframe: request.timeframe,
   })
 
-  const response = await fetch(`${apiBaseUrl}/api/v1/market/candles?${params.toString()}`, {
+  const response = await sessionFetch(`${apiBaseUrl}/api/v1/market/candles?${params.toString()}`, {
     signal: options.signal,
   })
 
@@ -226,7 +247,7 @@ export async function fetchLatestMarketCandles(
     params.set('endTime', String(request.endTime))
   }
 
-  const response = await fetch(`${apiBaseUrl}/api/v1/market/candles/latest?${params.toString()}`, {
+  const response = await sessionFetch(`${apiBaseUrl}/api/v1/market/candles/latest?${params.toString()}`, {
     signal: options.signal,
   })
 
@@ -249,6 +270,16 @@ function readArray(value: unknown) {
 
 function readString(value: unknown) {
   return typeof value === 'string' && value.trim() ? value : null
+}
+
+function readBoolean(value: unknown) {
+  return typeof value === 'boolean' ? value : null
+}
+
+function readMarketListingStatus(value: unknown): MarketListingStatus {
+  return typeof value === 'string' && marketListingStatuses.includes(value as MarketListingStatus)
+    ? value as MarketListingStatus
+    : 'UNKNOWN'
 }
 
 function readStringArray(value: unknown) {

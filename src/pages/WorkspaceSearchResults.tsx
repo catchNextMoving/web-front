@@ -5,7 +5,7 @@ import {
   chartTargetPath,
   formatScore,
 } from '../features/search/chartSearchPresentation'
-import { readInputPattern } from '../features/search/chartInputPattern'
+import { getChartSearchFailureMessage } from '../features/search/chartSearchErrorPresentation'
 import { readResultSet } from '../features/search/chartSearchResponse'
 import {
   readString,
@@ -25,16 +25,9 @@ export function AssistantSearchContent({
   const status = readString(contentJson.status)
   const normalizedStatus = status?.toUpperCase()
   const message = readString(contentJson.message)
-  const inputPattern = readInputPattern(contentJson)
 
   if (normalizedStatus === 'RUNNING') {
-    return (
-      <SearchProgressState
-        isLoading
-        message={message}
-        title={inputPattern ? t('workspace.results.searchingAfterPattern') : t('workspace.results.running')}
-      />
-    )
+    return null
   }
 
   if (normalizedStatus === 'NEEDS_INPUT' || normalizedStatus === 'NEEDS_CLARIFICATION') {
@@ -68,7 +61,7 @@ export function AssistantSearchContent({
     return (
       <SearchProgressState
         isError
-        message={readString(contentJson.errorMessage) ?? message ?? t('workspace.results.failedDescription')}
+        message={getChartSearchFailureMessage(contentJson.errorCode ?? normalizedStatus, t)}
         title={t('workspace.results.failed')}
       />
     )
@@ -79,12 +72,10 @@ export function AssistantSearchContent({
 
 function SearchProgressState({
   isError = false,
-  isLoading = false,
   message,
   title,
 }: {
   isError?: boolean
-  isLoading?: boolean
   message: string | null
   title: string
 }) {
@@ -93,11 +84,9 @@ function SearchProgressState({
       className={[
         styles.searchState,
         isError ? styles.searchStateError : '',
-        isLoading ? styles.searchStateLoading : '',
       ].filter(Boolean).join(' ')}
     >
       <div className={styles.searchStateHeader}>
-        {isLoading ? <span className={styles.searchStateSpinner} aria-hidden="true" /> : null}
         <strong>{title}</strong>
       </div>
       {message ? <p>{message}</p> : null}

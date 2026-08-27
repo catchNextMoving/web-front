@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { AuthUser } from '../../lib/api/auth'
+import { SessionApiError } from '../../lib/api/client'
 import {
   confirmOneTimePayment,
   PaymentApiError,
@@ -196,6 +197,10 @@ export function usePricingPayment({
 }
 
 function getPaymentErrorMessage(error: unknown, t: Translator) {
+  if (error instanceof SessionApiError) {
+    return t('payment.pricing.errorFallback')
+  }
+
   if (error instanceof PaymentApiError) {
     return error.message
   }

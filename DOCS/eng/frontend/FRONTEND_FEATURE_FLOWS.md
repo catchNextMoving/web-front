@@ -84,6 +84,13 @@ API:
 POST /api/v1/auth/logout
 ```
 
+Call order:
+
+1. Synchronously close chart-search EventSource and clear polling intervals.
+2. Call the backend logout API.
+3. Clear authentication state on success.
+4. Keep authentication and reconnect the selected-thread SSE on failure.
+
 On success:
 
 - Set `authUser` to `null`.
@@ -145,16 +152,22 @@ Flow:
 6. `submitMessage()` sends `multipart/form-data` through `POST /api/v1/chat/threads` or `POST /api/v1/chat/threads/{threadId}/messages`.
 7. `contentJson` includes `resultLimit` and `searchPreferences`.
 8. The backend stores the user message, creates an async chart search request, and returns quickly.
-9. The workspace reloads messages and subscribes to `GET /api/v1/chart-search/stream?threadId={threadId}` with `EventSource`.
-10. `chart-search` SSE events update the matching assistant message by `assistantMessageId`.
-11. If SSE is unavailable or errors, the workspace falls back to polling `GET /api/v1/chart-search/requests/{requestId}` for running requests.
-12. During `RUNNING`, if `contentJson.inputPattern` exists, the workspace renders the input-pattern card first.
-13. When the search becomes `SUCCEEDED`, the same assistant message renders both `contentJson.inputPattern` and `contentJson.resultSet`.
-14. The workspace message timeline stays pinned to the latest message when new messages or search states arrive.
+9. The workspace reloads messages and subscribes to `GET /api/v1/chart-search/stream?threadId={threadId}` with a credentialed `EventSource`.
+10. Initial and reconnect `snapshot` events replace each request by `requestId`; only live `chart-search` events merge with previous state.
+11. Each state updates the matching assistant message by `assistantMessageId` and applies `assistantContentJson`.
+12. If SSE is unavailable or errors, the workspace falls back to polling `GET /api/v1/chart-search/requests/{requestId}` for PENDING/RUNNING requests.
+13. A valid snapshot disables polling fallback. `server-restarting` and `onerror` keep browser auto-reconnect enabled instead of closing the stream.
+14. During `RUNNING`, if `contentJson.inputPattern` exists, the workspace renders the input-pattern card first.
+15. When the search becomes `SUCCEEDED`, the same assistant message renders both `contentJson.inputPattern` and `contentJson.resultSet`.
+16. The workspace message timeline stays pinned to the latest message when new messages or search states arrive.
 
 The recommended chart-search progress contract between frontend, main server, and search server lives in `DOCS/eng/chart-search/PROGRESSIVE_CHART_SEARCH_CONTRACT.md`. It is a baseline proposal; server implementers should review it critically and propose structurally better alternatives when appropriate.
 
 The workspace composer starts at 1 line, auto-expands up to 3 lines, and uses internal scrolling from the fourth line onward.
+
+The workspace preserves the response order from `GET /api/v1/chat/threads`. Thread cards show the title, last-message time, and message count without rendering `lastMessagePreview`. Rename from the `...` menu normalizes and validates 1–40 characters in the frontend, calls `PATCH /api/v1/chat/threads/{threadId}`, and replaces the matching thread with the successful response. Outside click or `Escape` closes the menu.
+
+User-message images render from `attachments[].contentUrl`, and request details show each non-empty `attachments[].originalFilename`.
 
 Current search preference payload:
 
@@ -196,13 +209,14 @@ Flow:
 
 1. `USER` messages are rendered as user requests.
 2. `ASSISTANT` messages are rendered as backend search responses.
-3. `RUNNING` assistant messages show a loading state and render an input-pattern card first when `inputPattern` exists.
+3. `RUNNING` assistant messages keep one loading indicator with stage-specific copy immediately after the user request, switch the copy to similarity search when `inputPattern` becomes ready, and render the card below without a duplicate loading card.
 4. SSE `chart-search` events replace the matching assistant message `contentJson` with `assistantContentJson`.
-5. `FAILED` or `NOT_FOUND` assistant messages keep the input-pattern card visible when `inputPattern` exists.
+5. `FAILED` assistant messages map `errorCode` to the active locale, while both `FAILED` and `NOT_FOUND` keep the input-pattern card visible when available.
 6. `SUCCEEDED` assistant messages read the input pattern and results from `message.contentJson.inputPattern` and `message.contentJson.resultSet`.
 7. The frontend shows up to 4 valid results as small chart cards.
 8. Remaining results are shown in a collapsible text list.
-9. Clicking a card or text result navigates to `/charts` with the result `chartTarget` query params.
+9. A thin divider marks each completed assistant response as the end of a question-answer turn.
+10. Clicking a card or text result navigates to `/charts` with the result `chartTarget` query params.
 
 ## Market Chart Viewer
 
@@ -211,6 +225,7 @@ Related files:
 - `src/pages/MarketChartPage.tsx`
 - `src/pages/MarketChartControls.tsx`
 - `src/features/market/useMarketCandles.ts`
+- `src/features/market/marketCandleCache.ts`
 - `src/components/MarketCandlestickChart.tsx`
 - `src/lib/api/marketData.ts`
 
@@ -229,14 +244,16 @@ Search-result deep link:
 Flow:
 
 1. User enters from the header chart navigation or directly visits `/charts`.
-2. `fetchMarketCatalog()` loads supported asset classes, exchanges, instrument types, symbols, and timeframes.
-3. If query params include `listingId` or `symbol`, the page selects that market listing after the catalog loads.
+2. `fetchMarketCatalog()` loads asset classes, exchanges, instrument types, symbols, timeframes, the server default listing, and each listing's trading status.
+3. Initial selection follows URL `listingId`, server `defaultListingId`, then the first catalog symbol.
 4. If query params include a supported `timeframe`, the page selects that timeframe.
 5. If query params include a valid `startTime` and `endTime`, `fetchMarketCandles()` loads that exact range.
-6. User can still choose asset class, exchange, instrument type, symbol, timeframe, and range size manually.
+6. User can still choose asset class, exchange, instrument type, symbol, and timeframe manually.
 7. Without an exact-range query, normal entry uses `fetchLatestMarketCandles()` to load the requested number of latest available OHLCV candles for the selected `listingId` and `timeframe`.
-8. `MarketCandlestickChart` renders candles, volume, and the 20 moving average with Lightweight Charts.
-9. Panning near the loaded range edges requests older or newer candle ranges and merges them into the chart.
+8. `MarketCandlestickChart` renders candles and selected overlay or lower-pane indicators with Lightweight Charts.
+9. Panning near a loaded edge calculates the shortage plus an off-screen buffer, requests at most 1,000 candles once, and merges the result into the chart.
+10. The display window retains at most 5,000 candles; candles evicted from the opposite edge enter a 5,000-candle in-memory cache scoped to the current symbol and timeframe and are preferred on reverse pans.
+11. Unsupported and delisted symbols remain selectable for historical charts, with warning treatment in the symbol list and price summary.
 
 `highlightStartTime` and `highlightEndTime` are preserved in the URL contract for search-result navigation, but the chart highlight overlay is not rendered yet.
 
@@ -247,7 +264,12 @@ The detailed backend contract and remaining TODOs live in `DOCS/ko/market-data/M
 Related files:
 
 - `src/pages/AccountPage.tsx`
+- `src/pages/AccountProfileForm.tsx`
+- `src/pages/AccountCountryCallingCodeDropdown.tsx`
+- `src/pages/accountPhoneNumber.ts`
+- `src/pages/AccountCommunityActivity.tsx`
 - `src/lib/api/auth.ts`
+- `src/lib/api/community.ts`
 
 Logged-out state:
 
@@ -256,13 +278,15 @@ Logged-out state:
 
 Logged-in state:
 
-- User name, email, and status
-- Identity verification status
-- Token balance
-- Payment placeholder
-- Token usage placeholder
+- Read-only name and email
+- Editable nickname and phone number
+- Nickname cooldown and server validation feedback
+- Country-aware phone validation through `libphonenumber-js`, stored as E.164
+- Ten-item pages for authored, liked, and bookmarked community activity
+- Exact-comment navigation from comment activity
+- Identity verification, token balance, payment information, and payment history shown as currently unavailable
 
-Once payment/token APIs are finalized, connect product selection, payment history, and token ledger around `AccountPage`.
+Profile updates send only changed fields to `PATCH /api/v1/auth/me`, then replace the global authenticated user with the response. Community tabs call the matching `/api/v1/community/me/*` endpoint. The account page does not call payment, subscription, or token-ledger APIs while those panels remain unavailable.
 
 ## Legal and Policy Pages
 

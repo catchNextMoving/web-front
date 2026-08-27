@@ -15,6 +15,8 @@ const summaryBase = {
   dislikeCount: 1,
   myReaction: null,
   isAuthor: false,
+  isBookmarked: false,
+  isDeleted: false,
   isPinned: false,
 } as const
 

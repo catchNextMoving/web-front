@@ -3,9 +3,11 @@ import type { LocalizedMessages } from './schema'
 export type CommonMessageKey =
   | 'app.badge'
   | 'app.brand'
+  | 'app.beta'
   | 'app.routeLoading'
   | 'app.localeKo'
   | 'app.localeEn'
+  | 'footer.disclaimer'
   | 'nav.product'
   | 'nav.research'
   | 'nav.pricing'
@@ -18,9 +20,11 @@ export const commonMessages: LocalizedMessages<CommonMessageKey> = {
   ko: {
     'app.badge': 'Historical Market Chart Similarity Search',
     'app.brand': 'Catch Next Trading',
+    'app.beta': 'Beta',
     'app.routeLoading': '화면을 불러오는 중입니다.',
     'app.localeKo': '한국어',
     'app.localeEn': 'English',
+    'footer.disclaimer': '본 서비스는 사용자가 업로드한 차트 이미지와 유사한 과거 차트 구간을 검색하는 데이터 도구입니다. 특정 자산의 매수·매도 추천, 투자 자문, 수익 예측을 제공하지 않습니다.',
     'nav.product': '프로덕트',
     'nav.research': '리서치',
     'nav.pricing': '요금제',
@@ -32,9 +36,11 @@ export const commonMessages: LocalizedMessages<CommonMessageKey> = {
   en: {
     'app.badge': 'Historical Market Chart Similarity Search',
     'app.brand': 'Catch Next Trading',
+    'app.beta': 'Beta',
     'app.routeLoading': 'Loading page.',
     'app.localeKo': '한국어',
     'app.localeEn': 'English',
+    'footer.disclaimer': 'This service is a data tool that searches historical chart segments similar to chart images uploaded by users. It does not provide buy or sell recommendations for any asset, investment advice, or profit forecasts.',
     'nav.product': 'Product',
     'nav.research': 'Research',
     'nav.pricing': 'Pricing',

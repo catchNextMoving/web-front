@@ -89,6 +89,18 @@ Either way, do not change the frontend contract. The frontend should still know 
 
 SSE payloads should be full current-state snapshots, not deltas. If an event is missed, the next event or polling response should be enough to restore the UI.
 
+Both production and cross-origin local connections require the session cookie, so create
+`EventSource` with `withCredentials: true`. The initial event order is `connected`, then `snapshot`.
+The snapshot contains up to 50 latest database states for the selected thread. Replace each request
+completely by `requestId` for snapshots, and merge only live events with the previous request state.
+Then update assistant messages by `assistantMessageId`.
+
+Do not call `EventSource.close()` on deployment `server-restarting` events or `onerror`. Keep the
+browser's automatic reconnect behavior and apply the reconnect snapshot as the durable database
+state. Use polling fallback for PENDING/RUNNING requests while the stream is unavailable, and disable the
+fallback after a valid snapshot arrives. Close explicitly only on component unmount, thread change,
+or immediately before the backend logout request.
+
 Event name:
 
 ```text
@@ -113,10 +125,12 @@ Common wrapper:
 
 `status` is the coarse state. `stage` describes progress.
 
+- `PENDING`: accepted and waiting to start
 - `RUNNING`: work in progress
 - `NEEDS_INPUT`: user input needs clarification
 - `NOT_FOUND`: no results
 - `FAILED`: work failed
+- `CANCELLED`: work cancelled
 - `SUCCEEDED`: work completed
 
 Recommended `stage` values:
@@ -265,7 +279,6 @@ The main server should persist at least:
 - `inputPattern`
 - `resultSet`
 - `errorCode`
-- `errorMessage`
 - `createdAt`, `updatedAt`, `completedAt`
 
 Persist before publishing SSE. Then message loading and polling can restore the same state after SSE loss or page refresh.
@@ -274,12 +287,12 @@ Persist before publishing SSE. Then message loading and polling can restore the 
 
 - Stage updates for the same `requestId` should be idempotent.
 - A late lower-stage event must not overwrite a higher-stage state.
-- After `SUCCEEDED` or `FAILED`, treat the request as terminal and ignore additional RUNNING updates.
+- After `SUCCEEDED`, `FAILED`, `CANCELLED`, or `NEEDS_INPUT`, treat the request as terminal and ignore delayed PENDING/RUNNING updates.
 - Callback and queue consumers should assume duplicate messages are possible.
 
 ## Failure Handling
 
-Search can fail after the input pattern is ready. In that case, include `inputPattern` in the `FAILED` snapshot when possible.
+Search can fail after the input pattern is ready. In that case, include `inputPattern` in the `FAILED` `assistantContentJson` when possible.
 
 ```json
 {
@@ -288,11 +301,22 @@ Search can fail after the input pattern is ready. In that case, include `inputPa
   "requestId": 123,
   "inputPattern": {},
   "errorCode": "SEARCH_ENGINE_TIMEOUT",
-  "errorMessage": "The search engine timed out."
+  "message": null
 }
 ```
 
-The frontend keeps the input-pattern card and shows the failure message.
+Supported `FAILED` error codes are:
+
+- `SEARCH_ENGINE_UNAVAILABLE`
+- `SEARCH_ENGINE_TIMEOUT`
+- `IMAGE_ANALYSIS_FAILED`
+- `PATTERN_EXTRACTION_FAILED`
+- `INVALID_REQUEST`
+- `UNKNOWN_SEARCH_ERROR`
+
+`assistantContentJson` does not include `errorMessage`. The frontend keeps the input-pattern card
+and maps `errorCode` to copy in the active locale. Missing or unrecognized codes use the
+`UNKNOWN_SEARCH_ERROR` copy, and backend `message` is not rendered as the failure description.
 
 ## Field Naming Policy
 
@@ -318,6 +342,7 @@ For transition compatibility, the frontend can read some aliases such as `extrac
 
 - Renders `inputPattern` during `RUNNING` when available.
 - Keeps `inputPattern` visible for `FAILED` and `NOT_FOUND` when available.
+- Maps `FAILED` `assistantContentJson.errorCode` values to Korean/English i18n copy without exposing backend-authored messages.
 - Renders `inputPattern` and `resultSet` together for `SUCCEEDED`.
 - Shows an extraction-method badge in the input-pattern card title when `inputPattern.extractionMethod` is recognized.
 - Omits the badge when `extractionMethod` is missing, `null`, or unknown.

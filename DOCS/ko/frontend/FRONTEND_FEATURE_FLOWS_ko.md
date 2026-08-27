@@ -84,6 +84,13 @@ API:
 POST /api/v1/auth/logout
 ```
 
+호출 순서:
+
+1. 차트 검색 EventSource를 동기적으로 닫고 polling interval 정리
+2. 백엔드 로그아웃 API 호출
+3. 성공하면 인증 상태 정리
+4. 실패하면 로그인 상태를 유지하고 선택 thread의 SSE 재연결
+
 성공 시:
 
 - `authUser`를 `null`로 변경
@@ -151,16 +158,22 @@ prepare API -> PortOne requestIdentityVerification -> complete API -> /me 재조
 6. `submitMessage()`가 `POST /api/v1/chat/threads` 또는 `POST /api/v1/chat/threads/{threadId}/messages`로 `multipart/form-data` 전송
 7. `contentJson`에는 `resultLimit`과 `searchPreferences`를 담음
 8. 백엔드는 USER 메시지 저장, 비동기 차트 검색 요청 생성 후 빠르게 응답
-9. 워크스페이스는 메시지를 다시 조회하고 `GET /api/v1/chart-search/stream?threadId={threadId}`를 `EventSource`로 구독
-10. `chart-search` SSE 이벤트는 `assistantMessageId`로 기존 ASSISTANT 메시지를 찾아 갱신
-11. SSE를 사용할 수 없거나 연결 에러가 나면 RUNNING 요청에 대해 `GET /api/v1/chart-search/requests/{requestId}` polling fallback 사용
-12. `RUNNING` 중에도 `contentJson.inputPattern`이 있으면 검색에 사용된 입력 패턴 카드를 먼저 렌더링
-13. 검색이 `SUCCEEDED`가 되면 같은 ASSISTANT 메시지의 `contentJson.inputPattern`과 `contentJson.resultSet`을 함께 렌더링
-14. 워크스페이스 메시지 타임라인은 새 메시지와 검색 상태 갱신 시 최신 메시지 위치로 스크롤 유지
+9. 워크스페이스는 메시지를 다시 조회하고 `GET /api/v1/chart-search/stream?threadId={threadId}`를 `withCredentials: true`인 `EventSource`로 구독
+10. 최초 연결과 자동 재연결의 `snapshot`은 `requestId` 기준으로 전체 교체하고, `chart-search` 실시간 이벤트만 이전 상태와 부분 병합
+11. 각 상태의 `assistantMessageId`로 기존 ASSISTANT 메시지를 찾아 `assistantContentJson`을 반영
+12. SSE를 사용할 수 없거나 연결 에러가 나면 PENDING/RUNNING 요청에 대해 `GET /api/v1/chart-search/requests/{requestId}` polling fallback 사용
+13. 정상 snapshot을 받으면 polling fallback을 해제하며, `server-restarting`과 `onerror`에서는 연결을 닫지 않고 브라우저 자동 재연결 유지
+14. `RUNNING` 중에도 `contentJson.inputPattern`이 있으면 검색에 사용된 입력 패턴 카드를 먼저 렌더링
+15. 검색이 `SUCCEEDED`가 되면 같은 ASSISTANT 메시지의 `contentJson.inputPattern`과 `contentJson.resultSet`을 함께 렌더링
+16. 워크스페이스 메시지 타임라인은 새 메시지와 검색 상태 갱신 시 최신 메시지 위치로 스크롤 유지
 
 차트 검색 진행 상태와 메인 서버/검색 서버 간 권장 계약은 `DOCS/ko/chart-search/PROGRESSIVE_CHART_SEARCH_CONTRACT_ko.md`를 기준으로 본다. 단, 해당 문서는 구현 기준안이며 서버 구현자는 더 나은 구조가 있으면 비판적으로 검토하고 대안을 제시할 수 있다.
 
 워크스페이스 composer 입력창은 1줄에서 시작해 최대 3줄까지 자동 확장하고, 4번째 줄부터는 입력창 내부 스크롤로 표시한다.
+
+워크스페이스 좌측 thread 목록은 `GET /api/v1/chat/threads` 응답 순서를 유지한다. 카드에는 제목, 마지막 메시지 시각, 메시지 수를 표시하고 `lastMessagePreview`는 표시하지 않는다. `...` 메뉴의 이름변경은 프론트에서 공백 정리 후 1~40자로 검증한 뒤 `PATCH /api/v1/chat/threads/{threadId}`를 호출하며, 성공 응답으로 해당 thread를 교체한다. 메뉴는 바깥 클릭 또는 `Escape`로 닫힌다.
+
+USER 메시지의 첨부 이미지는 `attachments[].contentUrl`로 렌더링하고 요청 정보에는 값이 있는 `attachments[].originalFilename`을 표시한다.
 
 현재 검색 환경설정 payload:
 
@@ -202,13 +215,14 @@ image/jpeg
 
 1. `USER` 메시지는 사용자 요청으로 렌더링
 2. `ASSISTANT` 메시지는 백엔드 검색 응답으로 렌더링
-3. `RUNNING` ASSISTANT 메시지는 로딩 상태를 표시하고, `inputPattern`이 있으면 입력 패턴 카드를 먼저 표시
+3. `RUNNING` ASSISTANT 메시지는 사용자 요청 바로 다음에 단일 로딩 표시와 단계별 문구를 유지하며, `inputPattern`이 준비되면 문구를 유사 구간 검색 상태로 바꾸고 중복 로딩 카드 없이 그 아래에 입력 패턴 카드를 표시
 4. SSE `chart-search` 이벤트는 기존 ASSISTANT 메시지의 `contentJson`을 `assistantContentJson`으로 교체
-5. `FAILED` 또는 `NOT_FOUND` ASSISTANT 메시지도 `inputPattern`이 있으면 카드를 유지하고 상태 메시지를 표시
+5. `FAILED` ASSISTANT 메시지는 `errorCode`를 현재 언어의 i18n 문구로 변환하고, `NOT_FOUND`와 함께 `inputPattern`이 있으면 카드를 유지
 6. `SUCCEEDED` ASSISTANT 메시지는 `message.contentJson.inputPattern`과 `message.contentJson.resultSet`에서 입력 패턴과 결과를 조회
 7. 프론트는 유효한 결과 중 최대 4개를 작은 차트 카드로 표시
 8. 나머지 결과는 접히는 텍스트 목록으로 표시
-9. 카드 또는 텍스트 결과 클릭 시 result `chartTarget` query params로 `/charts` 이동
+9. ASSISTANT 응답이 완료되면 얇은 구분선을 표시해 질문-응답 단위를 구분
+10. 카드 또는 텍스트 결과 클릭 시 result `chartTarget` query params로 `/charts` 이동
 
 ## 시장 차트 조회
 
@@ -217,6 +231,7 @@ image/jpeg
 - `src/pages/MarketChartPage.tsx`
 - `src/pages/MarketChartControls.tsx`
 - `src/features/market/useMarketCandles.ts`
+- `src/features/market/marketCandleCache.ts`
 - `src/components/MarketCandlestickChart.tsx`
 - `src/lib/api/marketData.ts`
 
@@ -235,14 +250,16 @@ image/jpeg
 흐름:
 
 1. 사용자가 헤더의 차트 메뉴 또는 `/charts`로 진입
-2. `fetchMarketCatalog()`로 지원 자산군/거래소/상품 유형/심볼 catalog 조회
-3. query params에 `listingId` 또는 `symbol`이 있으면 catalog 로드 후 해당 market listing 선택
+2. `fetchMarketCatalog()`로 자산군/거래소/상품 유형/심볼/타임프레임, 서버 기본 listing, 각 listing의 거래 상태 조회
+3. URL `listingId`, 서버 `defaultListingId`, catalog 첫 심볼 순서로 초기 listing 선택
 4. query params에 지원되는 `timeframe`이 있으면 해당 타임프레임 선택
 5. query params에 유효한 `startTime`, `endTime`이 있으면 `fetchMarketCandles()`로 해당 정확한 구간을 조회
-6. 사용자는 이후에도 자산군, 거래소, 상품 유형, 심볼, 타임프레임, 조회 개수를 직접 변경 가능
+6. 사용자는 이후에도 자산군, 거래소, 상품 유형, 심볼, 타임프레임을 직접 변경 가능
 7. 정확한 구간 query가 없는 일반 진입은 `fetchLatestMarketCandles()`로 선택된 `listingId`, `timeframe`의 실제 최신 OHLCV 캔들을 조회 개수만큼 조회
-8. Lightweight Charts로 캔들, 거래량, 20 이동평균 표시
-9. 차트를 과거/미래 끝에 가깝게 이동하면 `useMarketCandles()`가 추가 range를 조회하고 기존 candle 목록에 병합
+8. Lightweight Charts로 캔들 및 선택한 오버레이·하단 패널 지표 표시
+9. 차트를 과거/미래 끝에 가깝게 이동하면 visible logical range의 부족분과 화면 밖 버퍼를 계산해 최대 1,000개를 한 번 조회하고 기존 candle 목록에 병합
+10. 표시 창은 최대 5,000개를 유지하고 반대쪽에서 밀려난 캔들은 현재 심볼·타임프레임 전용 5,000개 메모리 캐시에 저장해 역방향 이동에서 우선 복원
+11. 거래 미지원·상장폐지 심볼도 과거 차트 조회를 위해 선택할 수 있고 심볼 목록과 가격 요약 영역에는 경고 스타일 표시
 
 `highlightStartTime`, `highlightEndTime`은 검색 결과 이동 URL 계약에는 포함되어 있지만, 차트에서 강조 구간 overlay 렌더링은 아직 구현하지 않았다.
 
@@ -253,9 +270,12 @@ image/jpeg
 관련 파일:
 
 - `src/pages/AccountPage.tsx`
-- `src/features/payment/useAccountPayment.ts`
+- `src/pages/AccountProfileForm.tsx`
+- `src/pages/AccountCountryCallingCodeDropdown.tsx`
+- `src/pages/accountPhoneNumber.ts`
+- `src/pages/AccountCommunityActivity.tsx`
 - `src/lib/api/auth.ts`
-- `src/lib/api/payment.ts`
+- `src/lib/api/community.ts`
 
 로그아웃 상태:
 
@@ -264,28 +284,22 @@ image/jpeg
 
 로그인 상태:
 
-- 사용자 이름/이메일/상태
-- 본인인증 상태
-- 보유 토큰
-- 현재 구독 상태
-- 다음 결제일
-- 기간 토큰 잔여량
-- 구독 해지
-- 구독 플랜 변경
-- 결제 내역
-- 단건 결제 환불 요청
+- 읽기 전용 이름/이메일
+- 수정 가능한 닉네임/전화번호
+- 닉네임 변경 가능 시각과 서버 오류 안내
+- `libphonenumber-js` 기반 국가별 전화번호 검증과 E.164 저장
+- 작성한 글/댓글, 좋아요한 글/댓글, 스크랩한 글을 10개 단위로 조회
+- 댓글 활동에서 원문 게시글의 정확한 댓글 위치로 이동
+- 본인인증, 보유 토큰, 결제 정보와 결제 내역은 현재 이용 불가 상태로 표시
 
-마이페이지 진입 시:
+프로필 변경:
 
-1. `GET /api/v1/subscriptions/me`로 현재 구독 상태 조회
-2. `GET /api/v1/payments`로 결제 내역 조회
-3. 구독이 있으면 플랜, 기간 토큰, 다음 결제일 표시
-4. 구독 해지 버튼은 `POST /api/v1/subscriptions/cancel` 호출
-5. 플랜 변경 버튼은 `POST /api/v1/subscriptions/change-plan` 호출
-6. 환불 가능한 단건 결제는 `POST /api/v1/payments/one-time/refund` 호출
-7. 구독/환불 동작 후 `/api/v1/auth/me`를 다시 조회해 보유 토큰 갱신
+1. 닉네임과 전화번호 중 변경된 필드만 `PATCH /api/v1/auth/me`로 전송
+2. 닉네임은 15자 제한과 변경 가능 시각을 프론트에서도 확인
+3. 전화번호는 선택한 국가번호를 포함해 검증하고 E.164 형식으로 전송
+4. 성공 응답으로 전역 인증 사용자와 폼 상태를 함께 갱신
 
-토큰 원장 조회는 아직 연결되어 있지 않다. 추후 `GET /api/v1/token-ledger`를 별도 목록으로 표시한다.
+커뮤니티 활동은 `/api/v1/community/me/*` API를 탭별로 조회한다. 결제/구독과 토큰 원장 API는 마이페이지 진입 시 호출하지 않으며, 기능을 다시 활성화할 때 별도 패널과 서버 상태 경계를 복원한다.
 
 ## 단건 토큰 결제
 
@@ -331,10 +345,8 @@ token_max
 
 - `src/pages/PricingPage.tsx`
 - `src/pages/PaymentRedirectPage.tsx`
-- `src/pages/AccountPage.tsx`
 - `src/features/payment/portone.ts`
 - `src/features/payment/pricingPlans.ts`
-- `src/features/payment/useAccountPayment.ts`
 - `src/features/payment/usePaymentRedirectResult.ts`
 - `src/features/payment/usePricingPayment.ts`
 - `src/lib/api/payment.ts`

@@ -1,81 +1,242 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  CandlestickSeries,
   ColorType,
   createChart,
-  HistogramSeries,
-  LineSeries,
-  type CandlestickData,
-  type HistogramData,
   type IChartApi,
-  type ISeriesApi,
-  type LineData,
   type Logical,
   type LogicalRange,
-  type PriceFormat,
+  type MouseEventParams,
   type Time,
   type UTCTimestamp,
 } from 'lightweight-charts'
+import { calculateMarketIndicatorData } from '../features/market/marketIndicatorData'
+import {
+  getMarketChartPriceFormat,
+  getMarketChartVolumeFormat,
+} from '../features/market/marketChartFormats'
+import type { MarketIndicatorId } from '../features/market/marketIndicatorDefinitions'
+import {
+  marketIndicatorRegistryById,
+} from '../features/market/marketIndicatorRegistry'
+import {
+  type MarketIndicatorAppearanceSettings,
+  type MarketIndicatorSeriesKey,
+} from '../features/market/marketIndicatorAppearance'
+import {
+  getMarketIndicatorSetting,
+  type MarketIndicatorSettings,
+} from '../features/market/marketIndicatorSettings'
+import {
+  type MarketMovingAverageLine,
+} from '../features/market/marketMovingAverageSettings'
+import { useMarketIndicatorCalculationInputs } from '../features/market/useMarketIndicatorCalculationInputs'
+import {
+  getChartTooltipPosition,
+} from '../features/market/marketPricePresentation'
+import type { Locale } from '../i18n/messages'
 import type { MarketCandle } from '../lib/api/marketData'
+import type { Translator } from '../types'
+import { MarketCandleTooltip } from './MarketCandleTooltip'
+import { MarketOverlayIndicatorLegend } from './MarketOverlayIndicatorLegend'
+import {
+  getChartPointerPosition,
+  getHighlightCandleIndexes,
+  getHighlightRangeKey,
+  isValidHighlightRange,
+  toCandlestickData,
+  toVolumeData,
+  type ChartHighlightRange,
+} from './marketChartData'
+import {
+  createMarketChartSeries,
+  getMarketChartSeriesTopologyKey,
+  type MarketChartSeries,
+} from './marketChartSeries'
+import {
+  applyMarketChartPaneLayout,
+  applyMarketChartSeriesData,
+} from './marketChartRenderer'
+import {
+  getMarketChartLoadDemand,
+  type MarketChartLoadDirection,
+} from './marketChartLazyLoading'
+import { getRestoredVisibleLogicalRange } from './marketChartViewport'
 import styles from './MarketCandlestickChart.module.css'
 
 type MarketCandlestickChartProps = {
+  activeIndicators: MarketIndicatorId[]
   candles: MarketCandle[]
+  indicatorCandles: MarketCandle[]
+  indicatorAppearanceSettings: MarketIndicatorAppearanceSettings
+  indicatorSettings: MarketIndicatorSettings
   highlightLabel?: string
   highlightRange?: ChartHighlightRange | null
-  onLoadMoreAfter?: () => void
-  onLoadMoreBefore?: () => void
+  locale: Locale
+  movingAverageLines: MarketMovingAverageLine[]
+  onLoadMoreAfter?: (minimumCandleCount?: number) => void
+  onLoadMoreBefore?: (minimumCandleCount?: number) => void
   resetKey: string
-  showMovingAverage: boolean
-  showVolume: boolean
+  t: Translator
+  volumeUnit?: string | null
 }
 
-type ChartHighlightRange = {
-  highlightEndTime?: number
-  highlightStartTime?: number
-}
-
-type HighlightOverlay = {
+type TooltipPosition = {
   left: number
-  width: number
+  top: number
+}
+
+type PreservedVisibleTimeRange = {
+  range: { from: Time; to: Time }
+  resetKey: string
 }
 
 export function MarketCandlestickChart({
+  activeIndicators,
   candles,
+  indicatorCandles,
+  indicatorAppearanceSettings,
+  indicatorSettings,
   highlightLabel,
   highlightRange,
+  locale,
+  movingAverageLines,
   onLoadMoreAfter,
   onLoadMoreBefore,
   resetKey,
-  showMovingAverage,
-  showVolume,
+  t,
+  volumeUnit,
 }: MarketCandlestickChartProps) {
+  const isActive = useCallback((indicator: MarketIndicatorId) => activeIndicators.includes(indicator), [activeIndicators])
+  const setting = useCallback(
+    (indicator: MarketIndicatorId, key: Parameters<typeof getMarketIndicatorSetting>[2]) => (
+      getMarketIndicatorSetting(indicatorSettings, indicator, key)
+    ),
+    [indicatorSettings],
+  )
+  const appearance = useCallback(
+    <Id extends MarketIndicatorId>(indicator: Id, seriesKey: MarketIndicatorSeriesKey<Id>) => (
+      indicatorAppearanceSettings[indicator][seriesKey]
+    ),
+    [indicatorAppearanceSettings],
+  )
+  const showMovingAverage = isActive('sma')
+  const showExponentialMovingAverage = isActive('ema')
+  const showBollingerBands = isActive('bollinger')
   const containerRef = useRef<HTMLDivElement | null>(null)
   const chartRef = useRef<IChartApi | null>(null)
-  const candleSeriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null)
-  const volumeSeriesRef = useRef<ISeriesApi<'Histogram'> | null>(null)
-  const movingAverageSeriesRef = useRef<ISeriesApi<'Line'> | null>(null)
+  const seriesRef = useRef<MarketChartSeries | null>(null)
   const latestCandlesRef = useRef<MarketCandle[]>([])
+  const candlesByTimeRef = useRef<Map<number, MarketCandle>>(new Map())
   const hasInitialRangeRef = useRef(false)
   const focusedHighlightKeyRef = useRef<string | null>(null)
   const onLoadMoreAfterRef = useRef(onLoadMoreAfter)
   const onLoadMoreBeforeRef = useRef(onLoadMoreBefore)
-  const previousFirstTimeRef = useRef<number | null>(null)
+  const previousCandlesRef = useRef<MarketCandle[]>([])
+  const preservedVisibleTimeRangeRef = useRef<PreservedVisibleTimeRange | null>(null)
+  const isApplyingChartUpdateRef = useRef(false)
+  const chartUpdateGenerationRef = useRef(0)
   const updateHighlightOverlayRef = useRef<() => void>(() => undefined)
+  const updateBollingerOverlayRef = useRef<() => void>(() => undefined)
+  const highlightOverlayRef = useRef<HTMLDivElement | null>(null)
+  const bollingerOverlayPathRef = useRef<SVGPathElement | null>(null)
+  const tooltipElementRef = useRef<HTMLElement | null>(null)
+  const tooltipPositionRef = useRef<TooltipPosition | null>(null)
   const candleData = useMemo(() => toCandlestickData(candles), [candles])
-  const volumeData = useMemo(() => toVolumeData(candles), [candles])
-  const movingAverageData = useMemo(() => toMovingAverageData(candles, 20), [candles])
-  const priceFormat = useMemo(() => getPriceFormat(candles), [candles])
+  const visibleStartTime = candles[0]?.time ?? Number.POSITIVE_INFINITY
+  const volumeData = useMemo(() => toVolumeData(
+    candles,
+    appearance('volume', 'up'),
+    appearance('volume', 'down'),
+  ), [appearance, candles])
+  const indicatorCalculationInputs = useMarketIndicatorCalculationInputs(
+    indicatorAppearanceSettings,
+    movingAverageLines,
+  )
+  const seriesTopologyKey = useMemo(() => getMarketChartSeriesTopologyKey(
+    activeIndicators,
+    indicatorAppearanceSettings,
+    movingAverageLines,
+  ), [activeIndicators, indicatorAppearanceSettings, movingAverageLines])
+  const indicatorData = useMemo(() => calculateMarketIndicatorData({
+    activeIndicators,
+    appearanceSettings: indicatorCalculationInputs.appearanceSettings,
+    candles: indicatorCandles,
+    movingAverageLines: indicatorCalculationInputs.movingAverageLines,
+    settings: indicatorSettings,
+    visibleStartTime,
+  }), [activeIndicators, indicatorCalculationInputs, indicatorCandles, indicatorSettings, visibleStartTime])
+  const priceFormat = useMemo(() => getMarketChartPriceFormat(candles), [candles])
+  const volumePriceFormat = useMemo(
+    () => getMarketChartVolumeFormat(locale, volumeUnit),
+    [locale, volumeUnit],
+  )
   const priceFormatRef = useRef(priceFormat)
-  const [highlightOverlay, setHighlightOverlay] = useState<HighlightOverlay | null>(null)
+  const volumePriceFormatRef = useRef(volumePriceFormat)
+  const seriesCreationOptionsRef = useRef({
+    activeIndicators,
+    appearanceSettings: indicatorAppearanceSettings,
+    movingAverageLines,
+  })
+  const [tooltipCandle, setTooltipCandle] = useState<MarketCandle | null>(null)
+  const bollingerBackgroundStyle = appearance('bollinger', 'background')
+  const showBollingerBackground = showBollingerBands && bollingerBackgroundStyle.enabled
+  const lowerIndicatorPaneCount = activeIndicators.filter((indicator) => (
+    marketIndicatorRegistryById[indicator].placement === 'pane'
+  )).length
+  const chartHeight = 736 + Math.max(0, lowerIndicatorPaneCount - 1) * 184
+
+  useEffect(() => {
+    seriesCreationOptionsRef.current = {
+      activeIndicators,
+      appearanceSettings: indicatorAppearanceSettings,
+      movingAverageLines,
+    }
+  }, [activeIndicators, indicatorAppearanceSettings, movingAverageLines])
+
+  const beginChartUpdate = useCallback(() => {
+    isApplyingChartUpdateRef.current = true
+    chartUpdateGenerationRef.current += 1
+    return chartUpdateGenerationRef.current
+  }, [])
+
+  const finishChartUpdate = useCallback((generation: number) => {
+    window.requestAnimationFrame(() => {
+      if (chartUpdateGenerationRef.current === generation) {
+        isApplyingChartUpdateRef.current = false
+      }
+    })
+  }, [])
 
   useEffect(() => {
     latestCandlesRef.current = candles
+    candlesByTimeRef.current = new Map(candles.map((candle) => [candle.time, candle]))
+    setTooltipCandle((current) => {
+      if (!current) {
+        return null
+      }
+
+      return candlesByTimeRef.current.get(current.time) ?? null
+    })
   }, [candles])
+
+  const applyTooltipPosition = useCallback(() => {
+    const element = tooltipElementRef.current
+    const position = tooltipPositionRef.current
+    if (!element || !position) return
+    element.style.transform = `translate3d(${position.left}px, ${position.top}px, 0)`
+  }, [])
+
+  useEffect(() => {
+    applyTooltipPosition()
+  }, [applyTooltipPosition, tooltipCandle])
 
   useEffect(() => {
     priceFormatRef.current = priceFormat
   }, [priceFormat])
+
+  useEffect(() => {
+    volumePriceFormatRef.current = volumePriceFormat
+  }, [volumePriceFormat])
 
   useEffect(() => {
     onLoadMoreAfterRef.current = onLoadMoreAfter
@@ -85,12 +246,13 @@ export function MarketCandlestickChart({
   const updateHighlightOverlay = useCallback(() => {
     const chart = chartRef.current
     const container = containerRef.current
+    const overlay = highlightOverlayRef.current
     const latestCandles = latestCandlesRef.current
     const highlightStartTime = highlightRange?.highlightStartTime
     const highlightEndTime = highlightRange?.highlightEndTime
 
-    if (!chart || !container || latestCandles.length === 0 || !isValidHighlightRange(highlightRange)) {
-      setHighlightOverlay(null)
+    if (!chart || !container || !overlay || latestCandles.length === 0 || !isValidHighlightRange(highlightRange)) {
+      if (overlay) overlay.style.display = 'none'
       return
     }
 
@@ -100,7 +262,7 @@ export function MarketCandlestickChart({
     })
 
     if (!indexes) {
-      setHighlightOverlay(null)
+      overlay.style.display = 'none'
       return
     }
 
@@ -108,7 +270,7 @@ export function MarketCandlestickChart({
     const endCoordinate = chart.timeScale().logicalToCoordinate(indexes.endIndex as Logical)
 
     if (startCoordinate === null || endCoordinate === null) {
-      setHighlightOverlay(null)
+      overlay.style.display = 'none'
       return
     }
 
@@ -120,19 +282,61 @@ export function MarketCandlestickChart({
     const right = Math.min(containerWidth, end)
 
     if (right <= 0 || left >= containerWidth || right <= left) {
-      setHighlightOverlay(null)
+      overlay.style.display = 'none'
       return
     }
 
-    setHighlightOverlay({
-      left,
-      width: Math.max(3, right - left),
-    })
+    overlay.style.display = 'block'
+    overlay.style.left = `${left}px`
+    overlay.style.width = `${Math.max(3, right - left)}px`
   }, [highlightRange])
+
+  const updateBollingerOverlay = useCallback(() => {
+    const chart = chartRef.current
+    const priceSeries = seriesRef.current?.candleSeries
+    const pathElement = bollingerOverlayPathRef.current
+
+    if (!chart || !priceSeries || !pathElement || !showBollingerBackground) {
+      pathElement?.setAttribute('d', '')
+      return
+    }
+
+    const visiblePoints = selectVisibleOverlayPoints(
+      indicatorData.bollinger,
+      chart.timeScale().getVisibleRange(),
+    )
+    const coordinates = visiblePoints.flatMap((point) => {
+      const x = chart.timeScale().timeToCoordinate(point.time as UTCTimestamp)
+      const upperY = priceSeries.priceToCoordinate(point.upper)
+      const lowerY = priceSeries.priceToCoordinate(point.lower)
+      return x === null || upperY === null || lowerY === null
+        ? []
+        : [{ lowerY, upperY, x }]
+    })
+
+    if (coordinates.length < 2) {
+      pathElement.setAttribute('d', '')
+      return
+    }
+
+    const upperPath = coordinates.map(({ x, upperY }, index) => (
+      `${index === 0 ? 'M' : 'L'} ${x.toFixed(2)} ${upperY.toFixed(2)}`
+    )).join(' ')
+    const lowerPath = coordinates.slice().reverse().map(({ x, lowerY }) => (
+      `L ${x.toFixed(2)} ${lowerY.toFixed(2)}`
+    )).join(' ')
+
+    pathElement.setAttribute('d', `${upperPath} ${lowerPath} Z`)
+  }, [indicatorData.bollinger, showBollingerBackground])
 
   useEffect(() => {
     updateHighlightOverlayRef.current = updateHighlightOverlay
   }, [updateHighlightOverlay])
+
+  useEffect(() => {
+    updateBollingerOverlayRef.current = updateBollingerOverlay
+    updateBollingerOverlay()
+  }, [updateBollingerOverlay])
 
   useEffect(() => {
     const container = containerRef.current
@@ -161,6 +365,11 @@ export function MarketCandlestickChart({
           type: ColorType.Solid,
         },
         fontFamily: 'Inter, system-ui, sans-serif',
+        panes: {
+          enableResize: true,
+          separatorColor: 'rgba(225, 235, 248, 0.14)',
+          separatorHoverColor: 'rgba(96, 165, 250, 0.42)',
+        },
         textColor: 'rgba(230, 240, 255, 0.76)',
       },
       rightPriceScale: {
@@ -177,111 +386,203 @@ export function MarketCandlestickChart({
       },
     })
 
-    const candleSeries = chart.addSeries(CandlestickSeries, {
-      borderDownColor: '#ef5350',
-      borderUpColor: '#16c79a',
-      downColor: '#ef5350',
+
+    const series = createMarketChartSeries({
+      chart,
       priceFormat: priceFormatRef.current,
-      wickDownColor: '#ef5350',
-      wickUpColor: '#16c79a',
-      upColor: '#16c79a',
+      volumePriceFormat: volumePriceFormatRef.current,
+      ...seriesCreationOptionsRef.current,
     })
-
-    const volumeSeries = chart.addSeries(HistogramSeries, {
-      lastValueVisible: false,
-      priceFormat: {
-        type: 'volume',
-      },
-      priceLineVisible: false,
-      priceScaleId: '',
-    })
-    volumeSeries.priceScale().applyOptions({
-      scaleMargins: {
-        bottom: 0,
-        top: 0.78,
-      },
-    })
-
-    const averageSeries = chart.addSeries(LineSeries, {
-      color: '#f4b860',
-      lastValueVisible: false,
-      lineWidth: 2,
-      priceFormat: priceFormatRef.current,
-      priceLineVisible: false,
-    })
-
     chartRef.current = chart
-    candleSeriesRef.current = candleSeries
-    volumeSeriesRef.current = volumeSeries
-    movingAverageSeriesRef.current = averageSeries
+    seriesRef.current = series
     hasInitialRangeRef.current = false
     focusedHighlightKeyRef.current = null
-    previousFirstTimeRef.current = null
+    previousCandlesRef.current = []
+    tooltipPositionRef.current = null
+    isApplyingChartUpdateRef.current = false
+    chartUpdateGenerationRef.current += 1
+
+    let overlayAnimationFrame: number | null = null
+    let tooltipAnimationFrame: number | null = null
+    let pendingTooltip: { candle: MarketCandle; position: TooltipPosition } | null = null
+    let previousVisibleRangeCenter: number | null = null
+    const scheduleOverlayUpdate = () => {
+      if (overlayAnimationFrame !== null) return
+      overlayAnimationFrame = window.requestAnimationFrame(() => {
+        overlayAnimationFrame = null
+        updateHighlightOverlayRef.current()
+        updateBollingerOverlayRef.current()
+      })
+    }
+
+    const requestMissingCandles = (
+      range: LogicalRange,
+      preferredDirection: MarketChartLoadDirection | null,
+    ) => {
+      const barsInfo = series.candleSeries.barsInLogicalRange(range)
+
+      if (!barsInfo) {
+        return
+      }
+
+      const demand = getMarketChartLoadDemand({
+        barsAfter: barsInfo.barsAfter,
+        barsBefore: barsInfo.barsBefore,
+        preferredDirection,
+        visibleRange: range,
+      })
+
+      if (!demand) {
+        return
+      }
+
+      if (demand.direction === 'before') {
+        onLoadMoreBeforeRef.current?.(demand.minimumCandleCount)
+      } else {
+        onLoadMoreAfterRef.current?.(demand.minimumCandleCount)
+      }
+    }
 
     const handleVisibleRangeChange = (range: LogicalRange | null) => {
       if (!range) {
         return
       }
 
-      window.requestAnimationFrame(() => updateHighlightOverlayRef.current())
+      if (isApplyingChartUpdateRef.current) {
+        return
+      }
+
+      scheduleOverlayUpdate()
 
       if (!hasInitialRangeRef.current) {
         hasInitialRangeRef.current = true
+        previousVisibleRangeCenter = (range.from + range.to) / 2
         return
       }
 
-      const barsInfo = candleSeries.barsInLogicalRange(range)
+      const visibleRangeCenter = (range.from + range.to) / 2
+      const preferredDirection = previousVisibleRangeCenter === null
+        ? null
+        : visibleRangeCenter < previousVisibleRangeCenter
+          ? 'before'
+          : visibleRangeCenter > previousVisibleRangeCenter
+            ? 'after'
+            : null
+      previousVisibleRangeCenter = visibleRangeCenter
+      requestMissingCandles(range, preferredDirection)
+    }
 
-      if (!barsInfo) {
+    const handleCrosshairMove = (parameter: MouseEventParams<Time>) => {
+      if (typeof parameter.time !== 'number' || !parameter.point) {
+        scheduleTooltipUpdate(null)
         return
       }
 
-      if (barsInfo.barsBefore < 40) {
-        onLoadMoreBeforeRef.current?.()
+      const candle = candlesByTimeRef.current.get(parameter.time)
+
+      if (!candle) {
+        scheduleTooltipUpdate(null)
+        return
       }
 
-      if (barsInfo.barsAfter < 40) {
-        onLoadMoreAfterRef.current?.()
-      }
+      const pointer = getChartPointerPosition(parameter, chart, container)
+      scheduleTooltipUpdate({
+        candle,
+        position: getChartTooltipPosition({
+          containerHeight: container.clientHeight,
+          containerWidth: container.clientWidth,
+          pointerX: pointer.x,
+          pointerY: pointer.y,
+        }),
+      })
+    }
+
+    function scheduleTooltipUpdate(nextTooltip: typeof pendingTooltip) {
+      pendingTooltip = nextTooltip
+      if (tooltipAnimationFrame !== null) return
+      tooltipAnimationFrame = window.requestAnimationFrame(() => {
+        tooltipAnimationFrame = null
+        if (!pendingTooltip) {
+          tooltipPositionRef.current = null
+          setTooltipCandle(null)
+          return
+        }
+
+        tooltipPositionRef.current = pendingTooltip.position
+        setTooltipCandle((current) => (
+          current?.time === pendingTooltip?.candle.time ? current : pendingTooltip?.candle ?? null
+        ))
+        applyTooltipPosition()
+      })
     }
 
     chart.timeScale().subscribeVisibleLogicalRangeChange(handleVisibleRangeChange)
-    window.requestAnimationFrame(() => updateHighlightOverlayRef.current())
+    chart.subscribeCrosshairMove(handleCrosshairMove)
+    scheduleOverlayUpdate()
 
     return () => {
+      const visibleTimeRange = chart.timeScale().getVisibleRange()
+      if (visibleTimeRange) {
+        preservedVisibleTimeRangeRef.current = {
+          range: visibleTimeRange,
+          resetKey,
+        }
+      }
       chart.timeScale().unsubscribeVisibleLogicalRangeChange(handleVisibleRangeChange)
+      chart.unsubscribeCrosshairMove(handleCrosshairMove)
+      if (overlayAnimationFrame !== null) window.cancelAnimationFrame(overlayAnimationFrame)
+      if (tooltipAnimationFrame !== null) window.cancelAnimationFrame(tooltipAnimationFrame)
       chart.remove()
       chartRef.current = null
-      candleSeriesRef.current = null
-      volumeSeriesRef.current = null
-      movingAverageSeriesRef.current = null
+      seriesRef.current = null
       focusedHighlightKeyRef.current = null
-      previousFirstTimeRef.current = null
+      previousCandlesRef.current = []
+      isApplyingChartUpdateRef.current = false
+      chartUpdateGenerationRef.current += 1
     }
-  }, [resetKey])
+  }, [applyTooltipPosition, resetKey, seriesTopologyKey])
 
   useEffect(() => {
-    if (!chartRef.current || !candleSeriesRef.current || !volumeSeriesRef.current || !movingAverageSeriesRef.current) {
+    if (!chartRef.current || !seriesRef.current) {
+      return
+    }
+
+    const generation = beginChartUpdate()
+    applyMarketChartPaneLayout({
+      activeIndicators,
+      chart: chartRef.current,
+      series: seriesRef.current,
+    })
+    finishChartUpdate(generation)
+  }, [activeIndicators, beginChartUpdate, finishChartUpdate, resetKey, seriesTopologyKey])
+
+  useEffect(() => {
+    if (!chartRef.current || !seriesRef.current) {
       return
     }
 
     const chart = chartRef.current
-    const previousFirstTime = previousFirstTimeRef.current
+    const series = seriesRef.current
     const visibleRange = chart.timeScale().getVisibleLogicalRange()
-    const prependedBars =
-      previousFirstTime === null ? 0 : candleData.findIndex((candle) => candle.time === previousFirstTime)
+    const visibleTimeRange = chart.timeScale().getVisibleRange()
+    const restoredVisibleRange = getRestoredVisibleLogicalRange(
+      previousCandlesRef.current,
+      candles,
+      visibleRange,
+    )
+    const generation = beginChartUpdate()
 
-    chart.priceScale('right').applyOptions({
-      scaleMargins: {
-        bottom: showVolume ? 0.22 : 0.08,
-        top: 0.08,
-      },
+    applyMarketChartSeriesData({
+      appearanceSettings: indicatorAppearanceSettings,
+      candleData,
+      candles,
+      indicatorData,
+      movingAverageLines,
+      priceFormat,
+      series,
+      volumeData,
+      volumePriceFormat,
     })
-    candleSeriesRef.current.applyOptions({ priceFormat })
-    candleSeriesRef.current.setData(candleData)
-    volumeSeriesRef.current.setData(showVolume ? volumeData : [])
-    movingAverageSeriesRef.current.applyOptions({ priceFormat })
-    movingAverageSeriesRef.current.setData(showMovingAverage ? movingAverageData : [])
 
     const highlightKey = getHighlightRangeKey(highlightRange)
     const highlightIndexes = getHighlightCandleIndexes(candles, highlightRange)
@@ -299,30 +600,83 @@ export function MarketCandlestickChart({
         to: Math.min(candleData.length - 1, highlightIndexes.endIndex + padding) as Logical,
       })
       focusedHighlightKeyRef.current = highlightKey
+      hasInitialRangeRef.current = true
     } else if (!hasInitialRangeRef.current && candleData.length > 0) {
-      chart.timeScale().fitContent()
-    } else if (visibleRange) {
-      chart.timeScale().setVisibleLogicalRange({
-        from: visibleRange.from + Math.max(0, prependedBars),
-        to: visibleRange.to + Math.max(0, prependedBars),
-      })
+      const preservedVisibleTimeRange = preservedVisibleTimeRangeRef.current
+      if (preservedVisibleTimeRange?.resetKey === resetKey) {
+        chart.timeScale().setVisibleRange(preservedVisibleTimeRange.range)
+      } else {
+        chart.timeScale().fitContent()
+      }
+      preservedVisibleTimeRangeRef.current = null
+      hasInitialRangeRef.current = true
+    } else if (restoredVisibleRange) {
+      chart.timeScale().setVisibleLogicalRange(restoredVisibleRange)
+    } else if (visibleTimeRange) {
+      chart.timeScale().setVisibleRange(visibleTimeRange)
     }
 
-    previousFirstTimeRef.current = typeof candleData[0]?.time === 'number' ? candleData[0].time : null
+    previousCandlesRef.current = candles
+    finishChartUpdate(generation)
     window.requestAnimationFrame(updateHighlightOverlay)
-  }, [candleData, candles, highlightRange, movingAverageData, priceFormat, showMovingAverage, showVolume, updateHighlightOverlay, volumeData])
+    window.requestAnimationFrame(updateBollingerOverlay)
+  }, [
+    activeIndicators,
+    beginChartUpdate,
+    candleData,
+    candles,
+    highlightRange,
+    indicatorAppearanceSettings,
+    indicatorData,
+    finishChartUpdate,
+    movingAverageLines,
+    priceFormat,
+    resetKey,
+    updateBollingerOverlay,
+    updateHighlightOverlay,
+    volumeData,
+    volumePriceFormat,
+  ])
 
   return (
     <div className={styles.chartShell}>
-      <div className={styles.chart} ref={containerRef} />
-      {highlightOverlay ? (
+      <div className={styles.chart} ref={containerRef} style={{ height: `${chartHeight}px` }} />
+      {showBollingerBackground ? (
+        <svg aria-hidden="true" className={styles.bollingerOverlay}>
+          <path
+            d=""
+            fill={bollingerBackgroundStyle.color}
+            fillOpacity="0.1"
+            ref={bollingerOverlayPathRef}
+          />
+        </svg>
+      ) : null}
+      <MarketOverlayIndicatorLegend
+        bollingerMultiplier={setting('bollinger', 'multiplier')}
+        bollingerPeriod={setting('bollinger', 'period')}
+        bollingerStyles={indicatorAppearanceSettings.bollinger}
+        emaStyles={indicatorAppearanceSettings.ema}
+        movingAverageLines={movingAverageLines}
+        showBollingerBands={showBollingerBands}
+        showExponentialMovingAverage={showExponentialMovingAverage}
+        showMovingAverage={showMovingAverage}
+        t={t}
+      />
+      {tooltipCandle ? (
+        <MarketCandleTooltip
+          candle={tooltipCandle}
+          locale={locale}
+          ref={tooltipElementRef}
+          t={t}
+          volumeUnit={volumeUnit}
+        />
+      ) : null}
+      {isValidHighlightRange(highlightRange) ? (
         <div
           aria-hidden="true"
           className={styles.highlightRange}
-          style={{
-            left: `${highlightOverlay.left}px`,
-            width: `${highlightOverlay.width}px`,
-          }}
+          ref={highlightOverlayRef}
+          style={{ display: 'none' }}
         >
           {highlightLabel ? <span>{highlightLabel}</span> : null}
         </div>
@@ -331,111 +685,37 @@ export function MarketCandlestickChart({
   )
 }
 
-function toCandlestickData(candles: MarketCandle[]): CandlestickData<Time>[] {
-  return candles.map((candle) => ({
-    close: candle.close,
-    high: candle.high,
-    low: candle.low,
-    open: candle.open,
-    time: candle.time as UTCTimestamp,
-  }))
-}
-
-function getHighlightRangeKey(range: ChartHighlightRange | null | undefined) {
-  return isValidHighlightRange(range)
-    ? `${range.highlightStartTime}:${range.highlightEndTime}`
-    : null
-}
-
-function getHighlightCandleIndexes(
-  candles: MarketCandle[],
-  range: ChartHighlightRange | null | undefined,
+function selectVisibleOverlayPoints<Point extends { time: number }>(
+  points: Point[],
+  visibleRange: { from: Time; to: Time } | null,
 ) {
-  if (!isValidHighlightRange(range)) {
-    return null
+  if (
+    points.length === 0 ||
+    !visibleRange ||
+    typeof visibleRange.from !== 'number' ||
+    typeof visibleRange.to !== 'number'
+  ) {
+    return points
   }
 
-  const startIndex = candles.findIndex((candle) => candle.time >= range.highlightStartTime)
-  const endIndex = findLastCandleIndexAtOrBefore(candles, range.highlightEndTime)
+  let startIndex = 0
+  let endIndex = points.length
 
-  if (startIndex < 0 || endIndex < 0 || startIndex > endIndex) {
-    return null
+  while (startIndex < endIndex) {
+    const middle = Math.floor((startIndex + endIndex) / 2)
+    if (points[middle].time < visibleRange.from) startIndex = middle + 1
+    else endIndex = middle
   }
 
-  return {
-    endIndex,
-    startIndex,
-  }
-}
+  const firstVisibleIndex = Math.max(0, startIndex - 1)
+  startIndex = firstVisibleIndex
+  endIndex = points.length
 
-function isValidHighlightRange(
-  range: ChartHighlightRange | null | undefined,
-): range is Required<ChartHighlightRange> {
-  return (
-    typeof range?.highlightStartTime === 'number' &&
-    typeof range.highlightEndTime === 'number' &&
-    range.highlightStartTime < range.highlightEndTime
-  )
-}
-
-function findLastCandleIndexAtOrBefore(candles: MarketCandle[], targetTime: number) {
-  for (let index = candles.length - 1; index >= 0; index -= 1) {
-    if (candles[index].time <= targetTime) {
-      return index
-    }
+  while (startIndex < endIndex) {
+    const middle = Math.floor((startIndex + endIndex) / 2)
+    if (points[middle].time <= visibleRange.to) startIndex = middle + 1
+    else endIndex = middle
   }
 
-  return -1
-}
-
-function getPriceFormat(candles: MarketCandle[]): PriceFormat {
-  const hasSubUnitPrice = candles.some((candle) =>
-    [candle.open, candle.high, candle.low, candle.close].some((price) => price > 0 && Math.abs(price) < 1),
-  )
-
-  if (hasSubUnitPrice) {
-    return {
-      formatter: (price) => formatPriceTick(price, 3),
-      minMove: 0.001,
-      tickmarksFormatter: (prices) => prices.map((price) => formatPriceTick(price, 3)),
-      type: 'custom',
-    }
-  }
-
-  return {
-    formatter: (price) => formatPriceTick(price, 2),
-    minMove: 0.01,
-    tickmarksFormatter: (prices) => prices.map((price) => formatPriceTick(price, 2)),
-    type: 'custom',
-  }
-}
-
-function formatPriceTick(value: number, maxFractionDigits: number) {
-  return value.toFixed(maxFractionDigits).replace(/\.?0+$/, '')
-}
-
-function toVolumeData(candles: MarketCandle[]): HistogramData<Time>[] {
-  return candles.map((candle) => ({
-    color: candle.close >= candle.open ? 'rgba(22, 199, 154, 0.34)' : 'rgba(239, 83, 80, 0.3)',
-    time: candle.time as UTCTimestamp,
-    value: candle.volume,
-  }))
-}
-
-function toMovingAverageData(candles: MarketCandle[], period: number): LineData<Time>[] {
-  const data: LineData<Time>[] = []
-
-  candles.forEach((_, index) => {
-    if (index < period - 1) {
-      return
-    }
-
-    const window = candles.slice(index - period + 1, index + 1)
-    data.push({
-      time: candles[index].time as UTCTimestamp,
-      value: window.reduce((sum, candle) => sum + candle.close, 0) / period,
-    })
-  })
-
-  return data
+  return points.slice(firstVisibleIndex, Math.min(points.length, startIndex + 1))
 }

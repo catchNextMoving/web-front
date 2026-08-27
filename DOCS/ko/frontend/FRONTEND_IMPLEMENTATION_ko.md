@@ -107,6 +107,7 @@ export type Page =
 - 앱 최초 진입 시 현재 사용자 조회
 - `/auth/callback` 진입 시 사용자 조회 후 `/`로 replace 이동
 - 로그인 시작, 로그인 완료/실패, 로그아웃 analytics 이벤트 전송
+- 로그아웃 API 전에 차트 검색 SSE/polling 종료 callback을 실행하고 실패 callback으로 재연결 요청
 - 본인인증 유도 모달 노출 상태 관리
 - PortOne 다날 본인인증 prepare, SDK 실행, complete 호출과 toast 처리
 
@@ -144,11 +145,13 @@ PortOne 다날 본인인증 redirect 복귀 결과 확인 흐름을 담당한다
 주요 역할:
 - 홈과 워크스페이스에서 `useChartAttachment()`를 통해 업로드 파일, 드래그 앤 드롭, 미리보기 URL, 이미지 첨부 준비 상태를 사용
 - chat thread와 message 목록 로딩 상태 관리
+- `PATCH /api/v1/chat/threads/{threadId}` 응답으로 좌측 thread 제목 상태 갱신
 - 검색 환경설정을 담은 `contentJson`과 이미지를 multipart 메시지로 전송
-- 선택 thread의 `chart-search` SSE 이벤트 구독
+- 선택 thread의 credentialed SSE를 구독하고 최초/재연결 `snapshot`과 실시간 `chart-search` 이벤트 처리
+- snapshot request는 전체 교체하고 실시간 이벤트만 이전 request 상태와 부분 병합
 - `assistantMessageId` 기준으로 ASSISTANT 메시지 `contentJson` 갱신
 - `RUNNING` 중에도 `inputPattern`이 준비되면 입력 패턴 카드를 먼저 렌더링할 수 있도록 ASSISTANT 스냅샷을 그대로 반영
-- SSE를 사용할 수 없거나 연결 에러가 나면 RUNNING 요청에 대해 `GET /api/v1/chart-search/requests/{requestId}` polling fallback 사용
+- SSE를 사용할 수 없거나 연결 에러가 나면 PENDING/RUNNING 요청에 대해 `GET /api/v1/chart-search/requests/{requestId}` polling fallback 사용
 - 업로드/검색 analytics 이벤트 전송
 
 ### `src/features/search/useChartAttachment.ts`
@@ -168,8 +171,10 @@ PortOne 다날 본인인증 redirect 복귀 결과 확인 흐름을 담당한다
 주요 역할:
 - 일반 진입에서는 선택된 `listingId`, `timeframe`, 조회 개수를 기준으로 실제 최신 candle 조회
 - 검색 결과 진입에서는 query의 `startTime`, `endTime`으로 정확한 candle range 조회
-- 차트 이동 시 과거/미래 range lazy loading
+- visible logical range의 부족분과 화면 밖 버퍼를 계산해 최소 180개, 최대 1,000개의 과거/미래 range를 한 번 lazy loading
+- 표시 candle은 최대 5,000개로 제한하고 반대쪽에서 제거된 candle은 현재 심볼·타임프레임 전용 최대 5,000개 메모리 캐시에서 재사용
 - 동일 range 중복 요청 방지
+- 심볼·타임프레임 변경 시 메모리 캐시와 lazy loading 상태 초기화
 - 선택 종목/타임프레임 변경 직후 이전 응답이 새 차트에 섞이지 않도록 stale response 방지
 
 ### `src/features/market/marketLabels.ts`
@@ -204,15 +209,6 @@ PortOne 브라우저 SDK 실행과 redirect 복귀용 pending 상태를 담당�
 - 결제/구독 성공 후 `/api/v1/auth/me` 재조회 트리거
 - 결제 처리 중인 상품 코드 관리와 toast 처리
 
-### `src/features/payment/useAccountPayment.ts`
-마이페이지의 결제/구독 관리 흐름을 담당한다.
-
-주요 역할:
-- 현재 구독 상태와 결제 내역 조회
-- 로딩/오류/성공 상태 관리
-- 구독 해지, 플랜 변경, 단건 결제 환불 요청 처리
-- 결제 관리 동작 후 `/api/v1/auth/me` 재조회 트리거
-
 ### `src/features/payment/usePaymentRedirectResult.ts`
 PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 
@@ -231,6 +227,7 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 - 헤더 표시
 - 반응형 히어로 문구 표시
 - 차트 이미지 업로드 UI 표시
+- 업로드 영역 아래에 깨끗한 차트 원본 사용 안내 표시
 - 분석 시작 버튼 제공
 - 사업자/푸터 정보 표시
 
@@ -239,12 +236,20 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 
 주요 역할:
 - 백엔드 chat thread 표시
+- thread 카드에는 제목, 마지막 메시지 시각, 메시지 수만 표시하고 `lastMessagePreview`는 렌더링하지 않음
+- thread `...` 메뉴에서 이름변경 모달을 열고, 메뉴 바깥 클릭 또는 `Escape`로 메뉴 닫기
+- 이름변경 입력은 프론트에서 공백 정리 후 1~40자로 제한하고 성공 응답으로 좌측 목록 갱신
 - composer 입력창의 `+` 버튼 또는 입력창 드래그 앤 드롭으로 현재 첨부 이미지 입력
 - 프롬프트 입력
 - 프롬프트 입력창은 최대 3줄까지 자동 확장하고 이후 내부 스크롤로 전환
 - 검색 환경설정 구성
+- 빈 분석 세션에 베타, 깨끗한 차트, 검색 옵션, 현재 지원 범위 안내 표시
+- 검색 환경설정을 메시지 영역 높이를 줄이지 않는 composer 상단 오버레이로 표시
 - chat API를 통해 이미지 필수 검색 요청 제출
 - USER 메시지와 ASSISTANT 검색 상태 표시
+- USER 메시지 첨부의 `originalFilename`을 요청 정보에 표시
+- 진행 중인 질문에는 사용자 요청 직후 단일 로딩 표시와 단계별 문구를 유지하고 중간 입력 패턴 카드와 중복되지 않게 표시
+- 완료된 질문-응답 단위 끝에 얇은 구분선 표시
 - USER 메시지 첨부 이미지를 마우스로 클릭하면 원본 비율을 유지한 확대 미리보기 표시하며, Enter/Space 키로는 열지 않음
 - 확대 미리보기는 닫기 버튼, 배경 클릭, `Escape` 키로 닫고 열기/닫기 후 키보드 포커스 복원
 - 새 메시지나 검색 상태 갱신 시 메시지 타임라인을 최신 메시지 위치로 유지
@@ -257,6 +262,7 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 - ASSISTANT 검색 상태별 렌더링 조립
 - `src/features/search/chartSearchResponse.ts`의 파서로 `contentJson.inputPattern`과 `contentJson.resultSet` 조회
 - `RUNNING`, `FAILED`, `NOT_FOUND`, `SUCCEEDED` 상태에서 `inputPattern`이 있으면 `WorkspaceInputPatternCard` 표시
+- `FAILED`의 `errorCode`를 `chartSearchErrorPresentation.ts`에서 한·영 i18n 문구로 변환하고 백엔드 문장은 직접 표시하지 않음
 - 유효한 검색 결과 중 최대 4개를 `WorkspaceSearchResultCard`의 작은 차트 카드로 표시
 - 나머지 결과를 접히는 목록으로 표시
 - 결과 클릭 시 `chartTarget` query params로 `/charts` 이동
@@ -295,27 +301,26 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 
 주요 역할:
 - 로그인 필요 상태 표시
-- 사용자 기본 정보 표시
-- 휴대폰 본인인증 상태 표시
-- 보유 토큰 표시
-- 현재 구독 상태 표시
-- 다음 결제일과 기간 토큰 표시
-- `useAccountPayment()`를 통한 구독 해지
-- `useAccountPayment()`를 통한 구독 플랜 변경
-- `useAccountPayment()`를 통한 결제 내역 조회
-- `useAccountPayment()`를 통한 단건 결제 환불 요청
+- 읽기 전용 이름/이메일과 수정 가능한 닉네임/전화번호 표시
+- `PATCH /api/v1/auth/me` 성공 응답으로 전역 인증 사용자 갱신
+- 커뮤니티 활동 패널 조합
+- 본인인증, 보유 토큰, 결제 정보, 결제 내역의 현재 이용 불가 표시
 
-토큰 원장 조회는 아직 연결되어 있지 않다.
+`AccountProfileForm`은 프로필 폼 상태와 서버 오류를 담당하고, `AccountCountryCallingCodeDropdown`은 국가번호 선택과 키보드 상호작용을 담당한다. `accountPhoneNumber`는 `libphonenumber-js`를 이용해 국가별 번호를 검증하고 E.164로 정규화한다.
+
+`AccountCommunityActivity`는 작성한 글/댓글, 좋아요한 글/댓글, 스크랩한 글을 탭별로 조회한다. 서버 페이지 크기는 10개이며 현재 페이지 재선택은 무시한다. 댓글 항목은 `postCategory`, `postId`, 댓글 ID를 사용해 원문 댓글 위치로 연결한다.
+
+현재 이용 불가 패널은 결제, 구독, 토큰 원장 API를 호출하지 않는다.
 
 ### `src/pages/MarketChartPage.tsx`
 시장 차트 조회 화면이다.
 
 주요 역할:
 - 백엔드에서 market catalog 조회
-- catalog 기반 자산군, 거래소, 상품 유형, 검색형 심볼, 타임프레임, 조회 개수 상태 조립
+- catalog 선택, 차트 설정, 심볼 combobox 상호작용, 캔들 조회, 차트 표시 상태 조립
 - 검색 결과 이동 query params인 `listingId`, `timeframe`, `startTime`, `endTime` 조회
 - 일반 진입은 최신 N개 API, 검색 결과 진입은 정확한 시간 구간 API로 OHLCV candle 조회
-- Lightweight Charts로 캔들, 거래량, 20 이동평균 표시
+- `MarketIndicatorToolbar`, `MarketChartMetrics`, `MarketCandlestickChart` 조립
 - 차트 이동 시 과거/미래 candle range 추가 조회
 
 ### `src/pages/MarketChartControls.tsx`
@@ -323,10 +328,19 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 
 주요 역할:
 - 자산군, 거래소, 상품 유형 select
-- 검색형 심볼 combobox
 - 타임프레임 버튼
-- 조회 개수 버튼
-- 선택된 listing 메타데이터 표시
+
+### `src/features/market/useMarketSymbolCombobox.ts`
+검색형 심볼 combobox의 필터링, 열림 상태, 키보드 이동, 활성 option 동기화를 담당한다.
+
+### `src/features/market/useMarketChartPreferences.ts`
+활성 지표, 계산·표시 설정, 이동평균 설정을 저장하고 활성 계산에 필요한 동적 워밍업 개수를 제공한다.
+
+### `src/features/market/components/MarketIndicatorToolbar.tsx`
+지표 빠른 토글, 분류별 지표 선택 패널, 설정 dialog 상호작용을 담당한다.
+
+### `src/features/market/components/MarketChartMetrics.tsx`
+선택 listing 메타데이터와 표시 캔들을 한 번 순회해 계산한 OHLCV 요약값을 표시한다.
 
 ### `src/pages/PricingPage.tsx`
 요금제 화면이다.
@@ -368,10 +382,20 @@ PortOne 다날 본인인증 모바일/redirect 복귀 화면이다.
 시장 candle 차트 렌더링 컴포넌트다.
 
 주요 역할:
-- 백엔드 OHLCV candle을 Lightweight Charts series 데이터로 변환
-- candlestick, volume, moving average series 표시
-- visible range 변경을 구독해 lazy loading callback 호출
-- 과거 candle prepend 시 기존 차트 위치 보정
+- Lightweight Charts instance를 소유하고 언어 변경에도 instance를 유지
+- visible range 변경을 구독해 실제 부족 캔들 수와 이동 방향을 lazy loading callback으로 전달
+- candle prepend와 양쪽 끝 trimming 후 시간 anchor 기준으로 기존 viewport 복원
+- 활성·표시 중인 지표 topology가 바뀔 때만 chart/series를 재구성하고 candle 갱신에서는 기존 series 유지
+- tooltip, 강조 구간, Bollinger 배경 overlay를 DOM ref와 animation frame으로 갱신해 pointer·pan 중 React 렌더링을 제한
+
+### `src/components/marketChartLazyLoading.ts`, `src/components/marketChartViewport.ts`
+visible logical range의 실제 부족분·화면 밖 버퍼를 요청 개수로 변환하고, 캔들 prepend/trimming 전후의 시간 anchor로 viewport logical range를 복원한다.
+
+### `src/features/market/marketCandleCache.ts`
+현재 심볼·타임프레임의 표시 창에서 제거된 캔들을 최대 5,000개까지 메모리에 보관한다. 요청 수량 전체를 캐시로 충족할 수 있을 때만 API 없이 복원하며 활성 표시 범위에 가까운 캔들을 우선 유지한다.
+
+### `src/components/marketChartRenderer.ts`
+활성·표시 중인 캔들·지표에 대해서만 타입이 보장된 series를 생성하고 데이터와 표시 설정을 적용하며 registry 정의에 따라 패널을 배치한다. 데이터 갱신과 패널 배치를 분리하고 색상·선 굵기 설정은 계산 입력에서 제외해 불필요한 series 재생성·지표 재계산을 막는다.
 
 ## 공통 컴포넌트
 ### `src/components/AppHeader.tsx`
@@ -379,7 +403,8 @@ PortOne 다날 본인인증 모바일/redirect 복귀 화면이다.
 
 담당하는 역할:
 - 브랜드 로고
-- 주요 화면 이동. 현재 헤더에는 요금제, 차트, 작업실 링크를 노출한다.
+- `VITE_PRODUCT_MODE`로 제어하는 제품 단계 배지 표시(기본값 `beta`)
+- 주요 화면 이동. 요금제 링크는 관리자에게만 표시하고 차트와 작업실 링크는 일반 내비게이션에 유지한다.
 - 모바일에서는 주요 화면 이동 메뉴를 한 줄 가로 스크롤 목록으로 표시한다.
 - Google 로그인 버튼
 - 로그아웃 버튼
@@ -392,7 +417,7 @@ PortOne 다날 본인인증 모바일/redirect 복귀 화면이다.
 - 사용자가 로그인되어 있고 `identityVerified`가 false인 경우 대상이 된다.
 - 사용자별 localStorage 키로 1회 노출 여부를 기록한다.
 - 닫은 사용자는 자동 모달이 다시 뜨지 않는다.
-- 마이페이지에서는 언제든 다시 인증을 시작할 수 있다.
+- 현재 마이페이지 본인인증 패널은 이용 불가 상태이므로 인증 시작 동작은 로그인 직후 모달에서만 제공한다.
 
 현재 localStorage 키:
 
@@ -506,6 +531,7 @@ POST /api/v1/subscriptions/change-plan
 - `fetchChatMessages()`
 - `createChatThread()`
 - `createChatMessage()`
+- `updateChatThreadTitle()`
 - `chatAttachmentUrl()`
 
 ### `src/lib/api/marketData.ts`
@@ -514,6 +540,7 @@ POST /api/v1/subscriptions/change-plan
 현재 주요 타입:
 - `MarketCatalog`
 - `MarketListing`
+- `MarketListingStatus`
 - `MarketCandle`
 - `MarketCandleRequest`
 - `MarketCandleResponse`
@@ -534,6 +561,8 @@ GET /api/v1/market/candles/latest?listingId={listingId}&timeframe={timeframe}&li
 
 API origin은 `VITE_API_BASE_URL`을 사용한다. 이 API 파일에는 localhost fallback을 두지 않는다.
 
+catalog parser는 `defaultListingId`, `tradingSupported`, listing 상세 `status`를 보존한다. 거래 미지원·상장폐지 listing도 과거 차트 조회를 위해 선택 가능하며 UI에서 경고 상태만 구분하고 캔들 요청은 막지 않는다.
+
 ## 본인인증 플로우
 현재 프론트엔드 기준 플로우:
 
@@ -552,14 +581,10 @@ API origin은 `VITE_API_BASE_URL`을 사용한다. 이 API 파일에는 localhos
 ## 토큰과 결제 화면 정책
 현재 마이페이지는 다음 정보를 표시한다.
 
-- 보유 토큰
-- 휴대폰 본인인증 상태
 - 기본 계정 정보
-- 현재 구독 상태
-- 다음 결제일
-- 기간 토큰
-- 결제 내역
-- 환불 요청 동작
+- 닉네임/전화번호 수정
+- 커뮤니티 활동
+- 현재 이용 불가 상태의 보유 토큰, 휴대폰 본인인증, 결제 정보, 결제 내역 패널
 
 현재 요금제 화면은 다음 결제 시작 동작을 담당한다.
 
@@ -570,7 +595,7 @@ API origin은 `VITE_API_BASE_URL`을 사용한다. 이 API 파일에는 localhos
 - PortOne 빌링키 발급 요청
 - 결제/구독 성공 후 `/api/v1/auth/me` 재조회
 
-아직 토큰 원장 API는 연결되어 있지 않다. 백엔드 정책상 결제 거래 기록과 토큰 원장은 분리되어야 하므로, 추후 `GET /api/v1/token-ledger`를 연결할 때도 결제 내역과 토큰 사용/지급 내역을 같은 목록으로 섞지 않는다.
+마이페이지는 현재 결제/구독/토큰 원장 API를 호출하지 않는다. 기능을 다시 활성화할 때도 백엔드 정책에 따라 결제 거래 기록과 토큰 원장을 분리하고, 결제 내역과 토큰 사용/지급 내역을 같은 목록으로 섞지 않는다.
 
 ## i18n
 문구는 `src/i18n` 아래에서 관리한다.
@@ -602,7 +627,7 @@ API origin은 `VITE_API_BASE_URL`을 사용한다. 이 API 파일에는 localhos
 - 카드 반경은 대부분 8px 이하 유지
 - 홈 화면은 배경 이미지 기반 히어로 레이아웃
 - 워크스페이스는 어두운 작업 화면
-- 마이페이지는 계정/결제 정보를 스캔하기 쉬운 패널형 레이아웃
+- 마이페이지는 프로필과 커뮤니티 활동을 스캔하기 쉬운 패널형 레이아웃
 
 ## 앞으로 정리하면 좋은 지점
 - 토큰 원장 API가 확정되면 `src/lib/api/credit.ts` 또는 `src/lib/api/token.ts` 추가

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
   CommunityLayout,
   type CommunityChromeProps,
@@ -58,6 +58,7 @@ function getCommunityPostDetail(postId: string) {
 }
 
 export function CommunityPostPage(props: CommunityPostPageProps) {
+  const location = useLocation()
   const { category: categoryParam, postId } = useParams()
   const category = isCommunityCategory(categoryParam) ? categoryParam : null
   const navigate = useNavigate()
@@ -134,6 +135,15 @@ export function CommunityPostPage(props: CommunityPostPageProps) {
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [isDeleteDialogOpen, isDeleting])
+
+  useEffect(() => {
+    if (status !== 'success' || !location.hash.startsWith('#comment-')) return
+    const target = document.getElementById(location.hash.slice(1))
+    if (!target) return
+
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    target.focus({ preventScroll: true })
+  }, [location.hash, postId, status])
 
   const dateFormatter = useMemo(
     () => new Intl.DateTimeFormat(localeCode, { dateStyle: 'long', timeStyle: 'short' }),

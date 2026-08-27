@@ -4,9 +4,12 @@ import {
   getCurrentUser,
   getGoogleLoginUrl,
   logout,
+  updateMyProfile,
   type AuthUser,
+  type UpdateMyProfileInput,
 } from '../../lib/api/auth'
 import { listenSessionExpired } from '../../lib/api/session'
+import { refreshCsrfCookie } from '../../lib/api/client.ts'
 import {
   getIdentityVerificationErrorMessage,
   runKrIdentityVerification,
@@ -22,6 +25,11 @@ type UseAuthFlowOptions = {
   routerNavigate: NavigateFunction
   showToast: (message: string, tone?: ToastTone) => void
   t: Translator
+}
+
+export type LogoutLifecycle = {
+  beforeRequest?: () => void
+  onFailure?: () => void
 }
 
 export function useAuthFlow({
@@ -43,7 +51,8 @@ export function useAuthFlow({
     let isMounted = true
 
     if (initialPageRef.current !== 'authCallback') {
-      getCurrentUser()
+      refreshCsrfCookie()
+        .then(getCurrentUser)
         .then((user) => {
           if (isMounted) {
             setAuthUser(user)
@@ -80,7 +89,8 @@ export function useAuthFlow({
 
     let isMounted = true
 
-    getCurrentUser()
+    refreshCsrfCookie()
+      .then(getCurrentUser)
       .then((user) => {
         if (!isMounted) {
           return
@@ -139,19 +149,31 @@ export function useAuthFlow({
     }
   }
 
-  async function handleLogout() {
+  async function handleLogout({
+    beforeRequest,
+    onFailure,
+  }: LogoutLifecycle = {}) {
     try {
+      beforeRequest?.()
       await logout()
       pushAnalyticsEvent('logout_complete')
       setAuthUser(null)
       setShowPhoneVerificationPrompt(false)
     } catch {
+      onFailure?.()
       showToast(t('auth.logoutFailed'), 'error')
     }
   }
 
   async function refreshCurrentUser() {
     const user = await getCurrentUser()
+    setAuthUser(user)
+    return user
+  }
+
+  async function updateCurrentUserProfile(input: UpdateMyProfileInput) {
+    const user = await updateMyProfile(input)
+    authUserRef.current = user
     setAuthUser(user)
     return user
   }
@@ -199,6 +221,7 @@ export function useAuthFlow({
     handleStartPhoneVerification,
     refreshCurrentUser,
     showPhoneVerificationPrompt,
+    updateCurrentUserProfile,
   }
 }
 

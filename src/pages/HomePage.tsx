@@ -77,7 +77,7 @@ export function HomePage({
           />
         </div>
 
-        <BusinessFooter />
+        <BusinessFooter t={t} />
       </div>
     </section>
   )
@@ -109,48 +109,56 @@ function ChartUpload({
   const isLoading = status === 'loading'
 
   return (
-    <form className={styles.uploadPanel} onSubmit={(event) => event.preventDefault()}>
-      <div className={styles.panelHeading}>
-        <div>
-          <h2>{t('upload.title')}</h2>
-          <p>{t('upload.description')}</p>
+    <div className={styles.uploadArea}>
+      <form className={styles.uploadPanel} onSubmit={(event) => event.preventDefault()}>
+        <div className={styles.panelHeading}>
+          <div>
+            <h2>{t('upload.title')}</h2>
+            <p>{t('upload.description')}</p>
+          </div>
+          {file ? (
+            <button className={styles.ghostButton} type="button" onClick={onRemove}>
+              {t('upload.remove')}
+            </button>
+          ) : null}
         </div>
-        {file ? (
-          <button className={styles.ghostButton} type="button" onClick={onRemove}>
-            {t('upload.remove')}
-          </button>
-        ) : null}
-      </div>
 
-      <label
-        className={previewUrl ? `${styles.dropzone} ${styles.hasPreview}` : styles.dropzone}
-        onDragOver={(event) => event.preventDefault()}
-        onDrop={onDrop}
-      >
-        {previewUrl ? (
-          <img src={previewUrl} alt="" />
-        ) : (
-          <span className={styles.uploadIcon} aria-hidden="true" />
-        )}
-        <span>
-          {t('upload.drop')} <strong>{t('upload.browse')}</strong>
+        <label
+          className={previewUrl ? `${styles.dropzone} ${styles.hasPreview}` : styles.dropzone}
+          onDragOver={(event) => event.preventDefault()}
+          onDrop={onDrop}
+        >
+          {previewUrl ? (
+            <img src={previewUrl} alt="" />
+          ) : (
+            <span className={styles.uploadIcon} aria-hidden="true" />
+          )}
+          <span>
+            {t('upload.drop')} <strong>{t('upload.browse')}</strong>
+          </span>
+          <small>{file ? `${t('upload.selected')}: ${file.name}` : t('upload.requirement')}</small>
+          <input
+            accept={acceptedImageTypes.join(',')}
+            onChange={onFileChange}
+            type="file"
+          />
+        </label>
+
+        <button
+          className={styles.primaryButton}
+          disabled={!canSearch}
+          onClick={onSearch}
+          type="button"
+        >
+          {isLoading ? t('search.loading') : t('search.cta')}
+        </button>
+      </form>
+      <p className={styles.cleanChartHint}>
+        <span className={styles.cleanChartHintContent}>
+          <span aria-hidden="true">ⓘ</span>
+          {t('upload.cleanChartHint')}
         </span>
-        <small>{file ? `${t('upload.selected')}: ${file.name}` : t('upload.requirement')}</small>
-        <input
-          accept={acceptedImageTypes.join(',')}
-          onChange={onFileChange}
-          type="file"
-        />
-      </label>
-
-      <button
-        className={styles.primaryButton}
-        disabled={!canSearch}
-        onClick={onSearch}
-        type="button"
-      >
-        {isLoading ? t('search.loading') : t('search.cta')}
-      </button>
-    </form>
+      </p>
+    </div>
   )
 }

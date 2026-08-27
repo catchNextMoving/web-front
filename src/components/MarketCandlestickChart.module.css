@@ -3,9 +3,146 @@
 }
 
 .chart {
-  height: 560px;
-  min-height: 420px;
+  height: 640px;
+  min-height: 520px;
   width: 100%;
+}
+
+.bollingerOverlay {
+  height: 100%;
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+  width: 100%;
+  z-index: 1;
+}
+
+.overlayIndicatorLegend {
+  align-items: center;
+  background: rgba(8, 20, 38, 0.5);
+  border: 1px solid rgba(148, 177, 216, 0.14);
+  border-radius: 7px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  left: 12px;
+  max-width: calc(100% - 92px);
+  padding: 6px 9px;
+  pointer-events: none;
+  position: absolute;
+  top: 10px;
+  z-index: 3;
+}
+
+.overlayIndicatorGroup,
+.overlayIndicatorValue {
+  align-items: center;
+  display: inline-flex;
+}
+
+.overlayIndicatorParameter {
+  color: rgba(188, 206, 230, 0.58);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.overlayIndicatorGroup {
+  gap: 7px;
+}
+
+.overlayIndicatorGroup strong {
+  color: rgba(216, 228, 245, 0.72);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.overlayIndicatorValue {
+  color: rgba(236, 244, 255, 0.92);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  gap: 4px;
+}
+
+.overlayIndicatorValue i {
+  border-radius: 999px;
+  box-shadow: 0 0 6px rgba(226, 238, 255, 0.24);
+  display: block;
+  height: 7px;
+  width: 7px;
+}
+
+.candleTooltip {
+  background: rgba(8, 20, 38, 0.92);
+  border: 1px solid rgba(148, 177, 216, 0.2);
+  border-radius: 8px;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.34);
+  box-sizing: border-box;
+  color: rgba(230, 240, 255, 0.94);
+  max-width: calc(100% - 16px);
+  padding: 9px 11px;
+  pointer-events: none;
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+  width: max-content;
+  z-index: 4;
+}
+
+.tooltipHeader {
+  align-items: baseline;
+  display: flex;
+  justify-content: flex-start;
+}
+
+.tooltipHeader time {
+  color: rgba(188, 206, 230, 0.72);
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.tooltipValues {
+  display: grid;
+  column-gap: 10px;
+  grid-template-columns: max-content minmax(0, auto);
+  margin: 8px 0 0;
+  max-width: 100%;
+  row-gap: 4px;
+  width: max-content;
+}
+
+.tooltipValues div {
+  display: contents;
+}
+
+.tooltipValues dt {
+  color: rgba(188, 206, 230, 0.72);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.tooltipValues dt::after {
+  content: ":";
+}
+
+.tooltipValues dd {
+  font-size: 11px;
+  font-weight: 800;
+  margin: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tooltipValues .positive {
+  color: #41d8ae;
+}
+
+.tooltipValues .negative {
+  color: #ff7775;
 }
 
 .highlightRange {
@@ -46,7 +183,8 @@
 
 @media (max-width: 760px) {
   .chart {
-    height: 460px;
-    min-height: 360px;
+    height: 520px;
+    min-height: 420px;
   }
+
 }

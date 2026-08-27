@@ -103,6 +103,7 @@ Responsibilities:
 - Load the current user on initial app entry
 - Handle `/auth/callback`, then replace the URL with `/`
 - Send login start/complete/failure and logout analytics events
+- Run chart-search SSE/polling cleanup before the logout API and request reconnect through the failure callback
 - Manage identity verification prompt state
 - Start identity verification and show toast feedback
 
@@ -112,11 +113,13 @@ Owns the chart upload and backend chat/search flow.
 Responsibilities:
 - Uses `useChartAttachment()` on home and workspace for upload file input, drag-and-drop, preview URL, and image attachment readiness
 - Manage chat thread and message list loading state
+- Update the sidebar thread title from the `PATCH /api/v1/chat/threads/{threadId}` response
 - Submit multipart chat messages with `contentJson` search preferences
-- Subscribe to `chart-search` SSE events for the selected thread
+- Subscribe to credentialed SSE for the selected thread and handle initial/reconnect `snapshot` plus live `chart-search` events
+- Replace snapshot requests completely and merge only live events with previous request state
 - Update assistant message `contentJson` by `assistantMessageId`
 - Reflect assistant snapshots directly so `inputPattern` can render first while the request is still `RUNNING`
-- Fall back to `GET /api/v1/chart-search/requests/{requestId}` polling for running requests when SSE is unavailable or errors
+- Fall back to `GET /api/v1/chart-search/requests/{requestId}` polling for PENDING/RUNNING requests when SSE is unavailable or errors
 - Send upload/search analytics events
 
 ### `src/features/search/useChartAttachment.ts`
@@ -136,8 +139,10 @@ Owns candle data loading for the market chart page.
 Responsibilities:
 - Loads the latest available candles for normal entry using the selected `listingId`, `timeframe`, and range size
 - Loads the exact `startTime`/`endTime` candle range for search-result entry
-- Lazy-loads older/newer ranges while the chart is panned
+- Converts the visible logical-range shortage plus an off-screen buffer into one older/newer lazy-loading request of at least 180 and at most 1,000 candles
+- Bounds the display window at 5,000 candles and reuses candles evicted from the opposite edge through a current-symbol/timeframe in-memory cache of at most 5,000 candles
 - Deduplicates identical range requests
+- Resets the in-memory cache and lazy-loading state when the symbol or timeframe changes
 - Prevents stale responses from a previous symbol/timeframe from entering the active chart
 
 ### `src/features/market/marketLabels.ts`
@@ -151,6 +156,7 @@ Responsibilities:
 - Renders the app header
 - Renders responsive hero copy
 - Shows the chart image upload UI
+- Shows clean-source chart guidance below the upload panel
 - Provides the analysis start action
 - Displays business/footer information
 
@@ -159,12 +165,20 @@ The chart analysis workspace.
 
 Responsibilities:
 - Displays backend chat threads
+- Shows only the title, last-message time, and message count on thread cards; `lastMessagePreview` is not rendered
+- Opens the rename dialog from the thread `...` menu and closes the menu on outside click or `Escape`
+- Normalizes rename input and limits it to 1–40 characters in the frontend, then updates the sidebar from the successful response
 - Accepts the current image through the composer `+` button or drag-and-drop onto the composer input
 - Accepts the prompt
 - Auto-expands the prompt input up to 3 lines, then switches to internal scrolling
 - Lets the user configure search preferences
+- Shows beta, clean-chart, search-option, and current coverage guidance in an empty analysis session
+- Opens search preferences as an overlay above the composer without shrinking the message timeline
 - Submits image-required search requests through the chat API
 - Shows user messages and assistant search states
+- Shows each user-message attachment's `originalFilename` in the request details
+- Keeps one loading indicator with stage-specific copy immediately after the active user request without duplicating the progressive input-pattern card
+- Adds a thin divider after each completed question-answer turn
 - Opens user-message image attachments only by mouse click, not Enter/Space, in a viewport-sized preview that preserves the original aspect ratio
 - Closes the image preview by close button, backdrop click, or `Escape`, with keyboard focus restored after closing
 - Keeps the message timeline pinned to the latest message when new messages or search states arrive
@@ -177,6 +191,7 @@ Responsibilities:
 - Composes assistant search rendering by status
 - Reads `contentJson.inputPattern` and `contentJson.resultSet` through parsers in `src/features/search/chartSearchResponse.ts`
 - Shows `WorkspaceInputPatternCard` for `RUNNING`, `FAILED`, `NOT_FOUND`, and `SUCCEEDED` states when `inputPattern` exists
+- Maps `FAILED` `errorCode` values to Korean/English i18n copy through `chartSearchErrorPresentation.ts` without rendering backend-authored messages
 - Shows up to 4 valid results as small chart cards through `WorkspaceSearchResultCard`
 - Shows remaining results as a collapsible list
 - Navigates to `/charts` with `chartTarget` query params when a result is clicked
@@ -215,22 +230,26 @@ The user account page.
 
 Responsibilities:
 - Shows the logged-out state
-- Displays profile information
-- Displays phone identity verification status
-- Displays token balance
-- Provides sections for payment information and token usage history
+- Displays read-only name/email and editable nickname/phone fields
+- Replaces the global authenticated user from the successful `PATCH /api/v1/auth/me` response
+- Composes the community activity panel
+- Shows identity verification, token balance, payment information, and payment history as currently unavailable
 
-Payment history and token usage history currently have placeholder UI and should be connected to real APIs once backend contracts are finalized.
+`AccountProfileForm` owns profile form state and server errors. `AccountCountryCallingCodeDropdown` owns country-code selection and keyboard interaction. `accountPhoneNumber` validates country-specific numbers with `libphonenumber-js` and normalizes them to E.164.
+
+`AccountCommunityActivity` loads authored, liked, and bookmarked posts/comments in ten-item server pages. Selecting the current page is ignored. Comment activity links use `postCategory`, `postId`, and the comment id to navigate to the exact source comment.
+
+Unavailable panels do not call payment, subscription, or token-ledger APIs.
 
 ### `src/pages/MarketChartPage.tsx`
 The market chart viewer.
 
 Responsibilities:
 - Loads the market catalog from the backend
-- Composes asset class, exchange, instrument type, searchable symbol, timeframe, and range state from the catalog
+- Composes catalog selection, chart preferences, symbol-combobox interaction, candle loading, and chart presentation
 - Reads search result query params such as `listingId`, `timeframe`, `startTime`, and `endTime`
 - Queries the latest N candles for normal entry and an exact OHLCV time range for search-result entry
-- Shows candles, volume, and 20 moving average with Lightweight Charts
+- Composes `MarketIndicatorToolbar`, `MarketChartMetrics`, and `MarketCandlestickChart`
 - Loads older/newer candle ranges while the chart is panned
 
 ### `src/pages/MarketChartControls.tsx`
@@ -238,10 +257,19 @@ Owns the control area for the market chart viewer.
 
 Responsibilities:
 - Asset class, exchange, and instrument type selects
-- Searchable symbol combobox
 - Timeframe buttons
-- Range-size buttons
-- Selected listing metadata display
+
+### `src/features/market/useMarketSymbolCombobox.ts`
+Owns symbol filtering, open/close state, keyboard navigation, and active-option synchronization for the searchable symbol combobox.
+
+### `src/features/market/useMarketChartPreferences.ts`
+Owns persisted active indicators, calculation and appearance settings, moving-average settings, and the dynamic warmup derived from enabled calculations.
+
+### `src/features/market/components/MarketIndicatorToolbar.tsx`
+Owns quick indicator toggles, the categorized indicator picker, and settings-dialog interaction.
+
+### `src/features/market/components/MarketChartMetrics.tsx`
+Presents selected-listing metadata and OHLCV summary values calculated in one pass over the displayed candles.
 
 ### `src/pages/PricingPage.tsx`
 The pricing page.
@@ -263,10 +291,20 @@ The chart page uses `listingId`, `symbol`, and `timeframe` for initial selection
 The chart rendering component for market candles.
 
 Responsibilities:
-- Converts backend OHLCV candles into Lightweight Charts series data
-- Renders candlestick, volume, and moving-average series
-- Subscribes to visible range changes and calls lazy-loading callbacks
-- Keeps the visible chart position stable when older candles are prepended
+- Owns the Lightweight Charts instance and keeps it stable across locale changes
+- Subscribes to visible-range changes and passes the actual missing candle count and movement direction to lazy-loading callbacks
+- Restores the viewport from a candle-time anchor after prepending or trimming either edge
+- Rebuilds chart/series topology only when active or visible indicator topology changes and preserves existing series for candle updates
+- Updates the tooltip, highlight range, and Bollinger background overlay through DOM refs and animation frames to limit React rendering during pointer movement and panning
+
+### `src/components/marketChartLazyLoading.ts`, `src/components/marketChartViewport.ts`
+Convert visible logical-range shortage and off-screen buffer into a request count, and restore the logical viewport from candle-time anchors across prepend/trim updates.
+
+### `src/features/market/marketCandleCache.ts`
+Retains at most 5,000 candles evicted from the current symbol/timeframe display window. It restores data without an API call only when it can satisfy the complete requested batch, and prefers cached candles nearest to the active display range.
+
+### `src/components/marketChartRenderer.ts`
+Creates typed series only for active and visible candle/indicator plots, applies data and appearance, and assigns panes from the registry. Data updates are separated from pane placement, while color and line-width settings stay out of calculation inputs to avoid unnecessary series recreation and indicator recomputation.
 
 ## Shared Components
 ### `src/components/AppHeader.tsx`
@@ -274,7 +312,8 @@ The global header component.
 
 Responsibilities:
 - Brand logo
-- Primary navigation. The header currently exposes Pricing, Charts, and Workspace links.
+- Product-stage badge controlled by `VITE_PRODUCT_MODE` (`beta` by default)
+- Primary navigation. Pricing is visible only to admin users; Charts and Workspace remain available to regular navigation.
 - On mobile, primary navigation is shown as a single-row horizontal scroll list.
 - Google login button
 - Logout button
@@ -287,7 +326,7 @@ Policy:
 - The user is eligible when they are logged in and `identityVerified` is false.
 - A per-user localStorage key records whether the prompt has been shown.
 - Once dismissed, the automatic prompt is not shown again for that user.
-- The user can still start identity verification from the account page.
+- The account verification panel is currently unavailable, so verification can only be started from the post-login prompt.
 
 Current localStorage key:
 
@@ -355,6 +394,7 @@ Current main functions:
 - `fetchChatMessages()`
 - `createChatThread()`
 - `createChatMessage()`
+- `updateChatThreadTitle()`
 - `chatAttachmentUrl()`
 
 ### `src/lib/api/marketData.ts`
@@ -363,6 +403,7 @@ Handles market catalog and candle APIs for `/charts`.
 Current main types:
 - `MarketCatalog`
 - `MarketListing`
+- `MarketListingStatus`
 - `MarketCandle`
 - `MarketCandleRequest`
 - `MarketCandleResponse`
@@ -382,6 +423,8 @@ GET /api/v1/market/candles/latest?listingId={listingId}&timeframe={timeframe}&li
 ```
 
 `VITE_API_BASE_URL` is used as the API origin. There is no localhost fallback in this API file.
+
+The catalog parser preserves `defaultListingId`, `tradingSupported`, and the detailed listing `status`. Unsupported and delisted listings remain selectable for historical charts; the UI distinguishes them without disabling candle requests.
 
 ## Identity Verification Flow
 Current frontend flow:
@@ -407,11 +450,10 @@ Recommended final flow:
 ## Token and Payment UI Policy
 The account page is structured around:
 
-- Token balance
-- Phone identity verification status
 - Basic account information
-- Payment information
-- Token usage history
+- Nickname and phone editing
+- Community activity
+- Currently unavailable panels for token balance, phone identity verification, payment information, and payment history
 
 Once payment/top-up contracts are finalized, the frontend can add:
 
@@ -421,7 +463,7 @@ Once payment/top-up contracts are finalized, the frontend can add:
 - Payment history
 - Cancellation/refund status
 
-Backend policy keeps payment transaction records separate from the token ledger. The frontend should follow the same separation and avoid mixing payment history with token usage/grant history in one list.
+The account page currently does not call payment, subscription, or token-ledger APIs. When those features return, backend policy keeps payment transaction records separate from the token ledger, so the frontend must avoid mixing payment history with token usage/grant history in one list.
 
 ## i18n
 User-facing messages are managed under `src/i18n`.
@@ -451,7 +493,7 @@ Current styling approach:
 - Most cards use border radii of 8px or less
 - The home page uses a background-image hero layout
 - The workspace uses a dark work-surface layout
-- The account page uses scannable panels for account and billing information
+- The account page uses scannable panels for profile and community activity
 
 ## Useful Next Cleanup Points
 - Align identity verification API calls with the backend PortOne prepare/complete flow

@@ -89,6 +89,18 @@ Main Server
 
 SSE payload는 delta가 아니라 현재 상태 전체 스냅샷이어야 한다. 이벤트 하나를 놓쳐도 다음 이벤트나 polling 응답만으로 화면을 복구할 수 있어야 한다.
 
+운영과 로컬의 다른 origin 연결 모두 세션 쿠키가 필요하므로 `EventSource`는
+`withCredentials: true`로 생성한다. 연결 직후 이벤트 순서는 `connected`, `snapshot`이며,
+`snapshot`에는 선택한 thread의 최신 DB 상태가 최대 50개 포함된다. 프론트는 snapshot의
+각 request를 `requestId` 기준으로 전체 교체하고, 실시간 이벤트만 같은 request의 이전 상태와
+부분 병합한다. 이후 `assistantMessageId`로 ASSISTANT 메시지를 갱신한다.
+
+배포 종료의 `server-restarting` 이벤트나 `onerror`에서는 `EventSource.close()`를 호출하지
+않는다. 브라우저 자동 재연결을 유지하고 재연결 후 snapshot을 최종 DB 상태로 반영한다.
+연결 오류 동안에는 PENDING/RUNNING 요청의 polling fallback을 사용하며 정상 snapshot을 받으면
+fallback을 해제한다. 명시적인 close는 컴포넌트 unmount, thread 변경, 또는 백엔드 로그아웃
+요청 직전에 수행한다.
+
 이벤트 이름:
 
 ```text
@@ -113,10 +125,12 @@ chart-search
 
 `status`는 coarse 상태이며, `stage`는 진행 단계를 표현한다.
 
+- `PENDING`: 요청 접수 후 작업 시작 대기 중
 - `RUNNING`: 작업 진행 중
 - `NEEDS_INPUT`: 사용자 입력 보완 필요
 - `NOT_FOUND`: 검색 결과 없음
 - `FAILED`: 작업 실패
+- `CANCELLED`: 작업 취소
 - `SUCCEEDED`: 작업 완료
 
 권장 `stage`:
@@ -265,7 +279,6 @@ chart-search
 - `inputPattern`
 - `resultSet`
 - `errorCode`
-- `errorMessage`
 - `createdAt`, `updatedAt`, `completedAt`
 
 SSE 이벤트 발행 전에 DB를 먼저 갱신한다. 그래야 SSE 수신 실패 또는 새로고침 후에도 message 조회와 polling endpoint가 같은 상태를 복구할 수 있다.
@@ -274,12 +287,12 @@ SSE 이벤트 발행 전에 DB를 먼저 갱신한다. 그래야 SSE 수신 실�
 
 - 같은 `requestId`의 stage update는 멱등적이어야 한다.
 - 뒤늦게 도착한 낮은 단계 이벤트가 높은 단계 상태를 덮어쓰면 안 된다.
-- `SUCCEEDED` 또는 `FAILED` 이후에는 같은 request를 terminal 상태로 보고 추가 RUNNING update를 무시한다.
+- `SUCCEEDED`, `FAILED`, `CANCELLED`, `NEEDS_INPUT` 이후에는 같은 request를 terminal 상태로 보고 지연 도착한 PENDING/RUNNING update를 무시한다.
 - callback 또는 queue consumer는 중복 메시지를 받을 수 있다고 가정한다.
 
 ## 실패 처리
 
-입력 패턴까지 준비된 뒤 검색이 실패할 수 있다. 이때는 `FAILED` 스냅샷에도 가능하면 `inputPattern`을 포함한다.
+입력 패턴까지 준비된 뒤 검색이 실패할 수 있다. 이때는 `FAILED`의 `assistantContentJson`에도 가능하면 `inputPattern`을 포함한다.
 
 ```json
 {
@@ -288,11 +301,22 @@ SSE 이벤트 발행 전에 DB를 먼저 갱신한다. 그래야 SSE 수신 실�
   "requestId": 123,
   "inputPattern": {},
   "errorCode": "SEARCH_ENGINE_TIMEOUT",
-  "errorMessage": "검색 엔진 응답 시간이 초과되었습니다."
+  "message": null
 }
 ```
 
-프론트는 입력 패턴 카드를 유지하고 실패 메시지를 표시한다.
+`FAILED`에서 지원하는 `errorCode`는 다음과 같다.
+
+- `SEARCH_ENGINE_UNAVAILABLE`
+- `SEARCH_ENGINE_TIMEOUT`
+- `IMAGE_ANALYSIS_FAILED`
+- `PATTERN_EXTRACTION_FAILED`
+- `INVALID_REQUEST`
+- `UNKNOWN_SEARCH_ERROR`
+
+`errorMessage`는 `assistantContentJson`에 포함하지 않는다. 프론트는 입력 패턴 카드를 유지하고
+`errorCode`를 현재 언어의 i18n 문구로 변환한다. 코드가 없거나 알 수 없는 값이면
+`UNKNOWN_SEARCH_ERROR` 문구를 사용하며, 백엔드의 `message`는 실패 안내 문구로 표시하지 않는다.
 
 ## 필드 이름 정책
 
@@ -318,6 +342,7 @@ SSE 이벤트 발행 전에 DB를 먼저 갱신한다. 그래야 SSE 수신 실�
 
 - `RUNNING` 중 `inputPattern`이 있으면 입력 패턴 카드를 먼저 렌더링한다.
 - `FAILED`, `NOT_FOUND`에도 `inputPattern`이 있으면 카드를 유지한다.
+- `FAILED`는 `assistantContentJson.errorCode`를 한·영 i18n 문구로 변환하고 백엔드 문장을 직접 노출하지 않는다.
 - `SUCCEEDED`에는 `inputPattern`과 `resultSet`을 함께 렌더링한다.
 - 알려진 `inputPattern.extractionMethod`가 있으면 입력 패턴 카드 제목에 추출 방식 배지를 표시한다.
 - `extractionMethod`가 없거나 `null`이거나 알 수 없는 값이면 배지를 생략한다.

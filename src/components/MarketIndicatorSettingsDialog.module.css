@@ -1,0 +1,391 @@
+.indicatorSettingsBackdrop {
+  align-items: center;
+  background: rgba(2, 8, 18, 0.58);
+  display: flex;
+  inset: 0;
+  justify-content: center;
+  padding: 24px;
+  position: fixed;
+  z-index: 40;
+}
+
+.indicatorSettingsPanel {
+  background: #081421;
+  border: 1px solid rgba(96, 165, 250, 0.36);
+  border-radius: 14px;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.58);
+  display: flex;
+  flex-direction: column;
+  max-height: min(760px, calc(100vh - 48px));
+  overflow: hidden;
+  padding: 0;
+  width: min(640px, calc(100vw - 64px));
+  z-index: 41;
+}
+
+.indicatorSettingsHeader {
+  align-items: center;
+  border-bottom: 1px solid rgba(148, 177, 216, 0.16);
+  display: flex;
+  justify-content: space-between;
+  padding: 18px 20px 16px;
+}
+
+.indicatorSettingsTitle {
+  align-items: center;
+  display: flex;
+  gap: 11px;
+}
+
+.indicatorSettingsTitle > span {
+  border-radius: 999px;
+  box-shadow: 0 0 12px currentColor;
+  flex: 0 0 auto;
+  height: 9px;
+  width: 9px;
+}
+
+.indicatorSettingsTitle strong {
+  color: #f4f8ff;
+  font-size: 16px;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.indicatorSettingsTitle p {
+  color: rgba(180, 200, 226, 0.65);
+  font-size: 11px;
+  margin: 1px 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settingsCloseButton {
+  align-items: center;
+  background: rgba(148, 177, 216, 0.08);
+  border: 1px solid rgba(148, 177, 216, 0.14);
+  border-radius: 8px;
+  color: rgba(220, 232, 248, 0.74);
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 19px;
+  height: 30px;
+  justify-content: center;
+  line-height: 1;
+  width: 30px;
+}
+
+.settingsCloseButton:hover {
+  background: rgba(148, 177, 216, 0.15);
+  color: #fff;
+}
+
+.indicatorSettingsBody {
+  flex: 1 1 auto;
+  max-height: min(62vh, 580px);
+  overflow-y: auto;
+  padding: 18px 20px;
+}
+
+.settingsSectionHeading {
+  align-items: center;
+  display: flex;
+  gap: 9px;
+  margin-bottom: 13px;
+}
+
+.settingsSectionHeading strong {
+  color: #dceaff;
+  font-size: 13px;
+  flex: 0 0 auto;
+}
+
+.settingsSectionHeading p {
+  color: rgba(180, 200, 226, 0.62);
+  font-size: 11px;
+  margin: 1px 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.movingAverageTableHeader,
+.movingAverageRow,
+.seriesStyleHeader,
+.seriesStyleRow {
+  align-items: center;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: 112px minmax(90px, 1fr) 90px 62px;
+}
+
+.movingAverageTableHeader,
+.seriesStyleHeader {
+  color: rgba(166, 189, 218, 0.58);
+  font-size: 10px;
+  font-weight: 800;
+  padding: 0 11px 7px;
+}
+
+.movingAverageRows,
+.seriesStyleRows {
+  display: grid;
+  gap: 7px;
+}
+
+.movingAverageRow,
+.seriesStyleRow {
+  background: rgba(14, 31, 52, 0.54);
+  border: 1px solid rgba(148, 177, 216, 0.13);
+  border-radius: 9px;
+  padding: 9px 10px;
+  transition: border-color 140ms ease, opacity 140ms ease;
+}
+
+.movingAverageRow[data-enabled="true"],
+.seriesStyleRow[data-enabled="true"] {
+  border-color: rgba(72, 148, 255, 0.38);
+}
+
+.movingAverageRow[data-enabled="false"],
+.seriesStyleRow[data-enabled="false"] {
+  opacity: 0.56;
+}
+
+.lineEnableButton {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  color: rgba(211, 225, 244, 0.68);
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 12px;
+  font-weight: 900;
+  gap: 8px;
+  padding: 0;
+}
+
+.lineEnableButton > span {
+  background: rgba(148, 177, 216, 0.16);
+  border: 1px solid rgba(148, 177, 216, 0.32);
+  border-radius: 4px;
+  height: 17px;
+  position: relative;
+  width: 17px;
+}
+
+.lineEnableButton[aria-pressed="true"] {
+  color: #f4f8ff;
+}
+
+.lineEnableButton[aria-pressed="true"] > span {
+  background: #1677ff;
+  border-color: #4b9cff;
+}
+
+.lineEnableButton[aria-pressed="true"] > span::after {
+  color: #fff;
+  content: "✓";
+  font-size: 11px;
+  left: 50%;
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -52%);
+}
+
+.movingAverageRow input[type="number"],
+.movingAverageRow select,
+.seriesStyleRow input[type="number"],
+.seriesStyleRow select,
+.numericSettingsGrid input {
+  background: #0d2035;
+  border: 1px solid rgba(148, 177, 216, 0.18);
+  border-radius: 7px;
+  color: #f0f6ff;
+  font-size: 12px;
+  font-weight: 800;
+  height: 34px;
+  min-width: 0;
+  padding: 0 10px;
+  width: 100%;
+}
+
+.movingAverageRow input:focus-visible,
+.movingAverageRow select:focus-visible,
+.seriesStyleRow input:focus-visible,
+.seriesStyleRow select:focus-visible,
+.numericSettingsGrid input:focus-visible,
+.lineEnableButton:focus-visible,
+.settingsCloseButton:focus-visible {
+  outline: 2px solid #67b4ff;
+  outline-offset: 2px;
+}
+
+.movingAverageRow input:disabled,
+.movingAverageRow select:disabled,
+.seriesStyleRow input:disabled,
+.seriesStyleRow select:disabled {
+  cursor: not-allowed;
+}
+
+.lineColorControl {
+  align-items: center;
+  background: #0d2035;
+  border: 1px solid rgba(148, 177, 216, 0.18);
+  border-radius: 7px;
+  cursor: pointer;
+  display: inline-flex;
+  height: 34px;
+  justify-content: center;
+  position: relative;
+}
+
+.lineColorControl > span {
+  border: 2px solid rgba(255, 255, 255, 0.7);
+  border-radius: 999px;
+  height: 17px;
+  width: 17px;
+}
+
+.lineColorControl input {
+  inset: 0;
+  opacity: 0;
+  position: absolute;
+  width: 100%;
+}
+
+.lineColorControl[data-disabled="true"] {
+  cursor: not-allowed;
+}
+
+.settingsError {
+  color: #fb8b8f;
+  font-size: 11px;
+  margin: 10px 0 0;
+}
+
+.indicatorEditor {
+  display: grid;
+  gap: 22px;
+}
+
+.numericSettingsSection {
+  border-bottom: 1px solid rgba(148, 177, 216, 0.13);
+  padding-bottom: 20px;
+}
+
+.numericSettingsGrid {
+  display: grid;
+  gap: 9px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.numericSettingsGrid label {
+  align-items: center;
+  background: rgba(14, 31, 52, 0.54);
+  border: 1px solid rgba(148, 177, 216, 0.13);
+  border-radius: 9px;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) 110px;
+  padding: 9px 10px;
+}
+
+.numericSettingsGrid label > span {
+  color: rgba(211, 225, 244, 0.72);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.seriesValuePlaceholder {
+  color: rgba(166, 189, 218, 0.45);
+  font-size: 12px;
+  text-align: center;
+}
+
+.indicatorSettingsActions {
+  align-items: center;
+  background: rgba(5, 14, 25, 0.72);
+  border-top: 1px solid rgba(148, 177, 216, 0.14);
+  display: flex;
+  justify-content: space-between;
+  padding: 13px 20px;
+}
+
+.indicatorSettingsActions > div {
+  display: flex;
+  gap: 8px;
+}
+
+.indicatorSettingsActions button {
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 900;
+  min-height: 36px;
+  padding: 0 16px;
+}
+
+.settingsResetButton,
+.settingsCancelButton {
+  background: rgba(148, 177, 216, 0.08);
+  border: 1px solid rgba(148, 177, 216, 0.18);
+  color: rgba(214, 228, 246, 0.76);
+}
+
+.settingsApplyButton {
+  background: linear-gradient(135deg, #1677ff, #4798ff);
+  border: 1px solid #62a9ff;
+  box-shadow: 0 7px 18px rgba(22, 119, 255, 0.24);
+  color: #fff;
+  min-width: 86px;
+}
+
+.indicatorSettingsActions button:hover:not(:disabled) {
+  filter: brightness(1.12);
+}
+
+.indicatorSettingsActions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.42;
+}
+
+@media (max-width: 680px) {
+  .indicatorSettingsBackdrop {
+    padding: 8px;
+  }
+
+  .indicatorSettingsPanel {
+    max-height: calc(100vh - 16px);
+    width: 100%;
+  }
+
+  .indicatorSettingsHeader,
+  .indicatorSettingsBody,
+  .indicatorSettingsActions {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .movingAverageTableHeader,
+  .seriesStyleHeader {
+    display: none;
+  }
+
+  .movingAverageRow,
+  .seriesStyleRow {
+    gap: 6px;
+    grid-template-columns: 82px minmax(62px, 1fr) 68px 46px;
+    padding: 8px;
+  }
+
+  .numericSettingsGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .indicatorSettingsActions button {
+    padding: 0 11px;
+  }
+}
+

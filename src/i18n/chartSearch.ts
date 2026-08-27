@@ -3,6 +3,7 @@ import type { LocalizedMessages } from './schema'
 export type ChartSearchMessageKey =
   | 'upload.title'
   | 'upload.description'
+  | 'upload.cleanChartHint'
   | 'upload.drop'
   | 'upload.browse'
   | 'upload.selected'
@@ -30,6 +31,7 @@ export const chartSearchMessages: LocalizedMessages<ChartSearchMessageKey> = {
   ko: {
     'upload.title': '차트 이미지',
     'upload.description': '캔들 흐름이 보이는 스크린샷을 업로드하세요.',
+    'upload.cleanChartHint': '추세선이나 도형 표시가 없는 깨끗한 차트 원본을 첨부하면 이미지 인식 정확도가 높아집니다.',
     'upload.drop': '이미지를 여기에 놓거나',
     'upload.browse': '파일 선택',
     'upload.selected': '선택된 파일',
@@ -56,6 +58,7 @@ export const chartSearchMessages: LocalizedMessages<ChartSearchMessageKey> = {
   en: {
     'upload.title': 'Chart image',
     'upload.description': 'Upload a screenshot where the candle flow is visible.',
+    'upload.cleanChartHint': 'For better image recognition, upload a clean original chart without trendlines or drawing overlays.',
     'upload.drop': 'Drop an image here or',
     'upload.browse': 'choose file',
     'upload.selected': 'Selected file',

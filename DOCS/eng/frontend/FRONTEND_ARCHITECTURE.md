@@ -78,8 +78,11 @@ Current state ownership:
 - `App.tsx`: locale, toast message, global modal composition, router/analytics wiring
 - `src/features/auth/useAuthFlow.ts`: authenticated user, auth callback handling, logout, identity verification prompt state
 - `src/features/search/useChartAttachment.ts`: upload validation, preview URL, image attachment readiness
-- `src/features/search/useChartSearchFlow.ts`: chat thread/message state, search preferences, assistant search SSE updates, request polling fallback
-- `src/features/market/useMarketCandles.ts`: `/charts` latest-N or exact-range candle loading, older/newer lazy loading, stale response protection
+- `src/features/search/useChartSearchFlow.ts`: chat thread/message state and thread title updates, search preferences, assistant search SSE updates, request polling fallback
+- `src/features/market/useMarketCandles.ts`: `/charts` latest-N or exact-range candle loading, shortage-based older/newer lazy loading, active-series cache composition, stale response protection
+- `src/features/market/marketCandleCache.ts`: selection and bounds for the current symbol/timeframe in-memory cache of candles evicted from the display window
+- `src/pages/AccountProfileForm.tsx`: profile form and server-error state
+- `src/pages/AccountCommunityActivity.tsx`: account community tabs, page, and request state
 
 Rules:
 
@@ -96,7 +99,7 @@ Current files:
 
 - `auth.ts`: login URL, current user, logout, temporary identity verification start
 - `marketData.ts`: market catalog, latest-candle, and exact-range candle queries for `/charts`
-- `chat.ts`: workspace chat threads, messages, multipart image search requests, attachment URLs
+- `chat.ts`: workspace chat thread queries/title updates, messages, multipart image search requests, attachment URLs
 
 Planned files:
 
@@ -117,34 +120,47 @@ Rules:
 
 - Landing screen
 - Chart image upload
+- Clean-source chart guidance below the upload controls
 - Start analysis
 - Business footer
 
 ### `WorkspacePage`
 
 - Backend chat thread list
+- Thread rename plus outside-click/`Escape` menu dismissal
+- Original uploaded filenames for USER image attachments
 - Current image input through the composer `+` button or drag-and-drop onto the input
 - Prompt input
 - Search preference controls
+- Empty-session beta, image-quality, preference, and supported-market guidance
+- Preference overlay anchored above the composer without consuming timeline space
 - USER and ASSISTANT message timeline
 - Assistant result rendering through `WorkspaceSearchResults`
 
 ### `AccountPage`
 
 - Logged-out state
-- Profile information
-- Identity verification status
-- Token balance
-- Placeholder areas for payment and token usage history
+- Read-only name/email and editable nickname/phone fields
+- Profile API updates and global authenticated-user replacement
+- Country-code selection and keyboard interaction through `AccountCountryCallingCodeDropdown`
+- Country-aware validation and E.164 normalization through `accountPhoneNumber` and `libphonenumber-js`
+- Server-paginated community activity through `AccountCommunityActivity`
+- Currently unavailable treatment for identity verification, token balance, payment information, and payment history
+
+Profile, calling-code input, and community activity own separate components and CSS Modules. Unavailable panels do not issue their related API requests.
 
 ### `MarketChartPage`
 
 - Market catalog loading
-- Asset class, exchange, instrument type, symbol, timeframe, and range controls through `MarketChartControls`
+- Asset class, exchange, instrument type, symbol, and timeframe controls through `MarketChartControls`
+- Catalog selection through `useMarketCatalogSelection` and searchable-symbol interaction through `useMarketSymbolCombobox`
+- Indicator preference persistence and setting-derived candle warmup through `useMarketChartPreferences`
 - Latest available N-candle loading for normal entry and exact URL range loading for search-result entry
 - Candle chart rendering through the market data API
-- Volume and 20 moving average display toggles
-- Past/future candle lazy loading through `useMarketCandles`
+- OHLCV-based trend, momentum, volatility, and volume indicator selection through `MarketIndicatorToolbar`
+- Selected-listing and candle summary presentation through `MarketChartMetrics`
+- Shortage-based past/future candle lazy loading, a 5,000-candle display window and active-series cache, non-blocking errors, and retry through `useMarketCandles`
+- See `../market-data/CHART_INDICATOR_POLICY.md` for the detailed indicator contract
 
 ### `PricingPage`
 
@@ -160,9 +176,10 @@ Rules:
 
 ## Shared Component Responsibilities
 
-- `AppHeader`: brand, navigation, login/logout, locale switcher
+- `AppHeader`: brand and product-stage badge, role-aware navigation, login/logout, locale switcher
 - `BusinessFooter`: business information, legal/policy links, support link
-- `MarketCandlestickChart`: Lightweight Charts wrapper for candles, volume, moving average, and lazy-loading callbacks
+- `MarketCandlestickChart`: Lightweight Charts lifecycle, shortage callbacks, viewport-anchor restoration, and DOM/RAF tooltip and overlay interaction
+- `marketChartRenderer`: typed data application, appearance, and pane assignment for active and visible candle/indicator series
 - `PhoneVerificationPromptModal`: post-login identity verification prompt
 - `ToastViewport`: global toast display
 - `Summary`: analysis summary and metric display
@@ -190,7 +207,7 @@ src/features
 
 The `features` directory currently contains auth and chart search flow hooks. Larger flows such as payment, identity redirect handling, and token ledger screens should grow within the same boundary.
 
-When route pages become too large, split page-owned helpers without moving route ownership. Current examples are `src/pages/WorkspaceSearchResults.tsx` for workspace result rendering and `src/pages/MarketChartControls.tsx` for chart controls.
+When route pages become too large, split page-owned helpers without moving route ownership. Current examples are `src/pages/WorkspaceSearchResults.tsx` for workspace result rendering, `src/pages/MarketChartControls.tsx` for chart controls, and `src/pages/AccountProfileForm.tsx` plus `src/pages/AccountCommunityActivity.tsx` for account features.
 
 ## Pre-Work Checklist
 

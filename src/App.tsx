@@ -53,10 +53,11 @@ function App() {
     authUser,
     dismissPhoneVerificationPrompt,
     handleGoogleLogin,
-    handleLogout,
+    handleLogout: handleAuthLogout,
     handleStartPhoneVerification,
     refreshCurrentUser,
     showPhoneVerificationPrompt,
+    updateCurrentUserProfile,
   } = useAuthFlow({
     page,
     routerNavigate,
@@ -76,6 +77,13 @@ function App() {
     onNavigateWorkspace: () => navigate('workspace'),
     page,
   })
+
+  function handleLogout() {
+    void handleAuthLogout({
+      beforeRequest: chartSearch.suspendRealtimeForLogout,
+      onFailure: chartSearch.resumeRealtimeAfterLogoutFailure,
+    })
+  }
 
   function requireAuth() {
     if (authUser) {
@@ -110,7 +118,7 @@ function App() {
           onClose={dismissPhoneVerificationPrompt}
           onStart={handleStartPhoneVerification}
           t={t}
-          userName={authUser.name}
+          userName={authUser.nickname ?? authUser.name}
         />
       ) : null}
       <AppRoutes
@@ -137,7 +145,7 @@ function App() {
         onAuthUserRefresh={async () => {
           await refreshCurrentUser()
         }}
-        onStartPhoneVerification={handleStartPhoneVerification}
+        onProfileUpdate={updateCurrentUserProfile}
         showToast={showToast}
         workspace={{
           canSubmit: chartSearch.canSubmit,
@@ -154,6 +162,7 @@ function App() {
           onPromptChange: chartSearch.setSearchPrompt,
           onSubmit: handleProtectedSubmit,
           onThreadDelete: chartSearch.handleThreadDelete,
+          onThreadRename: chartSearch.handleThreadRename,
           onThreadSelect: chartSearch.handleThreadSelect,
           previewUrl: chartSearch.previewUrl,
           prompt: chartSearch.searchPrompt,

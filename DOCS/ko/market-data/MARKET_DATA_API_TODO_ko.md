@@ -28,7 +28,6 @@
 - 주식, ETF, 지수, 외환
 - Upbit, Coinbase, NASDAQ, NYSE, KRX
 - 실시간 candle update
-- 보조지표
 - 즐겨찾기, 최근 조회 심볼
 - 대량 심볼 검색 UI
 
@@ -54,8 +53,8 @@
 - [x] 현재 선택 범위 안에서 심볼 검색형 combobox 제공
 - [x] listing별 지원 타임프레임만 표시
 - [x] Lightweight Charts 기반 캔들 차트 표시
-- [x] 거래량 표시 toggle
-- [x] 20 이동평균 표시 toggle
+- [x] 거래량과 MA 기본 toggle
+- [x] OHLCV 기반 보조지표 선택·설정·localStorage 저장
 - [x] 데이터 없음 상태 표시
 - [x] 과거/미래 방향 lazy loading
 - [x] lazy loading 중복 요청 방지
@@ -65,7 +64,8 @@
 
 ### 1. Catalog 품질 보강
 
-- [ ] 실제 조회 가능한 listing만 `symbols`에 포함한다.
+- [x] 거래 지원·미지원 listing을 모두 `symbols`에 포함하고 `tradingSupported`, `status`로 구분한다.
+- [x] 일반 진입용 `defaultListingId`를 catalog 최상위에 제공한다.
 - [ ] listing id는 안정적으로 유지한다. 예: `binance-spot-btcusdt`.
 - [ ] `displayName`은 사용자에게 보일 이름으로 제공한다. 예: `BTC/USDT`, `BTC/USDT Perp`.
 - [ ] `supportedTimeframes`는 해당 listing에서 실제 조회 가능한 값만 포함한다.
@@ -85,9 +85,13 @@
   "baseSymbol": "BTC",
   "quoteSymbol": "USDT",
   "dataProvider": "binance",
+  "tradingSupported": true,
+  "status": "TRADING",
   "supportedTimeframes": ["5m", "15m", "30m", "1h", "2h", "4h", "6h", "8h", "12h", "1d", "3d", "1w"]
 }
 ```
+
+`DELISTED`를 포함한 미지원 listing도 과거 차트 조회를 위해 목록에 유지한다.
 
 ### 2. Candle range query 안정화
 
@@ -126,7 +130,7 @@ GET /api/v1/market/candles/latest?listingId=binance-spot-btcusdt&timeframe=5m&li
 
 ### 4. Lazy loading 대응
 
-프론트는 차트 이동 중 아래와 같은 요청을 반복적으로 보낼 수 있다.
+프론트는 차트 이동 중 visible logical range의 부족분과 화면 밖 버퍼를 계산해 한 방향으로 한 번, 최대 1,000개의 아래 요청을 보낼 수 있다.
 
 - 과거 방향: 현재 보유한 가장 오래된 candle 이전 구간
 - 미래 방향: 현재 보유한 가장 최신 candle 이후 구간
@@ -166,7 +170,7 @@ GET /api/v1/market/candles/latest?listingId=binance-spot-btcusdt&timeframe=5m&li
 
 ### 우선순위 높음
 
-- [ ] 실제 백엔드 서버와 `/charts` 수동 검증
+- [x] 실제 백엔드 서버와 `/charts` 수동 검증
 - [ ] catalog 응답이 비어 있을 때 선택 UI가 자연스럽게 비활성화되는지 확인
 - [ ] candle 응답이 빈 배열일 때 "데이터가 없습니다" 상태 확인
 - [ ] 과거 lazy loading이 여러 번 연속으로 동작하는지 확인
@@ -175,15 +179,17 @@ GET /api/v1/market/candles/latest?listingId=binance-spot-btcusdt&timeframe=5m&li
 ### 우선순위 중간
 
 - [ ] lazy loading 중 작은 로딩 표시 추가 검토
-- [ ] lazy loading 실패를 전체 차트 에러로 만들지 않고 비차단 안내로 표시
+- [x] lazy loading 실패를 전체 차트 에러로 만들지 않고 비차단 안내와 재시도로 표시
 - [x] 현재 catalog 하위 symbol 목록을 프론트 검색형 combobox로 필터링
 - [ ] API 에러 `code`별 i18n 메시지 추가
-- [ ] 한 번에 보관하는 candle 수 상한 검토
+- [x] 동일 심볼·타임프레임의 표시 candle을 최대 5,000개로 제한하고 양방향 sliding window 적용
+- [x] 표시 창에서 제거된 candle을 현재 심볼·타임프레임 전용 최대 5,000개 메모리 캐시에서 재사용
+- [x] visible range 부족분 기반 요청량을 최소 180개, 최대 1,000개로 제한하고 데이터 반영 후 자동 보충하지 않음
 
 ### 우선순위 낮음
 
 - [ ] 실시간 candle update 방식 설계. 예: polling, SSE, WebSocket
-- [ ] 보조지표 구조 설계. 예: MA 기간 선택, RSI, MACD
+- [x] 보조지표 구조와 설정 정책 구현. 상세 기준은 `CHART_INDICATOR_POLICY_ko.md` 참고
 - [ ] 최근 조회 심볼 저장
 - [ ] 관심 심볼 또는 즐겨찾기
 

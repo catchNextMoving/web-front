@@ -80,17 +80,27 @@ Service identity: "Historical Market Chart Similarity Search"
 - Use the branch naming convention `<type>/<short-kebab-case-description>`. Choose the prefix that matches the work, such as `feature/market-catalog`, `fix/chart-result-link`, `docs/branch-workflow`, `refactor/search-parser`, `test/search-contract`, or `chore/dependency-update`.
 - Keep each branch and PR focused on one coherent change. Do not combine unrelated fixes, features, or documentation updates.
 - An implementation request authorizes creating a branch, editing files, and verification only. Commit, push, and PR creation require an explicit user request.
-- When the user explicitly requests a PR, the agent delivery flow is: verify -> commit -> push -> open a PR -> report the PR and check status -> stop.
-- Use Conventional Commits for commits and provide the change rationale, verification results, and known limitations in the PR description.
+- When the user explicitly requests a PR, inspect every document related to all changes accumulated on the branch, not only the latest request. Before committing, update any stale contract, implementation, operational, and language-counterpart documents so they match the final code.
+- The PR delivery flow is: documentation sync audit and update -> verify -> commit -> push -> open a PR -> report the PR and check status -> stop.
+- Use Conventional Commits for commits and provide the change rationale and any known limitations in the PR description. Do not add a verification or test-results section to PR descriptions.
 - The agent must never merge a PR. PR review, approval, and merge are performed exclusively by the user.
 - Do not delete a PR branch after the user merges it unless the user explicitly requests branch cleanup.
 - If branch creation, push, PR creation, or checks are blocked by permissions, remote configuration, or external failures, do not bypass the workflow. Report the blocker and the next safe action.
 - Direct changes to the default branch are allowed only when the user explicitly requests an exception.
 
+## 4-2) Production Release Workflow
+- Before preparing or reviewing a `develop -> main` release PR, read `DOCS/ko/deployment/RELEASE_PROCESS_ko.md` and `DOCS/ko/deployment/WEB_FRONT_CENTRAL_DEPLOYMENT_ko.md`.
+- A production release PR requires an explicit user request and must use `release: vMAJOR.MINOR.PATCH` or `release: vMAJOR.MINOR.PATCH-beta.NUMBER` as its title.
+- Treat the user's manual merge of the release PR as final production deployment approval. Release PRs must use **Create a merge commit**, and the agent must never merge them.
+- The release PR title is the authoritative release version. Do not update `package.json` only to carry the production version.
+- Publish a GitHub Release only after production validation and only when the user explicitly requests it; main merge and automatic deployment do not authorize GitHub Release publication.
+
 ## 5) Agent Working Principles
 - If requirements are unclear, ask first instead of assuming.
 - Check impact before changes; share verification results after changes.
 - If blocked or failed, provide the cause and 1-2 alternatives.
+- When writing a handoff prompt for another project, such as the main server, keep it concise and include only the core cross-project contracts, required context, and completion criteria.
+- Do not prescribe implementation details that the receiving project can decide internally.
 
 ## 6) Language Note
 - The user's overall working language for this project is Korean.

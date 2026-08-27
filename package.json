@@ -11,7 +11,17 @@
     "test:admin": "npm run test:admin:contract && npm run test:admin:ui",
     "test:admin:contract": "node --experimental-strip-types --test scripts/admin-batch-contract.test.ts scripts/admin-batch-job-contract.test.ts",
     "test:admin:ui": "vitest run scripts/admin-batch-ui.test.tsx",
+    "test:api-client": "node --experimental-strip-types --test scripts/api-client-csrf.test.ts",
+    "test:account": "vitest run scripts/auth-profile-api.test.ts scripts/account-phone-number.test.ts scripts/community-my-activity-api.test.ts scripts/account-profile.test.tsx scripts/account-community-activity.test.tsx",
     "test:community": "node --experimental-strip-types --test scripts/community-rich-text.test.ts scripts/community-list-contract.test.ts",
+    "test:market-chart": "npm run test:market-chart:unit && npm run test:market-chart:ui",
+    "test:market-chart:unit": "node --experimental-strip-types --test scripts/market-chart-presentation.test.ts",
+    "test:market-chart:ui": "vitest run scripts/market-chart-ui.test.tsx scripts/market-candle-loading.test.tsx scripts/market-chart-renderer.test.tsx scripts/business-footer.test.tsx",
+    "test:sse": "npm run test:sse:contract && npm run test:sse:ui",
+    "test:sse:contract": "node --experimental-strip-types --test scripts/chart-search-sse.test.ts",
+    "test:sse:ui": "vitest run scripts/chart-search-flow.test.tsx scripts/auth-logout-flow.test.tsx",
+    "test:workspace": "vitest run scripts/workspace-timeline.test.tsx scripts/workspace-thread-rename.test.tsx",
+    "test:ci": "npm run verify:contracts && npm run test:api-client && npm run test:admin && npm run test:account && npm run test:community && npm run test:market-chart && npm run test:sse && npm run test:workspace",
     "verify:contracts": "node --experimental-strip-types --test scripts/contract-fixtures.test.ts",
     "preview": "vite preview"
   },
@@ -23,10 +33,11 @@
     "@tiptap/extension-text-align": "^3.30.1",
     "@tiptap/react": "^3.30.1",
     "@tiptap/starter-kit": "^3.30.1",
+    "libphonenumber-js": "^1.13.11",
     "lightweight-charts": "^5.2.0",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
-    "react-router-dom": "^7.15.1"
+    "react-router-dom": "^7.18.2"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

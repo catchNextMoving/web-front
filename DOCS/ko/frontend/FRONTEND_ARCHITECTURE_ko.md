@@ -82,11 +82,13 @@ try_files $uri $uri/ /index.html;
 - `src/features/identity/identityVerificationFlow.ts`: 한국 다날 본인인증 prepare, PortOne SDK 실행, complete 처리
 - `src/features/identity/useIdentityVerificationRedirectResult.ts`: `/identity-verification/redirect` 복귀 결과 확인, complete, 사용자 상태 갱신
 - `src/features/search/useChartAttachment.ts`: 업로드 파일 검증, 미리보기 URL, 이미지 첨부 준비 상태
-- `src/features/search/useChartSearchFlow.ts`: chat thread/message 상태, 검색 환경설정, ASSISTANT 검색 SSE 갱신, request polling fallback
-- `src/features/market/useMarketCandles.ts`: `/charts` 최신 N개 또는 지정 구간 candle 조회, 과거/미래 lazy loading, stale response 방지
+- `src/features/search/useChartSearchFlow.ts`: chat thread/message 상태와 thread 제목 갱신, 검색 환경설정, ASSISTANT 검색 SSE 갱신, request polling fallback
+- `src/features/market/useMarketCandles.ts`: `/charts` 최신 N개 또는 지정 구간 candle 조회, 부족분 기반 과거/미래 lazy loading, 활성 심볼 캐시 조립, stale response 방지
+- `src/features/market/marketCandleCache.ts`: 표시 창에서 제거된 캔들의 현재 심볼·타임프레임 전용 메모리 캐시 선택·상한 관리
 - `src/features/payment/usePricingPayment.ts`: `/pricing` 결제 준비, PortOne SDK 호출, confirm/start, 사용자 상태 갱신
-- `src/features/payment/useAccountPayment.ts`: `/account` 구독/결제 내역 조회, 구독 해지/변경, 단건 환불 처리
 - `src/features/payment/usePaymentRedirectResult.ts`: `/payment/redirect` 복귀 결과 확인, confirm/start, pending 상태 정리
+- `src/pages/AccountProfileForm.tsx`: 프로필 폼과 서버 오류 상태
+- `src/pages/AccountCommunityActivity.tsx`: 마이페이지 커뮤니티 탭, 페이지, 조회 상태
 
 규칙:
 
@@ -104,7 +106,7 @@ API 호출은 `src/lib/api` 아래 도메인 파일에 둔다.
 - `auth.ts`: 로그인 URL, 현재 사용자 조회, 로그아웃
 - `identity.ts`: PortOne 다날 한국 본인인증 prepare/complete
 - `marketData.ts`: `/charts` 시장 catalog, 최신 candle, 정확한 candle range 조회
-- `chat.ts`: 작업실 chat thread, message, multipart 이미지 검색 요청, 첨부 URL
+- `chat.ts`: 작업실 chat thread 조회/제목 수정, message, multipart 이미지 검색 요청, 첨부 URL
 - `payment.ts`: 단건 토큰 결제, 구독, 환불/해지, 결제 내역
 
 추가 예정:
@@ -124,39 +126,47 @@ API 호출은 `src/lib/api` 아래 도메인 파일에 둔다.
 
 - 서비스 첫 화면
 - 차트 이미지 업로드
+- 업로드 컨트롤 아래 깨끗한 차트 원본 사용 안내
 - 분석 시작
 - 사업자 푸터 표시
 
 ### `WorkspacePage`
 
 - 백엔드 chat thread 목록 표시
+- thread 이름변경과 바깥 클릭/`Escape` 메뉴 닫기
+- USER 첨부 이미지 원본 파일명 표시
 - composer의 `+` 버튼 또는 입력창 드래그 앤 드롭으로 현재 이미지 입력
 - 프롬프트 입력
 - 검색 환경설정 컨트롤
+- 빈 세션의 베타, 이미지 품질, 검색 옵션, 지원 시장 안내
+- 메시지 영역을 줄이지 않고 composer 위에 겹쳐지는 검색 환경설정 오버레이
 - USER/ASSISTANT 메시지 타임라인
 - ASSISTANT 결과 렌더링은 `WorkspaceSearchResults`가 담당
 
 ### `AccountPage`
 
 - 로그인 필요 상태
-- 프로필 정보
-- 본인인증 상태
-- 토큰 잔액
-- 현재 구독 상태
-- 구독 해지와 플랜 변경
-- 결제 내역
-- 단건 결제 환불 요청
+- 읽기 전용 이름/이메일과 수정 가능한 닉네임/전화번호
+- 프로필 변경 API와 전역 인증 사용자 갱신
+- `AccountCountryCallingCodeDropdown`의 국가번호 선택과 키보드 상호작용
+- `accountPhoneNumber`의 `libphonenumber-js` 기반 검증 및 E.164 정규화
+- `AccountCommunityActivity`의 탭별 10개 단위 서버 페이지네이션
+- 본인인증, 토큰 잔액, 결제 정보, 결제 내역의 현재 이용 불가 표시
 
-토큰 원장 조회는 아직 연결되어 있지 않다.
+프로필, 국가번호 입력, 커뮤니티 활동은 페이지에서 분리된 컴포넌트와 CSS Module이 담당한다. 이용 불가 패널은 관련 API를 호출하지 않는다.
 
 ### `MarketChartPage`
 
 - 시장 catalog 조회
-- 자산군, 거래소, 상품 유형, 심볼, 타임프레임, 조회 개수 선택은 `MarketChartControls`가 담당
+- 자산군, 거래소, 상품 유형, 심볼, 타임프레임 선택은 `MarketChartControls`가 담당
+- catalog 선택은 `useMarketCatalogSelection`, 검색형 심볼 상호작용은 `useMarketSymbolCombobox`가 담당
+- 지표 설정 저장과 현재 설정 기반 캔들 워밍업 계산은 `useMarketChartPreferences`가 담당
 - 일반 진입은 실제로 존재하는 최신 N개 candle을 조회하고, 검색 결과 진입은 URL의 정확한 시간 구간을 조회
 - market data API 기반 캔들 차트 표시
-- 거래량과 20 이동평균 표시 토글
-- 과거/미래 candle lazy loading은 `useMarketCandles`가 담당
+- OHLCV 기반 추세·모멘텀·변동성·거래량 지표 선택과 설정은 `MarketIndicatorToolbar`가 담당
+- 선택 listing과 캔들 요약 표시는 `MarketChartMetrics`가 담당
+- 부족분 기반 과거/미래 candle lazy loading, 최대 5,000개 표시 창과 활성 심볼 캐시, 비차단 오류 안내와 재시도는 `useMarketCandles`가 담당
+- 지표 상세 계약은 `../market-data/CHART_INDICATOR_POLICY_ko.md` 참고
 
 ### `PricingPage`
 
@@ -188,9 +198,10 @@ API 호출은 `src/lib/api` 아래 도메인 파일에 둔다.
 
 ## 공통 컴포넌트 책임
 
-- `AppHeader`: 브랜드, 주요 이동, 로그인/로그아웃, 언어 전환
+- `AppHeader`: 브랜드와 제품 단계 배지, 역할 기반 주요 이동, 로그인/로그아웃, 언어 전환
 - `BusinessFooter`: 사업자 정보, 약관/정책 링크, 고객지원 링크
-- `MarketCandlestickChart`: Lightweight Charts 기반 캔들, 거래량, 이동평균, lazy loading callback 처리
+- `MarketCandlestickChart`: Lightweight Charts lifecycle, 부족분 계산 callback, viewport anchor 복원, DOM/RAF 기반 tooltip·overlay 상호작용 처리
+- `marketChartRenderer`: 활성·표시 중인 캔들·지표 series 데이터 적용, 표시 설정, 패널 배치
 - `PhoneVerificationPromptModal`: 로그인 직후 본인인증 유도
 - `ToastViewport`: 전역 토스트 표시
 - `Summary`: 분석 요약/지표 표시
@@ -210,7 +221,6 @@ src/features
 |-- payment
 |   |-- portone.ts
 |   |-- pricingPlans.ts
-|   |-- useAccountPayment.ts
 |   |-- usePaymentRedirectResult.ts
 |   `-- usePricingPayment.ts
 `-- token
@@ -220,7 +230,7 @@ src/features
 
 현재 feature 폴더에는 인증 흐름, 차트 검색 흐름, 시장 데이터 흐름, 결제 SDK 래퍼와 결제 화면 흐름 훅이 있다. 결제 화면 자체는 `src/pages`에 있고, 요금제 카탈로그와 결제/구독/redirect 동작은 `src/features/payment`가 담당한다. 본인인증 redirect와 토큰 원장처럼 화면과 상태가 커지는 기능은 같은 경계로 확장한다.
 
-현재 페이지 내부 보조 컴포넌트가 커지는 경우에도 같은 원칙을 적용한다. 예를 들어 워크스페이스의 검색 결과 렌더링은 `src/pages/WorkspaceSearchResults.tsx`, 시장 차트 컨트롤은 `src/pages/MarketChartControls.tsx`로 분리해 라우트 페이지가 데이터 조립과 화면 배치에 집중하도록 한다.
+현재 페이지 내부 보조 컴포넌트가 커지는 경우에도 같은 원칙을 적용한다. 예를 들어 워크스페이스의 검색 결과 렌더링은 `src/pages/WorkspaceSearchResults.tsx`, 시장 차트 컨트롤은 `src/pages/MarketChartControls.tsx`, 마이페이지 프로필과 커뮤니티 활동은 `src/pages/AccountProfileForm.tsx`와 `src/pages/AccountCommunityActivity.tsx`로 분리해 라우트 페이지가 데이터 조립과 화면 배치에 집중하도록 한다.
 
 ## 작업 전 체크리스트
 

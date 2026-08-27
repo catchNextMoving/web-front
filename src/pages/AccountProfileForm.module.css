@@ -1,0 +1,224 @@
+.profileForm {
+  display: grid;
+  gap: 0;
+}
+
+.profileList {
+  display: grid;
+  margin: 0;
+}
+
+.profileRow {
+  display: grid;
+  gap: 5px;
+  padding: 12px 0;
+}
+
+.profileEditableStart {
+  border-top: 1px solid rgba(16, 24, 39, 0.14);
+  margin-top: 5px;
+  padding-top: 17px;
+}
+
+.profileRow dt {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.profileRow dd {
+  color: var(--text-strong);
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.profileRow input {
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  color: var(--text-strong);
+  font: inherit;
+  min-height: 34px;
+  padding: 5px 4px;
+  width: 100%;
+}
+
+.profileRow input:focus {
+  background: rgba(22, 119, 255, 0.06);
+  box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.2);
+  outline: none;
+}
+
+.profileRow input[aria-invalid='true'] {
+  box-shadow: 0 0 0 2px rgba(212, 61, 81, 0.35);
+}
+
+.profileRow input:disabled {
+  background: transparent;
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.profileRow dd > small,
+.profileFieldMeta small {
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.phoneInputGroup {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(170px, 0.62fr) minmax(0, 1fr);
+}
+
+.callingCodeDropdown {
+  min-width: 0;
+  position: relative;
+}
+
+.callingCodeTrigger {
+  align-items: center;
+  background: rgba(16, 24, 39, 0.055);
+  border: 1px solid rgba(16, 24, 39, 0.1);
+  border-radius: 6px;
+  color: var(--text-strong);
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  gap: 8px;
+  justify-content: space-between;
+  min-height: 34px;
+  padding: 5px 9px;
+  text-align: left;
+  width: 100%;
+}
+
+.callingCodeTrigger span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.callingCodeTrigger:hover:not(:disabled),
+.callingCodeTrigger[aria-expanded='true'] {
+  background: rgba(22, 119, 255, 0.08);
+  border-color: rgba(22, 119, 255, 0.26);
+}
+
+.callingCodeTrigger:focus-visible {
+  box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.2);
+  outline: none;
+}
+
+.callingCodeTrigger:disabled {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.callingCodeChevron {
+  color: var(--text-muted);
+  flex: 0 0 auto;
+  font-size: 16px;
+  line-height: 1;
+  transform: translateY(-1px);
+}
+
+.callingCodeMenu {
+  background: #ffffff;
+  border: 1px solid rgba(16, 24, 39, 0.14);
+  border-radius: 7px;
+  box-shadow: 0 12px 30px rgba(8, 18, 32, 0.18);
+  display: grid;
+  left: 0;
+  max-height: 230px;
+  overflow-y: auto;
+  padding: 5px;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 30;
+}
+
+.callingCodeOption {
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  color: var(--text-strong);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  min-height: 34px;
+  padding: 7px 9px;
+  text-align: left;
+}
+
+.callingCodeOption:hover,
+.callingCodeOption:focus-visible,
+.callingCodeOption[aria-selected='true'] {
+  background: rgba(22, 119, 255, 0.1);
+  outline: none;
+}
+
+.profileFieldMeta {
+  align-items: start;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+.profileFieldMeta small:last-child {
+  flex: 0 0 auto;
+}
+
+.profileFieldMeta .invalidCount {
+  color: #b4233a;
+}
+
+.profileFormError {
+  color: #b4233a;
+  display: block;
+  font-size: 12px;
+  line-height: 1.45;
+  margin: 0;
+  min-height: 17px;
+}
+
+.profileActions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 10px;
+}
+
+.profileSaveButton {
+  background: #1677ff;
+  border: 0;
+  border-radius: 7px;
+  color: #ffffff;
+  cursor: pointer;
+  font: inherit;
+  justify-self: end;
+  min-height: 40px;
+  padding: 0 16px;
+}
+
+.profileSaveButton:hover:not(:disabled) {
+  background: #0f68dd;
+}
+
+.profileSaveButton:focus-visible {
+  outline: 3px solid rgba(22, 119, 255, 0.28);
+  outline-offset: 2px;
+}
+
+.profileSaveButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+@media (max-width: 980px) {
+  .phoneInputGroup {
+    grid-template-columns: 1fr;
+  }
+}

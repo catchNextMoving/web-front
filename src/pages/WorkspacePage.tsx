@@ -2,10 +2,13 @@ import { Fragment, type ChangeEvent, type DragEvent, useCallback } from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   authRequiredErrorCode,
+  csrfUnavailableErrorCode,
   type ChatFlowStatus,
   type SearchPreferences,
 } from '../features/search/useChartSearchFlow'
 import { readInputPattern } from '../features/search/chartInputPattern'
+import { isInProgressChartSearchStatus } from '../features/search/chartSearchRealtimeState'
+import { isBetaMode } from '../config/productMode'
 import {
   chatAttachmentUrl,
   type ChatAttachment,
@@ -17,6 +20,7 @@ import { acceptedImageTypes } from '../types'
 import styles from './WorkspacePage.module.css'
 import { InputPatternCard } from './WorkspaceInputPatternCard'
 import { AssistantSearchContent } from './WorkspaceSearchResults'
+import { WorkspaceThreadRenameDialog } from './WorkspaceThreadRenameDialog'
 
 type WorkspacePageProps = {
   canSubmit: boolean
@@ -34,6 +38,7 @@ type WorkspacePageProps = {
   onPromptChange: (value: string) => void
   onSubmit: () => void
   onThreadDelete: (thread: ChatThread) => void
+  onThreadRename: (thread: ChatThread, title: string) => Promise<void>
   onThreadSelect: (thread: ChatThread) => void
   previewUrl: string | null
   prompt: string
@@ -64,6 +69,7 @@ export function WorkspacePage({
   onPromptChange,
   onSubmit,
   onThreadDelete,
+  onThreadRename,
   onThreadSelect,
   previewUrl,
   prompt,
@@ -94,7 +100,10 @@ export function WorkspacePage({
         <aside className={styles.sidebar} aria-label={t('workspace.history')}>
           <button className={styles.brand} onClick={onNavigateHome} type="button">
             <img src="/catchnexttrading_logo.png" alt={t('app.brand')} />
-            <span>{t('app.brand')}</span>
+            <span className={styles.brandName}>
+              <span className={styles.brandTitle}>{t('app.brand')}</span>
+              {isBetaMode ? <small>{t('app.beta')}</small> : null}
+            </span>
           </button>
           <div className={styles.heading}>
             <span>{t('workspace.history')}</span>
@@ -105,6 +114,7 @@ export function WorkspacePage({
           <ThreadList
             deletingThreadIds={deletingThreadIds}
             onThreadDelete={onThreadDelete}
+            onThreadRename={onThreadRename}
             onThreadSelect={onThreadSelect}
             selectedThreadId={selectedThreadId}
             status={threadListStatus}
@@ -188,7 +198,7 @@ export function WorkspacePage({
               <p className={styles.composerError}>
                 {sendErrorMessage === authRequiredErrorCode ? t('workspace.authRequired') : t('workspace.sendError')}
                 {sendErrorMessage && sendErrorMessage !== authRequiredErrorCode ? (
-                  <small>{sendErrorMessage}</small>
+                  <small>{formatWorkspaceErrorMessage(sendErrorMessage, t)}</small>
                 ) : null}
               </p>
             ) : null}
@@ -397,12 +407,21 @@ function formatMessage(template: string, values: Record<string, string | number>
 }
 
 function formatWorkspaceErrorMessage(message: string, t: Translator) {
-  return message === authRequiredErrorCode ? t('workspace.authRequired') : message
+  if (message === authRequiredErrorCode) {
+    return t('workspace.authRequired')
+  }
+
+  if (message === csrfUnavailableErrorCode) {
+    return t('workspace.csrfUnavailable')
+  }
+
+  return message
 }
 
 function ThreadList({
   deletingThreadIds,
   onThreadDelete,
+  onThreadRename,
   onThreadSelect,
   selectedThreadId,
   status,
@@ -412,6 +431,7 @@ function ThreadList({
 }: {
   deletingThreadIds: number[]
   onThreadDelete: (thread: ChatThread) => void
+  onThreadRename: (thread: ChatThread, title: string) => Promise<void>
   onThreadSelect: (thread: ChatThread) => void
   selectedThreadId: number | null
   status: ChatFlowStatus
@@ -420,6 +440,33 @@ function ThreadList({
   threads: ChatThread[]
 }) {
   const [openThreadMenuId, setOpenThreadMenuId] = useState<number | null>(null)
+  const [renamingThread, setRenamingThread] = useState<ChatThread | null>(null)
+  const openThreadMenuRef = useRef<HTMLDivElement>(null)
+  const closeRenameDialog = useCallback(() => setRenamingThread(null), [])
+
+  useEffect(() => {
+    if (openThreadMenuId === null) return
+
+    const closeMenuOnOutsidePointer = (event: PointerEvent) => {
+      if (
+        event.target instanceof Node
+        && !openThreadMenuRef.current?.contains(event.target)
+      ) {
+        setOpenThreadMenuId(null)
+      }
+    }
+    const closeMenuOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpenThreadMenuId(null)
+    }
+
+    document.addEventListener('pointerdown', closeMenuOnOutsidePointer)
+    document.addEventListener('keydown', closeMenuOnEscape)
+
+    return () => {
+      document.removeEventListener('pointerdown', closeMenuOnOutsidePointer)
+      document.removeEventListener('keydown', closeMenuOnEscape)
+    }
+  }, [openThreadMenuId])
 
   if (status === 'loading' && threads.length === 0) {
     return <div className={styles.historyList}><p>{t('workspace.historyLoading')}</p></div>
@@ -466,12 +513,14 @@ function ThreadList({
               type="button"
             >
               <strong>{thread.title}</strong>
-              <span>{thread.lastMessagePreview}</span>
               <small>
                 {formatTimestamp(thread.lastMessageAt)} / {thread.messageCount}
               </small>
             </button>
-            <div className={styles.historyMenu}>
+            <div
+              className={styles.historyMenu}
+              ref={openThreadMenuId === thread.id ? openThreadMenuRef : undefined}
+            >
               <button
                 aria-expanded={openThreadMenuId === thread.id}
                 aria-label={t('workspace.threadActions')}
@@ -484,6 +533,16 @@ function ThreadList({
               </button>
               {openThreadMenuId === thread.id ? (
                 <div className={styles.historyMenuPanel}>
+                  <button
+                    disabled={isDeleting}
+                    onClick={() => {
+                      setOpenThreadMenuId(null)
+                      setRenamingThread(thread)
+                    }}
+                    type="button"
+                  >
+                    {t('workspace.threadRename')}
+                  </button>
                   <button disabled type="button">
                     {t('workspace.threadSave')}
                   </button>
@@ -504,11 +563,19 @@ function ThreadList({
           </div>
         )
       })}
+      {renamingThread ? (
+        <WorkspaceThreadRenameDialog
+          onClose={closeRenameDialog}
+          onRename={onThreadRename}
+          t={t}
+          thread={renamingThread}
+        />
+      ) : null}
     </div>
   )
 }
 
-function MessageTimeline({
+export function MessageTimeline({
   isSearchPending,
   messageListStatus,
   messageListErrorMessage,
@@ -530,6 +597,15 @@ function MessageTimeline({
 
     return `${message.id}:${status}:${requestId}:${message.attachments.length}`
   }).join('|')
+  const pendingAssistantMessage = messages.findLast((message) => (
+    message.role === 'ASSISTANT'
+    && isInProgressChartSearchStatus(message.contentJson?.status)
+  )) ?? null
+  const pendingAssistantMessageId = pendingAssistantMessage?.id ?? null
+  const hasPendingInputPattern = Boolean(
+    pendingAssistantMessage?.contentJson
+    && readInputPattern(pendingAssistantMessage.contentJson),
+  )
 
   useEffect(() => {
     const stream = streamRef.current
@@ -567,9 +643,9 @@ function MessageTimeline({
     return (
       <div className={styles.stream} ref={streamRef}>
         {isSearchPending ? (
-          <SearchPendingMessage t={t} />
+          <SearchPendingIndicator t={t} />
         ) : (
-          <StateMessage body={t('workspace.readyDescription')} title={t('workspace.readyTitle')} />
+          <WorkspaceWelcome t={t} />
         )}
       </div>
     )
@@ -577,7 +653,7 @@ function MessageTimeline({
 
   return (
     <div className={styles.stream} ref={streamRef}>
-      {messages.map((message) => {
+      {messages.map((message, index) => {
         if (message.role === 'USER') {
           return (
             <div className={styles.messageRail} key={message.id}>
@@ -586,29 +662,50 @@ function MessageTimeline({
           )
         }
 
+        const isAssistantPending = message.role === 'ASSISTANT'
+          && isInProgressChartSearchStatus(message.contentJson?.status)
+        const isLastMessageInTurn = index === messages.length - 1 || messages[index + 1]?.role === 'USER'
+
         return (
           <Fragment key={message.id}>
+            {message.id === pendingAssistantMessageId ? (
+              <SearchPendingIndicator hasInputPattern={hasPendingInputPattern} t={t} />
+            ) : null}
             {message.contentJson ? (
               <InputPatternMessage contentJson={message.contentJson} t={t} />
             ) : null}
-            <MessageArticle message={message} t={t} />
+            {isAssistantPending ? null : <MessageArticle message={message} t={t} />}
+            {!isAssistantPending && isLastMessageInTurn ? (
+              <hr className={styles.conversationDivider} />
+            ) : null}
           </Fragment>
         )
       })}
-      {isSearchPending ? <SearchPendingMessage t={t} /> : null}
+      {isSearchPending && pendingAssistantMessageId === null ? <SearchPendingIndicator t={t} /> : null}
     </div>
   )
 }
 
-function SearchPendingMessage({ t }: { t: Translator }) {
+function SearchPendingIndicator({
+  hasInputPattern = false,
+  t,
+}: {
+  hasInputPattern?: boolean
+  t: Translator
+}) {
+  const description = hasInputPattern
+    ? t('workspace.searchPendingSearching')
+    : t('workspace.searchPendingAnalyzing')
+
   return (
-    <article className={`${styles.message} ${styles.assistantMessage} ${styles.searchPendingMessage}`}>
-      <span>{t('workspace.searchPendingTitle')}</span>
-      <div className={styles.searchPendingBody}>
-        <span className={styles.searchPendingSpinner} aria-hidden="true" />
-        <p>{t('workspace.searchPendingDescription')}</p>
-      </div>
-    </article>
+    <div
+      aria-label={description}
+      className={styles.searchPendingIndicator}
+      role="status"
+    >
+      <span className={styles.searchPendingSpinner} aria-hidden="true" />
+      <span className={styles.searchPendingText}>{description}</span>
+    </div>
   )
 }
 
@@ -623,10 +720,12 @@ function MessageArticle({
     return <UserMessageArticle message={message} t={t} />
   }
 
+  const hasStructuredSearchContent = typeof message.contentJson?.status === 'string'
+
   return (
     <article className={`${styles.message} ${styles.assistantMessage}`}>
       <span>{t('workspace.assistantResult')}</span>
-      {message.content ? <p>{message.content}</p> : null}
+      {message.content && !hasStructuredSearchContent ? <p>{message.content}</p> : null}
       {message.contentJson ? (
         <AssistantSearchContent contentJson={message.contentJson} t={t} />
       ) : null}
@@ -643,6 +742,10 @@ function UserMessageArticle({
   t: Translator
 }) {
   const userTurnLabel = typeof message.userTurnIndex === 'number' ? `#${message.userTurnIndex}` : null
+  const attachmentFileNames = message.attachments.flatMap((attachment) => {
+    const fileName = attachment.originalFilename?.trim()
+    return fileName ? [{ id: attachment.id, fileName }] : []
+  })
   const [previewAttachment, setPreviewAttachment] = useState<ChatAttachment | null>(null)
   const closeImagePreview = useCallback(() => setPreviewAttachment(null), [])
 
@@ -671,7 +774,21 @@ function UserMessageArticle({
             <span>{t('workspace.userRequest')}</span>
             {userTurnLabel ? <span className={styles.userTurnBadge}>{userTurnLabel}</span> : null}
           </div>
-          {message.content ? <p>{message.content}</p> : null}
+          {attachmentFileNames.length > 0 || message.content ? (
+            <div className={styles.userMessageContent}>
+              {attachmentFileNames.length > 0 ? (
+                <ul
+                  aria-label={t('workspace.userRequestImageNames')}
+                  className={styles.userMessageFileNames}
+                >
+                  {attachmentFileNames.map(({ fileName, id }) => (
+                    <li key={id} title={fileName}>{fileName}</li>
+                  ))}
+                </ul>
+              ) : null}
+              {message.content ? <p>{message.content}</p> : null}
+            </div>
+          ) : null}
           <small>{formatTimestamp(message.createdAt)}</small>
         </div>
       </article>
@@ -790,6 +907,123 @@ function StateMessage({ body, title }: { body: string; title: string }) {
       <span>{title}</span>
       <p>{body}</p>
     </article>
+  )
+}
+
+function WorkspaceWelcome({ t }: { t: Translator }) {
+  const preferenceItems = [
+    {
+      descriptionKey: 'workspace.preferences.resultLimit.description',
+      labelKey: 'workspace.preferences.resultLimit',
+      options: [],
+    },
+    {
+      descriptionKey: 'workspace.preferences.timeframe.description',
+      labelKey: 'workspace.preferences.timeframe',
+      options: [
+        ['workspace.preferences.timeframe.exact', 'workspace.preferences.timeframe.exact.summary'],
+        ['workspace.preferences.timeframe.sameUnit', 'workspace.preferences.timeframe.sameUnit.summary'],
+        ['workspace.preferences.any', 'workspace.preferences.timeframe.any.summary'],
+      ],
+    },
+    {
+      descriptionKey: 'workspace.preferences.symbol.description',
+      labelKey: 'workspace.preferences.symbol',
+      options: [
+        ['workspace.preferences.symbol.same', 'workspace.preferences.symbol.same.summary'],
+        ['workspace.preferences.any', 'workspace.preferences.symbol.any.summary'],
+      ],
+    },
+    {
+      descriptionKey: 'workspace.preferences.assetClass.description',
+      labelKey: 'workspace.preferences.assetClass',
+      options: [
+        ['workspace.preferences.assetClass.same', 'workspace.preferences.assetClass.same.summary'],
+        ['workspace.preferences.any', 'workspace.preferences.assetClass.any.summary'],
+      ],
+    },
+    {
+      descriptionKey: 'workspace.preferences.productForm.description',
+      labelKey: 'workspace.preferences.productForm',
+      options: [
+        ['workspace.preferences.productForm.same', 'workspace.preferences.productForm.same.summary'],
+        ['workspace.preferences.any', 'workspace.preferences.productForm.any.summary'],
+      ],
+    },
+    {
+      descriptionKey: 'workspace.preferences.instrumentType.description',
+      labelKey: 'workspace.preferences.instrumentType',
+      options: [
+        ['workspace.preferences.instrumentType.same', 'workspace.preferences.instrumentType.same.summary'],
+        ['workspace.preferences.any', 'workspace.preferences.instrumentType.any.summary'],
+      ],
+    },
+  ] as const
+
+  return (
+    <>
+      <article className={styles.welcomeCard}>
+        <header className={styles.welcomeHeader}>
+          <div>
+            <h3>{t('workspace.readyTitle')}</h3>
+            <p>{t('workspace.readyDescription')}</p>
+          </div>
+          {isBetaMode ? <span className={styles.betaBadge}>{t('app.beta')}</span> : null}
+        </header>
+
+        <p className={styles.searchRateLimitNotice}>{t('workspace.searchRateLimitNotice')}</p>
+
+        <div className={styles.welcomeNotices}>
+          {isBetaMode ? (
+            <section className={`${styles.welcomeNotice} ${styles.betaNotice}`}>
+              <strong>{t('workspace.betaTitle')}</strong>
+              <p>{t('workspace.betaDescription')}</p>
+            </section>
+          ) : null}
+          <section className={styles.welcomeNotice}>
+            <strong>{t('workspace.cleanChartTitle')}</strong>
+            <p>{t('workspace.cleanChartDescription')}</p>
+          </section>
+        </div>
+
+        <section className={styles.preferenceGuide}>
+          <h4>{t('workspace.preferenceGuideTitle')}</h4>
+          <dl>
+            {preferenceItems.map((item) => (
+              <div key={item.labelKey}>
+                <dt>{t(item.labelKey)}</dt>
+                <dd>
+                  <p>{t(item.descriptionKey)}</p>
+                  {item.options.length > 0 ? (
+                    <ul>
+                      {item.options.map(([optionLabelKey, optionSummaryKey]) => (
+                        <li key={optionSummaryKey}>
+                          <strong>{t(optionLabelKey)}</strong>
+                          <span>{t(optionSummaryKey)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      </article>
+
+      <aside className={styles.coverageCard}>
+        <div className={styles.coverageHeader}>
+          <h3>{t('workspace.coverageTitle')}</h3>
+          {isBetaMode ? <span className={styles.coverageBetaBadge}>{t('app.beta')}</span> : null}
+        </div>
+        <ul>
+          <li>{t('workspace.coverageMarkets')}</li>
+          <li>{t('workspace.coverageTimeframes')}</li>
+          <li>{t('workspace.coverageFuture')}</li>
+          <li>{t('workspace.coverageStockInput')}</li>
+        </ul>
+      </aside>
+    </>
   )
 }
 

@@ -218,7 +218,7 @@ function AdminPageFrame({ children, ...props }: AdminPageChromeProps & { childre
       <div className={styles.shell}>
         <AppHeader {...props} />
         {children}
-        <BusinessFooter />
+        <BusinessFooter t={props.t} />
       </div>
     </section>
   )

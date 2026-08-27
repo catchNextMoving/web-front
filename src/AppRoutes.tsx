@@ -4,7 +4,7 @@ import styles from './App.module.css'
 import { AppHeader } from './components/AppHeader'
 import type { ChatFlowStatus, SearchPreferences } from './features/search/useChartSearchFlow'
 import type { Locale } from './i18n/messages'
-import type { AuthUser } from './lib/api/auth'
+import type { AuthUser, UpdateMyProfileInput } from './lib/api/auth'
 import type { ChatMessage, ChatThread } from './lib/api/chat'
 import { HomePage } from './pages/HomePage'
 import type { Page, Translator } from './types'
@@ -57,7 +57,7 @@ type AppRoutesProps = {
   homeSearch: HomeSearchRouteProps
   onAuthUserRefresh: () => Promise<void>
   onNavigate: (page: Page) => void
-  onStartPhoneVerification: () => void
+  onProfileUpdate: (input: UpdateMyProfileInput) => Promise<AuthUser>
   showToast: (message: string, tone?: 'error' | 'info' | 'success') => void
   workspace: WorkspaceRouteProps
 }
@@ -98,6 +98,7 @@ type WorkspaceRouteProps = {
   onPromptChange: (prompt: string) => void
   onSubmit: () => void
   onThreadDelete: (thread: ChatThread) => void
+  onThreadRename: (thread: ChatThread, title: string) => Promise<void>
   onThreadSelect: (thread: ChatThread) => void
   previewUrl: string | null
   prompt: string
@@ -116,7 +117,7 @@ export function AppRoutes({
   homeSearch,
   onAuthUserRefresh,
   onNavigate,
-  onStartPhoneVerification,
+  onProfileUpdate,
   showToast,
   workspace,
 }: AppRoutesProps) {
@@ -135,8 +136,7 @@ export function AppRoutes({
   )
   const accountPage = (
     <AccountPage
-      onAuthUserRefresh={onAuthUserRefresh}
-      onStartPhoneVerification={onStartPhoneVerification}
+      onProfileUpdate={onProfileUpdate}
       showToast={showToast}
       {...chrome}
     />
@@ -180,6 +180,7 @@ export function AppRoutes({
       onPromptChange={workspace.onPromptChange}
       onSubmit={workspace.onSubmit}
       onThreadDelete={workspace.onThreadDelete}
+      onThreadRename={workspace.onThreadRename}
       onThreadSelect={workspace.onThreadSelect}
       prompt={workspace.prompt}
       previewUrl={workspace.previewUrl}
