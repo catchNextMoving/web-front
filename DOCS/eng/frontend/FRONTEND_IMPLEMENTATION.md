@@ -431,7 +431,7 @@ Current frontend flow:
 
 1. User completes Google login and returns to `/auth/callback`
 2. Frontend calls `getCurrentUser()`
-3. If `identityVerified` is false and the prompt has not been shown for that user, the verification prompt modal appears
+3. If `VITE_PHONE_VERIFICATION_PROMPT_ENABLED=true`, `identityVerified` is false, and the prompt has not been shown for that user, the verification prompt modal appears. The prompt is disabled by default.
 4. User clicks `Verify now`
 5. Frontend calls `startPhoneVerification()`
 6. If the backend returns `redirectUrl`, the browser navigates to it

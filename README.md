@@ -58,6 +58,8 @@ Windows PowerShell에서 `npm` 실행 정책 문제가 있으면 `npm.cmd`를 �
 
 제품 단계는 `VITE_PRODUCT_MODE=beta` 또는 `stable`로 설정합니다. 설정하지 않으면 베타 안내를 표시합니다.
 
+최초 로그인 후 본인인증 유도 모달은 기본적으로 표시하지 않습니다. 필요한 배포에서만 `VITE_PHONE_VERIFICATION_PROMPT_ENABLED=true`로 활성화합니다.
+
 ```powershell
 npm.cmd run dev
 npm.cmd run build
@@ -83,6 +85,8 @@ npm.cmd run lint
 `catchnexttrading` is a chart similarity search service. Users upload a chart screenshot, and the system searches for historically similar chart flows.
 
 Set the product stage with `VITE_PRODUCT_MODE=beta` or `stable`. When omitted, the beta experience is shown.
+
+The post-login identity verification prompt is disabled by default. Enable it only for deployments that set `VITE_PHONE_VERIFICATION_PROMPT_ENABLED=true`.
 
 The first implementation focuses on crypto candle data, especially Binance-based market data. However, the service should be designed as a multi-asset chart similarity platform so it can later support stocks, ETFs, indices, forex, and other market data sources.
 

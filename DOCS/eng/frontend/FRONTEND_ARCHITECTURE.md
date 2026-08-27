@@ -180,7 +180,7 @@ Profile, calling-code input, and community activity own separate components and 
 - `BusinessFooter`: business information, legal/policy links, support link
 - `MarketCandlestickChart`: Lightweight Charts lifecycle, shortage callbacks, viewport-anchor restoration, and DOM/RAF tooltip and overlay interaction
 - `marketChartRenderer`: typed data application, appearance, and pane assignment for active and visible candle/indicator series
-- `PhoneVerificationPromptModal`: post-login identity verification prompt
+- `PhoneVerificationPromptModal`: post-login identity verification prompt controlled by `VITE_PHONE_VERIFICATION_PROMPT_ENABLED`; disabled by default
 - `ToastViewport`: global toast display
 - `Summary`: analysis summary and metric display
 

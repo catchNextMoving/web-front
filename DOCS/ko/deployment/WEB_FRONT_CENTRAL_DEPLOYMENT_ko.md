@@ -75,7 +75,7 @@ payload:
 필수 GitHub 저장소 설정:
 
 ```text
-Repository variable: CNT_DEPLOY_APP_ID
+Repository variable: CNT_DEPLOY_APP_CLIENT_ID
 Repository secret:   CNT_DEPLOY_APP_PRIVATE_KEY
 ```
 

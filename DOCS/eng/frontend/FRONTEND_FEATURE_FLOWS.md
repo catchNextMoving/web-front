@@ -40,7 +40,7 @@ Flow:
 2. React Router renders the `/auth/callback` route.
 3. `useAuthFlow()` resolves the current page as `authCallback` and calls `getCurrentUser()`.
 4. On success, `authUser` is updated.
-5. If the user is eligible, `PhoneVerificationPromptModal` is shown.
+5. If `VITE_PHONE_VERIFICATION_PROMPT_ENABLED=true` and the user is eligible, `PhoneVerificationPromptModal` is shown. The current default is disabled.
 6. `useNavigate('/', { replace: true })` replaces the URL with `/` and returns to home.
 
 On failure:
@@ -106,6 +106,7 @@ Related files:
 
 Display conditions:
 
+- `VITE_PHONE_VERIFICATION_PROMPT_ENABLED` is `true`.
 - User is logged in.
 - `identityVerified` is false.
 - There is no per-user localStorage prompt record.
