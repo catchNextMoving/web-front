@@ -75,7 +75,7 @@ Authentication uses a short-lived installation token created by `actions/create-
 Required GitHub repository settings:
 
 ```text
-Repository variable: CNT_DEPLOY_APP_ID
+Repository variable: CNT_DEPLOY_APP_CLIENT_ID
 Repository secret:   CNT_DEPLOY_APP_PRIVATE_KEY
 ```
 
