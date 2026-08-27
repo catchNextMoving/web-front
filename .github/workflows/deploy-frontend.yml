@@ -40,17 +40,11 @@ jobs:
       - name: Require successful PR tests
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          if [[ ! "$PR_NUMBER" =~ ^[0-9]+$ ]]; then
-            echo "Invalid pull request number: $PR_NUMBER" >&2
-            exit 1
-          fi
-
           test_state="$(gh api \
             "/repos/${GITHUB_REPOSITORY}/actions/workflows/verify-frontend.yml/runs?event=pull_request&head_sha=${PR_HEAD_SHA}&status=completed&per_page=100" \
-            --jq ".workflow_runs | map(select(any(.pull_requests[]?; .number == ${PR_NUMBER}))) | .[0].conclusion // \"missing\"")"
+            --jq '.workflow_runs[0].conclusion // "missing"')"
 
           if [[ "$test_state" != "success" ]]; then
             echo "Release requires a successful main PR test run for ${PR_HEAD_SHA}; current conclusion: ${test_state}." >&2

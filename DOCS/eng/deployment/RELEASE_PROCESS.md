@@ -53,7 +53,7 @@ PR 자동 테스트 / 전체 자동 테스트
 PR 릴리즈 검증 / 배포용 릴리즈 정보 검증
 ```
 
-After a main PR is merged, the deployment workflow queries the GitHub Actions API for the latest successful `verify-frontend.yml` run associated with the exact PR number and head commit. It does not repeat lint, tests, typecheck, the Vite build, or the validated Docker build after merge.
+After a main PR is merged, the deployment workflow queries the GitHub Actions API for the latest completed `verify-frontend.yml` run on the exact PR head commit and requires its conclusion to be `success`. It does not use the workflow run response's `pull_requests` association array because GitHub may return that array empty after merge. It does not repeat lint, tests, typecheck, the Vite build, or the validated Docker build after merge.
 
 Editing a PR title reruns only release metadata validation because it does not change code or test results.
 
@@ -97,7 +97,7 @@ Feature PRs may be squashed when appropriate, but a `develop -> main` release PR
 
 `.github/workflows/deploy-frontend.yml` listens for the `closed` event on PRs targeting main and proceeds only when the PR was merged.
 
-1. Require a successful `전체 자동 테스트` workflow run associated with the PR number and head commit.
+1. Require the latest completed `전체 자동 테스트` workflow run on the exact PR head commit to be successful.
 2. Validate the title version, main ancestry, and merge-parent relationship.
 3. Create and push an annotated tag on the merge commit.
 4. Build the `linux/amd64` static artifact image.
