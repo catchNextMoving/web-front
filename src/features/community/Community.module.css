@@ -135,7 +135,11 @@
   text-decoration: none;
 }
 
-.primaryButton,
+.primaryButton {
+  background: #1677ff;
+  color: #ffffff;
+}
+
 .stateCard button {
   background: linear-gradient(135deg, #1677ff, #0f9f78);
   color: #ffffff;

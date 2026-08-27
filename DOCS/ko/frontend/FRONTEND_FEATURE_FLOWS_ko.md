@@ -40,7 +40,7 @@
 2. React Router가 `/auth/callback` route를 렌더링
 3. `useAuthFlow()`가 현재 route를 `authCallback`으로 판별하고 `getCurrentUser()` 호출
 4. 사용자 조회 성공 시 `authUser` 갱신
-5. 본인인증 대상이면 `PhoneVerificationPromptModal` 표시
+5. `VITE_PHONE_VERIFICATION_PROMPT_ENABLED=true`이고 본인인증 대상이면 `PhoneVerificationPromptModal` 표시. 현재 기본값은 비활성화
 6. `useNavigate('/', { replace: true })`로 URL을 `/`로 교체하고 home으로 이동
 
 실패 시:
@@ -111,6 +111,7 @@ POST /api/v1/auth/logout
 
 노출 조건:
 
+- `VITE_PHONE_VERIFICATION_PROMPT_ENABLED`가 `true`
 - 로그인된 사용자
 - `identityVerified`가 false
 - 사용자별 localStorage 노출 기록이 없음

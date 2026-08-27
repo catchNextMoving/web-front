@@ -414,6 +414,7 @@ visible logical range의 실제 부족분·화면 밖 버퍼를 요청 개수로
 회원가입/로그인 직후 본인인증을 유도하는 모달이다.
 
 정책:
+- 자동 노출은 `VITE_PHONE_VERIFICATION_PROMPT_ENABLED=true`인 배포에서만 활성화하며, 현재 기본값은 비활성화다.
 - 사용자가 로그인되어 있고 `identityVerified`가 false인 경우 대상이 된다.
 - 사용자별 localStorage 키로 1회 노출 여부를 기록한다.
 - 닫은 사용자는 자동 모달이 다시 뜨지 않는다.
