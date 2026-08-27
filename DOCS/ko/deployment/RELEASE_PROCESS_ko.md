@@ -53,7 +53,7 @@ PR 자동 테스트 / 전체 자동 테스트
 PR 릴리즈 검증 / 배포용 릴리즈 정보 검증
 ```
 
-main PR이 머지된 뒤 배포 Workflow는 해당 PR 번호와 head commit에 연결된 최신 `verify-frontend.yml` 실행 결과가 `success`인지 GitHub Actions API로 직접 확인한다. 이미 통과한 lint, 테스트, typecheck, Vite build와 Docker build 검증은 머지 후 다시 실행하지 않는다.
+main PR이 머지된 뒤 배포 Workflow는 해당 PR의 정확한 head commit에서 실행된 최신 완료 `verify-frontend.yml` 결과가 `success`인지 GitHub Actions API로 직접 확인한다. Workflow 실행 응답의 `pull_requests` 연결 배열은 머지 후 비어 있을 수 있으므로 성공 판정에 사용하지 않는다. 이미 통과한 lint, 테스트, typecheck, Vite build와 Docker build 검증은 머지 후 다시 실행하지 않는다.
 
 PR 제목 수정은 코드나 테스트 결과를 바꾸지 않으므로 릴리스 정보 검증만 다시 실행한다.
 
@@ -97,7 +97,7 @@ release: v0.1.1
 
 `.github/workflows/deploy-frontend.yml`은 main 대상 PR의 `closed` 이벤트를 수신하고 실제로 머지된 경우에만 실행한다.
 
-1. PR 번호와 head commit에 연결된 `전체 자동 테스트` Workflow의 성공 기록을 확인한다.
+1. PR의 정확한 head commit에서 실행된 최신 완료 `전체 자동 테스트` Workflow의 성공 기록을 확인한다.
 2. PR 제목의 버전과 merge commit의 main 포함 여부 및 부모 관계를 검증한다.
 3. merge commit에 annotated tag를 생성해 push한다.
 4. `linux/amd64` 정적 아티팩트 이미지를 빌드한다.
