@@ -31,12 +31,14 @@ import {
   durationBetween,
   EXECUTION_PAGE_SIZE,
   formatDurationMs,
+  formatUtcTargetDaySummary,
   HISTORICAL_RECOVERY_TASK_PAGE_SIZE,
   JOB_EXECUTION_PAGE_SIZE,
   LIFECYCLE_PAGE_SIZE,
   RUN_PAGE_SIZE,
   SYMBOL_RUN_PAGE_SIZE,
   sourceFileStatuses,
+  statusTone,
 } from '../src/features/adminBatch/adminBatchPresentation.ts'
 import {
   createInitialLifecycleFilters,
@@ -67,6 +69,26 @@ test('Seoul defaults use the KST calendar day and its previous day', () => {
   assert.equal(getYesterdayInSeoul(afterKstMidnight), '2026-08-15')
   assert.equal(shiftIsoDate('2026-08-15', -1), '2026-08-14')
   assert.equal(shiftIsoDate('', 1), '')
+})
+
+test('completed-with-warnings uses a distinct muted success tone', () => {
+  assert.equal(statusTone('COMPLETED_WITH_WARNINGS'), 'partialSuccess')
+  assert.equal(statusTone('COMPLETED'), 'success')
+  assert.equal(statusTone('WAITING_FOR_LOCK'), 'warning')
+})
+
+test('UTC target-day summaries distinguish one day from a sorted multi-day range', () => {
+  const labels = ((key: string) => ({
+    'adminBatch.utcTargetDaySummaryLabel': 'UTC 대상일',
+    'adminBatch.targetDayCountUnit': '일',
+  })[key] ?? key) as import('../src/types.ts').Translator
+
+  assert.equal(formatUtcTargetDaySummary(['2026-08-27'], labels), 'UTC 대상일 2026-08-27')
+  assert.equal(
+    formatUtcTargetDaySummary(['2026-08-27', '2026-08-25', '2026-08-26'], labels),
+    'UTC 대상일 2026-08-25 ~ 2026-08-27 · 3일',
+  )
+  assert.equal(formatUtcTargetDaySummary([], labels), null)
 })
 
 test('lifecycle filters default to ALL and scope changes reset category and page', () => {

@@ -45,7 +45,7 @@ export const dataFileStatuses = ['DISCOVERED', 'DOWNLOADED', 'IMPORTING', 'IMPOR
 
 type StatusPresentation = {
   descriptionKey: Parameters<Translator>[0]
-  tone: 'critical' | 'neutral' | 'progress' | 'success' | 'warning'
+  tone: 'critical' | 'neutral' | 'partialSuccess' | 'progress' | 'success' | 'warning'
 }
 
 type KnownStatus =
@@ -63,7 +63,7 @@ const statusPresentation = {
   UNKNOWN: { descriptionKey: 'adminBatch.executionStatus.UNKNOWN', tone: 'neutral' },
   COMPLETED_WITH_WARNINGS: {
     descriptionKey: 'adminBatch.executionStatus.COMPLETED_WITH_WARNINGS',
-    tone: 'warning',
+    tone: 'partialSuccess',
   },
   STARTING: { descriptionKey: 'adminBatch.executionStatus.STARTING', tone: 'progress' },
   STARTED: { descriptionKey: 'adminBatch.executionStatus.STARTED', tone: 'progress' },
@@ -158,6 +158,18 @@ export function jobEffectiveStatusDescription(status: AdminJobEffectiveStatus, t
   return status === 'COMPLETED_WITH_WARNINGS'
     ? t('adminBatch.executionStatus.COMPLETED_WITH_WARNINGS')
     : executionStatusDescription(status, t)
+}
+
+export function formatUtcTargetDaySummary(targetDays: readonly string[], t: Translator) {
+  const sortedTargetDays = [...new Set(targetDays)].sort()
+  if (sortedTargetDays.length === 0) return null
+
+  const label = t('adminBatch.utcTargetDaySummaryLabel')
+  if (sortedTargetDays.length === 1) {
+    return `${label} ${sortedTargetDays[0]}`
+  }
+
+  return `${label} ${sortedTargetDays[0]} ~ ${sortedTargetDays.at(-1)} · ${sortedTargetDays.length}${t('adminBatch.targetDayCountUnit')}`
 }
 
 export function historicalRecoveryStatusDescription(

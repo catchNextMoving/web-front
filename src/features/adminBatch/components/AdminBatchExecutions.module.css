@@ -118,10 +118,17 @@
   cursor: pointer;
   display: grid;
   gap: 16px;
-  grid-template-columns: minmax(190px, 1.2fr) auto minmax(90px, 0.45fr) minmax(190px, 0.8fr) minmax(110px, 0.5fr) auto;
+  grid-template-columns: minmax(190px, 1.2fr) minmax(130px, 0.4fr) minmax(90px, 0.45fr) minmax(190px, 0.8fr) minmax(110px, 0.5fr) auto;
   padding: 14px 16px;
   text-align: left;
   width: 100%;
+}
+
+.executionStatus {
+  align-items: center;
+  display: flex;
+  justify-content: flex-start;
+  min-width: 0;
 }
 
 .executionToggle:hover {
@@ -306,10 +313,10 @@
   }
 
   .executionToggle {
-    grid-template-columns: minmax(180px, 1fr) auto repeat(2, minmax(110px, 0.6fr)) auto;
+    grid-template-columns: minmax(180px, 1fr) minmax(130px, 0.55fr) repeat(2, minmax(110px, 0.6fr)) auto;
   }
 
-  .executionToggle > .executionMetric:nth-of-type(2) {
+  .startedMetric {
     display: none;
   }
 

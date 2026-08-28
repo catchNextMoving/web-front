@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
@@ -18,6 +18,11 @@ import {
 import { SymbolRunTable } from '../src/features/adminBatch/components/AdminBatchRunComponents.tsx'
 import { ManualExecutionForm } from '../src/features/adminBatch/components/AdminBatchManualExecutionForm.tsx'
 import { AdminBatchHistoricalRecovery } from '../src/features/adminBatch/components/AdminBatchHistoricalRecovery.tsx'
+import { BatchExecutionList } from '../src/features/adminBatch/components/AdminBatchExecutions.tsx'
+import {
+  OperationalMetricGrid,
+  OperationalMetricSummary,
+} from '../src/features/adminBatch/components/AdminBatchJobMetrics.tsx'
 import { AdminBatchJobExecutionDetail } from '../src/features/adminBatch/components/AdminBatchJobExecutionDetail.tsx'
 import { AdminBatchJobExecutionView } from '../src/features/adminBatch/components/AdminBatchJobExecutionView.tsx'
 import { useAdminBatchExecutions } from '../src/features/adminBatch/useAdminBatchExecutions.ts'
@@ -224,7 +229,31 @@ describe('admin batch interactions', () => {
     expect(await screen.findByText('adminBatch.noCurrentJobs')).not.toBeNull()
   })
 
-  test('all-Job view uses operational metrics and hides unused Spring item counters', async () => {
+  test('all-Job list uses operational metrics without duplicating the Job aggregate in detail', async () => {
+    apiMocks.getAdminJobExecution.mockResolvedValueOnce({
+      ...jobExecutionDetail,
+      steps: [{
+        commitCount: 1,
+        completedAt: '2026-08-20T01:10:00Z',
+        durationMs: 600_000,
+        exitCode: 'COMPLETED',
+        exitMessage: null,
+        filterCount: 0,
+        lastUpdatedAt: '2026-08-20T01:10:00Z',
+        metrics: jobExecutionPage.items[0]!.metrics,
+        metricsAvailable: true,
+        metricsErrorCode: null,
+        readCount: 0,
+        rollbackCount: 0,
+        skipCount: 0,
+        startedAt: '2026-08-20T01:00:00Z',
+        status: 'COMPLETED',
+        stepExecutionId: 88,
+        stepName: 'recoverHistoricalMonthStep',
+        writeCount: 0,
+      }],
+    })
+
     function Harness() {
       const jobs = useAdminBatchJobExecutions(true)
       const historical = useAdminHistoricalRecoveryTasks(false, '')
@@ -242,6 +271,7 @@ describe('admin batch interactions', () => {
     const user = userEvent.setup()
     render(<Harness />)
     const cards = await screen.findAllByRole('button', { name: /runHistoricalMonthRecoveryJob/ })
+    const historyCard = cards.at(-1)!
 
     expect(screen.getAllByText('adminBatch.metric.completedTaskCount').length).toBeGreaterThan(0)
     expect(screen.getAllByText('adminBatch.metric.sourceCandleRowCount').length).toBeGreaterThan(0)
@@ -249,13 +279,118 @@ describe('admin batch interactions', () => {
     expect(screen.queryByText('adminBatch.writeCount')).toBeNull()
     expect(screen.queryByText('adminBatch.filterCount')).toBeNull()
     expect(screen.queryByText('adminBatch.skipCount')).toBeNull()
+    expect(within(historyCard).getAllByText('2026. 8. 20.')).toHaveLength(3)
+    expect(within(historyCard).getAllByText('오후 12:00')).toHaveLength(3)
 
-    await user.click(cards.at(-1)!)
-    expect(await screen.findByText('adminBatch.operationalMetrics')).not.toBeNull()
+    await user.click(historyCard)
+    expect(await screen.findByText('adminBatch.stepMetrics')).not.toBeNull()
+    expect(screen.queryByText('adminBatch.operationalMetrics')).toBeNull()
     expect(screen.getAllByText('adminBatch.metric.generatedFeatureCount').length).toBeGreaterThan(0)
     expect(screen.getAllByText('2026. 8. 20.').length).toBeGreaterThanOrEqual(3)
     expect(screen.getAllByText('오후 12:00').length).toBeGreaterThanOrEqual(3)
     expect(screen.queryByText('adminBatch.readCount')).toBeNull()
+
+    const stepName = screen.getAllByText('recoverHistoricalMonthStep')
+      .find((node) => node.tagName === 'STRONG')!
+    const stepCard = stepName.closest('article')!
+    expect(Array.from(stepCard.querySelector('dl')!.querySelectorAll('dt'), (node) => node.textContent))
+      .toEqual([
+        'adminBatch.duration',
+        'adminBatch.commitCount',
+        'adminBatch.rollbackCount',
+        'adminBatch.lastUpdatedAt',
+        'adminBatch.exitResult',
+      ])
+  })
+
+  test('step metrics group run, symbol, file, and row/feature totals into horizontal rows', () => {
+    const rendered = render(
+      <OperationalMetricGrid
+        emptyLabel="empty"
+        formatNumber={(value) => String(value ?? '-')}
+        metrics={{
+          aggregatedRowCount: 300,
+          affectedFeatureCount: 100,
+          completedRunCount: 1,
+          completedSymbolCount: 10,
+          expectedFileCount: 30,
+          failedRunCount: 0,
+          generatedFeatureCount: 80,
+          importedFileCount: 29,
+          plannedRunCount: 1,
+          sourceCandleRowCount: 1_000,
+        }}
+        t={identityTranslator}
+      />,
+    )
+
+    const groups = Array.from(rendered.container.querySelectorAll('section'))
+    expect(groups.map((group) => group.querySelector('h5')?.textContent)).toEqual([
+      'adminBatch.metricGroup.runs',
+      'adminBatch.metricGroup.symbols',
+      'adminBatch.metricGroup.files',
+      'adminBatch.metricGroup.rows',
+    ])
+    expect(Array.from(groups[0]!.querySelectorAll('dt'), (node) => node.textContent)).toEqual([
+      'adminBatch.metric.plannedRunCount',
+      'adminBatch.metric.completedRunCount',
+      'adminBatch.metric.failedRunCount',
+    ])
+    expect(Array.from(groups[2]!.querySelectorAll('dt'), (node) => node.textContent)).toEqual([
+      'adminBatch.metric.expectedFileCount',
+      'adminBatch.metric.importedFileCount',
+    ])
+    expect(Array.from(groups[3]!.querySelectorAll('dt'), (node) => node.textContent)).toEqual([
+      'adminBatch.metric.sourceCandleRowCount',
+      'adminBatch.metric.aggregatedRowCount',
+      'adminBatch.metric.generatedFeatureCount',
+      'adminBatch.metric.affectedFeatureCount',
+      'adminBatch.totalProcessedRows',
+    ])
+    expect(groups[3]!.querySelectorAll('dd')[4]!.textContent).toBe('1400')
+
+    rendered.rerender(
+      <OperationalMetricGrid
+        emptyLabel="empty"
+        formatNumber={(value) => String(value ?? '-')}
+        metrics={{
+          affectedFeatureCount: 100,
+          aggregatedRowCount: 300,
+          sourceCandleRowCount: 1_000,
+          totalProcessedRowCount: 9_999,
+        }}
+        t={identityTranslator}
+      />,
+    )
+    expect(screen.getByText('adminBatch.totalProcessedRows').nextElementSibling?.textContent)
+      .toBe('9999')
+  })
+
+  test('Job overview keeps planned, completed, and failed throughput adjacent', () => {
+    const rendered = render(
+      <dl>
+        <OperationalMetricSummary
+          formatNumber={(value) => String(value ?? '-')}
+          metrics={{
+            completedRunCount: 8,
+            completedSymbolCount: 80,
+            failedRunCount: 1,
+            generatedFeatureCount: 100,
+            plannedRunCount: 10,
+          }}
+          t={identityTranslator}
+        />
+      </dl>,
+    )
+
+    expect(Array.from(rendered.container.querySelectorAll('dt'), (node) => node.textContent))
+      .toEqual([
+        'adminBatch.metric.plannedRunCount',
+        'adminBatch.metric.completedRunCount',
+        'adminBatch.metric.failedRunCount',
+        'adminBatch.metric.completedSymbolCount',
+        'adminBatch.metric.generatedFeatureCount',
+      ])
   })
 
   test('all-Job detail renders warning status and keeps server error text inert', async () => {
@@ -415,6 +550,77 @@ describe('admin batch interactions', () => {
     expect(screen.queryByText('adminBatch.historicalRecovery')).toBeNull()
   })
 
+  test('expanded daily Job shows its UTC target-day range directly below the Job type', async () => {
+    const dailyJob = {
+      ...jobExecutionPage.items[0]!,
+      category: 'PIPELINE' as const,
+      effectiveStatus: 'COMPLETED' as const,
+      jobName: 'runManualDailyMarketDataPipelineJob',
+      jobType: 'MANUAL_DAILY_PIPELINE' as const,
+      status: 'COMPLETED' as const,
+    }
+    const targets = ['2026-08-27', '2026-08-25', '2026-08-26'].map((targetDay, index) => ({
+      completedAt: '2026-08-28T01:10:00Z',
+      durationMs: 600_000,
+      runId: 20 + index,
+      selectionReason: 'REQUESTED' as const,
+      startedAt: '2026-08-28T01:00:00Z',
+      status: 'COMPLETED' as const,
+      targetDay,
+    }))
+    apiMocks.getAdminCurrentJobExecutions.mockResolvedValueOnce({ items: [] })
+    apiMocks.getAdminJobExecutions.mockResolvedValueOnce({
+      items: [dailyJob],
+      pagination: { page: 1, size: 20, totalElements: 1, totalPages: 1 },
+    })
+    apiMocks.getAdminJobExecution.mockResolvedValueOnce({
+      dailyExecution: {
+        batchExecutionId: 12,
+        completedAt: '2026-08-28T01:10:00Z',
+        completedTargetCount: 3,
+        currentStage: null,
+        currentTargetDay: null,
+        durationMs: 600_000,
+        manualRequestId: 4,
+        plannedTargetCount: 3,
+        scopeKey: 'BINANCE|SPOT|ALL|USDT|1d',
+        startedAt: '2026-08-28T01:00:00Z',
+        status: 'COMPLETED',
+        targets,
+        triggerType: 'MANUAL',
+      },
+      execution: dailyJob,
+      historicalRecovery: null,
+      steps: [],
+    })
+    const targetDayTranslator = ((key: string) => ({
+      'adminBatch.targetDayCountUnit': '일',
+      'adminBatch.utcTargetDaySummaryLabel': 'UTC 대상일',
+    })[key] ?? key) as import('../src/types.ts').Translator
+
+    function Harness() {
+      const jobs = useAdminBatchJobExecutions(true)
+      const historical = useAdminHistoricalRecoveryTasks(false, '')
+      return (
+        <AdminBatchJobExecutionView
+          formatters={adminFormatters}
+          historical={historical}
+          jobs={jobs}
+          onOpenTargetDay={vi.fn()}
+          t={targetDayTranslator}
+        />
+      )
+    }
+
+    const user = userEvent.setup()
+    render(<Harness />)
+    await user.click(await screen.findByRole('button', { name: /runManualDailyMarketDataPipelineJob/ }))
+
+    const jobType = screen.getByText('MANUAL_DAILY_PIPELINE')
+    await waitFor(() => expect(jobType.nextElementSibling?.textContent)
+      .toBe('UTC 대상일 2026-08-25 ~ 2026-08-27 · 3일'))
+  })
+
   test('selecting all execution dates twice preserves the loaded result and avoids a duplicate request', async () => {
     const { result } = renderHook(() => useAdminBatchExecutions(true))
 
@@ -430,6 +636,48 @@ describe('admin batch interactions', () => {
     expect(result.current.executions.data).toBe(executionPage)
     expect(result.current.executions.loading).toBe(false)
     expect(apiMocks.getAdminBatchExecutions).toHaveBeenCalledTimes(2)
+  })
+
+  test('actual execution rows keep status badges inside the same fixed grid column', () => {
+    const execution = {
+      batchExecutionId: 4,
+      completedAt: '2026-08-29T03:40:00Z',
+      completedTargetCount: 1,
+      currentStage: null,
+      currentTargetDay: null,
+      durationMs: 240_000,
+      manualRequestId: 4,
+      plannedTargetCount: 1,
+      scopeKey: 'BINANCE|SPOT|ALL|USDT|1d',
+      startedAt: '2026-08-29T03:36:00Z',
+      status: 'COMPLETED' as const,
+      targets: [],
+      triggerType: 'MANUAL' as const,
+    }
+    render(
+      <BatchExecutionList
+        data={{
+          items: [execution, {
+            ...execution,
+            batchExecutionId: 3,
+            status: 'FAILED',
+          }],
+          pagination: { page: 1, size: 20, totalElements: 2, totalPages: 1 },
+        }}
+        formatDateTime={(value) => value ?? '-'}
+        formatDuration={(value) => String(value ?? '-')}
+        formatNumber={(value) => String(value ?? '-')}
+        onOpenManualRequest={vi.fn()}
+        onOpenTargetDay={vi.fn()}
+        t={identityTranslator}
+      />,
+    )
+
+    for (const status of ['COMPLETED', 'FAILED']) {
+      const statusColumn = screen.getByText(status).parentElement
+      expect(statusColumn?.tagName).toBe('SPAN')
+      expect(statusColumn?.className).toMatch(/executionStatus/)
+    }
   })
 
   test('selecting all UTC target days twice preserves the loaded result and avoids a duplicate request', async () => {
