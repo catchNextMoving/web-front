@@ -140,13 +140,13 @@ export function AdminBinanceBatchPage(props: AdminBinanceBatchPageProps) {
         </div>
         <div className={styles.refreshArea}>
           <button
+            aria-busy={dashboard.isLoading}
             className={styles.primaryButton}
-            disabled={dashboard.isLoading}
             onClick={dashboard.refresh}
             type="button"
           >
             <span aria-hidden="true">↻</span>
-            {dashboard.isLoading ? t('adminBatch.refreshing') : t('adminBatch.refresh')}
+            {t('adminBatch.refresh')}
           </button>
           <small aria-live="polite">
             {t('adminBatch.lastUpdated')}: {dashboard.lastUpdatedAt

@@ -143,16 +143,18 @@ export function BatchExecutionList({
                   ? t('adminBatch.multiTargetExecution')
                   : t('adminBatch.singleTargetExecution')}</strong>
               </span>
-              <StatusBadge
-                description={executionStatusDescription(execution.status, t)}
-                status={execution.status}
-                t={t}
-              />
+              <span className={styles.executionStatus}>
+                <StatusBadge
+                  description={executionStatusDescription(execution.status, t)}
+                  status={execution.status}
+                  t={t}
+                />
+              </span>
               <span className={styles.executionMetric}>
                 <small>{t('adminBatch.executionTargetCount')}</small>
                 <strong>{formatNumber(execution.targets.length)}</strong>
               </span>
-              <span className={styles.executionMetric}>
+              <span className={`${styles.executionMetric} ${styles.startedMetric}`}>
                 <small>{t('adminBatch.startedAt')}</small>
                 <strong>{formatDateTime(execution.startedAt)}</strong>
               </span>

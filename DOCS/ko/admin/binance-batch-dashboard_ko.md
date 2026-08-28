@@ -1,6 +1,6 @@
 # Binance 배치 어드민 대시보드
 
-최종 갱신일: 2026-08-28
+최종 갱신일: 2026-08-29
 
 ## 목적과 진입 경로
 
@@ -43,7 +43,8 @@ Binance 배치 어드민은 등록된 모든 Spring Batch Job 실행과 일일 �
 - 기존 세 탭에서는 `/executions/current`의 일일 현재 실행 카드와 기존 표시값을 유지한다.
 - 현재 실행이 없으면 큰 빈 카드를 만들지 않고 작은 중립 배지를 표시한다.
 - `상태 코드 안내`는 제목 옆 버튼으로 열고 모달로 표시한다.
-- 수동 새로고침과 마지막 갱신 시각을 제공한다. 자동 polling은 하지 않는다.
+- 수동 새로고침과 마지막 갱신 시각을 제공한다. 자동 polling은 하지 않는다. 개별 목록·상세 조회나 수동 요청 제출이
+  진행 중이어도 상단 새로고침 버튼은 잠그지 않으며, 다시 누르면 활성 영역 조회를 재시작한다.
 
 ### 전체 배치
 
@@ -53,20 +54,30 @@ Binance 배치 어드민은 등록된 모든 Spring Batch Job 실행과 일일 �
 - `GET /job-executions?executedOn=&jobName=&status=&page=1&size=20`: 공통 실행 이력
 - `GET /job-executions/{executionId}`: step과 Job 종류별 상세
 - 목록은 Job 이름·종류·분류, 자동/수동, 원본·운영 상태, 시간, step 진행과 실제 운영 처리량을 표시한다.
-- `effectiveStatus=COMPLETED_WITH_WARNINGS`는 경고 배지로 표시하지만 `status` 필터로 전송하지 않는다.
+- `effectiveStatus=COMPLETED_WITH_WARNINGS`는 완전 완료와 구분되는 저채도 초록색 배지로 표시하지만
+  `status` 필터로 전송하지 않는다.
 - 실행 또는 step의 `metricsAvailable=false`이면 실행 결과는 유지하고 세부 메트릭 판독 경고를 표시한다.
 - 실행 카드를 선택하면 같은 카드 바로 아래에 상세를 펼친다.
+- 일일 Job 상세 응답의 `dailyExecution.targets[].targetDay`를 날짜순으로 요약해 Job 종류 아래에 표시한다.
+  단일 대상일은 `UTC 대상일 YYYY-MM-DD`, 여러 대상일은 `UTC 대상일 시작일 ~ 종료일 · N일` 형식이다.
+- 실제 배치 실행 이력의 상태 배지는 고정 열에 배치해 상태 문자열 길이가 달라도 뒤의 대상일 수·시작·소요시간 열 정렬을 유지한다.
+- 전체 배치 실행 이력 카드의 날짜는 날짜와 오전/오후 시각을 고정 2줄로 표시하고, 처리량은 계획·완료·실패를
+  연속 배치한 뒤 나머지 대표 지표를 작은 고정 폭 항목으로 이어서 표시한다.
 - 실행 상세의 생성·시작·완료·최종 갱신 시각은 날짜와 오전/오후 시각을 각각 한 줄로 표시한다.
 - `DAILY_PIPELINE`, `MANUAL_DAILY_PIPELINE`은 응답의 `dailyExecution`으로 기존 UTC 대상일 상세에 연결한다.
 - `HISTORICAL_MONTH_RECOVERY`는 `historicalRecovery`와 월별 복구 task를 표시한다.
 - 다른 Job과 미래의 `OTHER` Job은 공통 steps, metrics, parameters와 exit 결과를 표시한다.
 
 공통 `readCount`, `writeCount`, `filterCount`, `skipCount`는 Spring Batch item 처리 카운터다. 현재 tasklet
-Job의 실제 처리량이 아니므로 화면에 표시하지 않는다. 목록 `items[].metrics`와 상세 `execution.metrics`,
-`steps[].metrics`의 run·심볼·파일·캔들·Feature 카운트를 실제 운영 처리량으로 표시한다. 오류와 metrics는
+Job의 실제 처리량이 아니므로 화면에 표시하지 않는다. 목록 `items[].metrics`와 상세 `steps[].metrics`의
+run·심볼·파일·캔들·Feature 카운트를 실제 운영 처리량으로 표시한다. Job 합산값인 `execution.metrics`는
+단일 step Job에서 `steps[].metrics`와 중복되므로 실행 상세에 다시 표시하지 않는다. 오류와 metrics는
 HTML로 해석하지 않고 일반 텍스트로 표시한다. `metricsAvailable=false`여도 원본 `status`,
 `effectiveStatus`와 실행시각은 그대로 표시하며, 빈 `metrics` 객체를 허용하고 판독 실패만으로 실행을 실패
 처리하거나 숨기지 않는다.
+
+Step 카드는 소요시간·커밋·롤백·최종 갱신·종료 결과를 한 줄에 표시한다. 내부 지표는 카드 전체 너비를
+사용하며 Run, 심볼, 파일, 행 합계, Feature/Window, Task/월 순으로 의미가 같은 지표를 행별 배치한다.
 
 ### 일일 배치 실행
 

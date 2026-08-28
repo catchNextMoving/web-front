@@ -72,14 +72,6 @@ export function AdminBatchJobExecutionDetail({
             [t('adminBatch.completedStepCount'), execution.completedStepCount],
           ]} />
         </DetailGroup>
-        <DetailGroup title={t('adminBatch.operationalMetrics')}>
-          <OperationalMetricGrid
-            emptyLabel={t('adminBatch.noOperationalMetrics')}
-            formatNumber={formatters.formatNumber}
-            metrics={execution.metrics}
-            t={t}
-          />
-        </DetailGroup>
         <DetailGroup title={t('adminBatch.parameters')}>
           <KeyValueList emptyLabel={t('adminBatch.noParameters')} values={execution.parameters} />
         </DetailGroup>
@@ -141,28 +133,26 @@ function StepResults({
               errorCode={step.metricsErrorCode}
               t={t}
             />
-            <MetricGrid metrics={[
-              [t('adminBatch.duration'), formatters.formatDuration(step.durationMs)],
-              [t('adminBatch.commitCount'), step.commitCount],
-              [t('adminBatch.rollbackCount'), step.rollbackCount],
-              [t('adminBatch.lastUpdatedAt'), formatters.formatDateTime(step.lastUpdatedAt)],
-            ]} />
-            <div className={styles.stepFooter}>
-              <div>
-                <strong>{t('adminBatch.stepMetrics')}</strong>
-                <OperationalMetricGrid
-                  emptyLabel={t('adminBatch.noStepMetrics')}
-                  formatNumber={formatters.formatNumber}
-                  metrics={step.metrics}
-                  t={t}
-                />
-              </div>
+            <dl className={`${styles.metricGrid} ${styles.stepSummaryGrid}`}>
+              <Metric label={t('adminBatch.duration')} value={formatters.formatDuration(step.durationMs)} />
+              <Metric label={t('adminBatch.commitCount')} value={step.commitCount} />
+              <Metric label={t('adminBatch.rollbackCount')} value={step.rollbackCount} />
+              <Metric label={t('adminBatch.lastUpdatedAt')} value={formatters.formatDateTime(step.lastUpdatedAt)} />
               {step.exitCode || step.exitMessage ? (
-                <div>
-                  <strong>{t('adminBatch.exitResult')}</strong>
-                  <p>{step.exitCode ?? '—'}{step.exitMessage ? ` · ${step.exitMessage}` : ''}</p>
+                <div className={styles.stepExitMetric}>
+                  <dt>{t('adminBatch.exitResult')}</dt>
+                  <dd>{step.exitCode ?? '—'}{step.exitMessage ? ` · ${step.exitMessage}` : ''}</dd>
                 </div>
               ) : null}
+            </dl>
+            <div className={styles.stepMetricsPanel}>
+              <strong>{t('adminBatch.stepMetrics')}</strong>
+              <OperationalMetricGrid
+                emptyLabel={t('adminBatch.noStepMetrics')}
+                formatNumber={formatters.formatNumber}
+                metrics={step.metrics}
+                t={t}
+              />
             </div>
           </article>
         ))}
