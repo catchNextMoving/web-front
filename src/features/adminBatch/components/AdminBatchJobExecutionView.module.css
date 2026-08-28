@@ -366,8 +366,8 @@
   grid-template-columns: repeat(4, minmax(7rem, 1fr)) minmax(12rem, 1.5fr);
 }
 
-.stepExitMetric {
-  border-left-color: rgba(112, 177, 239, 0.85) !important;
+.metricGrid .stepExitMetric {
+  border-left-color: rgba(112, 177, 239, 0.85);
 }
 
 .stepMetricsPanel {

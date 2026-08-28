@@ -303,17 +303,19 @@ describe('admin batch interactions', () => {
       ])
   })
 
-  test('step metrics group run, symbol, file, and row totals into horizontal rows', () => {
+  test('step metrics group run, symbol, file, and row/feature totals into horizontal rows', () => {
     const rendered = render(
       <OperationalMetricGrid
         emptyLabel="empty"
         formatNumber={(value) => String(value ?? '-')}
         metrics={{
           aggregatedRowCount: 300,
+          affectedFeatureCount: 100,
           completedRunCount: 1,
           completedSymbolCount: 10,
           expectedFileCount: 30,
           failedRunCount: 0,
+          generatedFeatureCount: 80,
           importedFileCount: 29,
           plannedRunCount: 1,
           sourceCandleRowCount: 1_000,
@@ -338,6 +340,30 @@ describe('admin batch interactions', () => {
       'adminBatch.metric.expectedFileCount',
       'adminBatch.metric.importedFileCount',
     ])
+    expect(Array.from(groups[3]!.querySelectorAll('dt'), (node) => node.textContent)).toEqual([
+      'adminBatch.metric.sourceCandleRowCount',
+      'adminBatch.metric.aggregatedRowCount',
+      'adminBatch.metric.generatedFeatureCount',
+      'adminBatch.metric.affectedFeatureCount',
+      'adminBatch.totalProcessedRows',
+    ])
+    expect(groups[3]!.querySelectorAll('dd')[4]!.textContent).toBe('1400')
+
+    rendered.rerender(
+      <OperationalMetricGrid
+        emptyLabel="empty"
+        formatNumber={(value) => String(value ?? '-')}
+        metrics={{
+          affectedFeatureCount: 100,
+          aggregatedRowCount: 300,
+          sourceCandleRowCount: 1_000,
+          totalProcessedRowCount: 9_999,
+        }}
+        t={identityTranslator}
+      />,
+    )
+    expect(screen.getByText('adminBatch.totalProcessedRows').nextElementSibling?.textContent)
+      .toBe('9999')
   })
 
   test('Job overview keeps planned, completed, and failed throughput adjacent', () => {

@@ -77,7 +77,9 @@ HTML로 해석하지 않고 일반 텍스트로 표시한다. `metricsAvailable=
 처리하거나 숨기지 않는다.
 
 Step 카드는 소요시간·커밋·롤백·최종 갱신·종료 결과를 한 줄에 표시한다. 내부 지표는 카드 전체 너비를
-사용하며 Run, 심볼, 파일, 행 합계, Feature/Window, Task/월 순으로 의미가 같은 지표를 행별 배치한다.
+사용하며 Run, 심볼, 파일, 행/Feature/Window, Task/월 순으로 의미가 같은 지표를 행별 배치한다. 행과
+Feature 지표는 한 줄에 표시하며, `totalProcessedRowCount`가 없으면 원본 캔들 행·파생봉 행·영향 Feature
+행을 더해 전체 처리 행을 표시한다. 신규·기존 동일 Feature는 영향 Feature의 세부 분류이므로 다시 더하지 않는다.
 
 ### 일일 배치 실행
 
