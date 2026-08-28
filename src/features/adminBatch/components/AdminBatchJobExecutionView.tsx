@@ -7,7 +7,12 @@ import type { AdminBatchViewFormatters } from '../adminBatchViewTypes'
 import type { AdminBatchJobExecutionsController } from '../useAdminBatchJobExecutions'
 import type { AdminHistoricalRecoveryTasksController } from '../useAdminHistoricalRecoveryTasks'
 import { AdminBatchJobExecutionDetail } from './AdminBatchJobExecutionDetail'
-import { CompactMetric, Metric, MetricsAvailabilityWarning } from './AdminBatchJobMetrics'
+import {
+  CompactMetric,
+  Metric,
+  MetricsAvailabilityWarning,
+  OperationalMetricSummary,
+} from './AdminBatchJobMetrics'
 import { Pagination, PanelHeader, RemoteState, StatusBadge } from './AdminBatchUi'
 import styles from './AdminBatchJobExecutionView.module.css'
 
@@ -163,10 +168,11 @@ export function AdminBatchJobExecutionView({
                       <Metric label={t('adminBatch.jobCreatedAt')} value={formatters.formatDateTime(execution.createdAt)} />
                       <Metric label={t('adminBatch.completedAt')} value={formatters.formatDateTime(execution.completedAt)} />
                       <Metric label={t('adminBatch.lastUpdatedAt')} value={formatters.formatDateTime(execution.lastUpdatedAt)} />
-                      <Metric label={t('adminBatch.readCount')} value={formatters.formatNumber(execution.readCount)} />
-                      <Metric label={t('adminBatch.writeCount')} value={formatters.formatNumber(execution.writeCount)} />
-                      <Metric label={t('adminBatch.filterCount')} value={formatters.formatNumber(execution.filterCount)} />
-                      <Metric label={t('adminBatch.skipCount')} value={formatters.formatNumber(execution.skipCount)} />
+                      <OperationalMetricSummary
+                        formatNumber={formatters.formatNumber}
+                        metrics={execution.metrics}
+                        t={t}
+                      />
                     </dl>
                   </button>
                   {selected ? (

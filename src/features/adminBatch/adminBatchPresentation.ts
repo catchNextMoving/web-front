@@ -184,6 +184,7 @@ export function manualRequestStatusDescription(status: AdminBatchManualRequestSt
     WAITING_FOR_LOCK: 'adminBatch.manualStatus.WAITING_FOR_LOCK',
     RUNNING: 'adminBatch.manualStatus.RUNNING',
     COMPLETED: 'adminBatch.manualStatus.COMPLETED',
+    COMPLETED_WITH_WARNINGS: 'adminBatch.manualStatus.COMPLETED_WITH_WARNINGS',
     FAILED: 'adminBatch.manualStatus.FAILED',
   } as const satisfies Record<AdminBatchManualRequestStatus, Parameters<Translator>[0]>
   return t(keys[status])

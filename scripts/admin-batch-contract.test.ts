@@ -174,6 +174,10 @@ test('manual request parsers validate request statuses and generated intervals',
   assert.equal(parseAdminBatchManualRequest(request).status, 'WAITING_FOR_LOCK')
   assert.equal(parseAdminBatchManualRequest({
     ...request,
+    status: 'COMPLETED_WITH_WARNINGS',
+  }).status, 'COMPLETED_WITH_WARNINGS')
+  assert.equal(parseAdminBatchManualRequest({
+    ...request,
     symbolSelectionMode: 'ALL',
     symbols: [],
   }).symbolSelectionMode, 'ALL')
