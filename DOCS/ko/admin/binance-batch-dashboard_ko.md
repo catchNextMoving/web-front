@@ -1,6 +1,6 @@
 # Binance 배치 어드민 대시보드
 
-최종 갱신일: 2026-08-21
+최종 갱신일: 2026-08-28
 
 ## 목적과 진입 경로
 
@@ -52,18 +52,21 @@ Binance 배치 어드민은 등록된 모든 Spring Batch Job 실행과 일일 �
 - `GET /job-executions/current`: 현재 `STARTING`, `STARTED`, `STOPPING`인 모든 Job
 - `GET /job-executions?executedOn=&jobName=&status=&page=1&size=20`: 공통 실행 이력
 - `GET /job-executions/{executionId}`: step과 Job 종류별 상세
-- 목록은 Job 이름·종류·분류, 자동/수동, 원본·운영 상태, 시간, step 진행과 Spring Batch 처리량을 표시한다.
+- 목록은 Job 이름·종류·분류, 자동/수동, 원본·운영 상태, 시간, step 진행과 실제 운영 처리량을 표시한다.
 - `effectiveStatus=COMPLETED_WITH_WARNINGS`는 경고 배지로 표시하지만 `status` 필터로 전송하지 않는다.
 - 실행 또는 step의 `metricsAvailable=false`이면 실행 결과는 유지하고 세부 메트릭 판독 경고를 표시한다.
 - 실행 카드를 선택하면 같은 카드 바로 아래에 상세를 펼친다.
+- 실행 상세의 생성·시작·완료·최종 갱신 시각은 날짜와 오전/오후 시각을 각각 한 줄로 표시한다.
 - `DAILY_PIPELINE`, `MANUAL_DAILY_PIPELINE`은 응답의 `dailyExecution`으로 기존 UTC 대상일 상세에 연결한다.
 - `HISTORICAL_MONTH_RECOVERY`는 `historicalRecovery`와 월별 복구 task를 표시한다.
 - 다른 Job과 미래의 `OTHER` Job은 공통 steps, metrics, parameters와 exit 결과를 표시한다.
 
-공통 `readCount`, `writeCount`, `filterCount`, `skipCount`는 Spring Batch step 처리량 합계다. 기존 일일
-화면의 캔들·Feature 도메인 처리량을 대체하거나 서로 합산하지 않는다. 오류와 metrics는 HTML로 해석하지
-않고 일반 텍스트로 표시한다. `metricsAvailable=false`여도 원본 `status`, `effectiveStatus`, 실행시각과
-기본 처리량은 그대로 표시하며, 빈 `metrics` 객체를 허용하고 판독 실패만으로 실행을 실패 처리하거나 숨기지 않는다.
+공통 `readCount`, `writeCount`, `filterCount`, `skipCount`는 Spring Batch item 처리 카운터다. 현재 tasklet
+Job의 실제 처리량이 아니므로 화면에 표시하지 않는다. 목록 `items[].metrics`와 상세 `execution.metrics`,
+`steps[].metrics`의 run·심볼·파일·캔들·Feature 카운트를 실제 운영 처리량으로 표시한다. 오류와 metrics는
+HTML로 해석하지 않고 일반 텍스트로 표시한다. `metricsAvailable=false`여도 원본 `status`,
+`effectiveStatus`와 실행시각은 그대로 표시하며, 빈 `metrics` 객체를 허용하고 판독 실패만으로 실행을 실패
+처리하거나 숨기지 않는다.
 
 ### 일일 배치 실행
 
@@ -106,7 +109,8 @@ Binance 배치 어드민은 등록된 모든 Spring Batch Job 실행과 일일 �
 - 실행 전에 대상일, 시장, 정규화된 심볼, 생성될 전체 봉을 확인 영역에 표시한다.
 - 실행 사유는 선택값이며 최대 500자다. quote asset은 백엔드가 `USDT`로 고정하므로 전송하지 않는다.
 - 요청 중에는 버튼을 비활성화해 중복 요청을 막고, 성공하면 반환된 request ID의 상세를 조회한다.
-- 지원 상태는 `QUEUED`, `LAUNCH_REQUESTED`, `LAUNCH_FAILED`, `WAITING_FOR_LOCK`, `RUNNING`, `COMPLETED`, `FAILED`다.
+- 지원 상태는 `QUEUED`, `LAUNCH_REQUESTED`, `LAUNCH_FAILED`, `WAITING_FOR_LOCK`, `RUNNING`, `COMPLETED`,
+  `COMPLETED_WITH_WARNINGS`, `FAILED`다.
 - 요청 이력과 상세에는 `symbolSelectionMode`를 개별 심볼/전체 심볼 배지로 구분한다.
 - `WAITING_FOR_LOCK`은 다른 자동 또는 수동 배치가 실행 중인 정상 대기 상태다.
 - 자동 polling 없이 화면 진입, 필터·페이지 변경, 명시적 새로고침 때만 조회한다.

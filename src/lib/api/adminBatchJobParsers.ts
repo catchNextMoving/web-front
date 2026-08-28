@@ -192,6 +192,7 @@ export function parseAdminJobExecutionSummary(value: unknown): AdminJobExecution
     lastUpdatedAt: readNullableString(record.lastUpdatedAt, 'lastUpdatedAt'),
     metricsAvailable: readBoolean(record.metricsAvailable, 'metricsAvailable'),
     metricsErrorCode,
+    metrics: readNumberRecord(record.metrics, 'job execution metrics'),
     parameters: readStringRecord(record.parameters, 'job execution parameters'),
     readCount: readNumber(record.readCount, 'readCount'),
     skipCount: readNumber(record.skipCount, 'skipCount'),

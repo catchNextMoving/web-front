@@ -14,6 +14,8 @@ import {
   Metric,
   MetricGrid,
   MetricsAvailabilityWarning,
+  OperationalMetricGrid,
+  StackedDateTimeMetric,
 } from './AdminBatchJobMetrics'
 import styles from './AdminBatchJobExecutionView.module.css'
 
@@ -41,13 +43,25 @@ export function AdminBatchJobExecutionDetail({
       />
       <div className={styles.detailGroups}>
         <DetailGroup title={t('adminBatch.duration')}>
-          <MetricGrid metrics={[
-            [t('adminBatch.jobCreatedAt'), formatters.formatDateTime(execution.createdAt)],
-            [t('adminBatch.startedAt'), formatters.formatDateTime(execution.startedAt)],
-            [t('adminBatch.completedAt'), formatters.formatDateTime(execution.completedAt)],
-            [t('adminBatch.lastUpdatedAt'), formatters.formatDateTime(execution.lastUpdatedAt)],
-            [t('adminBatch.duration'), formatters.formatDuration(execution.durationMs)],
-          ]} />
+          <dl className={styles.metricGrid}>
+            <StackedDateTimeMetric
+              label={t('adminBatch.jobCreatedAt')}
+              value={formatters.formatDetailDateTime(execution.createdAt)}
+            />
+            <StackedDateTimeMetric
+              label={t('adminBatch.startedAt')}
+              value={formatters.formatDetailDateTime(execution.startedAt)}
+            />
+            <StackedDateTimeMetric
+              label={t('adminBatch.completedAt')}
+              value={formatters.formatDetailDateTime(execution.completedAt)}
+            />
+            <StackedDateTimeMetric
+              label={t('adminBatch.lastUpdatedAt')}
+              value={formatters.formatDetailDateTime(execution.lastUpdatedAt)}
+            />
+            <Metric label={t('adminBatch.duration')} value={formatters.formatDuration(execution.durationMs)} />
+          </dl>
         </DetailGroup>
         <DetailGroup title={t('adminBatch.stepProgress')}>
           <MetricGrid metrics={[
@@ -58,13 +72,13 @@ export function AdminBatchJobExecutionDetail({
             [t('adminBatch.completedStepCount'), execution.completedStepCount],
           ]} />
         </DetailGroup>
-        <DetailGroup title={t('adminBatch.processingVolumeGroup')}>
-          <MetricGrid metrics={[
-            [t('adminBatch.readCount'), execution.readCount],
-            [t('adminBatch.writeCount'), execution.writeCount],
-            [t('adminBatch.filterCount'), execution.filterCount],
-            [t('adminBatch.skipCount'), execution.skipCount],
-          ]} />
+        <DetailGroup title={t('adminBatch.operationalMetrics')}>
+          <OperationalMetricGrid
+            emptyLabel={t('adminBatch.noOperationalMetrics')}
+            formatNumber={formatters.formatNumber}
+            metrics={execution.metrics}
+            t={t}
+          />
         </DetailGroup>
         <DetailGroup title={t('adminBatch.parameters')}>
           <KeyValueList emptyLabel={t('adminBatch.noParameters')} values={execution.parameters} />
@@ -129,10 +143,6 @@ function StepResults({
             />
             <MetricGrid metrics={[
               [t('adminBatch.duration'), formatters.formatDuration(step.durationMs)],
-              [t('adminBatch.readCount'), step.readCount],
-              [t('adminBatch.writeCount'), step.writeCount],
-              [t('adminBatch.filterCount'), step.filterCount],
-              [t('adminBatch.skipCount'), step.skipCount],
               [t('adminBatch.commitCount'), step.commitCount],
               [t('adminBatch.rollbackCount'), step.rollbackCount],
               [t('adminBatch.lastUpdatedAt'), formatters.formatDateTime(step.lastUpdatedAt)],
@@ -140,7 +150,12 @@ function StepResults({
             <div className={styles.stepFooter}>
               <div>
                 <strong>{t('adminBatch.stepMetrics')}</strong>
-                <KeyValueList emptyLabel={t('adminBatch.noStepMetrics')} values={step.metrics} />
+                <OperationalMetricGrid
+                  emptyLabel={t('adminBatch.noStepMetrics')}
+                  formatNumber={formatters.formatNumber}
+                  metrics={step.metrics}
+                  t={t}
+                />
               </div>
               {step.exitCode || step.exitMessage ? (
                 <div>

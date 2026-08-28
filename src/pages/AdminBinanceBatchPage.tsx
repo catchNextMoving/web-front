@@ -45,6 +45,18 @@ export function AdminBinanceBatchPage(props: AdminBinanceBatchPageProps) {
     dateStyle: 'medium',
     timeStyle: 'short',
   })
+  const detailDateFormatter = new Intl.DateTimeFormat(locale === 'ko' ? 'ko-KR' : 'en-US', {
+    day: 'numeric',
+    month: 'numeric',
+    timeZone: 'Asia/Seoul',
+    year: 'numeric',
+  })
+  const detailTimeFormatter = new Intl.DateTimeFormat('en-CA', {
+    hour: '2-digit',
+    hourCycle: 'h23',
+    minute: '2-digit',
+    timeZone: 'Asia/Seoul',
+  })
   const lifecycleDateTimeFormatter = new Intl.DateTimeFormat(
     locale === 'ko' ? 'ko-KR' : 'en-US',
     {
@@ -70,8 +82,26 @@ export function AdminBinanceBatchPage(props: AdminBinanceBatchPageProps) {
     const date = new Date(value)
     return Number.isNaN(date.getTime()) ? value : lifecycleDateTimeFormatter.format(date)
   }
+  const formatDetailDateTime = (value: string | null | undefined) => {
+    if (!value) {
+      return [t('adminBatch.noValue'), null] as const
+    }
+    const date = new Date(value)
+    if (Number.isNaN(date.getTime())) {
+      return [value, null] as const
+    }
+    const timeParts = detailTimeFormatter.formatToParts(date)
+    const hour = Number(timeParts.find((part) => part.type === 'hour')?.value)
+    const minute = timeParts.find((part) => part.type === 'minute')?.value ?? '00'
+    const period = t(hour < 12 ? 'adminBatch.meridiem.am' : 'adminBatch.meridiem.pm')
+    const time = locale === 'ko'
+      ? `${period} ${(hour % 12) || 12}:${minute}`
+      : `${(hour % 12) || 12}:${minute} ${period}`
+    return [detailDateFormatter.format(date), time] as const
+  }
   const formatters: AdminBatchViewFormatters = {
     formatDateTime,
+    formatDetailDateTime,
     formatDuration: (value) => formatDurationMs(value, locale, t('adminBatch.noValue')),
     formatLifecycleDateTime,
     formatNumber: (value) => value === null || value === undefined
