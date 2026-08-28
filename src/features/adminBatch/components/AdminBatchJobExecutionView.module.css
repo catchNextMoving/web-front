@@ -137,6 +137,15 @@
   white-space: pre-wrap;
 }
 
+.metricGrid dd.stackedDateTime {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.stackedDateTime > span {
+  white-space: nowrap;
+}
+
 .filters,
 .taskFilters {
   align-items: end;
@@ -224,7 +233,7 @@
 
 .executionMeta {
   grid-column: 1 / -1;
-  grid-template-columns: repeat(7, minmax(6rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
   width: 100%;
 }
 

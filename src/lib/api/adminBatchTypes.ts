@@ -37,6 +37,7 @@ export const adminBatchManualRequestStatuses = [
   'WAITING_FOR_LOCK',
   'RUNNING',
   'COMPLETED',
+  'COMPLETED_WITH_WARNINGS',
   'FAILED',
 ] as const
 export type AdminBatchManualRequestStatus = typeof adminBatchManualRequestStatuses[number]

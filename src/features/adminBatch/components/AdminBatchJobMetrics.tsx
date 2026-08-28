@@ -3,6 +3,81 @@ import type { AdminMetricsErrorCode } from '../../../lib/api/adminBatch'
 import type { Translator } from '../../../types'
 import styles from './AdminBatchJobExecutionView.module.css'
 
+const operationalMetricLabelKeys = {
+  plannedRunCount: 'adminBatch.metric.plannedRunCount',
+  completedRunCount: 'adminBatch.metric.completedRunCount',
+  waitingRunCount: 'adminBatch.metric.waitingRunCount',
+  staleRunCount: 'adminBatch.metric.staleRunCount',
+  failedRunCount: 'adminBatch.metric.failedRunCount',
+  retryExhaustedRunCount: 'adminBatch.metric.retryExhaustedRunCount',
+  expectedSymbolCount: 'adminBatch.metric.expectedSymbolCount',
+  completedSymbolCount: 'adminBatch.metric.completedSymbolCount',
+  pendingSymbolCount: 'adminBatch.metric.pendingSymbolCount',
+  staleSymbolCount: 'adminBatch.metric.staleSymbolCount',
+  failedSymbolCount: 'adminBatch.metric.failedSymbolCount',
+  retryExhaustedSymbolCount: 'adminBatch.metric.retryExhaustedSymbolCount',
+  expectedFileCount: 'adminBatch.metric.expectedFileCount',
+  readyFileCount: 'adminBatch.metric.readyFileCount',
+  missingFileCount: 'adminBatch.metric.missingFileCount',
+  checkErrorFileCount: 'adminBatch.metric.checkErrorFileCount',
+  importedFileCount: 'adminBatch.metric.importedFileCount',
+  failedFileCount: 'adminBatch.metric.failedFileCount',
+  sourceCandleRowCount: 'adminBatch.metric.sourceCandleRowCount',
+  aggregatedRowCount: 'adminBatch.metric.aggregatedRowCount',
+  generatedFeatureCount: 'adminBatch.metric.generatedFeatureCount',
+  affectedFeatureCount: 'adminBatch.metric.affectedFeatureCount',
+  skippedFeatureCount: 'adminBatch.metric.skippedFeatureCount',
+  scannedFileCount: 'adminBatch.metric.scannedFileCount',
+  createdFileCount: 'adminBatch.metric.createdFileCount',
+  existingFileCount: 'adminBatch.metric.existingFileCount',
+  selectedFileCount: 'adminBatch.metric.selectedFileCount',
+  parsedRowCount: 'adminBatch.metric.parsedRowCount',
+  ensuredMonthCount: 'adminBatch.metric.ensuredMonthCount',
+  affectedRowCount: 'adminBatch.metric.affectedRowCount',
+  selectedSymbolCount: 'adminBatch.metric.selectedSymbolCount',
+  generatedWindowCount: 'adminBatch.metric.generatedWindowCount',
+  skippedWindowCount: 'adminBatch.metric.skippedWindowCount',
+  observedSymbolCount: 'adminBatch.metric.observedSymbolCount',
+  createdSymbolCount: 'adminBatch.metric.createdSymbolCount',
+  updatedSymbolCount: 'adminBatch.metric.updatedSymbolCount',
+  statusChangedSymbolCount: 'adminBatch.metric.statusChangedSymbolCount',
+  delistedByAbsenceCount: 'adminBatch.metric.delistedByAbsenceCount',
+  archiveCatalogSymbolCount: 'adminBatch.metric.archiveCatalogSymbolCount',
+  archiveAvailableSymbolCount: 'adminBatch.metric.archiveAvailableSymbolCount',
+  databasePresentSymbolCount: 'adminBatch.metric.databasePresentSymbolCount',
+  missingSymbolCount: 'adminBatch.metric.missingSymbolCount',
+  catalogSymbolCount: 'adminBatch.metric.catalogSymbolCount',
+  monthSourceSymbolCount: 'adminBatch.metric.monthSourceSymbolCount',
+  taskCount: 'adminBatch.metric.taskCount',
+  completedTaskCount: 'adminBatch.metric.completedTaskCount',
+  failedTaskCount: 'adminBatch.metric.failedTaskCount',
+  sourceIncompleteTaskCount: 'adminBatch.metric.sourceIncompleteTaskCount',
+} as const satisfies Record<string, Parameters<Translator>[0]>
+
+const operationalMetricOrder = Object.keys(operationalMetricLabelKeys)
+
+const overviewMetricGroups = [
+  [
+    'plannedRunCount', 'taskCount', 'scannedFileCount', 'observedSymbolCount',
+    'selectedFileCount', 'selectedSymbolCount', 'ensuredMonthCount', 'catalogSymbolCount',
+  ],
+  [
+    'completedRunCount', 'completedTaskCount', 'importedFileCount', 'createdFileCount',
+    'generatedWindowCount', 'affectedRowCount', 'createdSymbolCount',
+  ],
+  [
+    'completedSymbolCount', 'expectedSymbolCount', 'archiveAvailableSymbolCount',
+    'monthSourceSymbolCount', 'databasePresentSymbolCount',
+  ],
+  ['sourceCandleRowCount', 'parsedRowCount'],
+  ['aggregatedRowCount'],
+  ['generatedFeatureCount', 'affectedFeatureCount'],
+  [
+    'failedRunCount', 'failedTaskCount', 'failedSymbolCount', 'failedFileCount',
+    'missingFileCount', 'sourceIncompleteTaskCount', 'skippedFeatureCount', 'skippedWindowCount',
+  ],
+] as const
+
 export function DetailGroup({ children, title }: { children: ReactNode; title: string }) {
   return <section className={styles.detailGroup}><h4>{title}</h4>{children}</section>
 }
@@ -19,6 +94,24 @@ export function Metric({ label, value }: { label: string; value: unknown }) {
   return <div><dt>{label}</dt><dd>{formatMetricValue(value)}</dd></div>
 }
 
+export function StackedDateTimeMetric({
+  label,
+  value: [date, time],
+}: {
+  label: string
+  value: readonly [string, string | null]
+}) {
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd className={styles.stackedDateTime}>
+        <span>{date}</span>
+        {time ? <span>{time}</span> : null}
+      </dd>
+    </div>
+  )
+}
+
 export function CompactMetric({ label, value }: { label: string; value: string }) {
   return (
     <span className={styles.compactMetric}>
@@ -26,6 +119,67 @@ export function CompactMetric({ label, value }: { label: string; value: string }
       <strong>{value}</strong>
     </span>
   )
+}
+
+export function OperationalMetricGrid({
+  emptyLabel,
+  formatNumber,
+  metrics,
+  t,
+}: {
+  emptyLabel: string
+  formatNumber: (value: number | null | undefined) => string
+  metrics: Record<string, unknown>
+  t: Translator
+}) {
+  const entries = operationalMetricPairs(metrics, t, formatNumber)
+  if (entries.length === 0) return <p className={styles.emptyInline}>{emptyLabel}</p>
+  return <MetricGrid metrics={entries} />
+}
+
+export function OperationalMetricSummary({
+  formatNumber,
+  metrics,
+  t,
+}: {
+  formatNumber: (value: number | null | undefined) => string
+  metrics: Record<string, unknown>
+  t: Translator
+}) {
+  const keys: string[] = []
+  for (const group of overviewMetricGroups) {
+    const key = group.find((candidate) => Object.hasOwn(metrics, candidate))
+    if (key) keys.push(key)
+  }
+  return metricPairsForKeys(keys, metrics, t, formatNumber).map(([label, value]) => (
+    <Metric key={label} label={label} value={value} />
+  ))
+}
+
+function operationalMetricPairs(
+  metrics: Record<string, unknown>,
+  t: Translator,
+  formatNumber: (value: number | null | undefined) => string,
+) {
+  const knownKeys = operationalMetricOrder.filter((key) => Object.hasOwn(metrics, key))
+  const unknownKeys = Object.keys(metrics)
+    .filter((key) => !(key in operationalMetricLabelKeys))
+    .sort((left, right) => left.localeCompare(right))
+  return metricPairsForKeys([...knownKeys, ...unknownKeys], metrics, t, formatNumber)
+}
+
+function metricPairsForKeys(
+  keys: string[],
+  metrics: Record<string, unknown>,
+  t: Translator,
+  formatNumber: (value: number | null | undefined) => string,
+) {
+  return keys.map((key) => [
+    key in operationalMetricLabelKeys
+      ? t(operationalMetricLabelKeys[key as keyof typeof operationalMetricLabelKeys])
+      : key,
+    typeof metrics[key] === 'number' ? formatNumber(metrics[key]) : metrics[key],
+  ] as const)
 }
 
 export function MetricsAvailabilityWarning({

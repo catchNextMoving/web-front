@@ -74,6 +74,11 @@ const jobExecutionPage: AdminJobExecutionPage = {
     writeCount: 9,
     filterCount: 1,
     skipCount: 0,
+    metrics: {
+      completedTaskCount: 1,
+      sourceCandleRowCount: 100,
+      generatedFeatureCount: 10,
+    },
     exitCode: null,
     exitMessage: null,
     metricsAvailable: true,
@@ -108,6 +113,9 @@ const jobExecutionDetail: AdminJobExecutionDetail = {
 const identityTranslator = ((key: string) => key) as import('../src/types.ts').Translator
 const adminFormatters = {
   formatDateTime: (value: string | null | undefined) => value ?? '-',
+  formatDetailDateTime: (value: string | null | undefined) => value
+    ? ['2026. 8. 20.', '오후 12:00'] as const
+    : ['-', null] as const,
   formatDuration: (value: number | null | undefined) => value == null ? '-' : `${value}ms`,
   formatLifecycleDateTime: (value: string | null | undefined) => value ?? '-',
   formatNumber: (value: number | null | undefined) => String(value ?? '-'),
@@ -214,6 +222,40 @@ describe('admin batch interactions', () => {
 
     render(<Harness />)
     expect(await screen.findByText('adminBatch.noCurrentJobs')).not.toBeNull()
+  })
+
+  test('all-Job view uses operational metrics and hides unused Spring item counters', async () => {
+    function Harness() {
+      const jobs = useAdminBatchJobExecutions(true)
+      const historical = useAdminHistoricalRecoveryTasks(false, '')
+      return (
+        <AdminBatchJobExecutionView
+          formatters={adminFormatters}
+          historical={historical}
+          jobs={jobs}
+          onOpenTargetDay={vi.fn()}
+          t={identityTranslator}
+        />
+      )
+    }
+
+    const user = userEvent.setup()
+    render(<Harness />)
+    const cards = await screen.findAllByRole('button', { name: /runHistoricalMonthRecoveryJob/ })
+
+    expect(screen.getAllByText('adminBatch.metric.completedTaskCount').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('adminBatch.metric.sourceCandleRowCount').length).toBeGreaterThan(0)
+    expect(screen.queryByText('adminBatch.readCount')).toBeNull()
+    expect(screen.queryByText('adminBatch.writeCount')).toBeNull()
+    expect(screen.queryByText('adminBatch.filterCount')).toBeNull()
+    expect(screen.queryByText('adminBatch.skipCount')).toBeNull()
+
+    await user.click(cards.at(-1)!)
+    expect(await screen.findByText('adminBatch.operationalMetrics')).not.toBeNull()
+    expect(screen.getAllByText('adminBatch.metric.generatedFeatureCount').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('2026. 8. 20.').length).toBeGreaterThanOrEqual(3)
+    expect(screen.getAllByText('오후 12:00').length).toBeGreaterThanOrEqual(3)
+    expect(screen.queryByText('adminBatch.readCount')).toBeNull()
   })
 
   test('all-Job detail renders warning status and keeps server error text inert', async () => {

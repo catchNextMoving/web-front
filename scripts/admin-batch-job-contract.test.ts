@@ -29,6 +29,7 @@ test('common Job parsers preserve warning status, nullable times, steps, and cur
   assert.equal(page.items[0]?.effectiveStatus, 'COMPLETED_WITH_WARNINGS')
   assert.equal(current.items[0]?.startedAt, null)
   assert.equal(detail.steps[0]?.metrics.failedTaskCount, 1)
+  assert.equal(page.items[0]?.metrics.failedTaskCount, 1)
   assert.equal(detail.historicalRecovery?.statusCounts.SOURCE_INCOMPLETE, 2)
   assert.equal(page.items[0]?.metricsAvailable, true)
   assert.equal(Object.hasOwn(page.items[0] ?? {}, 'removedLegacyField'), false)
@@ -183,6 +184,7 @@ function jobExecutionFixture() {
     writeCount: 9,
     filterCount: 1,
     skipCount: 0,
+    metrics: { completedTaskCount: 8, failedTaskCount: 1 },
     exitCode: 'COMPLETED',
     exitMessage: null,
     metricsAvailable: true,

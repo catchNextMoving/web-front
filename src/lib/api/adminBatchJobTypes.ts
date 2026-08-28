@@ -55,6 +55,7 @@ export type AdminJobExecutionSummary = {
   writeCount: number
   filterCount: number
   skipCount: number
+  metrics: Record<string, number>
   exitCode: string | null
   exitMessage: string | null
   parameters: Record<string, string>
