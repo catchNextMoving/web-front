@@ -14,8 +14,8 @@ import {
   setRemoteError,
   type AdminBatchRemoteState,
 } from './adminBatchRemoteState.ts'
+import { MANUAL_REQUEST_PAGE_SIZE } from './adminBatchPresentation.ts'
 
-const MANUAL_REQUEST_PAGE_SIZE = 20
 const increment = (value: number) => value + 1
 
 export function useAdminBatchManualRequests(enabled: boolean) {
@@ -135,7 +135,11 @@ export function useAdminBatchManualRequests(enabled: boolean) {
       setSelectedRequestId(requestId)
       setSelectedManualRequest(loadingRemoteState())
     },
-    setManualRequestPage: (nextPage: number) => setPageValue(nextPage),
+    setManualRequestPage: (nextPage: number) => {
+      setPageValue(nextPage)
+      setSelectedRequestId(null)
+      setSelectedManualRequest(emptyRemoteState())
+    },
     submitError,
     submitting,
   }

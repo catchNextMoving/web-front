@@ -214,6 +214,11 @@
   gap: 8px;
 }
 
+.requestEntry {
+  display: grid;
+  gap: 8px;
+}
+
 .requestCard {
   align-items: center;
   background: rgba(255, 255, 255, 0.025);
@@ -226,6 +231,7 @@
   grid-template-columns: minmax(180px, 1fr) auto minmax(130px, auto);
   padding: 10px 11px;
   text-align: left;
+  width: 100%;
 }
 
 .requestCard[aria-pressed='true'] {

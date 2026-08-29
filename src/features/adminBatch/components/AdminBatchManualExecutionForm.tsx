@@ -36,7 +36,7 @@ export function ManualExecutionForm({
     marketTypes: [...adminBatchManualMarketTypes],
     reason: '',
     sourceIntervals: [...adminBatchManualSourceIntervals],
-    symbolSelectionMode: 'EXPLICIT',
+    symbolSelectionMode: 'ALL',
     symbolsInput: '',
     targetDay: getYesterdayInUtc(),
   }))

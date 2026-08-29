@@ -21,6 +21,7 @@ import type { Translator } from '../../types'
 export const RUN_PAGE_SIZE = 20
 export const EXECUTION_PAGE_SIZE = 20
 export const JOB_EXECUTION_PAGE_SIZE = 20
+export const MANUAL_REQUEST_PAGE_SIZE = 10
 export const HISTORICAL_RECOVERY_TASK_PAGE_SIZE = 50
 export const SYMBOL_RUN_PAGE_SIZE = 50
 export const LIFECYCLE_PAGE_SIZE = 98
