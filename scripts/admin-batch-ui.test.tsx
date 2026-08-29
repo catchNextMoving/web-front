@@ -6,6 +6,8 @@ import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type {
   AdminBatchExecutionPage,
+  AdminBatchManualRequestPage,
+  AdminBatchManualRequestSummary,
   AdminJobExecutionDetail,
   AdminJobExecutionPage,
   AdminBatchSymbolRunPage,
@@ -17,6 +19,7 @@ import {
 } from '../src/features/adminBatch/components/AdminBatchLifecycle.tsx'
 import { SymbolRunTable } from '../src/features/adminBatch/components/AdminBatchRunComponents.tsx'
 import { ManualExecutionForm } from '../src/features/adminBatch/components/AdminBatchManualExecutionForm.tsx'
+import { AdminBatchManualExecution } from '../src/features/adminBatch/components/AdminBatchManualExecution.tsx'
 import { AdminBatchHistoricalRecovery } from '../src/features/adminBatch/components/AdminBatchHistoricalRecovery.tsx'
 import { BatchExecutionList } from '../src/features/adminBatch/components/AdminBatchExecutions.tsx'
 import {
@@ -27,6 +30,7 @@ import { AdminBatchJobExecutionDetail } from '../src/features/adminBatch/compone
 import { AdminBatchJobExecutionView } from '../src/features/adminBatch/components/AdminBatchJobExecutionView.tsx'
 import { useAdminBatchExecutions } from '../src/features/adminBatch/useAdminBatchExecutions.ts'
 import { useAdminBatchJobExecutions } from '../src/features/adminBatch/useAdminBatchJobExecutions.ts'
+import { useAdminBatchManualRequests } from '../src/features/adminBatch/useAdminBatchManualRequests.ts'
 import { useAdminHistoricalRecoveryTasks } from '../src/features/adminBatch/useAdminHistoricalRecoveryTasks.ts'
 import { useAdminBatchRuns } from '../src/features/adminBatch/useAdminBatchRuns.ts'
 
@@ -39,6 +43,8 @@ const apiMocks = vi.hoisted(() => ({
   getAdminHistoricalRecoveryTasks: vi.fn(),
   getAdminJobExecution: vi.fn(),
   getAdminJobExecutions: vi.fn(),
+  getAdminBatchManualRequest: vi.fn(),
+  getAdminBatchManualRequests: vi.fn(),
 }))
 
 vi.mock('../src/lib/api/adminBatch.ts', async (importOriginal) => ({
@@ -51,6 +57,8 @@ vi.mock('../src/lib/api/adminBatch.ts', async (importOriginal) => ({
   getAdminHistoricalRecoveryTasks: apiMocks.getAdminHistoricalRecoveryTasks,
   getAdminJobExecution: apiMocks.getAdminJobExecution,
   getAdminJobExecutions: apiMocks.getAdminJobExecutions,
+  getAdminBatchManualRequest: apiMocks.getAdminBatchManualRequest,
+  getAdminBatchManualRequests: apiMocks.getAdminBatchManualRequests,
 }))
 
 const executionPage: AdminBatchExecutionPage = {
@@ -115,6 +123,33 @@ const jobExecutionDetail: AdminJobExecutionDetail = {
   },
 }
 
+const manualRequest: AdminBatchManualRequestSummary = {
+  requestId: 15,
+  periodType: 'DAILY',
+  targetDay: '2026-08-12',
+  marketTypes: ['SPOT', 'USD_M_FUTURES'],
+  symbolSelectionMode: 'ALL',
+  symbols: [],
+  sourceIntervals: ['5m', '1h', '1d'],
+  generatedIntervals: ['5m', '15m', '30m', '1h', '2h', '4h', '6h', '8h', '12h', '1d', '3d', '1w'],
+  quoteAssets: ['USDT'],
+  status: 'COMPLETED_WITH_WARNINGS',
+  requestedByEmail: 'admin@example.com',
+  reason: null,
+  errorMessage: null,
+  launchMode: 'SYSTEMD_RUN',
+  launchMessage: null,
+  createdAt: '2026-08-29T08:08:00Z',
+  launchRequestedAt: '2026-08-29T08:08:01Z',
+  startedAt: '2026-08-29T08:08:02Z',
+  completedAt: '2026-08-29T08:12:00Z',
+}
+
+const manualRequestPage: AdminBatchManualRequestPage = {
+  items: [manualRequest],
+  pagination: { page: 1, size: 10, totalElements: 15, totalPages: 2 },
+}
+
 const identityTranslator = ((key: string) => key) as import('../src/types.ts').Translator
 const adminFormatters = {
   formatDateTime: (value: string | null | undefined) => value ?? '-',
@@ -135,6 +170,8 @@ beforeEach(() => {
   apiMocks.getAdminHistoricalRecoveryTasks.mockReset()
   apiMocks.getAdminJobExecution.mockReset()
   apiMocks.getAdminJobExecutions.mockReset()
+  apiMocks.getAdminBatchManualRequest.mockReset()
+  apiMocks.getAdminBatchManualRequests.mockReset()
   apiMocks.getAdminBatchCurrentExecution.mockResolvedValue({ execution: null })
   apiMocks.getAdminBatchExecutions.mockResolvedValue(executionPage)
   apiMocks.getAdminBatchRuns.mockResolvedValue({
@@ -144,6 +181,8 @@ beforeEach(() => {
   apiMocks.getAdminCurrentJobExecutions.mockResolvedValue({ items: jobExecutionPage.items })
   apiMocks.getAdminJobExecution.mockResolvedValue(jobExecutionDetail)
   apiMocks.getAdminJobExecutions.mockResolvedValue(jobExecutionPage)
+  apiMocks.getAdminBatchManualRequest.mockResolvedValue(manualRequest)
+  apiMocks.getAdminBatchManualRequests.mockResolvedValue(manualRequestPage)
   apiMocks.getAdminHistoricalRecoveryTasks.mockResolvedValue({
     items: [],
     pagination: { page: 1, size: 50, totalElements: 0, totalPages: 0 },
@@ -279,8 +318,9 @@ describe('admin batch interactions', () => {
     expect(screen.queryByText('adminBatch.writeCount')).toBeNull()
     expect(screen.queryByText('adminBatch.filterCount')).toBeNull()
     expect(screen.queryByText('adminBatch.skipCount')).toBeNull()
-    expect(within(historyCard).getAllByText('2026. 8. 20.')).toHaveLength(3)
-    expect(within(historyCard).getAllByText('오후 12:00')).toHaveLength(3)
+    expect(within(historyCard).getByText('2026-08-20T01:00:00Z')).not.toBeNull()
+    expect(within(historyCard).getAllByText('2026. 8. 20.')).toHaveLength(2)
+    expect(within(historyCard).getAllByText('오후 12:00')).toHaveLength(2)
 
     await user.click(historyCard)
     expect(await screen.findByText('adminBatch.stepMetrics')).not.toBeNull()
@@ -497,24 +537,35 @@ describe('admin batch interactions', () => {
       dailyExecution: {
         batchExecutionId: 12,
         completedAt: '2026-08-20T01:10:00Z',
-        completedTargetCount: 1,
+        completedTargetCount: 2,
         currentStage: null,
         currentTargetDay: null,
         durationMs: 600_000,
         manualRequestId: null,
-        plannedTargetCount: 1,
+        plannedTargetCount: 2,
         scopeKey: 'BINANCE|SPOT|ALL|USDT|1d',
         startedAt: '2026-08-20T01:00:00Z',
         status: 'COMPLETED',
-        targets: [{
-          completedAt: '2026-08-20T01:10:00Z',
-          durationMs: 600_000,
-          runId: 9,
-          selectionReason: 'REQUESTED',
-          startedAt: '2026-08-20T01:00:00Z',
-          status: 'COMPLETED',
-          targetDay: '2026-08-19',
-        }],
+        targets: [
+          {
+            completedAt: '2026-08-20T01:10:00Z',
+            durationMs: 600_000,
+            runId: 9,
+            selectionReason: 'REQUESTED',
+            startedAt: '2026-08-20T01:00:00Z',
+            status: 'COMPLETED',
+            targetDay: '2026-08-19',
+          },
+          {
+            completedAt: '2026-08-20T01:20:00Z',
+            durationMs: 600_000,
+            runId: 10,
+            selectionReason: 'BACKLOG',
+            startedAt: '2026-08-20T01:10:00Z',
+            status: 'COMPLETED',
+            targetDay: '2026-08-18',
+          },
+        ],
         triggerType: 'AUTOMATIC',
       },
       historicalRecovery: null,
@@ -537,8 +588,10 @@ describe('admin batch interactions', () => {
     const rendered = render(<DetailHarness detail={dailyDetail} />)
     expect(screen.getByText('adminBatch.dailyJobDetail')).not.toBeNull()
     expect(screen.queryByText('adminBatch.historicalRecovery')).toBeNull()
-    await user.click(screen.getByRole('button', { name: 'adminBatch.openTargetDay' }))
-    expect(onOpenTargetDay).toHaveBeenCalledWith('2026-08-19')
+    const targetDayButtons = screen.getAllByRole('button', { name: 'adminBatch.openTargetDay' })
+    expect(targetDayButtons).toHaveLength(2)
+    await user.click(targetDayButtons[1])
+    expect(onOpenTargetDay).toHaveBeenCalledWith('2026-08-18')
 
     rendered.rerender(<DetailHarness detail={{
       ...jobExecutionDetail,
@@ -828,7 +881,7 @@ describe('admin batch interactions', () => {
     expect(screen.getAllByText('PROVIDER_NOT_TRADING')).toHaveLength(3)
   })
 
-  test('manual execution starts with all markets and interval groups and submits an explicit previewed request', async () => {
+  test('manual execution starts with all markets, intervals, and symbols and supports an explicit request', async () => {
     const user = userEvent.setup()
     const createRequest = vi.fn().mockResolvedValue(null)
     render(
@@ -845,14 +898,16 @@ describe('admin batch interactions', () => {
     expect(choices).toHaveLength(5)
     choices.forEach((choice) => expect((choice as HTMLInputElement).checked).toBe(true))
     expect((screen.getByRole('radio', {
-      name: 'adminBatch.manualExplicitSymbols',
+      name: 'adminBatch.manualAllSymbols',
     }) as HTMLInputElement).checked).toBe(true)
     expect(screen.getByText(/5m, 15m, 30m, 1h, 2h, 4h, 6h, 8h, 12h, 1d, 3d, 1w/))
       .not.toBeNull()
+    expect((screen.getByPlaceholderText(
+      'adminBatch.manualSymbolsPlaceholder',
+    ) as HTMLTextAreaElement).disabled).toBe(true)
+    expect(screen.getByText('adminBatch.manualAllSymbolsWarning')).not.toBeNull()
 
     const submit = screen.getByRole('button', { name: 'adminBatch.manualSubmit' })
-    expect((submit as HTMLButtonElement).disabled).toBe(true)
-    await user.type(screen.getByPlaceholderText('adminBatch.manualSymbolsPlaceholder'), 'ethusdt, BTCUSDT')
     expect((submit as HTMLButtonElement).disabled).toBe(false)
     await user.click(submit)
 
@@ -860,20 +915,50 @@ describe('admin batch interactions', () => {
       marketTypes: ['SPOT', 'USD_M_FUTURES'],
       reason: null,
       sourceIntervals: ['5m', '1h', '1d'],
-      symbolSelectionMode: 'EXPLICIT',
-      symbols: ['BTCUSDT', 'ETHUSDT'],
-    }))
-
-    createRequest.mockClear()
-    await user.click(screen.getByRole('radio', { name: 'adminBatch.manualAllSymbols' }))
-    expect((screen.getByPlaceholderText(
-      'adminBatch.manualSymbolsPlaceholder',
-    ) as HTMLTextAreaElement).disabled).toBe(true)
-    expect(screen.getByText('adminBatch.manualAllSymbolsWarning')).not.toBeNull()
-    await user.click(submit)
-    expect(createRequest).toHaveBeenCalledWith(expect.objectContaining({
       symbolSelectionMode: 'ALL',
       symbols: [],
     }))
+
+    createRequest.mockClear()
+    await user.click(screen.getByRole('radio', { name: 'adminBatch.manualExplicitSymbols' }))
+    expect((submit as HTMLButtonElement).disabled).toBe(true)
+    await user.type(screen.getByPlaceholderText('adminBatch.manualSymbolsPlaceholder'), 'ethusdt, BTCUSDT')
+    expect((submit as HTMLButtonElement).disabled).toBe(false)
+    await user.click(submit)
+    expect(createRequest).toHaveBeenCalledWith(expect.objectContaining({
+      symbolSelectionMode: 'EXPLICIT',
+      symbols: ['BTCUSDT', 'ETHUSDT'],
+    }))
+  })
+
+  test('manual request history uses ten-item pages and opens detail below the selected request card', async () => {
+    function Harness() {
+      const controller = useAdminBatchManualRequests(true)
+      return (
+        <AdminBatchManualExecution
+          controller={controller}
+          formatters={adminFormatters}
+          t={identityTranslator}
+        />
+      )
+    }
+
+    const user = userEvent.setup()
+    render(<Harness />)
+
+    const requestCard = await screen.findByRole('button', { name: /#15/ })
+    expect(apiMocks.getAdminBatchManualRequests).toHaveBeenCalledWith(
+      { page: 1, size: 10 },
+      expect.any(AbortSignal),
+    )
+    expect(screen.getByRole('navigation', { name: 'adminBatch.page' })).not.toBeNull()
+
+    await user.click(requestCard)
+    const detailHeading = await screen.findByRole('heading', {
+      name: 'adminBatch.manualRequestDetail #15',
+    })
+    const detail = detailHeading.closest('section')
+    expect(detail).not.toBeNull()
+    expect(detail?.previousElementSibling).toBe(requestCard)
   })
 })

@@ -35,6 +35,7 @@ import {
   HISTORICAL_RECOVERY_TASK_PAGE_SIZE,
   JOB_EXECUTION_PAGE_SIZE,
   LIFECYCLE_PAGE_SIZE,
+  MANUAL_REQUEST_PAGE_SIZE,
   RUN_PAGE_SIZE,
   SYMBOL_RUN_PAGE_SIZE,
   sourceFileStatuses,
@@ -114,6 +115,7 @@ test('dashboard page sizes preserve the backend and layout contract', () => {
   assert.equal(RUN_PAGE_SIZE, 20)
   assert.equal(EXECUTION_PAGE_SIZE, 20)
   assert.equal(JOB_EXECUTION_PAGE_SIZE, 20)
+  assert.equal(MANUAL_REQUEST_PAGE_SIZE, 10)
   assert.equal(HISTORICAL_RECOVERY_TASK_PAGE_SIZE, 50)
   assert.equal(SYMBOL_RUN_PAGE_SIZE, 50)
   assert.equal(LIFECYCLE_PAGE_SIZE, 98)

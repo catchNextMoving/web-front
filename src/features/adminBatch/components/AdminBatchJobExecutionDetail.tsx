@@ -178,21 +178,19 @@ function DailyExecutionDetail({
       <p>{t('adminBatch.dailyJobDetailDescription')}</p>
       <div className={styles.dailyTargets}>
         {execution.targets.map((target) => (
-          <article key={target.targetDay}>
-            <div>
+          <article className={styles.dailyTargetRow} key={target.targetDay}>
+            <div className={styles.dailyTargetIdentity}>
               <strong>{target.targetDay}</strong>
-              {target.status
-                ? <StatusBadge status={target.status} t={t} />
-                : <span>{t('adminBatch.noValue')}</span>}
+              <small>{target.selectionReason === 'BACKLOG'
+                ? t('adminBatch.backlogTarget')
+                : t('adminBatch.requestedTarget')}</small>
             </div>
-            <small>{target.selectionReason === 'BACKLOG'
-              ? t('adminBatch.backlogTarget')
-              : t('adminBatch.requestedTarget')}</small>
-            <dl>
-              <Metric label={t('adminBatch.targetDuration')} value={formatters.formatDuration(target.durationMs)} />
-              <Metric label={t('adminBatch.startedAt')} value={formatters.formatDateTime(target.startedAt)} />
-              <Metric label={t('adminBatch.completedAt')} value={formatters.formatDateTime(target.completedAt)} />
-            </dl>
+            {target.status
+              ? <StatusBadge status={target.status} t={t} />
+              : <span>{t('adminBatch.noValue')}</span>}
+            <Metric label={t('adminBatch.targetDuration')} value={formatters.formatDuration(target.durationMs)} />
+            <Metric label={t('adminBatch.startedAt')} value={formatters.formatDateTime(target.startedAt)} />
+            <Metric label={t('adminBatch.completedAt')} value={formatters.formatDateTime(target.completedAt)} />
             <button onClick={() => onOpenTargetDay(target.targetDay)} type="button">
               {t('adminBatch.openTargetDay')}
             </button>

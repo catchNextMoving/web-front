@@ -9,7 +9,6 @@ import type { AdminHistoricalRecoveryTasksController } from '../useAdminHistoric
 import { AdminBatchJobExecutionDetail } from './AdminBatchJobExecutionDetail'
 import {
   CompactMetric,
-  CompactStackedDateTimeMetric,
   Metric,
   MetricsAvailabilityWarning,
   OperationalMetricSummary,
@@ -164,9 +163,9 @@ export function AdminBatchJobExecutionView({
                       label={t('adminBatch.stepProgress')}
                       value={`${formatters.formatNumber(execution.completedStepCount)} / ${formatters.formatNumber(execution.stepCount)}`}
                     />
-                    <CompactStackedDateTimeMetric
+                    <CompactMetric
                       label={t('adminBatch.startedAt')}
-                      value={formatters.formatDetailDateTime(execution.startedAt)}
+                      value={formatters.formatDateTime(execution.startedAt)}
                     />
                     <CompactMetric
                       label={t('adminBatch.duration')}

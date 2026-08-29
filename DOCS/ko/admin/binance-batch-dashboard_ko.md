@@ -61,10 +61,11 @@ Binance 배치 어드민은 등록된 모든 Spring Batch Job 실행과 일일 �
 - 일일 Job 상세 응답의 `dailyExecution.targets[].targetDay`를 날짜순으로 요약해 Job 종류 아래에 표시한다.
   단일 대상일은 `UTC 대상일 YYYY-MM-DD`, 여러 대상일은 `UTC 대상일 시작일 ~ 종료일 · N일` 형식이다.
 - 실제 배치 실행 이력의 상태 배지는 고정 열에 배치해 상태 문자열 길이가 달라도 뒤의 대상일 수·시작·소요시간 열 정렬을 유지한다.
-- 전체 배치 실행 이력 카드의 날짜는 날짜와 오전/오후 시각을 고정 2줄로 표시하고, 처리량은 계획·완료·실패를
-  연속 배치한 뒤 나머지 대표 지표를 작은 고정 폭 항목으로 이어서 표시한다.
+- 전체 배치 실행 이력 카드의 시작 시각은 줄바꿈 없이 한 줄로 표시한다. 실행 메타 날짜는 날짜와
+  오전/오후 시각을 고정 2줄로 표시하고, 처리량은 계획·완료·실패를 연속 배치한 뒤 나머지 대표 지표를
+  작은 고정 폭 항목으로 이어서 표시한다.
 - 실행 상세의 생성·시작·완료·최종 갱신 시각은 날짜와 오전/오후 시각을 각각 한 줄로 표시한다.
-- `DAILY_PIPELINE`, `MANUAL_DAILY_PIPELINE`은 응답의 `dailyExecution`으로 기존 UTC 대상일 상세에 연결한다.
+- `DAILY_PIPELINE`, `MANUAL_DAILY_PIPELINE`은 응답의 `dailyExecution`으로 기존 UTC 대상일 상세에 연결하며, 여러 대상일은 하나의 카드 안에 날짜·상태·처리시간·시작·완료·상세 이동을 담은 압축 행으로 나열한다.
 - `HISTORICAL_MONTH_RECOVERY`는 `historicalRecovery`와 월별 복구 task를 표시한다.
 - 다른 Job과 미래의 `OTHER` Job은 공통 steps, metrics, parameters와 exit 결과를 표시한다.
 
@@ -112,10 +113,11 @@ Feature 지표는 한 줄에 표시하며, `totalProcessedRowCount`가 없으면
 네 번째 탭에서 자동 배치와 별도로 UTC 하루의 배치를 요청하고 요청 상태를 확인한다.
 
 - `POST /manual-requests`: 수동 실행 요청
-- `GET /manual-requests?page=1&size=20`: 요청 이력
+- `GET /manual-requests?page=1&size=10`: 요청 이력
 - `GET /manual-requests/{requestId}`: 요청 상세
+- 요청 상세는 선택한 요청 카드 바로 아래에 펼치며, 페이지를 이동하면 기존 선택 상세를 닫는다.
 - 기본값은 시장 `SPOT`, `USD_M_FUTURES` 전체와 기준봉 `5m`, `1h`, `1d` 전체다.
-- 대상일은 오늘 UTC보다 이전이어야 한다. 기본 심볼 모드는 `EXPLICIT`이며 쉼표·공백·줄바꿈으로 심볼을 하나 이상 입력한다.
+- 대상일은 오늘 UTC보다 이전이어야 한다. 기본 심볼 모드는 `ALL`이며, `EXPLICIT`으로 전환하면 쉼표·공백·줄바꿈으로 심볼을 하나 이상 입력한다.
 - `ALL` 모드는 선택 시장의 USDT 카탈로그 전체를 대상으로 하며 `symbols: []`를 전송한다. 심볼 입력을 비활성화하고 대규모 실행 경고를 표시한다.
 - `ALL`에는 현재 비거래 심볼도 포함된다. 해당 날짜 ZIP이 없는 심볼은 상세 상태에 남고 준비된 심볼은 계속 처리된다.
 - `5m`은 `5m, 15m, 30m`, `1h`는 `1h, 2h, 4h, 6h, 8h, 12h`, `1d`는 `1d, 3d, 1w`를 생성한다.

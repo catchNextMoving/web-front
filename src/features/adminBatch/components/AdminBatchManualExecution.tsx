@@ -16,6 +16,10 @@ export function AdminBatchManualExecution({
   formatters: AdminBatchViewFormatters
   t: Translator
 }) {
+  const selectedRequestVisible = controller.manualRequests.data?.items.some(
+    (request) => request.requestId === controller.selectedManualRequestId,
+  ) ?? false
+
   return (
     <section
       aria-labelledby="admin-batch-manual-tab"
@@ -52,34 +56,45 @@ export function AdminBatchManualExecution({
             {controller.manualRequests.data ? (
               <>
                 <div className={styles.requestList}>
-                  {controller.manualRequests.data.items.map((request) => (
-                    <button
-                      aria-pressed={controller.selectedManualRequestId === request.requestId}
-                      className={styles.requestCard}
-                      key={request.requestId}
-                      onClick={() => controller.selectManualRequest(request.requestId)}
-                      type="button"
-                    >
-                      <span className={styles.requestIdentity}>
-                        <strong>#{formatters.formatNumber(request.requestId)} · {request.targetDay}</strong>
-                        <small>
-                          {request.symbolSelectionMode === 'ALL'
-                            ? t('adminBatch.manualAllSelectedMarketSymbols')
-                            : `${request.symbols.length} ${t('adminBatch.symbolCountUnit')}`}
-                          {' · '}{request.marketTypes.join(', ')}
-                        </small>
-                      </span>
-                      <span className={styles.requestBadges}>
-                        <SymbolSelectionBadge request={request} t={t} />
-                        <StatusBadge
-                          description={manualRequestStatusDescription(request.status, t)}
-                          status={request.status}
-                          t={t}
-                        />
-                      </span>
-                      <time>{formatters.formatDateTime(request.createdAt)}</time>
-                    </button>
-                  ))}
+                  {controller.manualRequests.data.items.map((request) => {
+                    const selected = controller.selectedManualRequestId === request.requestId
+                    return (
+                      <div className={styles.requestEntry} key={request.requestId}>
+                        <button
+                          aria-pressed={selected}
+                          className={styles.requestCard}
+                          onClick={() => controller.selectManualRequest(request.requestId)}
+                          type="button"
+                        >
+                          <span className={styles.requestIdentity}>
+                            <strong>#{formatters.formatNumber(request.requestId)} · {request.targetDay}</strong>
+                            <small>
+                              {request.symbolSelectionMode === 'ALL'
+                                ? t('adminBatch.manualAllSelectedMarketSymbols')
+                                : `${request.symbols.length} ${t('adminBatch.symbolCountUnit')}`}
+                              {' · '}{request.marketTypes.join(', ')}
+                            </small>
+                          </span>
+                          <span className={styles.requestBadges}>
+                            <SymbolSelectionBadge request={request} t={t} />
+                            <StatusBadge
+                              description={manualRequestStatusDescription(request.status, t)}
+                              status={request.status}
+                              t={t}
+                            />
+                          </span>
+                          <time>{formatters.formatDateTime(request.createdAt)}</time>
+                        </button>
+                        {selected ? (
+                          <SelectedManualRequestDetail
+                            controller={controller}
+                            formatters={formatters}
+                            t={t}
+                          />
+                        ) : null}
+                      </div>
+                    )
+                  })}
                 </div>
                 <Pagination
                   onPageChange={controller.setManualRequestPage}
@@ -89,24 +104,38 @@ export function AdminBatchManualExecution({
               </>
             ) : null}
           </RemoteState>
-          {controller.selectedManualRequestId !== null ? (
-            <RemoteState
-              onRetry={controller.retryManualRequest}
-              state={controller.selectedManualRequest}
-              t={t}
-            >
-              {controller.selectedManualRequest.data ? (
-                <ManualRequestDetail
-                  formatDateTime={formatters.formatDateTime}
-                  request={controller.selectedManualRequest.data}
-                  t={t}
-                />
-              ) : null}
-            </RemoteState>
+          {controller.selectedManualRequestId !== null && !selectedRequestVisible ? (
+            <SelectedManualRequestDetail controller={controller} formatters={formatters} t={t} />
           ) : null}
         </section>
       </div>
     </section>
+  )
+}
+
+function SelectedManualRequestDetail({
+  controller,
+  formatters,
+  t,
+}: {
+  controller: AdminBatchManualRequestsController
+  formatters: AdminBatchViewFormatters
+  t: Translator
+}) {
+  return (
+    <RemoteState
+      onRetry={controller.retryManualRequest}
+      state={controller.selectedManualRequest}
+      t={t}
+    >
+      {controller.selectedManualRequest.data ? (
+        <ManualRequestDetail
+          formatDateTime={formatters.formatDateTime}
+          request={controller.selectedManualRequest.data}
+          t={t}
+        />
+      ) : null}
+    </RemoteState>
   )
 }
 
