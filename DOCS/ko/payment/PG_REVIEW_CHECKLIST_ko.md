@@ -153,7 +153,7 @@ PG 심사용으로 실제 판매 가능한 상품이 최소 1개 이상 필요�
 현재 푸터 고객지원 링크:
 
 ```text
-mailto:wcwdfucode@gmail.com
+mailto:support@catchnexttrading.com
 ```
 
 PG 심사 전 확인:
