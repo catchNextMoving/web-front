@@ -153,7 +153,7 @@ Even before final payment APIs and UI are ready, the review site may need to dis
 Current footer support link:
 
 ```text
-mailto:wcwdfucode@gmail.com
+mailto:support@catchnexttrading.com
 ```
 
 Before PG review, confirm:
