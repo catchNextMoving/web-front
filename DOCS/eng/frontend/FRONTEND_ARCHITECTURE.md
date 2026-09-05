@@ -45,6 +45,8 @@ Current major paths:
 ```text
 /                      home
 /workspace             workspace
+/admin                 admin
+/admin/batch/binance   adminBinanceBatch
 /account               account
 /auth/callback         authCallback
 /charts                marketChart
@@ -216,3 +218,7 @@ When route pages become too large, split page-owned helpers without moving route
 - For new styles, did you create a neighboring `*.module.css` file?
 - For user-facing copy, should it go into i18n?
 - For direct URL access, does the deployment fallback support the route?
+
+## Admin Batch Boundary
+
+`AdminBinanceBatchPage` composes daily/monthly batch screens within the existing ADMIN access control. Hooks under `features/adminBatch` own request history, execution, and recovery-task server state; execution type, form values, and expanded detail remain local UI state. `lib/api/adminBatch.ts` separates daily/monthly creation endpoints from shared queries, with period-aware types and parsers. Monthly progress inspection starts on demand and refreshes explicitly without polling.

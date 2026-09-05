@@ -633,3 +633,11 @@ catalog parser는 `defaultListingId`, `tradingSupported`, listing 상세 `status
 ## 앞으로 정리하면 좋은 지점
 - 토큰 원장 API가 확정되면 `src/lib/api/credit.ts` 또는 `src/lib/api/token.ts` 추가
 - 실제 PortOne 다날 본인인증과 KG이니시스 환경값이 채워지면 본인인증, 단건 결제, 구독 시작, redirect 복귀, 환불, 구독 해지를 수동 QA
+
+## 관리자 배치 운영
+
+`src/pages/AdminBinanceBatchPage.tsx`는 `/admin/batch/binance`에서 ADMIN 전용 화면을 조립한다. `features/adminBatch`의 훅이 조회·요청 상태를 관리하고, API 호출과 응답 검증은 `lib/api/adminBatch*.ts`에 둔다.
+
+수동 실행 탭은 기존 일일 실행과 월별 누락분 복구를 제공한다. 월별 입력은 이전 UTC 월·전체 시장·개별 심볼을 기본값으로 하며, 기준봉은 서버 정책에 고정한다. 공통 요청 타입은 `periodType`으로 일일 `targetDay`와 월별 `targetMonth`를 구분한다. 월별 요청 상세에서는 요청 ID에 연결된 최신 실행과 대상 월 전체의 현재 task 상태를 확인한다. POST 중 중복 제출을 막고 결과가 불확실하면 이력을 먼저 확인하도록 안내한다.
+
+화면 문구는 `src/i18n/admin.ts`, `adminBatch.ts`, `adminMonthly.ts`, 표시 스타일은 기존 배치 CSS Modules에서 관리한다. 운영 계약과 상태 의미는 [배치 대시보드 문서](../admin/binance-batch-dashboard_ko.md)를 따른다.

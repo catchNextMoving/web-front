@@ -10,7 +10,7 @@
     "typecheck": "tsc -b",
     "test:admin": "npm run test:admin:contract && npm run test:admin:ui",
     "test:admin:contract": "node --experimental-strip-types --test scripts/admin-batch-contract.test.ts scripts/admin-batch-job-contract.test.ts",
-    "test:admin:ui": "vitest run scripts/admin-batch-ui.test.tsx",
+    "test:admin:ui": "vitest run scripts/admin-batch-ui.test.tsx scripts/admin-monthly-recovery.test.tsx",
     "test:api-client": "node --experimental-strip-types --test scripts/api-client-csrf.test.ts",
     "test:account": "vitest run scripts/auth-profile-api.test.ts scripts/account-phone-number.test.ts scripts/community-my-activity-api.test.ts scripts/account-profile.test.tsx scripts/account-community-activity.test.tsx",
     "test:community": "node --experimental-strip-types --test scripts/community-rich-text.test.ts scripts/community-list-contract.test.ts",

@@ -3,12 +3,14 @@ import {
   adminBatchManualMarketTypes,
   adminBatchManualSourceIntervals,
   adminBatchManualSymbolSelectionModes,
-  type AdminBatchManualRequestInput,
+  type AdminBatchManualSubmission,
   type AdminBatchManualRequestSummary,
 } from '../../../lib/api/adminBatch'
 import type { Translator } from '../../../types'
 import {
   getCurrentUtcDay,
+  getPreviousUtcMonth,
+  validateMonthlyDraft,
   getGeneratedIntervals,
   getYesterdayInUtc,
   MANUAL_REASON_MAX_LENGTH,
@@ -21,13 +23,17 @@ import styles from './AdminBatchManualExecution.module.css'
 
 export function ManualExecutionForm({
   createRequest,
+  periodType = 'DAILY',
   createdRequestId,
   submitError,
+  submitUncertain = false,
   submitting,
   t,
 }: {
-  createRequest: (input: AdminBatchManualRequestInput) => Promise<AdminBatchManualRequestSummary | null>
+  periodType?: 'DAILY' | 'MONTHLY'
+  createRequest: (input: AdminBatchManualSubmission) => Promise<AdminBatchManualRequestSummary | null>
   createdRequestId: number | null
+  submitUncertain?: boolean
   submitError: string | null
   submitting: boolean
   t: Translator
@@ -36,17 +42,19 @@ export function ManualExecutionForm({
     marketTypes: [...adminBatchManualMarketTypes],
     reason: '',
     sourceIntervals: [...adminBatchManualSourceIntervals],
-    symbolSelectionMode: 'ALL',
+    symbolSelectionMode: periodType === 'MONTHLY' ? 'EXPLICIT' : 'ALL',
     symbolsInput: '',
     targetDay: getYesterdayInUtc(),
   }))
+  const monthly = periodType === 'MONTHLY'
+  const [targetMonth, setTargetMonth] = useState(getPreviousUtcMonth)
   const currentUtcDay = getCurrentUtcDay()
   const symbols = useMemo(() => normalizeManualSymbols(draft.symbolsInput), [draft.symbolsInput])
   const generatedIntervals = useMemo(
     () => getGeneratedIntervals(draft.sourceIntervals),
     [draft.sourceIntervals],
   )
-  const validationError = validateManualDraft(draft, currentUtcDay)
+  const validationError = monthly ? validateMonthlyDraft(draft, targetMonth) : validateManualDraft(draft, currentUtcDay)
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -56,10 +64,9 @@ export function ManualExecutionForm({
     await createRequest({
       marketTypes: draft.marketTypes,
       reason: draft.reason.trim() || null,
-      sourceIntervals: draft.sourceIntervals,
+      ...(monthly ? { targetMonth } : { sourceIntervals: draft.sourceIntervals, targetDay: draft.targetDay }),
       symbolSelectionMode: draft.symbolSelectionMode,
       symbols: draft.symbolSelectionMode === 'ALL' ? [] : symbols,
-      targetDay: draft.targetDay,
     })
   }
 
@@ -68,15 +75,15 @@ export function ManualExecutionForm({
       <fieldset disabled={submitting}>
         <legend>{t('adminBatch.manualConditions')}</legend>
         <label className={styles.field}>
-          <span>{t('adminBatch.manualTargetDay')}</span>
+          <span>{t(monthly ? 'adminMonthly.targetMonth' : 'adminBatch.manualTargetDay')}</span>
           <input
-            max={getYesterdayInUtc()}
-            onChange={(event) => setDraft((current) => ({ ...current, targetDay: event.target.value }))}
+            max={monthly ? getPreviousUtcMonth() : getYesterdayInUtc()}
+            onChange={(event) => monthly ? setTargetMonth(event.target.value) : setDraft((current) => ({ ...current, targetDay: event.target.value }))}
             required
-            type="date"
-            value={draft.targetDay}
+            type={monthly ? 'month' : 'date'}
+            value={monthly ? targetMonth : draft.targetDay}
           />
-          <small>{t('adminBatch.manualTargetDayHint')}</small>
+          <small>{t(monthly ? 'adminMonthly.targetHint' : 'adminBatch.manualTargetDayHint')}</small>
         </label>
 
         <ChoiceGroup label={t('adminBatch.manualMarkets')}>
@@ -93,7 +100,7 @@ export function ManualExecutionForm({
           ))}
         </ChoiceGroup>
 
-        <ChoiceGroup label={t('adminBatch.manualSourceIntervals')}>
+        {monthly ? <p className={styles.message}>{t('adminMonthly.fixedIntervals')}</p> : <ChoiceGroup label={t('adminBatch.manualSourceIntervals')}>
           {adminBatchManualSourceIntervals.map((interval) => (
             <Choice
               checked={draft.sourceIntervals.includes(interval)}
@@ -105,7 +112,7 @@ export function ManualExecutionForm({
               }))}
             />
           ))}
-        </ChoiceGroup>
+        </ChoiceGroup>}
 
         <ChoiceGroup label={t('adminBatch.manualSymbolSelectionMode')}>
           {adminBatchManualSymbolSelectionModes.map((mode) => (
@@ -152,14 +159,14 @@ export function ManualExecutionForm({
       {draft.symbolSelectionMode === 'ALL' ? (
         <p className={styles.scopeWarning} role="alert">
           <strong>{t('adminBatch.manualAllSymbolsWarningTitle')}</strong>
-          {t('adminBatch.manualAllSymbolsWarning')}
+          {t(monthly ? 'adminMonthly.allWarning' : 'adminBatch.manualAllSymbolsWarning')}
         </p>
       ) : null}
 
       <section className={styles.preview} aria-live="polite">
         <h4>{t('adminBatch.manualPreview')}</h4>
         <dl>
-          <PreviewItem label={t('adminBatch.manualTargetDay')} value={draft.targetDay || t('adminBatch.noValue')} />
+          <PreviewItem label={t(monthly ? 'adminMonthly.targetMonth' : 'adminBatch.manualTargetDay')} value={(monthly ? targetMonth : draft.targetDay) || t('adminBatch.noValue')} />
           <PreviewItem label={t('adminBatch.manualMarkets')} value={draft.marketTypes.join(', ') || t('adminBatch.noValue')} />
           <PreviewItem
             label={t('adminBatch.manualSymbolSelectionMode')}
@@ -178,14 +185,14 @@ export function ManualExecutionForm({
       </section>
 
       {validationError ? <p className={styles.validation}>{validationMessage(validationError, t)}</p> : null}
-      {submitError ? <p className={styles.error} role="alert">{submitError}</p> : null}
+      {submitError ? <p className={styles.error} role="alert">{submitError}{submitUncertain ? <><br />{t('adminMonthly.uncertainRequest')}</> : null}</p> : null}
       {createdRequestId !== null ? (
         <p className={styles.success} role="status">
           {t('adminBatch.manualRequestAccepted')} #{createdRequestId}
         </p>
       ) : null}
       <button className={styles.submit} disabled={submitting || validationError !== null} type="submit">
-        {submitting ? t('adminBatch.manualSubmitting') : t('adminBatch.manualSubmit')}
+        {submitting ? t('adminBatch.manualSubmitting') : t(monthly ? 'adminMonthly.submit' : 'adminBatch.manualSubmit')}
       </button>
     </form>
   )
@@ -228,6 +235,8 @@ function toggleChoice<T>(values: T[], value: T) {
 
 function validationMessage(error: AdminBatchManualValidationError, t: Translator) {
   const keys = {
+    TARGET_MONTH_REQUIRED: 'adminMonthly.monthRequired',
+    TARGET_MONTH_INVALID: 'adminMonthly.monthInvalid',
     TARGET_DAY_REQUIRED: 'adminBatch.manualValidationTargetRequired',
     TARGET_DAY_INVALID: 'adminBatch.manualValidationTargetInvalid',
     MARKET_REQUIRED: 'adminBatch.manualValidationMarketRequired',

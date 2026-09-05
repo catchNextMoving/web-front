@@ -15,4 +15,6 @@ This directory organizes `catchnexttrading` web frontend documents by language a
 - `payment/`: PG review and payment-related preparation documents
 - `deployment/`: GHCR static artifact publishing and central deployment dispatch contract
 
+The [admin batch guide](../ko/admin/binance-batch-dashboard_ko.md) covers daily/monthly execution and recovery operations in Korean; English flow and implementation summaries are in `frontend/`.
+
 Some domain documents currently exist only in Korean. Add English counterparts under the same package structure when they are translated.

@@ -296,3 +296,56 @@
   .requestCard { grid-template-columns: 1fr auto; }
   .requestCard time { grid-column: 1 / -1; text-align: left; }
 }
+
+.periodSelector {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.periodSelector button {
+  border: 1px solid rgba(179, 206, 237, 0.22);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.035);
+  color: #d3e4f8;
+  padding: 11px 16px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.periodSelector button[aria-pressed='true'] {
+  background: rgba(72, 160, 226, 0.2);
+  border-color: #5cb7f6;
+  color: #fff;
+}
+
+.periodSelector button:focus-visible {
+  outline: 3px solid #68a9ff;
+  outline-offset: 2px;
+}
+
+.periodSelector button:disabled { opacity: 0.5; cursor: not-allowed; }
+.field input[type='month'] { color-scheme: dark; width: min(100%, 210px); }
+
+.progress {
+  min-width: 0;
+  display: grid;
+  gap: 14px;
+  border-top: 1px solid rgba(179, 206, 237, 0.18);
+  padding-top: 20px;
+}
+
+.progress h3 { margin: 0; color: #f5f8fd; }
+.progress p { color: #b9d9f8; font-size: 13px; line-height: 1.6; }
+.form, .history { min-width: 0; }
+
+@media (min-width: 1001px) {
+  .requestCard { grid-template-columns: minmax(0, 1fr) auto; }
+  .requestCard time { grid-column: 1 / -1; text-align: left; }
+}
+
+@media (max-width: 620px) {
+  .requestCard { grid-template-columns: minmax(0, 1fr); }
+  .detail header { align-items: flex-start; flex-direction: column; gap: 8px; }
+}

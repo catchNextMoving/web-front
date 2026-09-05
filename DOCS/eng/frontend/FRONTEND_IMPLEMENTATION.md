@@ -500,3 +500,11 @@ Current styling approach:
 - Add `src/lib/api/payment.ts` or `src/lib/api/billing.ts` when payment APIs are finalized
 - Add `src/lib/api/credit.ts` when token ledger APIs are finalized
 - When adding payment or identity redirect pages, update `src/AppRoutes.tsx` and `src/routes.ts` together
+
+## Admin Batch Operations
+
+`src/pages/AdminBinanceBatchPage.tsx` composes the ADMIN-only screen at `/admin/batch/binance`. Hooks under `features/adminBatch` own query and submission state; `lib/api/adminBatch*.ts` owns API calls and response validation.
+
+The manual execution tab supports daily batches and monthly gap recovery. Monthly defaults are the previous UTC month, both markets, and explicit symbols; source intervals follow a fixed server policy. Shared request types distinguish daily `targetDay` from monthly `targetMonth` using `periodType`. Monthly request details connect to the latest execution with the same request ID and the current tasks for the entire month. Submissions are guarded against duplicate in-flight requests; uncertain outcomes direct the operator to check history first.
+
+Copy lives in `src/i18n/admin.ts`, `adminBatch.ts`, and `adminMonthly.ts`; styling uses the existing batch CSS Modules. The [batch dashboard guide (Korean)](../../ko/admin/binance-batch-dashboard_ko.md) documents the operational contract and state meanings.

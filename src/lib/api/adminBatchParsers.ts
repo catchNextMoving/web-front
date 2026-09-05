@@ -240,13 +240,20 @@ function parseManualBatchRequestSummary(value: unknown): AdminBatchManualRequest
   readNumber(record.requestId, 'requestId')
   assertStrings(record, [
     'periodType',
-    'targetDay',
     'status',
     'symbolSelectionMode',
     'requestedByEmail',
     'createdAt',
   ])
-  if (record.periodType !== 'DAILY') {
+  if (record.periodType === 'DAILY') {
+    assertStrings(record, ['targetDay'])
+    if (record.targetMonth != null) throw new Error('Invalid daily target month')
+  } else if (record.periodType === 'MONTHLY') {
+    if (record.targetDay !== null || typeof record.targetMonth !== 'string'
+      || !/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(record.targetMonth)) {
+      throw new Error('Invalid monthly target period')
+    }
+  } else {
     throw new Error('Invalid manual batch period type')
   }
   readManualRequestStatus(record.status)

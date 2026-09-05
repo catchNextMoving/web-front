@@ -1,11 +1,11 @@
 # Binance 배치 어드민 대시보드
 
-최종 갱신일: 2026-08-29
+최종 갱신일: 2026-09-05
 
 ## 목적과 진입 경로
 
 Binance 배치 어드민은 등록된 모든 Spring Batch Job 실행과 일일 배치의 UTC 대상일·심볼·파일 상세,
-월별 누락복구 상태, 심볼의 현재 지원 상태를 조회하고 선택한 UTC 하루의 배치를 수동 요청하는 운영 화면이다.
+월별 누락복구 상태, 심볼의 현재 지원 상태를 조회하고 선택한 UTC 하루 또는 과거 월의 배치를 수동 요청하는 운영 화면이다.
 
 - 어드민 홈: `/admin`
 - Binance 배치 운영: `/admin/batch/binance`
@@ -27,7 +27,7 @@ Binance 배치 어드민은 등록된 모든 Spring Batch Job 실행과 일일 �
 | 실행 안의 대상일 | 한 실제 실행이 계획한 각 UTC 대상일의 스냅샷 | `targets[].targetDay` | 대상일별로 `targets[].durationMs` |
 | 현재 심볼 상태 | 조회 시점의 최신 지원 상태 | 날짜 필터 없음 | 응답의 `asOf`가 기준 시각 |
 | 대상일별 심볼 변경 | 특정 UTC 대상일 처리 중 발생한 신규·미지원 확정 이력 | 이벤트의 `targetDay` | 이벤트의 `occurredAt` |
-| 수동 실행 요청 | 운영자가 지정한 하루·시장·기준봉·심볼의 실행 조건과 요청 상태 | 요청의 `targetDay` | 요청의 생성·시작·완료 시각 |
+| 수동 실행 요청 | 운영자가 지정한 일일 또는 월별 범위와 요청 상태 | `periodType`에 따른 `targetDay` 또는 `targetMonth` | 요청의 생성·시작·완료 시각 |
 | 월별 복구 상태 | 대상 월과 심볼별로 재개 가능한 현재 복구 task 상태 | `targetMonth` | task 단계별 완료 시각 |
 
 `execution.durationMs`와 대상일별 시간은 같은 값이 아니다. 여러 대상일을 한 실행에서 처리하면 실행 전체
@@ -98,7 +98,7 @@ Feature 지표는 한 줄에 표시하며, `totalProcessedRowCount`가 없으면
 
 ### 월별 누락복구 상세
 
-월 선택과 복구 task UI는 `HISTORICAL_MONTH_RECOVERY` 실행 상세 안에서만 표시한다.
+월 선택과 복구 task UI는 `HISTORICAL_MONTH_RECOVERY` 실행 상세 및 수동 실행의 월별 요청 진행 영역에서 표시한다.
 
 - `GET /historical-recovery/tasks?targetMonth=&status=&marketType=&query=&page=1&size=50`
 - `GET /historical-recovery/tasks/{taskId}`
@@ -108,12 +108,12 @@ Feature 지표는 한 줄에 표시하며, `totalProcessedRowCount`가 없으면
 - 파일 수, 원본 캔들, 파생봉, Feature, 시도 횟수, 단계별 완료 시각과 실패 내용을 표시한다.
 - `steps[].metrics`는 선택 execution 당시 결과이고 `historicalRecovery`와 task API는 해당 월의 현재 상태다.
 
-### 수동 실행
+### 수동 실행: 일일 배치
 
-네 번째 탭에서 자동 배치와 별도로 UTC 하루의 배치를 요청하고 요청 상태를 확인한다.
+네 번째 탭에서 일일 또는 월별 실행을 선택하고 공통 요청 이력을 확인한다. 다음 조건은 기본 선택인 일일 배치에 적용한다.
 
 - `POST /manual-requests`: 수동 실행 요청
-- `GET /manual-requests?page=1&size=10`: 요청 이력
+- `GET /manual-requests?page=1&size=10`: 일일·월별 공통 요청 이력
 - `GET /manual-requests/{requestId}`: 요청 상세
 - 요청 상세는 선택한 요청 카드 바로 아래에 펼치며, 페이지를 이동하면 기존 선택 상세를 닫는다.
 - 기본값은 시장 `SPOT`, `USD_M_FUTURES` 전체와 기준봉 `5m`, `1h`, `1d` 전체다.
@@ -129,6 +129,25 @@ Feature 지표는 한 줄에 표시하며, `totalProcessedRowCount`가 없으면
 - 요청 이력과 상세에는 `symbolSelectionMode`를 개별 심볼/전체 심볼 배지로 구분한다.
 - `WAITING_FOR_LOCK`은 다른 자동 또는 수동 배치가 실행 중인 정상 대기 상태다.
 - 자동 polling 없이 화면 진입, 필터·페이지 변경, 명시적 새로고침 때만 조회한다.
+
+### 월별 누락분 복구 실행
+
+`수동 실행` 탭에서 `월별 누락분 복구`를 선택한다. 별도 경로나 권한을 추가하지 않고 기존 ADMIN 접근 제어를 사용한다.
+
+- `POST /historical-recovery/manual-requests`로 `targetMonth`, `marketTypes`, `symbolSelectionMode`, `symbols`, `reason`만 전송한다.
+- 대상 월 기본값은 이전 UTC 월이다. 현재 UTC 월 이후, 잘못된 월, 미선택 시장, 빈 개별 심볼, `symbols: ["ALL"]`, 500자 초과 사유를 차단한다.
+- 월별 기본 심볼 모드는 `EXPLICIT`이며 `ALL` 선택 시 과거 카탈로그 전체 범위 경고를 표시하고 `symbols: []`를 전송한다. 일일 실행 기본값은 기존 `ALL`을 유지한다.
+- 기준봉·생성봉·USDT·처리 단계는 서버 정책에 고정되며 월별 폼에는 기준봉 선택을 노출하지 않는다. 실행 전 대상 월·시장·정규화된 심볼·생성봉을 미리 보여준다.
+- 공통 이력과 상세에서 `DAILY`/`MONTHLY`, `targetDay`/`targetMonth`를 구분한다. 월별 `targetDay: null` 및 기존 일일 응답과 호환된다.
+- 202는 요청 저장 결과다. `LAUNCH_FAILED`도 저장된 요청 상세의 오류로 표시한다. `QUEUED`는 실행기 비활성으로 저장만 된 상태이며 자동 실행 대기로 안내하지 않는다.
+- POST 중 중복 제출과 실행 종류 변경을 차단한다. 네트워크·시간 초과·서버 오류로 결과가 불확실하면 공통 이력을 갱신하고 재제출 전 확인을 안내한다. 자동 POST 재시도는 없다.
+- 월별 요청 선택 후 `연결된 실행 및 복구 상태 조회`를 누르면 월별 Job 이력을 100개씩 서버 페이지 조회하여 문자열 `parameters.manualRequestId`가 일치하는 가장 최근 실행의 상세를 표시한다. 요청 ID 서버 필터는 지원되지 않아 과거 요청은 여러 페이지 조회가 필요할 수 있다.
+- 실행이 아직 없거나 실행 조회가 실패해도 해당 월의 현재 task 조회를 제공한다. `FAILED`, `SOURCE_INCOMPLETE`, 시장·심볼 필터와 단계별 실패 상세를 재사용한다.
+- 실행 당시 결과는 `steps[].metrics`, 복구 집계는 **대상 월 전체의 현재 상태**다. 선택 요청 심볼만의 집계로 표시하지 않는다.
+- 자동 polling은 없다. 상단 새로고침 및 진행 영역의 새로고침으로 상태를 갱신한다. 완료 단계 보존 및 동일 범위 재요청 시 재개 안내를 제공한다.
+- 한국어·영어 메시지는 `src/i18n/adminMonthly.ts`에 정의한다.
+
+기준 계약: `backend/weasel/DOCS/ko/batch/monthly-recovery-frontend-integration_ko.md`.
 
 ### UTC 대상일 상세
 
@@ -178,7 +197,7 @@ Feature 지표는 한 줄에 표시하며, `totalProcessedRowCount`가 없으면
 | --- | --- | --- | --- | --- | --- |
 | 현재 심볼 상태 | O | - | - | - | - |
 | 전체 Job 현재 실행·이력·상세 | - | O | - | - | - |
-| 월별 복구 task | - | 선택한 Job이 월 복구일 때 | - | - | - |
+| 월별 복구 task | - | 선택한 Job이 월 복구일 때 | - | - | 월별 요청 진행 조회 시 |
 | 일일 현재 실행 | - | - | O | O | O |
 | 일일 실행 이력 | - | - | O | - | - |
 | run·심볼 작업·대상일 이벤트 | - | - | - | O | - |
@@ -189,7 +208,7 @@ Feature 지표는 한 줄에 표시하며, `totalProcessedRowCount`가 없으면
 - 각 비동기 영역은 `loading`, `error`, `empty`, `success` 상태를 독립적으로 가진다.
 - 실패한 영역은 그 영역의 재시도 버튼으로 다시 조회한다.
 - 요청 제한 시간은 15초이며, 컴포넌트 해제나 필터 변경 시 이전 요청을 취소한다.
-- 401은 세션 만료 흐름으로 전달하고 403은 어드민 접근 불가 화면으로 표시한다.
+- 401은 세션 만료 흐름으로 전달한다. 대시보드 컨트롤러가 받은 403은 접근 불가 화면으로 표시하고, 월별 요청 진행 영역의 실행·task 조회 403은 해당 영역의 권한 오류로 표시한다.
 - 백엔드 오류 메시지는 HTML로 해석하지 않고 일반 텍스트로 렌더링한다.
 
 ## 프론트 모듈 경계
@@ -208,7 +227,9 @@ Feature 지표는 한 줄에 표시하며, `totalProcessedRowCount`가 없으면
 - `src/features/adminBatch/useAdminBatchSymbolRuns.ts`: 선택 run의 심볼 목록과 심볼 상세
 - `src/features/adminBatch/useAdminLifecycleEvents.ts`: 대상일별 또는 전체 심볼 변경 이벤트
 - `src/features/adminBatch/useAdminBatchTargetDay.ts`: run·심볼·변경 이벤트 컨트롤러를 충돌 없이 묶는 대상일 조합
-- `src/features/adminBatch/useAdminBatchManualRequests.ts`: 수동 요청 생성, 이력과 선택 상세
+- `src/features/adminBatch/useAdminBatchManualRequests.ts`: 일일·월별 수동 요청 생성, 공통 이력과 선택 상세
+- `src/features/adminBatch/useAdminMonthlyRequestExecution.ts`: 요청 ID로 월별 실행 이력을 찾아 최신 실행 상세 조회
+- `src/features/adminBatch/components/AdminBatchMonthlyRequestProgress.tsx`: 연결된 실행과 월 전체 복구 task 조회 조합
 - `src/features/adminBatch/adminBatchManual.ts`: 입력 정규화, 생성 봉 계산과 검증
 - `src/features/adminBatch/useAdminSymbolLifecycle.ts`: 최신 심볼 상태
 - `src/features/adminBatch/useAdminBatchDashboard.ts`: 도메인별 컨트롤러 네임스페이스와 공통 새로고침 조합
@@ -219,7 +240,7 @@ Feature 지표는 한 줄에 표시하며, `totalProcessedRowCount`가 없으면
 - `src/features/adminBatch/components`: 나머지 영역별 표시 컴포넌트
 - `src/features/adminBatch/AdminBatchDashboard.module.css`: 페이지 셸, 공통 패널, 대상일 작업 스타일
 - `src/features/adminBatch/components/*.module.css`: 실행, 내비게이션, 현재 심볼 등 컴포넌트 전용 스타일
-- `src/i18n/adminBatch.ts`: 한국어·영어 사용자 문구
+- `src/i18n/adminBatch.ts`, `src/i18n/adminMonthly.ts`: 한국어·영어 배치 운영 및 월별 요청 문구
 
 페이지 컴포넌트에서 직접 API를 호출하거나, 실제 실행과 대상일 run의 상태를 하나의 서버 상태로
 합치지 않는다.
@@ -241,8 +262,8 @@ Feature 지표는 한 줄에 표시하며, `totalProcessedRowCount`가 없으면
 - `featureRowCount`는 응답 검증과 타입에는 포함하지만 화면에는 별도 합계로 표시하지 않는다.
 
 백엔드의 기준 문서는 `backend/weasel/DOCS/ko/batch/common-binance-batch-admin_ko.md`와
-`backend/weasel/DOCS/ko/batch/daily-binance-batch-admin_ko.md`다. API 변경 시 두 백엔드 계약 문서와
-이 문서를 같이 갱신한다.
+`backend/weasel/DOCS/ko/batch/daily-binance-batch-admin_ko.md`,
+`backend/weasel/DOCS/ko/batch/monthly-recovery-frontend-integration_ko.md`다. API 변경 시 관련 백엔드 계약 문서와 이 문서를 함께 확인한다.
 
 ## 검증
 
@@ -268,3 +289,5 @@ npm.cmd run build
 8. 날짜별 심볼 변경과 최신 심볼 상태가 서로 다른 영역과 기준으로 표시된다.
 9. 각 영역의 로딩, 빈 결과, 오류, 재시도 상태를 확인한다.
 10. 수동 실행 기본 선택값, 생성 봉 미리보기, 중복 클릭 방지와 요청 이력 상세 연결을 확인한다.
+11. 월별 입력, 일일/월별 혼합 이력, 접수·대기·실패·경고 완료 안내와 요청→실행→실패 task 연결을 확인한다.
+12. 실제 배치 실행 검증은 API와 배치 이미지가 월별 계약으로 배포된 환경에서 별도로 수행한다. 로컬 브라우저 검증은 모의 응답으로 수행할 수 있다.

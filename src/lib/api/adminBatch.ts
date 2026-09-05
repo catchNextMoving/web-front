@@ -24,6 +24,7 @@ import {
 import type {
   AdminBatchManualMarketType,
   AdminBatchManualRequestInput,
+  AdminBatchMonthlyRequestInput,
   AdminBatchRunStatus,
   AdminBatchSymbolRunStatusGroup,
   AdminSymbolAssetClass,
@@ -218,6 +219,15 @@ export function createAdminBatchManualRequest(
       headers: { 'content-type': 'application/json' },
       method: 'POST',
     },
+    signal,
+  )
+}
+
+export function createAdminBatchMonthlyRequest(input: AdminBatchMonthlyRequestInput, signal?: AbortSignal) {
+  return requestJson(
+    `${adminBatchBasePath}/historical-recovery/manual-requests`,
+    parseAdminBatchManualRequest,
+    { body: JSON.stringify(input), headers: { 'content-type': 'application/json' }, method: 'POST' },
     signal,
   )
 }
