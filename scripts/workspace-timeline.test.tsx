@@ -4,6 +4,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import { AppHeader } from '../src/components/AppHeader.tsx'
+import { resolveGrafanaUrl } from '../src/config/monitoring.ts'
 import { createTranslator } from '../src/i18n/messages.ts'
 import type { AuthUser } from '../src/lib/api/auth.ts'
 import type { ChatMessage } from '../src/lib/api/chat.ts'
@@ -99,18 +100,44 @@ describe('workspace message timeline', () => {
   })
 })
 
-describe('beta header navigation', () => {
+describe('header navigation', () => {
   test('shows the beta badge but hides pricing from a regular user', () => {
-    renderHeader({ ...baseUser, role: 'USER' })
+    renderHeader({ ...baseUser, role: 'USER' }, 'https://grafana.example.com')
 
     expect(screen.getByText(t('app.beta'))).not.toBeNull()
     expect(screen.queryByRole('link', { name: t('nav.pricing') })).toBeNull()
+    expect(screen.queryByRole('link', { name: t('admin.grafanaNav') })).toBeNull()
   })
 
-  test('shows pricing to an admin user', () => {
-    renderHeader({ ...baseUser, role: 'ADMIN' })
+  test('shows pricing and the configured Grafana dashboard to an admin user', () => {
+    renderHeader({ ...baseUser, role: 'ADMIN' }, 'https://grafana.example.com/d/overview')
 
     expect(screen.getByRole('link', { name: t('nav.pricing') })).not.toBeNull()
+    const grafanaLink = screen.getByRole('link', { name: t('admin.grafanaNav') })
+
+    expect(grafanaLink.getAttribute('href')).toBe('https://grafana.example.com/d/overview')
+    expect(grafanaLink.getAttribute('target')).toBe('_blank')
+    expect(grafanaLink.getAttribute('rel')).toBe('noreferrer')
+  })
+
+  test('hides the Grafana dashboard when an admin deployment has no valid URL', () => {
+    renderHeader({ ...baseUser, role: 'ADMIN' }, null)
+
+    expect(screen.queryByRole('link', { name: t('admin.grafanaNav') })).toBeNull()
+  })
+})
+
+describe('Grafana dashboard configuration', () => {
+  test('uses the local dashboard only during development', () => {
+    expect(resolveGrafanaUrl(undefined, true)).toBe('http://localhost:3001/')
+    expect(resolveGrafanaUrl(undefined, false)).toBeNull()
+  })
+
+  test('accepts HTTP(S) dashboard URLs and rejects unsafe schemes', () => {
+    expect(resolveGrafanaUrl(' https://grafana.example.com/d/overview ', false))
+      .toBe('https://grafana.example.com/d/overview')
+    expect(resolveGrafanaUrl('javascript:alert(1)', false)).toBeNull()
+    expect(resolveGrafanaUrl('not-a-url', false)).toBeNull()
   })
 })
 
@@ -214,10 +241,11 @@ const baseUser: AuthUser = {
   provider: 'google',
 }
 
-function renderHeader(user: AuthUser) {
+function renderHeader(user: AuthUser, grafanaUrl?: string | null) {
   return render(
     <MemoryRouter>
       <AppHeader
+        grafanaUrl={grafanaUrl}
         locale="ko"
         onGoogleLogin={vi.fn()}
         onLocaleChange={vi.fn()}
