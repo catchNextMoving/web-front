@@ -145,7 +145,7 @@ Related files:
 
 Flow:
 
-1. User selects or drags a chart image on home, or attaches it from the workspace composer `+` button/drop target.
+1. User selects or drags a chart image on home, or attaches it from the workspace composer `+` button, drop target, or clipboard paste.
 2. `useChartAttachment()` validates file type and size, then creates the preview URL.
 3. Submit stays disabled until the image attachment is ready.
 4. User starts analysis. The image is required, while the natural-language prompt is optional.
@@ -163,6 +163,8 @@ Flow:
 16. The workspace message timeline stays pinned to the latest message when new messages or search states arrive.
 
 The recommended chart-search progress contract between frontend, main server, and search server lives in `DOCS/eng/chart-search/PROGRESSIVE_CHART_SEARCH_CONTRACT.md`. It is a baseline proposal; server implementers should review it critically and propose structurally better alternatives when appropriate.
+
+The workspace input handles the first image file in a `paste` event. It reuses the PNG/JPEG and 8MB limit, image replacement, and preview cleanup from the existing upload flow. If there is no image, default paste remains available for text and links. It does not continuously read the clipboard, request extra clipboard permission, or download HTML image URLs. Pasting alone does not submit a search; the Send button uses the existing multipart image API.
 
 The workspace composer starts at 1 line, auto-expands up to 3 lines, and uses internal scrolling from the fourth line onward.
 
@@ -352,3 +354,14 @@ For the detailed event specification, policy, setup status, and TODO list, see `
 - If the feature touches multiple screens, add it to this flow document.
 - If it introduces a new API, add it to the API contract document.
 - If the user-facing flow affects policy, payment, or identity verification, keep it aligned with the PG review document.
+
+## Admin Monthly Gap Recovery
+
+1. An ADMIN user opens `/admin` → Binance batch operations → Manual execution → Monthly gap recovery.
+2. Select a past UTC month, markets, all/explicit symbols, and an optional reason; review the normalized scope.
+3. Submit to `/api/v1/admin/batch/binance/historical-recovery/manual-requests`. HTTP 202 means the request was saved, not completed.
+4. Shared daily/monthly history distinguishes launch requested, launcher disabled/failed, lock waiting, running, and normal/warning completion. An uncertain POST is not retried automatically; history is refreshed first.
+5. Inspect the latest execution linked to the request and filter current tasks for the entire month by failure, incomplete source, market, or symbol. Execution metrics and the current monthly aggregate remain distinct.
+6. Refresh status explicitly. After addressing the error, resubmitting the same scope lets the server preserve completed stages and resume incomplete work.
+
+See the [batch dashboard guide (Korean)](../../ko/admin/binance-batch-dashboard_ko.md) for the detailed contract.

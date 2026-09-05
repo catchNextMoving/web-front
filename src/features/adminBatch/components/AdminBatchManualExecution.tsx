@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { AdminBatchMonthlyRequestProgress } from './AdminBatchMonthlyRequestProgress'
 import type { AdminBatchManualRequestSummary } from '../../../lib/api/adminBatch'
 import type { Translator } from '../../../types'
 import type { AdminBatchViewFormatters } from '../adminBatchViewTypes'
@@ -16,6 +18,8 @@ export function AdminBatchManualExecution({
   formatters: AdminBatchViewFormatters
   t: Translator
 }) {
+  const [inspectedRequestId, setInspectedRequestId] = useState<number | null>(null)
+  const [periodType, setPeriodType] = useState<'DAILY' | 'MONTHLY'>('DAILY')
   const selectedRequestVisible = controller.manualRequests.data?.items.some(
     (request) => request.requestId === controller.selectedManualRequestId,
   ) ?? false
@@ -28,17 +32,29 @@ export function AdminBatchManualExecution({
       role="tabpanel"
     >
       <PanelHeader
-        description={t('adminBatch.manualExecutionDescription')}
+        description={t('adminMonthly.description')}
         title={t('adminBatch.manualExecution')}
       />
+      <div className={styles.periodSelector} role="group" aria-label={t('adminMonthly.periodType')}>
+        {(['DAILY', 'MONTHLY'] as const).map((period) => (
+          <button type="button" key={period} aria-pressed={periodType === period}
+            disabled={controller.submitting} onClick={() => setPeriodType(period)}>
+            {t(period === 'MONTHLY' ? 'adminMonthly.monthly' : 'adminMonthly.daily')}
+          </button>
+        ))}
+      </div>
       <div className={styles.layout}>
         <ManualExecutionForm
+          key={periodType}
+          periodType={periodType}
           createRequest={controller.createManualRequest}
           createdRequestId={controller.createdRequestId}
+          submitUncertain={controller.submitError !== null && (controller.submitError.status === 0 || controller.submitError.status >= 500)}
           submitError={controller.submitError
             ? controller.submitError.userMessage
               ? controller.submitError.message
-              : t('adminBatch.manualSubmitError')
+              : t(controller.submitError.status === 0 || controller.submitError.status >= 500
+                ? 'adminMonthly.resultUnknown' : 'adminBatch.manualSubmitError')
             : null}
           submitting={controller.submitting}
           t={t}
@@ -67,7 +83,7 @@ export function AdminBatchManualExecution({
                           type="button"
                         >
                           <span className={styles.requestIdentity}>
-                            <strong>#{formatters.formatNumber(request.requestId)} · {request.targetDay}</strong>
+                            <strong>#{formatters.formatNumber(request.requestId)} · {request.periodType === 'MONTHLY' ? request.targetMonth : request.targetDay}</strong>
                             <small>
                               {request.symbolSelectionMode === 'ALL'
                                 ? t('adminBatch.manualAllSelectedMarketSymbols')
@@ -76,9 +92,10 @@ export function AdminBatchManualExecution({
                             </small>
                           </span>
                           <span className={styles.requestBadges}>
+                            <span className={styles.selectionBadge}>{t(request.periodType === 'MONTHLY' ? 'adminMonthly.monthly' : 'adminMonthly.daily')}</span>
                             <SymbolSelectionBadge request={request} t={t} />
                             <StatusBadge
-                              description={manualRequestStatusDescription(request.status, t)}
+                              description={manualRequestStatusDescription(request.status, t, request.periodType)}
                               status={request.status}
                               t={t}
                             />
@@ -109,6 +126,16 @@ export function AdminBatchManualExecution({
           ) : null}
         </section>
       </div>
+      {controller.selectedManualRequest.data?.periodType === 'MONTHLY' ? (
+        <AdminBatchMonthlyRequestProgress
+          key={`${controller.selectedManualRequest.data.requestId}:${controller.refreshVersion}`}
+          initiallyOpened={inspectedRequestId === controller.selectedManualRequest.data.requestId}
+          onInspect={() => setInspectedRequestId(controller.selectedManualRequest.data!.requestId)}
+          request={controller.selectedManualRequest.data}
+          formatters={formatters}
+          t={t}
+        />
+      ) : null}
     </section>
   )
 }
@@ -153,16 +180,17 @@ function ManualRequestDetail({
       <header>
         <h4>{t('adminBatch.manualRequestDetail')} #{request.requestId}</h4>
         <span className={styles.requestBadges}>
+          <span className={styles.selectionBadge}>{t(request.periodType === 'MONTHLY' ? 'adminMonthly.monthly' : 'adminMonthly.daily')}</span>
           <SymbolSelectionBadge request={request} t={t} />
           <StatusBadge
-            description={manualRequestStatusDescription(request.status, t)}
+            description={manualRequestStatusDescription(request.status, t, request.periodType)}
             status={request.status}
             t={t}
           />
         </span>
       </header>
       <dl>
-        <PreviewItem label={t('adminBatch.manualTargetDay')} value={request.targetDay} />
+        <PreviewItem label={t(request.periodType === 'MONTHLY' ? 'adminMonthly.targetMonth' : 'adminBatch.manualTargetDay')} value={request.periodType === 'MONTHLY' ? request.targetMonth : request.targetDay} />
         <PreviewItem label={t('adminBatch.manualMarkets')} value={request.marketTypes.join(', ')} />
         <PreviewItem
           label={t('adminBatch.manualSymbolSelectionMode')}
@@ -184,6 +212,7 @@ function ManualRequestDetail({
         <PreviewItem label={t('adminBatch.completedAt')} value={formatDateTime(request.completedAt)} />
         <PreviewItem label={t('adminBatch.manualReason')} value={request.reason ?? t('adminBatch.noValue')} />
       </dl>
+      <p className={styles.message}>{manualRequestStatusDescription(request.status, t, request.periodType)}</p>
       {request.launchMessage ? <p className={styles.message}>{request.launchMessage}</p> : null}
       {request.errorMessage ? <p className={styles.error} role="alert">{request.errorMessage}</p> : null}
     </section>

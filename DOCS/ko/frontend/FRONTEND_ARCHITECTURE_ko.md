@@ -45,6 +45,8 @@ src
 ```text
 /                      home
 /workspace             workspace
+/admin                 admin
+/admin/batch/binance   adminBinanceBatch
 /account               account
 /auth/callback         authCallback
 /charts                marketChart
@@ -135,7 +137,7 @@ API 호출은 `src/lib/api` 아래 도메인 파일에 둔다.
 - 백엔드 chat thread 목록 표시
 - thread 이름변경과 바깥 클릭/`Escape` 메뉴 닫기
 - USER 첨부 이미지 원본 파일명 표시
-- composer의 `+` 버튼 또는 입력창 드래그 앤 드롭으로 현재 이미지 입력
+- composer의 `+` 버튼, 입력창 드래그 앤 드롭 또는 클립보드 붙여넣기로 현재 이미지 입력
 - 프롬프트 입력
 - 검색 환경설정 컨트롤
 - 빈 세션의 베타, 이미지 품질, 검색 옵션, 지원 시장 안내
@@ -239,3 +241,7 @@ src/features
 - 새 스타일이면 `*.module.css`를 컴포넌트 옆에 만들었는가?
 - 사용자 문구가 많아지면 i18n 파일에 추가했는가?
 - 직접 URL 접속이 필요한 화면이면 배포 fallback에서 동작하는가?
+
+## 관리자 배치 경계
+
+`AdminBinanceBatchPage`는 기존 ADMIN 접근 제어 안에서 일일·월별 배치 화면을 조립한다. `features/adminBatch`의 훅이 요청 이력·실행·복구 task의 서버 상태를 관리하고, 입력 종류·폼·상세 펼침은 로컬 UI 상태로 유지한다. `lib/api/adminBatch.ts`는 일일·월별 생성 API와 공통 조회 API를 분리하며, `adminBatchTypes.ts`와 파서가 기간별 응답을 검증한다. 월별 진행 조회는 사용자 요청 시 시작하고 새로고침으로 갱신하며 자동 polling하지 않는다.

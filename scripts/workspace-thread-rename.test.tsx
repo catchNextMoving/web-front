@@ -106,6 +106,7 @@ function renderWorkspace(onThreadRename: (thread: ChatThread, title: string) => 
       messages={[]}
       onDrop={vi.fn()}
       onFileChange={vi.fn()}
+      onPaste={vi.fn()}
       onNavigateHome={vi.fn()}
       onNewAnalysis={vi.fn()}
       onPromptChange={vi.fn()}

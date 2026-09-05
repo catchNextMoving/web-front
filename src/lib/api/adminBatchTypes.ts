@@ -171,10 +171,22 @@ export type AdminBatchManualRequestInput = {
   reason: string | null
 }
 
-export type AdminBatchManualRequestSummary = {
-  requestId: number
+export type AdminBatchMonthlyRequestInput = Omit<AdminBatchManualRequestInput, 'targetDay' | 'sourceIntervals'> & {
+  targetMonth: string
+}
+
+export type AdminBatchManualSubmission = AdminBatchManualRequestInput | AdminBatchMonthlyRequestInput
+
+export type AdminBatchManualRequestSummary = ({
   periodType: 'DAILY'
   targetDay: string
+  targetMonth?: null
+} | {
+  periodType: 'MONTHLY'
+  targetDay: null
+  targetMonth: string
+}) & {
+  requestId: number
   marketTypes: AdminBatchManualMarketType[]
   symbolSelectionMode: AdminBatchManualSymbolSelectionMode
   symbols: string[]

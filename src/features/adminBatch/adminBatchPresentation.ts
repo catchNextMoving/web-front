@@ -189,7 +189,8 @@ export function historicalRecoveryStatusDescription(
   return t(keys[status])
 }
 
-export function manualRequestStatusDescription(status: AdminBatchManualRequestStatus, t: Translator) {
+export function manualRequestStatusDescription(status: AdminBatchManualRequestStatus, t: Translator, periodType: 'DAILY' | 'MONTHLY' = 'DAILY') {
+  if (periodType === 'MONTHLY' && status === 'WAITING_FOR_LOCK') return t('adminMonthly.waitingForLock')
   const keys = {
     QUEUED: 'adminBatch.manualStatus.QUEUED',
     LAUNCH_REQUESTED: 'adminBatch.manualStatus.LAUNCH_REQUESTED',

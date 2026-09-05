@@ -126,7 +126,7 @@ Responsibilities:
 Owns chart image attachment state.
 
 Responsibilities:
-- Handles file input and drag-and-drop through the same validation and preview flow
+- Handles file input, drag-and-drop, and workspace clipboard image paste through the same validation and preview flow
 - Allows only `image/png` and `image/jpeg`
 - Rejects files larger than `maxImageFileBytes` currently 8MB
 - Creates and revokes preview object URLs
@@ -168,7 +168,7 @@ Responsibilities:
 - Shows only the title, last-message time, and message count on thread cards; `lastMessagePreview` is not rendered
 - Opens the rename dialog from the thread `...` menu and closes the menu on outside click or `Escape`
 - Normalizes rename input and limits it to 1–40 characters in the frontend, then updates the sidebar from the successful response
-- Accepts the current image through the composer `+` button or drag-and-drop onto the composer input
+- Accepts the current image through the composer `+` button, drag-and-drop, or image paste (Ctrl+V / ⌘V) in the composer input
 - Accepts the prompt
 - Auto-expands the prompt input up to 3 lines, then switches to internal scrolling
 - Lets the user configure search preferences
@@ -314,6 +314,7 @@ Responsibilities:
 - Brand logo
 - Product-stage badge controlled by `VITE_PRODUCT_MODE` (`beta` by default)
 - Primary navigation. Pricing is visible only to admin users; Charts and Workspace remain available to regular navigation.
+- The signed-in user menu shows the Admin and Grafana monitoring links only to admin users. Grafana opens in a new tab and uses `http://localhost:3001` for local development or the public `VITE_GRAFANA_URL` setting in deployments. The link is hidden when a deployed URL is missing or is not HTTP(S).
 - On mobile, primary navigation is shown as a single-row horizontal scroll list.
 - Google login button
 - Logout button
@@ -500,3 +501,11 @@ Current styling approach:
 - Add `src/lib/api/payment.ts` or `src/lib/api/billing.ts` when payment APIs are finalized
 - Add `src/lib/api/credit.ts` when token ledger APIs are finalized
 - When adding payment or identity redirect pages, update `src/AppRoutes.tsx` and `src/routes.ts` together
+
+## Admin Batch Operations
+
+`src/pages/AdminBinanceBatchPage.tsx` composes the ADMIN-only screen at `/admin/batch/binance`. Hooks under `features/adminBatch` own query and submission state; `lib/api/adminBatch*.ts` owns API calls and response validation.
+
+The manual execution tab supports daily batches and monthly gap recovery. Monthly defaults are the previous UTC month, both markets, and explicit symbols; source intervals follow a fixed server policy. Shared request types distinguish daily `targetDay` from monthly `targetMonth` using `periodType`. Monthly request details connect to the latest execution with the same request ID and the current tasks for the entire month. Submissions are guarded against duplicate in-flight requests; uncertain outcomes direct the operator to check history first.
+
+Copy lives in `src/i18n/admin.ts`, `adminBatch.ts`, and `adminMonthly.ts`; styling uses the existing batch CSS Modules. The [batch dashboard guide (Korean)](../../ko/admin/binance-batch-dashboard_ko.md) documents the operational contract and state meanings.

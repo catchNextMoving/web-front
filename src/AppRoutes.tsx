@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ChangeEvent, type DragEvent } from 'react'
+import { lazy, Suspense, type ChangeEvent, type ClipboardEvent, type DragEvent } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import styles from './App.module.css'
 import { AppHeader } from './components/AppHeader'
@@ -94,6 +94,7 @@ type WorkspaceRouteProps = {
   messages: ChatMessage[]
   onDrop: (event: DragEvent<HTMLElement>) => void
   onFileChange: (event: ChangeEvent<HTMLInputElement>) => void
+  onPaste: (event: ClipboardEvent<HTMLElement>) => void
   onNewAnalysis: () => void
   onPromptChange: (prompt: string) => void
   onSubmit: () => void
@@ -175,6 +176,7 @@ export function AppRoutes({
       messages={workspace.messages}
       onDrop={workspace.onDrop}
       onFileChange={workspace.onFileChange}
+      onPaste={workspace.onPaste}
       onNavigateHome={() => onNavigate('home')}
       onNewAnalysis={workspace.onNewAnalysis}
       onPromptChange={workspace.onPromptChange}

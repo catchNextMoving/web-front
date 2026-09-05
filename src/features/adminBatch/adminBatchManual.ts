@@ -17,6 +17,8 @@ export type AdminBatchManualDraft = {
 }
 
 export type AdminBatchManualValidationError =
+  | 'TARGET_MONTH_REQUIRED'
+  | 'TARGET_MONTH_INVALID'
   | 'TARGET_DAY_REQUIRED'
   | 'TARGET_DAY_INVALID'
   | 'MARKET_REQUIRED'
@@ -74,7 +76,7 @@ export function validateManualDraft(
     if (symbols.length === 0) {
       return 'SYMBOL_REQUIRED'
     }
-    if (symbols.some((symbol) => !/^[A-Z0-9]{2,40}$/.test(symbol))) {
+    if (symbols.some((symbol) => symbol === 'ALL' || !/^[A-Z0-9]{2,40}$/.test(symbol))) {
       return 'SYMBOL_INVALID'
     }
   }
@@ -82,4 +84,19 @@ export function validateManualDraft(
     return 'REASON_TOO_LONG'
   }
   return null
+}
+
+export function getPreviousUtcMonth(now = new Date()) {
+  const month = new Date(now)
+  month.setUTCDate(1)
+  month.setUTCMonth(month.getUTCMonth() - 1)
+  return month.toISOString().slice(0, 7)
+}
+
+export function validateMonthlyDraft(draft: AdminBatchManualDraft, targetMonth: string, now = new Date()): AdminBatchManualValidationError | null {
+  if (!targetMonth) return 'TARGET_MONTH_REQUIRED'
+  if (!/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(targetMonth) || targetMonth < '0001-01' || targetMonth >= now.toISOString().slice(0, 7)) {
+    return 'TARGET_MONTH_INVALID'
+  }
+  return validateManualDraft({ ...draft, targetDay: getYesterdayInUtc(now) }, getCurrentUtcDay(now))
 }

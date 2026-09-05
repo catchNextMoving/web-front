@@ -158,7 +158,7 @@ PortOne 다날 본인인증 redirect 복귀 결과 확인 흐름을 담당한다
 차트 이미지 첨부 상태를 담당한다.
 
 주요 역할:
-- 파일 선택과 드래그 앤 드롭 입력을 같은 검증/미리보기 흐름으로 처리
+- 파일 선택, 드래그 앤 드롭, 작업실 클립보드 이미지 붙여넣기를 같은 검증/미리보기 흐름으로 처리
 - `image/png`, `image/jpeg`만 허용
 - `maxImageFileBytes` 기준으로 8MB 초과 파일 거절
 - preview object URL 생성과 해제
@@ -239,7 +239,7 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 - thread 카드에는 제목, 마지막 메시지 시각, 메시지 수만 표시하고 `lastMessagePreview`는 렌더링하지 않음
 - thread `...` 메뉴에서 이름변경 모달을 열고, 메뉴 바깥 클릭 또는 `Escape`로 메뉴 닫기
 - 이름변경 입력은 프론트에서 공백 정리 후 1~40자로 제한하고 성공 응답으로 좌측 목록 갱신
-- composer 입력창의 `+` 버튼 또는 입력창 드래그 앤 드롭으로 현재 첨부 이미지 입력
+- composer 입력창의 `+` 버튼, 드래그 앤 드롭 또는 이미지 붙여넣기(Ctrl+V / ⌘V)로 현재 첨부 이미지 입력
 - 프롬프트 입력
 - 프롬프트 입력창은 최대 3줄까지 자동 확장하고 이후 내부 스크롤로 전환
 - 검색 환경설정 구성
@@ -405,6 +405,7 @@ visible logical range의 실제 부족분·화면 밖 버퍼를 요청 개수로
 - 브랜드 로고
 - `VITE_PRODUCT_MODE`로 제어하는 제품 단계 배지 표시(기본값 `beta`)
 - 주요 화면 이동. 요금제 링크는 관리자에게만 표시하고 차트와 작업실 링크는 일반 내비게이션에 유지한다.
+- 로그인 사용자 메뉴에서 관리자에게만 관리자 페이지와 Grafana 모니터링 링크를 표시한다. Grafana는 새 탭에서 열며, 로컬 개발은 `http://localhost:3001`, 배포 환경은 공개 설정 `VITE_GRAFANA_URL`을 사용한다. 운영 주소가 없거나 HTTP(S) URL이 아니면 링크를 표시하지 않는다.
 - 모바일에서는 주요 화면 이동 메뉴를 한 줄 가로 스크롤 목록으로 표시한다.
 - Google 로그인 버튼
 - 로그아웃 버튼
@@ -633,3 +634,11 @@ catalog parser는 `defaultListingId`, `tradingSupported`, listing 상세 `status
 ## 앞으로 정리하면 좋은 지점
 - 토큰 원장 API가 확정되면 `src/lib/api/credit.ts` 또는 `src/lib/api/token.ts` 추가
 - 실제 PortOne 다날 본인인증과 KG이니시스 환경값이 채워지면 본인인증, 단건 결제, 구독 시작, redirect 복귀, 환불, 구독 해지를 수동 QA
+
+## 관리자 배치 운영
+
+`src/pages/AdminBinanceBatchPage.tsx`는 `/admin/batch/binance`에서 ADMIN 전용 화면을 조립한다. `features/adminBatch`의 훅이 조회·요청 상태를 관리하고, API 호출과 응답 검증은 `lib/api/adminBatch*.ts`에 둔다.
+
+수동 실행 탭은 기존 일일 실행과 월별 누락분 복구를 제공한다. 월별 입력은 이전 UTC 월·전체 시장·개별 심볼을 기본값으로 하며, 기준봉은 서버 정책에 고정한다. 공통 요청 타입은 `periodType`으로 일일 `targetDay`와 월별 `targetMonth`를 구분한다. 월별 요청 상세에서는 요청 ID에 연결된 최신 실행과 대상 월 전체의 현재 task 상태를 확인한다. POST 중 중복 제출을 막고 결과가 불확실하면 이력을 먼저 확인하도록 안내한다.
+
+화면 문구는 `src/i18n/admin.ts`, `adminBatch.ts`, `adminMonthly.ts`, 표시 스타일은 기존 배치 CSS Modules에서 관리한다. 운영 계약과 상태 의미는 [배치 대시보드 문서](../admin/binance-batch-dashboard_ko.md)를 따른다.

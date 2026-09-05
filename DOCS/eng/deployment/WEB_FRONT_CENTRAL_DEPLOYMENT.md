@@ -47,6 +47,7 @@ ghcr.io/catchnextmoving/web-front@sha256:<digest>
 ```
 
 When the existing `FRONTEND_PROD_ENV` secret is configured, it is exposed only to the build stage through a BuildKit secret. The source environment file is not retained in the final image. Vite variables must contain only public configuration because they are embedded in the browser bundle.
+To expose the production Grafana link in the admin user menu, add `VITE_GRAFANA_URL=https://<production Grafana host>` to this secret. The production build hides the link when the value is missing or is not an HTTP(S) URL.
 
 ## Central dispatch contract
 

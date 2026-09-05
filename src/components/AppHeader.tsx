@@ -3,10 +3,12 @@ import type { MouseEvent } from 'react'
 import type { Locale } from '../i18n/messages'
 import type { AuthUser } from '../lib/api/auth'
 import type { Translator } from '../types'
+import { grafanaUrl as configuredGrafanaUrl } from '../config/monitoring'
 import { isBetaMode } from '../config/productMode'
 import styles from './AppHeader.module.css'
 
 type AppHeaderProps = {
+  grafanaUrl?: string | null
   locale: Locale
   onGoogleLogin: () => void
   onLocaleChange: (locale: Locale) => void
@@ -17,6 +19,7 @@ type AppHeaderProps = {
 }
 
 export function AppHeader({
+  grafanaUrl = configuredGrafanaUrl,
   locale,
   onGoogleLogin,
   onLocaleChange,
@@ -68,6 +71,7 @@ export function AppHeader({
       </nav>
       <div className={styles.actions}>
         <AuthControls
+          grafanaUrl={grafanaUrl}
           onGoogleLogin={onGoogleLogin}
           onLogout={onLogout}
           t={t}
@@ -95,11 +99,13 @@ export function AppHeader({
 }
 
 function AuthControls({
+  grafanaUrl,
   onGoogleLogin,
   onLogout,
   t,
   user,
 }: {
+  grafanaUrl: string | null
   onGoogleLogin: () => void
   onLogout: () => void
   t: Translator
@@ -117,9 +123,16 @@ function AuthControls({
             {t('nav.account')}
           </Link>
           {user.role?.toUpperCase() === 'ADMIN' ? (
-            <Link to="/admin">
-              {t('admin.nav')}
-            </Link>
+            <>
+              <Link to="/admin">
+                {t('admin.nav')}
+              </Link>
+              {grafanaUrl ? (
+                <a href={grafanaUrl} rel="noreferrer" target="_blank">
+                  {t('admin.grafanaNav')}
+                </a>
+              ) : null}
+            </>
           ) : null}
           <button onClick={onLogout} type="button">
             {t('auth.logout')}
