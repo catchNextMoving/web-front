@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { ChangeEvent, DragEvent } from 'react'
+import type { ChangeEvent, ClipboardEvent, DragEvent } from 'react'
 import { pushAnalyticsEvent } from '../../lib/analytics'
 import { acceptedImageTypes, maxImageFileBytes } from '../../types'
 
@@ -86,10 +86,25 @@ export function useChartAttachment({ onFileRejected }: UseChartAttachmentOptions
     applyFile(event.dataTransfer.files[0])
   }
 
+  function handlePaste(event: ClipboardEvent<HTMLElement>) {
+    const image = Array.from(event.clipboardData.items)
+      .filter((item) => item.kind === 'file' && item.type.startsWith('image/'))
+      .map((item) => item.getAsFile())
+      .find((file): file is File => file !== null)
+      ?? Array.from(event.clipboardData.files).find((file) => file.type.startsWith('image/'))
+
+    // Leave text, links, and other clipboard content to the focused input.
+    if (!image) return
+
+    event.preventDefault()
+    applyFile(image)
+  }
+
   return {
     clearFile,
     handleDrop,
     handleFileChange,
+    handlePaste,
     isFileAttaching,
     previewUrl,
     selectedFile,

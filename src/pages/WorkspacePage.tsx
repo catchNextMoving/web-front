@@ -1,4 +1,4 @@
-import { Fragment, type ChangeEvent, type DragEvent, useCallback } from 'react'
+import { Fragment, type ChangeEvent, type ClipboardEvent, type DragEvent, useCallback } from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   authRequiredErrorCode,
@@ -33,6 +33,7 @@ type WorkspacePageProps = {
   messages: ChatMessage[]
   onDrop: (event: DragEvent<HTMLElement>) => void
   onFileChange: (event: ChangeEvent<HTMLInputElement>) => void
+  onPaste: (event: ClipboardEvent<HTMLElement>) => void
   onNavigateHome: () => void
   onNewAnalysis: () => void
   onPromptChange: (value: string) => void
@@ -64,6 +65,7 @@ export function WorkspacePage({
   messages,
   onDrop,
   onFileChange,
+  onPaste,
   onNavigateHome,
   onNewAnalysis,
   onPromptChange,
@@ -157,6 +159,7 @@ export function WorkspacePage({
               className={previewUrl ? `${styles.composerBox} ${styles.composerBoxActive}` : styles.composerBox}
               onDragOver={(event) => event.preventDefault()}
               onDrop={onDrop}
+              onPaste={onPaste}
             >
               <label className={styles.attachButton} aria-label={t('workspace.attach')}>
                 <span aria-hidden="true" />
