@@ -95,6 +95,7 @@ type WorkspaceRouteProps = {
   onDrop: (event: DragEvent<HTMLElement>) => void
   onFileChange: (event: ChangeEvent<HTMLInputElement>) => void
   onPaste: (event: ClipboardEvent<HTMLElement>) => void
+  onRemoveFile: () => void
   onNewAnalysis: () => void
   onPromptChange: (prompt: string) => void
   onSubmit: () => void
@@ -177,6 +178,7 @@ export function AppRoutes({
       onDrop={workspace.onDrop}
       onFileChange={workspace.onFileChange}
       onPaste={workspace.onPaste}
+      onRemoveFile={workspace.onRemoveFile}
       onNavigateHome={() => onNavigate('home')}
       onNewAnalysis={workspace.onNewAnalysis}
       onPromptChange={workspace.onPromptChange}

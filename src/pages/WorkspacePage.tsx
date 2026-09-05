@@ -34,6 +34,7 @@ type WorkspacePageProps = {
   onDrop: (event: DragEvent<HTMLElement>) => void
   onFileChange: (event: ChangeEvent<HTMLInputElement>) => void
   onPaste: (event: ClipboardEvent<HTMLElement>) => void
+  onRemoveFile: () => void
   onNavigateHome: () => void
   onNewAnalysis: () => void
   onPromptChange: (value: string) => void
@@ -66,6 +67,7 @@ export function WorkspacePage({
   onDrop,
   onFileChange,
   onPaste,
+  onRemoveFile,
   onNavigateHome,
   onNewAnalysis,
   onPromptChange,
@@ -191,7 +193,19 @@ export function WorkspacePage({
             </div>
             {file ? (
               <div className={styles.pendingPreview}>
-                {previewUrl ? <img alt="" src={previewUrl} /> : null}
+                {previewUrl ? (
+                  <div className={styles.pendingPreviewImage}>
+                    <img alt="" src={previewUrl} />
+                    <button
+                      aria-label={t('workspace.removeAttachment')}
+                      className={styles.pendingPreviewRemove}
+                      onClick={onRemoveFile}
+                      type="button"
+                    >
+                      <span aria-hidden="true">×</span>
+                    </button>
+                  </div>
+                ) : null}
                 <span>
                   {isFileAttaching ? t('workspace.filePreparing') : file.name}
                 </span>
