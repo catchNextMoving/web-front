@@ -46,8 +46,9 @@ The central workflow receives a digest-pinned reference instead of either mutabl
 ghcr.io/catchnextmoving/web-front@sha256:<digest>
 ```
 
-When the existing `FRONTEND_PROD_ENV` secret is configured, it is exposed only to the build stage through a BuildKit secret. The source environment file is not retained in the final image. Vite variables must contain only public configuration because they are embedded in the browser bundle.
-To expose the production Grafana link in the admin user menu, add `VITE_GRAFANA_URL=https://<production Grafana host>` to this secret. The production build hides the link when the value is missing or is not an HTTP(S) URL.
+When the existing `FRONTEND_PROD_ENV` secret is configured, it is exposed only to the build stage through a BuildKit secret. The source environment file is not retained in the final image. Do not overwrite the complete secret merely to add the Grafana URL, because the existing API and GTM settings must be preserved.
+
+The production Grafana link in the admin user menu is managed as the GitHub Repository Variable `VITE_GRAFANA_URL`. The release workflow passes this public value through a Docker build argument with the same name, and the Dockerfile exposes it to the Vite build environment. The production value is `http://172.30.1.200:13000`. The production build hides the link when the value is missing or is not an HTTP(S) URL.
 
 ## Central dispatch contract
 
@@ -77,6 +78,7 @@ Required GitHub repository settings:
 
 ```text
 Repository variable: CNT_DEPLOY_APP_CLIENT_ID
+Repository variable: VITE_GRAFANA_URL
 Repository secret:   CNT_DEPLOY_APP_PRIVATE_KEY
 ```
 

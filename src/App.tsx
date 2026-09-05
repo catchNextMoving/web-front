@@ -159,6 +159,7 @@ function App() {
           onDrop: chartSearch.handleDrop,
           onFileChange: chartSearch.handleFileChange,
           onPaste: chartSearch.handlePaste,
+          onRemoveFile: chartSearch.clearFile,
           onNewAnalysis: chartSearch.handleNewAnalysis,
           onPromptChange: chartSearch.setSearchPrompt,
           onSubmit: handleProtectedSubmit,

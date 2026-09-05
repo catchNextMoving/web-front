@@ -60,4 +60,6 @@ jobs:
           context: .
           platforms: linux/amd64
           push: false
-          build-args: RELEASE_VERSION=0.0.0-pr.${{ github.event.pull_request.number }}
+          build-args: |
+            RELEASE_VERSION=0.0.0-pr.${{ github.event.pull_request.number }}
+            VITE_GRAFANA_URL=${{ vars.VITE_GRAFANA_URL }}

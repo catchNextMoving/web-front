@@ -1674,15 +1674,51 @@
   min-width: 0;
 }
 
-.pendingPreview img {
+.pendingPreviewImage {
+  flex: 0 0 auto;
+  position: relative;
+}
+
+.pendingPreviewImage img {
   border: 1px solid #333337;
   border-radius: 8px;
+  display: block;
   max-height: 120px;
   max-width: 180px;
   object-fit: contain;
 }
 
-.pendingPreview span {
+.pendingPreviewRemove {
+  align-items: center;
+  background: #18181b;
+  border: 1px solid #52525b;
+  border-radius: 999px;
+  color: #fafafa;
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: 18px;
+  height: 28px;
+  justify-content: center;
+  line-height: 1;
+  padding: 0;
+  position: absolute;
+  right: -8px;
+  top: -8px;
+  width: 28px;
+}
+
+.pendingPreviewRemove:hover {
+  background: #27272a;
+  border-color: #71717a;
+}
+
+.pendingPreviewRemove:focus-visible {
+  outline: 3px solid rgba(53, 167, 255, 0.7);
+  outline-offset: 2px;
+}
+
+.pendingPreview > span {
   font-size: 13px;
   min-width: 0;
   overflow: hidden;
