@@ -352,3 +352,14 @@ For the detailed event specification, policy, setup status, and TODO list, see `
 - If the feature touches multiple screens, add it to this flow document.
 - If it introduces a new API, add it to the API contract document.
 - If the user-facing flow affects policy, payment, or identity verification, keep it aligned with the PG review document.
+
+## Admin Monthly Gap Recovery
+
+1. An ADMIN user opens `/admin` → Binance batch operations → Manual execution → Monthly gap recovery.
+2. Select a past UTC month, markets, all/explicit symbols, and an optional reason; review the normalized scope.
+3. Submit to `/api/v1/admin/batch/binance/historical-recovery/manual-requests`. HTTP 202 means the request was saved, not completed.
+4. Shared daily/monthly history distinguishes launch requested, launcher disabled/failed, lock waiting, running, and normal/warning completion. An uncertain POST is not retried automatically; history is refreshed first.
+5. Inspect the latest execution linked to the request and filter current tasks for the entire month by failure, incomplete source, market, or symbol. Execution metrics and the current monthly aggregate remain distinct.
+6. Refresh status explicitly. After addressing the error, resubmitting the same scope lets the server preserve completed stages and resume incomplete work.
+
+See the [batch dashboard guide (Korean)](../../ko/admin/binance-batch-dashboard_ko.md) for the detailed contract.

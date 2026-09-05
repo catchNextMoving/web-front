@@ -45,6 +45,8 @@ src
 ```text
 /                      home
 /workspace             workspace
+/admin                 admin
+/admin/batch/binance   adminBinanceBatch
 /account               account
 /auth/callback         authCallback
 /charts                marketChart
@@ -239,3 +241,7 @@ src/features
 - 새 스타일이면 `*.module.css`를 컴포넌트 옆에 만들었는가?
 - 사용자 문구가 많아지면 i18n 파일에 추가했는가?
 - 직접 URL 접속이 필요한 화면이면 배포 fallback에서 동작하는가?
+
+## 관리자 배치 경계
+
+`AdminBinanceBatchPage`는 기존 ADMIN 접근 제어 안에서 일일·월별 배치 화면을 조립한다. `features/adminBatch`의 훅이 요청 이력·실행·복구 task의 서버 상태를 관리하고, 입력 종류·폼·상세 펼침은 로컬 UI 상태로 유지한다. `lib/api/adminBatch.ts`는 일일·월별 생성 API와 공통 조회 API를 분리하며, `adminBatchTypes.ts`와 파서가 기간별 응답을 검증한다. 월별 진행 조회는 사용자 요청 시 시작하고 새로고침으로 갱신하며 자동 polling하지 않는다.

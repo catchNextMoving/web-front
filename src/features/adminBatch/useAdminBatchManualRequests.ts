@@ -2,9 +2,10 @@ import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import {
   AdminBatchApiError,
   createAdminBatchManualRequest,
+  createAdminBatchMonthlyRequest,
   getAdminBatchManualRequest,
   getAdminBatchManualRequests,
-  type AdminBatchManualRequestInput,
+  type AdminBatchManualSubmission,
   type AdminBatchManualRequestPage,
   type AdminBatchManualRequestSummary,
 } from '../../lib/api/adminBatch.ts'
@@ -49,6 +50,7 @@ export function useAdminBatchManualRequests(enabled: boolean) {
     const controller = new AbortController()
     getAdminBatchManualRequests({ page, size: MANUAL_REQUEST_PAGE_SIZE }, controller.signal)
       .then((data) => {
+        if (controller.signal.aborted) return
         setManualRequests({ data, error: null, loading: false })
         setLastUpdatedAt(new Date())
       })
@@ -63,6 +65,7 @@ export function useAdminBatchManualRequests(enabled: boolean) {
     const controller = new AbortController()
     getAdminBatchManualRequest(selectedRequestId, controller.signal)
       .then((data) => {
+        if (controller.signal.aborted) return
         setSelectedManualRequest({ data, error: null, loading: false })
         setLastUpdatedAt(new Date())
       })
@@ -76,7 +79,7 @@ export function useAdminBatchManualRequests(enabled: boolean) {
     [manualRequests.error, selectedManualRequest.error, submitError],
   )
 
-  async function createManualRequest(input: AdminBatchManualRequestInput) {
+  async function createManualRequest(input: AdminBatchManualSubmission) {
     if (submittingRef.current) {
       return null
     }
@@ -86,7 +89,9 @@ export function useAdminBatchManualRequests(enabled: boolean) {
     setCreatedRequestId(null)
 
     try {
-      const created = await createAdminBatchManualRequest(input)
+      const created = await ('targetMonth' in input
+        ? createAdminBatchMonthlyRequest(input)
+        : createAdminBatchManualRequest(input))
       if (!mountedRef.current) {
         return created
       }
@@ -99,6 +104,9 @@ export function useAdminBatchManualRequests(enabled: boolean) {
     } catch (error) {
       if (mountedRef.current) {
         setSubmitError(toApiError(error))
+        // POST has no idempotency key: refresh history before the operator retries.
+        setPageValue(1)
+        refreshRequests()
       }
       return null
     } finally {
@@ -112,6 +120,7 @@ export function useAdminBatchManualRequests(enabled: boolean) {
   return {
     createManualRequest,
     createdRequestId,
+    refreshVersion,
     forbiddenError,
     isLoading: enabled && (manualRequests.loading || selectedManualRequest.loading || submitting),
     lastUpdatedAt,

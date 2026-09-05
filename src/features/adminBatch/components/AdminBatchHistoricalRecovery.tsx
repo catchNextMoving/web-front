@@ -21,7 +21,7 @@ export function AdminBatchHistoricalRecovery({
 }: {
   controller: AdminHistoricalRecoveryTasksController
   formatters: AdminBatchViewFormatters
-  snapshot: AdminHistoricalRecoverySnapshot
+  snapshot?: AdminHistoricalRecoverySnapshot
   t: Translator
 }) {
   return (
@@ -41,7 +41,7 @@ function HistoricalRecoveryContent({
 }: {
   controller: AdminHistoricalRecoveryTasksController
   formatters: AdminBatchViewFormatters
-  snapshot: AdminHistoricalRecoverySnapshot
+  snapshot?: AdminHistoricalRecoverySnapshot
   t: Translator
 }) {
   const [queryDraft, setQueryDraft] = useState(controller.historicalRecoveryQuery)
@@ -55,7 +55,7 @@ function HistoricalRecoveryContent({
     <section className={styles.domainSection}>
       <h3>{t('adminBatch.historicalRecovery')}</h3>
       <p>{t('adminBatch.historicalRecoveryCurrentDescription')}</p>
-      <div className={styles.snapshotGrid}>
+      {snapshot ? <div className={styles.snapshotGrid}>
         <DetailGroup title={t('adminBatch.recoveryStatus')}>
           <MetricGrid metrics={[
             [t('adminBatch.targetMonth'), snapshot.targetMonth],
@@ -81,7 +81,7 @@ function HistoricalRecoveryContent({
             [t('adminBatch.skippedFeatures'), snapshot.skippedFeatureCount],
           ]} />
         </DetailGroup>
-      </div>
+      </div> : null}
 
       <div className={styles.taskHeading}>
         <div><h4>{t('adminBatch.recoveryTasks')}</h4><p>{t('adminBatch.recoveryTaskDescription')}</p></div>
