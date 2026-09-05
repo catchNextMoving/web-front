@@ -141,7 +141,9 @@ jobs:
           context: .
           platforms: linux/amd64
           push: true
-          build-args: RELEASE_VERSION=${{ needs.release.outputs.release-version }}
+          build-args: |
+            RELEASE_VERSION=${{ needs.release.outputs.release-version }}
+            VITE_GRAFANA_URL=${{ vars.VITE_GRAFANA_URL }}
           tags: |
             ${{ env.IMAGE_NAME }}:${{ needs.release.outputs.release-tag }}
             ${{ env.IMAGE_NAME }}:${{ needs.release.outputs.source-sha }}

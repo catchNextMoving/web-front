@@ -314,7 +314,7 @@ Responsibilities:
 - Brand logo
 - Product-stage badge controlled by `VITE_PRODUCT_MODE` (`beta` by default)
 - Primary navigation. Pricing is visible only to admin users; Charts and Workspace remain available to regular navigation.
-- The signed-in user menu shows the Admin and Grafana monitoring links only to admin users. Grafana opens in a new tab and uses `http://localhost:3001` for local development or the public `VITE_GRAFANA_URL` setting in deployments. The link is hidden when a deployed URL is missing or is not HTTP(S).
+- The signed-in user menu shows the Admin and Grafana monitoring links only to admin users. Grafana opens in a new tab and uses `http://localhost:3001` for local development or the public `VITE_GRAFANA_URL` setting passed from a GitHub Repository Variable through a Docker build argument. The link is hidden when a deployed URL is missing or is not HTTP(S).
 - On mobile, primary navigation is shown as a single-row horizontal scroll list.
 - Google login button
 - Logout button
