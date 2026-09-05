@@ -131,7 +131,7 @@ Rules:
 - Backend chat thread list
 - Thread rename plus outside-click/`Escape` menu dismissal
 - Original uploaded filenames for USER image attachments
-- Current image input through the composer `+` button or drag-and-drop onto the input
+- Current image input through the composer `+` button, drag-and-drop, or clipboard paste into the input
 - Prompt input
 - Search preference controls
 - Empty-session beta, image-quality, preference, and supported-market guidance

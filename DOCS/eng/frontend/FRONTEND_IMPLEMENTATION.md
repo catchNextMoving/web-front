@@ -126,7 +126,7 @@ Responsibilities:
 Owns chart image attachment state.
 
 Responsibilities:
-- Handles file input and drag-and-drop through the same validation and preview flow
+- Handles file input, drag-and-drop, and workspace clipboard image paste through the same validation and preview flow
 - Allows only `image/png` and `image/jpeg`
 - Rejects files larger than `maxImageFileBytes` currently 8MB
 - Creates and revokes preview object URLs
@@ -168,7 +168,7 @@ Responsibilities:
 - Shows only the title, last-message time, and message count on thread cards; `lastMessagePreview` is not rendered
 - Opens the rename dialog from the thread `...` menu and closes the menu on outside click or `Escape`
 - Normalizes rename input and limits it to 1–40 characters in the frontend, then updates the sidebar from the successful response
-- Accepts the current image through the composer `+` button or drag-and-drop onto the composer input
+- Accepts the current image through the composer `+` button, drag-and-drop, or image paste (Ctrl+V / ⌘V) in the composer input
 - Accepts the prompt
 - Auto-expands the prompt input up to 3 lines, then switches to internal scrolling
 - Lets the user configure search preferences

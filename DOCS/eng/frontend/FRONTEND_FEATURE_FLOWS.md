@@ -145,7 +145,7 @@ Related files:
 
 Flow:
 
-1. User selects or drags a chart image on home, or attaches it from the workspace composer `+` button/drop target.
+1. User selects or drags a chart image on home, or attaches it from the workspace composer `+` button, drop target, or clipboard paste.
 2. `useChartAttachment()` validates file type and size, then creates the preview URL.
 3. Submit stays disabled until the image attachment is ready.
 4. User starts analysis. The image is required, while the natural-language prompt is optional.
@@ -163,6 +163,8 @@ Flow:
 16. The workspace message timeline stays pinned to the latest message when new messages or search states arrive.
 
 The recommended chart-search progress contract between frontend, main server, and search server lives in `DOCS/eng/chart-search/PROGRESSIVE_CHART_SEARCH_CONTRACT.md`. It is a baseline proposal; server implementers should review it critically and propose structurally better alternatives when appropriate.
+
+The workspace input handles the first image file in a `paste` event. It reuses the PNG/JPEG and 8MB limit, image replacement, and preview cleanup from the existing upload flow. If there is no image, default paste remains available for text and links. It does not continuously read the clipboard, request extra clipboard permission, or download HTML image URLs. Pasting alone does not submit a search; the Send button uses the existing multipart image API.
 
 The workspace composer starts at 1 line, auto-expands up to 3 lines, and uses internal scrolling from the fourth line onward.
 

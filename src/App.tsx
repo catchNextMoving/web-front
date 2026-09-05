@@ -158,6 +158,7 @@ function App() {
           messages: chartSearch.messages,
           onDrop: chartSearch.handleDrop,
           onFileChange: chartSearch.handleFileChange,
+          onPaste: chartSearch.handlePaste,
           onNewAnalysis: chartSearch.handleNewAnalysis,
           onPromptChange: chartSearch.setSearchPrompt,
           onSubmit: handleProtectedSubmit,
