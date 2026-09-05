@@ -4,6 +4,7 @@ export type AdminMessageKey = keyof typeof adminKo
 
 const adminKo = {
   'admin.nav': '관리자',
+  'admin.grafanaNav': '모니터링',
   'admin.badge': '관리자 센터',
   'admin.title': '운영 관리',
   'admin.subtitle': '서비스 운영에 필요한 대시보드와 관리 도구로 이동합니다.',
@@ -15,6 +16,7 @@ const adminKo = {
 
 const adminEn: Record<AdminMessageKey, string> = {
   'admin.nav': 'Admin',
+  'admin.grafanaNav': 'Monitoring',
   'admin.badge': 'Admin center',
   'admin.title': 'Operations administration',
   'admin.subtitle': 'Open dashboards and tools used to operate the service.',
