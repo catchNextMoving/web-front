@@ -11,7 +11,6 @@ const timeframeUnitSeconds: Record<string, number> = {
   h: 60 * 60,
   d: 24 * 60 * 60,
   w: 7 * 24 * 60 * 60,
-  M: 30 * 24 * 60 * 60,
 }
 
 export function createTimeframeGroups(timeframes: MarketTimeframe[]): TimeframeGroup[] {
@@ -36,20 +35,33 @@ export function getDefaultTimeframe(listing: MarketListing) {
     : listing.supportedTimeframes[0]
 }
 
-export function getTimeframeStepSeconds(timeframe: MarketTimeframe) {
+// Calendar candles open at UTC month/year boundaries, not at fixed day intervals.
+export function advanceTimeframe(time: number, timeframe: MarketTimeframe, count: number) {
   const parsed = parseTimeframe(timeframe)
 
-  if (!parsed) {
-    // The catalog remains open to provider-specific values. One day is used only
-    // to choose an initial request window until candle spacing can be inferred.
-    return timeframeUnitSeconds.d
+  if (parsed?.unit === 'M' || parsed?.unit === 'y') {
+    const date = new Date(time * 1_000)
+    const amount = Number(parsed.amount) * count
+    date.setUTCHours(0, 0, 0, 0)
+    date.setUTCDate(1)
+    if (parsed.unit === 'M') {
+      date.setUTCMonth(date.getUTCMonth() + amount)
+    } else {
+      date.setUTCFullYear(date.getUTCFullYear() + amount, 0, 1)
+    }
+    return date.getTime() / 1_000
   }
 
-  return Number(parsed.amount) * timeframeUnitSeconds[parsed.unit]
+  if (!parsed) {
+    // Keep the existing one-day request-window fallback for provider-specific codes.
+    return time + timeframeUnitSeconds.d * count
+  }
+
+  return time + Number(parsed.amount) * timeframeUnitSeconds[parsed.unit] * count
 }
 
 function parseTimeframe(timeframe: MarketTimeframe) {
-  const match = /^(\d+)(s|m|h|d|w|M)$/.exec(timeframe)
+  const match = /^(\d+)(s|m|h|d|w|M|y)$/.exec(timeframe)
 
   if (!match) {
     return null

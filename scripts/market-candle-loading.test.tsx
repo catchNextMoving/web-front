@@ -76,7 +76,7 @@ describe('market candle pagination', () => {
 
     await waitFor(() => expect(apiMocks.fetchLatestMarketCandles).toHaveBeenCalledTimes(2))
     expect(apiMocks.fetchLatestMarketCandles).toHaveBeenNthCalledWith(2, {
-      endTime: 3 - 3_600,
+      endTime: 3 - 1,
       limit: 1_000,
       listingId: listing.id,
       timeframe: '1h',
@@ -144,7 +144,7 @@ describe('market candle pagination', () => {
 
     await waitFor(() => expect(candleHours(result.current.candles)).toEqual([7, 8, 9]))
     expect(apiMocks.fetchLatestMarketCandles).toHaveBeenNthCalledWith(4, {
-      endTime: 10 * 3_600 - 3_600,
+      endTime: 10 * 3_600 - 1,
       limit: 3,
       listingId: secondListing.id,
       timeframe: '1h',
@@ -191,7 +191,7 @@ const listing: MarketListing = {
   quoteSymbol: 'USDT',
   status: 'TRADING',
   symbol: 'BTCUSDT',
-  supportedTimeframes: ['1h'],
+  supportedTimeframes: ['1h', '1M', '1y'],
   tradingSupported: true,
 }
 
@@ -221,7 +221,7 @@ function candleHours(candles: MarketCandle[]) {
   return candles.map((item) => item.time / 3_600)
 }
 
-function response(candles: MarketCandle[]): MarketCandleResponse {
+function response(candles: MarketCandle[], timeframe = '1h'): MarketCandleResponse {
   return {
     assetClass: listing.assetClass,
     candles,
@@ -231,6 +231,82 @@ function response(candles: MarketCandle[]): MarketCandleResponse {
     listingId: listing.id,
     market: listing.market,
     symbol: listing.symbol,
-    timeframe: '1h',
+    timeframe,
   }
 }
+
+describe('calendar candle loading', () => {
+  const epoch = (date: string) => Date.parse(`${date}T00:00:00Z`) / 1_000
+
+  test.each([
+    ['1M', '2023-03-01', '2023-02-01', '2023-04-01'],
+    ['1M', '2024-03-01', '2024-02-01', '2024-04-01'],
+    ['1M', '2024-12-01', '2024-11-01', '2025-01-01'],
+    ['1y', '2024-01-01', '2023-01-01', '2025-01-01'],
+  ])('%s pagination at %s excludes only the loaded candle and follows UTC boundaries', async (timeframe, current, previous, next) => {
+    apiMocks.fetchLatestMarketCandles
+      .mockResolvedValueOnce(response([candle(epoch(current))], timeframe))
+      .mockResolvedValueOnce(response([candle(epoch(previous))], timeframe))
+    apiMocks.fetchMarketCandles.mockResolvedValueOnce(response([candle(epoch(next))], timeframe))
+    const { result } = renderHook(() => useMarketCandles({
+      chartTargetRange: null, limit: 1, selectedListing: listing, timeframe,
+    }))
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    act(() => result.current.handleLoadMoreBefore())
+    await waitFor(() => expect(result.current.candles).toHaveLength(2))
+    expect(apiMocks.fetchLatestMarketCandles).toHaveBeenLastCalledWith({
+      endTime: epoch(current) - 1, limit: 1, listingId: listing.id, timeframe,
+    })
+    act(() => result.current.handleLoadMoreAfter())
+    await waitFor(() => expect(result.current.candles).toHaveLength(3))
+    expect(apiMocks.fetchMarketCandles).toHaveBeenLastCalledWith({
+      startTime: epoch(current) + 1, endTime: epoch(next), listingId: listing.id, timeframe,
+    })
+    expect(result.current.candles.map((item) => item.time)).toEqual([previous, current, next].map(epoch))
+  })
+
+  test.each([0, 2])('exact calendar range loads preceding indicator candles with warmup=%i', async (warmupCandleCount) => {
+    const chartTargetRange = {
+      startTime: epoch('2024-03-01'), endTime: epoch('2024-04-01'), listingId: listing.id, timeframe: '1M',
+    }
+    apiMocks.fetchMarketCandles.mockResolvedValueOnce(response([
+      candle(epoch('2024-03-01')), candle(epoch('2024-04-01')),
+    ], '1M'))
+    if (warmupCandleCount > 0) {
+      apiMocks.fetchLatestMarketCandles.mockResolvedValueOnce(response([
+        candle(epoch('2024-01-01')), candle(epoch('2024-02-01')),
+      ], '1M'))
+    }
+    const { result } = renderHook(() => useMarketCandles({
+      chartTargetRange, limit: 2, selectedListing: listing, timeframe: '1M', warmupCandleCount,
+    }))
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    expect(result.current.candles).toHaveLength(2)
+    expect(result.current.indicatorCandles).toHaveLength(2 + warmupCandleCount)
+    if (warmupCandleCount > 0) {
+      expect(apiMocks.fetchLatestMarketCandles).toHaveBeenCalledWith({
+        endTime: epoch('2024-03-01') - 1, limit: 2, listingId: listing.id, timeframe: '1M',
+      }, expect.objectContaining({ signal: expect.any(AbortSignal) }))
+    } else {
+      expect(apiMocks.fetchLatestMarketCandles).not.toHaveBeenCalled()
+    }
+  })
+
+  test('short yearly history is successful and empty pagination stops repeated requests', async () => {
+    apiMocks.fetchLatestMarketCandles
+      .mockResolvedValueOnce(response([candle(epoch('2024-01-01'))], '1y'))
+      .mockResolvedValueOnce(response([], '1y'))
+    const { result } = renderHook(() => useMarketCandles({
+      chartTargetRange: null, limit: 200, selectedListing: listing, timeframe: '1y', warmupCandleCount: 200,
+    }))
+    await waitFor(() => expect(result.current.status).toBe('success'))
+    expect(result.current.candles).toHaveLength(1)
+    expect(apiMocks.fetchLatestMarketCandles).toHaveBeenCalledWith({
+      limit: 400, listingId: listing.id, timeframe: '1y',
+    }, expect.objectContaining({ signal: expect.any(AbortSignal) }))
+    await act(async () => result.current.handleLoadMoreBefore())
+    await act(async () => result.current.handleLoadMoreBefore())
+    expect(apiMocks.fetchLatestMarketCandles).toHaveBeenCalledTimes(2)
+    expect(result.current.status).toBe('success')
+  })
+})

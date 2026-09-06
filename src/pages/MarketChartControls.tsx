@@ -16,6 +16,7 @@ import {
   getInstrumentTypeLabel,
   getMarketListingStatusLabel,
   getProductFormLabel,
+  getTimeframeUnitLabel,
 } from '../features/market/marketLabels'
 import {
   formatTimeframeOption,
@@ -236,10 +237,16 @@ export function MarketTimeframeControls({
       <span>{t('marketChart.timeframe')}</span>
       {availableTimeframeGroups.map((group) => (
         <div className={styles.timeframeRow} key={group.label}>
-          <small>{group.label}</small>
+          <small>
+            {getTimeframeUnitLabel(group.label, t)}
+          </small>
           <div>
             {group.items.map((item) => (
               <button
+                aria-label={group.label === 'other'
+                  ? item
+                  : `${formatTimeframeOption(item)}${getTimeframeUnitLabel(group.label, t)}`}
+                aria-pressed={timeframe === item}
                 className={timeframe === item ? `${styles.segment} ${styles.active}` : styles.segment}
                 key={item}
                 onClick={() => onTimeframeChange(item)}

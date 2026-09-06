@@ -139,6 +139,10 @@ Owns candle data loading for the market chart page.
 
 Responsibilities:
 - Loads the latest available candles for normal entry using the selected `listingId`, `timeframe`, and range size
+- Selects and loads catalog-provided monthly `1M` and yearly `1y` candles with Korean/English group labels; preserves case in API requests, URLs, and the summary
+- Timeframe group units and button accessible names use Korean `초·분·시·일·주·월·년` or English `s·m·h·d·w·M·y`; no forced uppercase conversion, so minutes and months remain distinct
+- Computes forward month/year range ends using the UTC calendar; pagination and indicator warmup exclude the existing boundary candle using timestamps ±1 second
+- Skips zero-count warmup requests and displays short monthly/yearly histories as returned; results may include forming candles, and similarity-search support remains unchanged
 - Loads the exact `startTime`/`endTime` candle range for search-result entry
 - Converts the visible logical-range shortage plus an off-screen buffer into one older/newer lazy-loading request of at least 180 and at most 1,000 candles
 - Bounds the display window at 5,000 candles and reuses candles evicted from the opposite edge through a current-symbol/timeframe in-memory cache of at most 5,000 candles
