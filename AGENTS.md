@@ -52,7 +52,7 @@ Service identity: "Historical Market Chart Similarity Search"
 - Error UX must be actionable. Show clear next steps (retry, check input, or contact support) instead of silent failures.
 - Apply performance guardrails for chart/image flows (size checks, efficient rendering, stable list keys).
 - Maintain minimum accessibility standards: semantic HTML, label-input association, keyboard navigation, and visible focus states.
-- PR verification for frontend changes must include lint, typecheck, and manual validation of core flow (upload -> search -> result).
+- Rely on the GitHub PR workflow for full automated tests, lint, typecheck, and build. Do not rerun them locally merely because the user requests a PR. Run targeted local checks only when needed for implementation or diagnosis, or when explicitly requested by the user. Manual core-flow validation is not a mandatory prerequisite for every PR; perform it when relevant to the change or explicitly requested.
 
 ## 2-1) File and Module Boundary Rules
 - Create new pages as separate files under `src/pages/{PageName}.tsx` by default. Do not put full page JSX directly inside `App.tsx`, even for a simple route.
@@ -81,7 +81,7 @@ Service identity: "Historical Market Chart Similarity Search"
 - Keep each branch and PR focused on one coherent change. Do not combine unrelated fixes, features, or documentation updates.
 - An implementation request authorizes creating a branch, editing files, and verification only. Commit, push, and PR creation require an explicit user request.
 - When the user explicitly requests a PR, inspect every document related to all changes accumulated on the branch, not only the latest request. Before committing, update any stale contract, implementation, operational, and language-counterpart documents so they match the final code.
-- The PR delivery flow is: documentation sync audit and update -> verify -> commit -> push -> open a PR -> report the PR and check status -> stop.
+- The PR delivery flow is: documentation sync audit and update -> review the diff -> commit -> push -> open a PR -> report the PR and GitHub check status -> stop. Local full-suite runs are not a PR creation prerequisite. Do not block PR creation or mark it as Draft solely because local automated or manual validation was not performed. Report actual CI failures and known limitations without presenting unperformed checks as passed.
 - Use Conventional Commits for commits and provide the change rationale and any known limitations in the PR description. Do not add a verification or test-results section to PR descriptions.
 - The agent must never merge a PR. PR review, approval, and merge are performed exclusively by the user.
 - Do not delete a PR branch after the user merges it unless the user explicitly requests branch cleanup.

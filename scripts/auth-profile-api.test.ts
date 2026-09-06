@@ -18,7 +18,7 @@ vi.mock('../src/lib/api/session.ts', () => ({
   notifySessionExpired: sessionMocks.notifySessionExpired,
 }))
 
-import { AuthApiError, updateMyProfile } from '../src/lib/api/auth.ts'
+import { AuthApiError, getCurrentUser, updateMyProfile } from '../src/lib/api/auth.ts'
 
 beforeEach(() => {
   clientMocks.sessionFetch.mockReset()
@@ -26,6 +26,17 @@ beforeEach(() => {
 })
 
 describe('auth profile API', () => {
+  test.each([
+    [7, '7'], ['account-42', 'account-42'], [undefined, undefined],
+    [null, undefined], ['', undefined], ['null', undefined], ['undefined', undefined],
+    [Number.MAX_SAFE_INTEGER + 1, undefined], [1.5, undefined], [false, undefined],
+  ])('maps service userId %j without falling back to OAuth subject or email', async (userId, expected) => {
+    clientMocks.sessionFetch.mockResolvedValue(jsonResponse({
+      userId, sub: 'google-sub', email: 'user@example.com', provider: 'google',
+    }))
+    expect((await getCurrentUser())?.accountId).toBe(expected)
+  })
+
   test('patches changed profile fields and maps the updated auth response', async () => {
     clientMocks.sessionFetch.mockResolvedValue(jsonResponse({
       email: 'user@example.com',
@@ -58,6 +69,7 @@ describe('auth profile API', () => {
       method: 'PATCH',
     })
     expect(user).toMatchObject({
+      accountId: '7',
       name: 'Google Name',
       nickname: 'chart master',
       nicknameChangeAvailableAt: '2026-09-02T00:00:00Z',

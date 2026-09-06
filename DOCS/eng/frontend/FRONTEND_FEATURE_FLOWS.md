@@ -347,6 +347,8 @@ The frontend currently sends GTM-based events for `page_view`, login, logout, ch
 
 The GA4 Measurement ID is managed in the GTM console, not in frontend source code.
 
+On authenticated-user lookup, callback, and profile refresh, send `AuthUser.accountId` through a Google `set` command in the existing data layer. Clear User-ID on successful logout or session expiry; never substitute email or OAuth subject when the account ID is absent. Send nothing locally when `VITE_GTM_ID` is empty. Linking the same member across devices requires Blended or Observed reporting identity, and production collection must be verified separately after deployment.
+
 For the detailed event specification, policy, setup status, and TODO list, see `DOCS/eng/ga/ANALYTICS_SETUP.md`.
 
 ## When Adding a New Feature

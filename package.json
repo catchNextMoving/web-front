@@ -12,6 +12,7 @@
     "test:admin:contract": "node --experimental-strip-types --test scripts/admin-batch-contract.test.ts scripts/admin-batch-job-contract.test.ts",
     "test:admin:ui": "vitest run scripts/admin-batch-ui.test.tsx scripts/admin-monthly-recovery.test.tsx",
     "test:api-client": "node --experimental-strip-types --test scripts/api-client-csrf.test.ts",
+    "test:analytics": "vitest run scripts/analytics-user-id.test.ts scripts/auth-logout-flow.test.tsx",
     "test:account": "vitest run scripts/auth-profile-api.test.ts scripts/account-phone-number.test.ts scripts/community-my-activity-api.test.ts scripts/account-profile.test.tsx scripts/account-community-activity.test.tsx",
     "test:community": "node --experimental-strip-types --test scripts/community-rich-text.test.ts scripts/community-list-contract.test.ts",
     "test:market-chart": "npm run test:market-chart:unit && npm run test:market-chart:ui",
@@ -21,7 +22,7 @@
     "test:sse:contract": "node --experimental-strip-types --test scripts/chart-search-sse.test.ts",
     "test:sse:ui": "vitest run scripts/chart-search-flow.test.tsx scripts/auth-logout-flow.test.tsx",
     "test:workspace": "vitest run scripts/workspace-timeline.test.tsx scripts/workspace-thread-rename.test.tsx scripts/workspace-image-paste.test.tsx",
-    "test:ci": "npm run verify:contracts && npm run test:api-client && npm run test:admin && npm run test:account && npm run test:community && npm run test:market-chart && npm run test:sse && npm run test:workspace",
+    "test:ci": "npm run verify:contracts && npm run test:api-client && npm run test:analytics && npm run test:admin && npm run test:account && npm run test:community && npm run test:market-chart && npm run test:sse && npm run test:workspace",
     "verify:contracts": "node --experimental-strip-types --test scripts/contract-fixtures.test.ts",
     "preview": "vite preview"
   },

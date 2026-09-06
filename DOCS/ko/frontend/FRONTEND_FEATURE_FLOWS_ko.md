@@ -429,6 +429,8 @@ PG 심사와 사용자 접근성을 위해 개별 URL을 유지한다.
 
 GA4 Measurement ID는 프론트 코드가 아니라 GTM 콘솔에서 관리한다.
 
+로그인 사용자 조회·콜백·회원 정보 갱신 시 `AuthUser.accountId`를 기존 데이터 레이어의 Google `set` 명령으로 전달한다. 로그아웃 성공·세션 만료 시 User-ID를 해제하며, 회원 ID가 없으면 이메일이나 OAuth subject로 대체하지 않는다. `VITE_GTM_ID`가 비어 있는 로컬에서는 전송하지 않는다. 동일 회원의 기기 간 활동 연결에는 GA 보고 ID의 혼합됨 또는 관찰됨 설정이 필요하며, 운영 수집은 배포 후 별도로 검증한다.
+
 상세 이벤트 명세, 정책, 진행 상태, TODO는 `DOCS/ko/ga/ANALYTICS_SETUP_ko.md`를 본다.
 
 ## 다음 기능 추가 시 확인할 것
