@@ -63,7 +63,7 @@ Path:
 
 Related file:
 
-- `src/pages/LegalPage.tsx`
+- `src/pages/legal/LegalPage.tsx`
 
 Check for:
 

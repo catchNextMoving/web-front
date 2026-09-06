@@ -14,7 +14,8 @@ Related implementation:
 
 - `src/lib/api/chartSearchStream.ts`: EventSource creation, payload validation, snapshot/live state
 - `src/features/search/chartSearchRealtimeState.ts`: idempotent reconciliation and regression guards
-- `src/features/search/useChartSearchFlow.ts`: React lifecycle, polling, message updates, cleanup
+- `src/features/search/useChartSearchRealtime.ts`: React transport lifecycle, polling, and cleanup
+- `src/features/search/useChartSearchFlow.ts`: search-state reconciliation with workspace messages
 - `src/features/auth/useAuthFlow.ts`: lifecycle callbacks around the logout API
 - `src/App.tsx`: orchestration between realtime search and authentication logout
 
@@ -229,7 +230,7 @@ Backend:
 
 ## 10. Verification
 
-- `scripts/chart-search-sse.test.ts`: credential URL, snapshots/live events, validation, reconnect
-- `scripts/chart-search-flow.test.tsx`: thread changes, polling, timeout, logout suspend/resume
-- `scripts/auth-logout-flow.test.tsx`: close-before-logout ordering and failure recovery
+- `scripts/search/chart-search-sse.test.ts`: credential URL, snapshots/live events, validation, reconnect
+- `scripts/search/chart-search-flow.test.tsx`: thread changes, polling, timeout, logout suspend/resume
+- `scripts/auth/auth-logout-flow.test.tsx`: close-before-logout ordering and failure recovery
 - Deployment E2E: start a search on Blue, switch traffic to Green, verify snapshot recovery

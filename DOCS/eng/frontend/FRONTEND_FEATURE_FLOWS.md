@@ -101,7 +101,8 @@ On success:
 Related files:
 
 - `src/features/auth/useAuthFlow.ts`
-- `src/components/PhoneVerificationPromptModal.tsx`
+- `src/features/identity/useIdentityVerificationPrompt.ts`
+- `src/features/identity/components/PhoneVerificationPromptModal.tsx`
 - `src/lib/api/auth.ts`
 
 Display conditions:
@@ -135,10 +136,13 @@ See `DOCS/ko/payment/PORTONE_INTEGRATION_TODO_ko.md` for the detailed implementa
 
 Related files:
 
-- `src/pages/HomePage.tsx`
-- `src/pages/WorkspacePage.tsx`
+- `src/pages/home/HomePage.tsx`
+- `src/pages/workspace/WorkspacePage.tsx`
 - `src/features/search/useChartAttachment.ts`
 - `src/features/search/useChartSearchFlow.ts`
+- `src/features/search/useChartSearchRealtime.ts`
+- `src/features/workspace/useWorkspaceThreads.ts`
+- `src/features/workspace/useWorkspaceMessages.ts`
 - `src/types.ts`
 - `src/lib/api/chat.ts`
 - `src/lib/api/marketData.ts`
@@ -203,8 +207,8 @@ Upload size limit:
 
 Related files:
 
-- `src/pages/WorkspacePage.tsx`
-- `src/pages/WorkspaceSearchResults.tsx`
+- `src/pages/workspace/WorkspacePage.tsx`
+- `src/pages/workspace/WorkspaceSearchResults.tsx`
 - `src/lib/api/chat.ts`
 - `src/lib/api/marketData.ts`
 
@@ -225,11 +229,11 @@ Flow:
 
 Related files:
 
-- `src/pages/MarketChartPage.tsx`
-- `src/pages/MarketChartControls.tsx`
+- `src/pages/market/MarketChartPage.tsx`
+- `src/pages/market/MarketChartControls.tsx`
 - `src/features/market/useMarketCandles.ts`
 - `src/features/market/marketCandleCache.ts`
-- `src/components/MarketCandlestickChart.tsx`
+- `src/features/market/components/MarketCandlestickChart.tsx`
 - `src/lib/api/marketData.ts`
 
 Path:
@@ -268,11 +272,12 @@ The detailed backend contract and remaining TODOs live in `DOCS/ko/market-data/M
 
 Related files:
 
-- `src/pages/AccountPage.tsx`
-- `src/pages/AccountProfileForm.tsx`
-- `src/pages/AccountCountryCallingCodeDropdown.tsx`
-- `src/pages/accountPhoneNumber.ts`
-- `src/pages/AccountCommunityActivity.tsx`
+- `src/pages/account/AccountPage.tsx`
+- `src/pages/account/AccountProfileForm.tsx`
+- `src/pages/account/AccountCountryCallingCodeDropdown.tsx`
+- `src/pages/account/accountPhoneNumber.ts`
+- `src/features/account/communityActivity/AccountCommunityActivity.tsx`
+- `src/features/account/communityActivity/useAccountCommunityActivity.ts`
 - `src/lib/api/auth.ts`
 - `src/lib/api/community.ts`
 
@@ -297,7 +302,7 @@ Profile updates send only changed fields to `PATCH /api/v1/auth/me`, then replac
 
 Related files:
 
-- `src/pages/LegalPage.tsx`
+- `src/pages/legal/LegalPage.tsx`
 - `src/components/BusinessFooter.tsx`
 - `src/AppRoutes.tsx`
 

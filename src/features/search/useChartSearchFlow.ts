@@ -3,22 +3,20 @@ import {
   ChatApiError,
   createChatMessage,
   createChatThread,
-  deleteChatThread,
-  fetchChartSearchRequest,
-  fetchChatMessages,
-  fetchChatThreads,
-  updateChatThreadTitle,
   type ChatMessage,
   type ChatThread,
-  type ChatThreadListResponse,
 } from '../../lib/api/chat'
-import {
-  connectChartSearchSse,
-  type ChartSearchState,
-} from '../../lib/api/chartSearchStream'
+import type { ChartSearchState } from '../../lib/api/chartSearchStream'
 import { pushAnalyticsEvent } from '../../lib/analytics'
-import { SessionApiError } from '../../lib/api/client'
 import type { Page } from '../../types'
+import { useWorkspaceMessages } from '../workspace/useWorkspaceMessages'
+import { useWorkspaceThreads } from '../workspace/useWorkspaceThreads'
+import {
+  authRequiredErrorCode,
+  csrfUnavailableErrorCode,
+  formatWorkspaceRequestError,
+} from '../workspace/workspaceRequestError'
+import type { WorkspaceFlowStatus } from '../workspace/workspaceFlowTypes'
 import {
   fileSizeBucket,
   useChartAttachment,
@@ -36,8 +34,11 @@ import {
   reconcileLoadedMessages,
   shouldReloadMessagesForTransitions,
   shouldReloadThreadsForTransitions,
-  type ChartSearchUpdateSource,
 } from './chartSearchRealtimeState'
+import {
+  useChartSearchRealtime,
+  type ChartSearchUpdate,
+} from './useChartSearchRealtime'
 
 export type {
   AssetScope,
@@ -48,11 +49,8 @@ export type {
   TimeframeMode,
 } from './searchPreferences'
 
-export type ChatFlowStatus = 'error' | 'idle' | 'loading' | 'success'
-type ChartSearchStreamStatus = 'connecting' | 'degraded' | 'healthy' | 'unavailable'
-
-export const authRequiredErrorCode = 'AUTH_REQUIRED'
-export const csrfUnavailableErrorCode = 'CSRF_UNAVAILABLE'
+export type ChatFlowStatus = WorkspaceFlowStatus
+export { authRequiredErrorCode, csrfUnavailableErrorCode }
 
 type UseChartSearchFlowOptions = {
   isAuthenticated: boolean
@@ -63,16 +61,7 @@ type UseChartSearchFlowOptions = {
   onNavigateWorkspace: () => void
 }
 
-type ChartSearchUpdate = {
-  changedRequestIds: number[]
-  source: ChartSearchUpdateSource
-}
-
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? ''
-const chatMessagePageSize = 50
-const chartSearchStreamRecoveryTimeoutMs = 10_000
 const maxQuestionsPerThread = 40
-const maxThreadCount = 40
 
 export function useChartSearchFlow({
   isAuthenticated,
@@ -84,27 +73,36 @@ export function useChartSearchFlow({
 }: UseChartSearchFlowOptions) {
   const [sendStatus, setSendStatus] = useState<ChatFlowStatus>('idle')
   const [sendErrorMessage, setSendErrorMessage] = useState<string | null>(null)
-  const [threadListErrorMessage, setThreadListErrorMessage] = useState<string | null>(null)
-  const [messageListErrorMessage, setMessageListErrorMessage] = useState<string | null>(null)
-  const [threadListStatus, setThreadListStatus] = useState<ChatFlowStatus>('idle')
-  const [messageListStatus, setMessageListStatus] = useState<ChatFlowStatus>('idle')
-  const [messageListThreadId, setMessageListThreadId] = useState<number | null>(null)
-  const [threads, setThreads] = useState<ChatThread[]>([])
-  const [deletingThreadIds, setDeletingThreadIds] = useState<number[]>([])
-  const [selectedThreadId, setSelectedThreadId] = useState<number | null>(null)
-  const [messages, setMessages] = useState<ChatMessage[]>([])
-  const [nextBeforeMessageId, setNextBeforeMessageId] = useState<number | null>(null)
   const [searchPrompt, setSearchPrompt] = useState('')
   const [searchPreferences, setSearchPreferences] = useState<SearchPreferences>(defaultSearchPreferences)
-  const [chartSearchStreamStatus, setChartSearchStreamStatus] = useState<ChartSearchStreamStatus>('connecting')
-  const [realtimeLifecycleVersion, setRealtimeLifecycleVersion] = useState(0)
-  const messageLoadSequenceRef = useRef(0)
   const messagesRef = useRef<ChatMessage[]>([])
-  const realtimeDisconnectRef = useRef<(() => void) | null>(null)
-  const realtimePollingStopRef = useRef<(() => void) | null>(null)
   const searchStatesRef = useRef(new Map<number, ChartSearchState>())
-  const threadLoadSequenceRef = useRef(0)
   const previousPageRef = useRef<Page>(page)
+  const {
+    clearMessages,
+    loadMessages: loadWorkspaceMessages,
+    messageListErrorMessage,
+    messageListStatus,
+    messageListThreadId,
+    messages,
+    nextBeforeMessageId,
+    replaceMessages,
+  } = useWorkspaceMessages()
+  const {
+    clearThreadSelection,
+    deleteThread,
+    deletingThreadIds,
+    isThreadLimitReached,
+    loadThreads,
+    renameThread,
+    selectThread,
+    selectedThread,
+    selectedThreadId,
+    threadListErrorMessage,
+    threadListStatus,
+    threads,
+    upsertThread,
+  } = useWorkspaceThreads()
   const {
     clearFile,
     handleDrop,
@@ -115,18 +113,9 @@ export function useChartSearchFlow({
     selectedFile,
   } = useChartAttachment({ onFileRejected })
 
-  const selectedThread = useMemo(() => {
-    return threads.find((thread) => thread.id === selectedThreadId) ?? null
-  }, [selectedThreadId, threads])
-
   const inProgressRequestIds = useMemo(
     () => getInProgressRequestIds(messages),
     [messages],
-  )
-  const inProgressRequestIdKey = inProgressRequestIds.join(',')
-  const isSearchStatusFallbackEnabled = (
-    chartSearchStreamStatus === 'degraded'
-    || chartSearchStreamStatus === 'unavailable'
   )
   const isResponsePending = sendStatus === 'loading' || hasInProgressAssistantMessage(messages)
 
@@ -134,15 +123,6 @@ export function useChartSearchFlow({
     Boolean(selectedFile) &&
     !isFileAttaching &&
     !isResponsePending
-
-  const suspendRealtimeForLogout = useCallback(() => {
-    realtimeDisconnectRef.current?.()
-    realtimePollingStopRef.current?.()
-  }, [])
-
-  const resumeRealtimeAfterLogoutFailure = useCallback(() => {
-    setRealtimeLifecycleVersion((version) => version + 1)
-  }, [])
 
   useEffect(() => {
     const previousPage = previousPageRef.current
@@ -157,67 +137,19 @@ export function useChartSearchFlow({
     previousPageRef.current = page
   }, [clearFile, page])
 
-  const loadThreads = useCallback(async (preserveThread?: ChatThread) => {
-    const loadSequence = ++threadLoadSequenceRef.current
-    setThreadListStatus('loading')
-
-    try {
-      const result = await fetchChatThreads()
-      if (loadSequence !== threadLoadSequenceRef.current) {
-        return
-      }
-
-      setThreads(preserveThread ? mergeThreads([preserveThread, ...result.threads]) : result.threads)
-      setThreadListErrorMessage(null)
-      setThreadListStatus('success')
-    } catch (error) {
-      if (loadSequence !== threadLoadSequenceRef.current) {
-        return
-      }
-
-      setThreadListErrorMessage(formatSendError(error))
-      setThreadListStatus('error')
-    }
-  }, [])
-
-  const loadMessages = useCallback(async (threadId: number, showLoading = true) => {
-    const loadSequence = ++messageLoadSequenceRef.current
+  const loadMessages = useCallback((threadId: number, showLoading = true) => {
     const searchStatesAtStart = new Map(searchStatesRef.current)
 
-    if (showLoading) {
-      setMessageListStatus('loading')
-    }
-
-    try {
-      const result = await fetchChatMessages(threadId, chatMessagePageSize)
-      if (loadSequence !== messageLoadSequenceRef.current) {
-        return
-      }
-
+    return loadWorkspaceMessages(threadId, showLoading, (loadedMessages) => {
       const nextMessages = reconcileLoadedMessages(
-        result.messages,
+        loadedMessages,
         searchStatesAtStart,
         searchStatesRef.current,
       )
       messagesRef.current = nextMessages
-      setMessages(nextMessages)
-      setMessageListThreadId(threadId)
-      setNextBeforeMessageId(result.nextBeforeMessageId)
-      setMessageListErrorMessage(null)
-      setMessageListStatus('success')
-    } catch (error) {
-      if (loadSequence !== messageLoadSequenceRef.current) {
-        return
-      }
-
-      messagesRef.current = []
-      setMessages([])
-      setMessageListThreadId(threadId)
-      setNextBeforeMessageId(null)
-      setMessageListErrorMessage(formatSendError(error))
-      setMessageListStatus('error')
-    }
-  }, [])
+      return nextMessages
+    })
+  }, [loadWorkspaceMessages])
 
   const applyChartSearchStates = useCallback((
     states: ChartSearchState[],
@@ -252,7 +184,7 @@ export function useChartSearchFlow({
       nextStates.values(),
     )
     messagesRef.current = nextMessages
-    setMessages(nextMessages)
+    replaceMessages(nextMessages)
 
     if (shouldReloadThreads) {
       void loadThreads()
@@ -261,7 +193,24 @@ export function useChartSearchFlow({
     if (shouldReloadMessages && selectedThreadId) {
       void loadMessages(selectedThreadId, false)
     }
-  }, [loadMessages, loadThreads, selectedThreadId])
+  }, [loadMessages, loadThreads, replaceMessages, selectedThreadId])
+
+  const clearSearchStatesBeforeConnect = useCallback(() => {
+    searchStatesRef.current.clear()
+  }, [])
+  const {
+    resetRealtime,
+    resumeRealtimeAfterLogoutFailure,
+    suspendRealtimeForLogout,
+  } = useChartSearchRealtime({
+    applyStates: applyChartSearchStates,
+    inProgressRequestIds,
+    isAuthenticated,
+    messageListThreadId,
+    onBeforeConnect: clearSearchStatesBeforeConnect,
+    page,
+    selectedThreadId,
+  })
 
   useEffect(() => {
     messagesRef.current = messages
@@ -276,137 +225,6 @@ export function useChartSearchFlow({
       return () => window.clearTimeout(timeoutId)
     }
   }, [isAuthenticated, loadThreads, page, threadListStatus])
-
-  useEffect(() => {
-    if (
-      page !== 'workspace'
-      || !isAuthenticated
-      || !selectedThreadId
-      || messageListThreadId !== selectedThreadId
-    ) {
-      return
-    }
-
-    if (typeof EventSource === 'undefined') {
-      const timeoutId = window.setTimeout(() => {
-        setChartSearchStreamStatus('unavailable')
-      }, 0)
-
-      return () => window.clearTimeout(timeoutId)
-    }
-
-    searchStatesRef.current.clear()
-    const connectingTimeoutId = window.setTimeout(() => {
-      setChartSearchStreamStatus('connecting')
-    }, 0)
-    const recoveryTimeoutId = window.setTimeout(() => {
-      setChartSearchStreamStatus('degraded')
-    }, chartSearchStreamRecoveryTimeoutMs)
-    const disconnectSource = connectChartSearchSse(
-      apiBaseUrl,
-      selectedThreadId,
-      applyChartSearchStates,
-      {
-        onError: () => {
-          window.clearTimeout(connectingTimeoutId)
-          window.clearTimeout(recoveryTimeoutId)
-          setChartSearchStreamStatus('degraded')
-        },
-        onSnapshot: () => {
-          window.clearTimeout(connectingTimeoutId)
-          window.clearTimeout(recoveryTimeoutId)
-          setChartSearchStreamStatus('healthy')
-        },
-      },
-    )
-    let isDisconnected = false
-    const disconnectRealtime = () => {
-      if (isDisconnected) {
-        return
-      }
-
-      isDisconnected = true
-      window.clearTimeout(connectingTimeoutId)
-      window.clearTimeout(recoveryTimeoutId)
-      disconnectSource()
-      if (realtimeDisconnectRef.current === disconnectRealtime) {
-        realtimeDisconnectRef.current = null
-      }
-    }
-    realtimeDisconnectRef.current = disconnectRealtime
-
-    return disconnectRealtime
-  }, [
-    applyChartSearchStates,
-    isAuthenticated,
-    messageListThreadId,
-    page,
-    realtimeLifecycleVersion,
-    selectedThreadId,
-  ])
-
-  useEffect(() => {
-    if (
-      page !== 'workspace'
-      || !isAuthenticated
-      || !selectedThreadId
-      || !isSearchStatusFallbackEnabled
-      || !inProgressRequestIdKey
-    ) {
-      return
-    }
-
-    let isStopped = false
-    const requestIds = inProgressRequestIdKey
-      .split(',')
-      .map((requestId) => Number(requestId))
-      .filter((requestId) => Number.isFinite(requestId))
-
-    async function refreshInProgressRequests() {
-      const results = await Promise.allSettled(
-        requestIds.map((requestId) => fetchChartSearchRequest(requestId)),
-      )
-
-      if (isStopped) {
-        return
-      }
-
-      for (const result of results) {
-        if (result.status === 'fulfilled') {
-          applyChartSearchStates([result.value], {
-            changedRequestIds: [result.value.requestId],
-            source: 'polling',
-          })
-        }
-      }
-    }
-
-    void refreshInProgressRequests()
-    const intervalId = window.setInterval(refreshInProgressRequests, 3000)
-
-    const stopPolling = () => {
-      if (isStopped) {
-        return
-      }
-
-      isStopped = true
-      window.clearInterval(intervalId)
-      if (realtimePollingStopRef.current === stopPolling) {
-        realtimePollingStopRef.current = null
-      }
-    }
-    realtimePollingStopRef.current = stopPolling
-
-    return stopPolling
-  }, [
-    applyChartSearchStates,
-    isAuthenticated,
-    isSearchStatusFallbackEnabled,
-    page,
-    inProgressRequestIdKey,
-    realtimeLifecycleVersion,
-    selectedThreadId,
-  ])
 
   async function submitMessage() {
     if (!canSubmit) {
@@ -425,26 +243,8 @@ export function useChartSearchFlow({
     setSendStatus('loading')
     setSendErrorMessage(null)
 
-    let threadListSnapshot: ChatThreadListResponse | null
-
     if (!selectedThreadId) {
-      const loadSequence = ++threadLoadSequenceRef.current
-      try {
-        threadListSnapshot = await fetchChatThreads(maxThreadCount)
-        if (loadSequence === threadLoadSequenceRef.current) {
-          setThreads(threadListSnapshot.threads)
-          setThreadListErrorMessage(null)
-          setThreadListStatus('success')
-        }
-      } catch (error) {
-        threadListSnapshot = null
-        if (loadSequence === threadLoadSequenceRef.current) {
-          setThreadListErrorMessage(formatSendError(error))
-          setThreadListStatus('error')
-        }
-      }
-
-      if (isThreadLimitReached(threadListSnapshot, threads)) {
+      if (await isThreadLimitReached()) {
         onThreadLimitExceeded()
         setSendStatus('idle')
         return
@@ -469,9 +269,9 @@ export function useChartSearchFlow({
           images,
           title: content || selectedFile?.name,
         })
-        setChartSearchStreamStatus('connecting')
-        setSelectedThreadId(thread.id)
-        setThreads((items) => [thread, ...items.filter((item) => item.id !== thread.id)])
+        resetRealtime()
+        selectThread(thread)
+        upsertThread(thread)
         await loadMessages(thread.id)
         await loadThreads(thread)
       }
@@ -499,7 +299,7 @@ export function useChartSearchFlow({
       pushAnalyticsEvent('chart_search_failure', {
         reason: 'request_failed',
       })
-      setSendErrorMessage(formatSendError(error))
+      setSendErrorMessage(formatWorkspaceRequestError(error))
       setSendStatus('error')
     }
   }
@@ -515,63 +315,30 @@ export function useChartSearchFlow({
 
   function handleThreadSelect(thread: ChatThread) {
     if (thread.id !== selectedThreadId) {
-      setChartSearchStreamStatus('connecting')
+      resetRealtime()
     }
-    setSelectedThreadId(thread.id)
+    selectThread(thread)
     void loadMessages(thread.id)
   }
 
   async function handleThreadDelete(thread: ChatThread) {
-    if (deletingThreadIds.includes(thread.id)) {
-      return
-    }
-
-    setDeletingThreadIds((items) => [...items, thread.id])
-
-    try {
-      await deleteChatThread(thread.id)
-      setThreads((items) => items.filter((item) => item.id !== thread.id))
-
-      if (selectedThreadId === thread.id) {
-        messageLoadSequenceRef.current += 1
-        searchStatesRef.current.clear()
-        setChartSearchStreamStatus('connecting')
-        setMessageListThreadId(null)
-        setSelectedThreadId(null)
-        messagesRef.current = []
-        setMessages([])
-        setNextBeforeMessageId(null)
-        setMessageListErrorMessage(null)
-        setMessageListStatus('idle')
-      }
-
-      await loadThreads()
-    } catch (error) {
-      setThreadListErrorMessage(formatSendError(error))
-      setThreadListStatus('error')
-    } finally {
-      setDeletingThreadIds((items) => items.filter((id) => id !== thread.id))
+    const result = await deleteThread(thread)
+    if (result.deleted && result.wasSelected) {
+      searchStatesRef.current.clear()
+      resetRealtime()
+      messagesRef.current = []
+      clearMessages()
     }
   }
 
-  async function handleThreadRename(thread: ChatThread, title: string) {
-    const updatedThread = await updateChatThreadTitle(thread.id, title)
-    setThreads((items) => items.map((item) => (
-      item.id === updatedThread.id ? updatedThread : item
-    )))
-  }
+  const handleThreadRename = renameThread
 
   function handleNewAnalysis() {
-    messageLoadSequenceRef.current += 1
     searchStatesRef.current.clear()
-    setChartSearchStreamStatus('connecting')
-    setMessageListThreadId(null)
-    setSelectedThreadId(null)
+    resetRealtime()
+    clearThreadSelection()
     messagesRef.current = []
-    setMessages([])
-    setNextBeforeMessageId(null)
-    setMessageListErrorMessage(null)
-    setMessageListStatus('idle')
+    clearMessages()
     setSearchPreferences(defaultSearchPreferences)
   }
 
@@ -613,47 +380,11 @@ export function useChartSearchFlow({
   }
 }
 
-function formatSendError(error: unknown) {
-  if (isAuthRequiredError(error)) {
-    return authRequiredErrorCode
-  }
-
-  if (error instanceof SessionApiError) {
-    return csrfUnavailableErrorCode
-  }
-
-  if (error instanceof ChatApiError) {
-    const code = error.code ? ` / ${error.code}` : ''
-    return `${error.status}${code}: ${error.message}`
-  }
-
-  if (error instanceof Error && error.message) {
-    return error.message
-  }
-
-  return null
-}
-
 function getThreadQuestionCount(thread: ChatThread | null, messages: ChatMessage[]) {
   const userMessageCount = messages.filter((message) => message.role === 'USER').length
   const estimatedQuestionCount = thread ? Math.ceil(thread.messageCount / 2) : 0
 
   return Math.max(userMessageCount, estimatedQuestionCount)
-}
-
-function isThreadLimitReached(
-  snapshot: ChatThreadListResponse | null,
-  currentThreads: ChatThread[],
-) {
-  if (!snapshot) {
-    return currentThreads.length >= maxThreadCount
-  }
-
-  return (
-    snapshot.threads.length >= maxThreadCount ||
-    snapshot.nextBeforeLastMessageAt !== null ||
-    snapshot.nextBeforeThreadId !== null
-  )
 }
 
 function isThreadLimitError(error: unknown) {
@@ -662,10 +393,6 @@ function isThreadLimitError(error: unknown) {
 
 function isQuestionLimitError(error: unknown) {
   return error instanceof ChatApiError && error.code === 'CHAT_THREAD_PROCESS_LIMIT_EXCEEDED'
-}
-
-function isAuthRequiredError(error: unknown) {
-  return error instanceof ChatApiError && error.status === 401
 }
 
 function hasInProgressAssistantMessage(messages: ChatMessage[]) {
@@ -693,17 +420,5 @@ function getInProgressRequestIds(messages: ChatMessage[]) {
     return typeof requestId === 'number' && Number.isFinite(requestId)
       ? [requestId]
       : []
-  })
-}
-
-function mergeThreads(threads: ChatThread[]) {
-  const seen = new Set<number>()
-  return threads.filter((thread) => {
-    if (seen.has(thread.id)) {
-      return false
-    }
-
-    seen.add(thread.id)
-    return true
   })
 }

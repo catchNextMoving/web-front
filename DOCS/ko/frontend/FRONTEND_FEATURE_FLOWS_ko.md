@@ -101,11 +101,12 @@ POST /api/v1/auth/logout
 관련 파일:
 
 - `src/features/auth/useAuthFlow.ts`
+- `src/features/identity/useIdentityVerificationPrompt.ts`
 - `src/features/identity/identityVerificationFlow.ts`
 - `src/features/identity/portone.ts`
 - `src/features/identity/useIdentityVerificationRedirectResult.ts`
-- `src/components/PhoneVerificationPromptModal.tsx`
-- `src/pages/IdentityVerificationRedirectPage.tsx`
+- `src/features/identity/components/PhoneVerificationPromptModal.tsx`
+- `src/pages/identity/IdentityVerificationRedirectPage.tsx`
 - `src/lib/api/auth.ts`
 - `src/lib/api/identity.ts`
 
@@ -141,10 +142,13 @@ prepare API -> PortOne requestIdentityVerification -> complete API -> /me 재조
 
 관련 파일:
 
-- `src/pages/HomePage.tsx`
-- `src/pages/WorkspacePage.tsx`
+- `src/pages/home/HomePage.tsx`
+- `src/pages/workspace/WorkspacePage.tsx`
 - `src/features/search/useChartAttachment.ts`
 - `src/features/search/useChartSearchFlow.ts`
+- `src/features/search/useChartSearchRealtime.ts`
+- `src/features/workspace/useWorkspaceThreads.ts`
+- `src/features/workspace/useWorkspaceMessages.ts`
 - `src/types.ts`
 - `src/lib/api/chat.ts`
 - `src/lib/api/marketData.ts`
@@ -209,8 +213,8 @@ image/jpeg
 
 관련 파일:
 
-- `src/pages/WorkspacePage.tsx`
-- `src/pages/WorkspaceSearchResults.tsx`
+- `src/pages/workspace/WorkspacePage.tsx`
+- `src/pages/workspace/WorkspaceSearchResults.tsx`
 - `src/lib/api/chat.ts`
 - `src/lib/api/marketData.ts`
 
@@ -231,11 +235,11 @@ image/jpeg
 
 관련 파일:
 
-- `src/pages/MarketChartPage.tsx`
-- `src/pages/MarketChartControls.tsx`
+- `src/pages/market/MarketChartPage.tsx`
+- `src/pages/market/MarketChartControls.tsx`
 - `src/features/market/useMarketCandles.ts`
 - `src/features/market/marketCandleCache.ts`
-- `src/components/MarketCandlestickChart.tsx`
+- `src/features/market/components/MarketCandlestickChart.tsx`
 - `src/lib/api/marketData.ts`
 
 경로:
@@ -274,11 +278,12 @@ image/jpeg
 
 관련 파일:
 
-- `src/pages/AccountPage.tsx`
-- `src/pages/AccountProfileForm.tsx`
-- `src/pages/AccountCountryCallingCodeDropdown.tsx`
-- `src/pages/accountPhoneNumber.ts`
-- `src/pages/AccountCommunityActivity.tsx`
+- `src/pages/account/AccountPage.tsx`
+- `src/pages/account/AccountProfileForm.tsx`
+- `src/pages/account/AccountCountryCallingCodeDropdown.tsx`
+- `src/pages/account/accountPhoneNumber.ts`
+- `src/features/account/communityActivity/AccountCommunityActivity.tsx`
+- `src/features/account/communityActivity/useAccountCommunityActivity.ts`
 - `src/lib/api/auth.ts`
 - `src/lib/api/community.ts`
 
@@ -310,8 +315,8 @@ image/jpeg
 
 관련 파일:
 
-- `src/pages/PricingPage.tsx`
-- `src/pages/PaymentRedirectPage.tsx`
+- `src/pages/payment/PricingPage.tsx`
+- `src/pages/payment/PaymentRedirectPage.tsx`
 - `src/features/payment/portone.ts`
 - `src/features/payment/pricingPlans.ts`
 - `src/features/payment/usePaymentRedirectResult.ts`
@@ -348,8 +353,8 @@ token_max
 
 관련 파일:
 
-- `src/pages/PricingPage.tsx`
-- `src/pages/PaymentRedirectPage.tsx`
+- `src/pages/payment/PricingPage.tsx`
+- `src/pages/payment/PaymentRedirectPage.tsx`
 - `src/features/payment/portone.ts`
 - `src/features/payment/pricingPlans.ts`
 - `src/features/payment/usePaymentRedirectResult.ts`
@@ -380,7 +385,7 @@ plus_x2
 
 관련 파일:
 
-- `src/pages/LegalPage.tsx`
+- `src/pages/legal/LegalPage.tsx`
 - `src/components/BusinessFooter.tsx`
 - `src/AppRoutes.tsx`
 

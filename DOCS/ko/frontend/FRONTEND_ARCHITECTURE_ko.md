@@ -8,11 +8,29 @@
 
 ```text
 src
-|-- components          공통 UI 컴포넌트
-|-- i18n                사용자 노출 문구
-|-- features            기능 단위 상태/흐름 훅
+|-- components          여러 도메인이 공유하는 UI 컴포넌트
+|-- config              제품 모드와 기능 플래그 등 런타임 설정
+|-- features            도메인 단위 상태, 흐름, 전용 컴포넌트
+|   |-- admin
+|   |-- auth
+|   |-- community
+|   |-- home
+|   |-- identity
+|   |-- market
+|   |-- payment
+|   `-- search
+|-- i18n                도메인별 사용자 노출 문구 파일
 |-- lib/api             백엔드 API 클라이언트
-|-- pages               라우트 단위 화면
+|-- pages               라우트 화면과 화면 전용 보조 컴포넌트
+|   |-- account
+|   |-- admin
+|   |-- community
+|   |-- home
+|   |-- identity
+|   |-- legal
+|   |-- market
+|   |-- payment
+|   `-- workspace
 |-- utils               포맷 등 순수 유틸
 |-- AppRoutes.tsx       React Router 라우트 테이블
 |-- routes.ts           Page 타입과 URL 경로 매핑
@@ -20,8 +38,22 @@ src
 |-- App.css             최소 전역 유틸리티
 |-- App.module.css      App 전용 스타일
 |-- index.css           리셋, CSS 변수, 전역 기본값
+|-- main.tsx            React 앱 엔트리
 `-- types.ts            앱 공통 타입
+
+scripts
+|-- account
+|-- admin
+|-- api
+|-- auth
+|-- common
+|-- community
+|-- market
+|-- search
+`-- workspace           도메인별 계약·UI 테스트
 ```
+
+도메인 분류는 코드의 책임을 기준으로 한다. 라우트 화면과 그 화면에서만 쓰는 보조 컴포넌트는 `src/pages/{domain}`에 두고, 여러 화면을 잇는 상태·흐름이나 도메인 전용 재사용 UI는 `src/features/{domain}`에 둔다. `src/components`에는 둘 이상의 도메인에서 실제로 공유하는 UI만 남긴다. 테스트는 대상 코드와 같은 이름의 `scripts/{domain}`에 둔다. API와 i18n은 이미 파일명이 도메인 경계를 드러내므로 파일 수가 충분히 커지기 전까지 불필요한 한 파일짜리 하위 폴더를 만들지 않는다.
 
 ## 앱 엔트리
 
@@ -80,17 +112,22 @@ try_files $uri $uri/ /index.html;
 현재 주요 상태 위치:
 
 - `App.tsx`: locale, 토스트 메시지, 전역 모달 조립, 라우터/analytics 연결
-- `src/features/auth/useAuthFlow.ts`: 로그인 사용자, 인증 콜백 처리, 로그아웃, 본인인증 유도 모달 상태
+- `src/features/auth/useAuthFlow.ts`: 로그인 사용자, 인증 콜백 처리, 로그아웃
+- `src/features/identity/useIdentityVerificationPrompt.ts`: 로그인 직후 본인인증 유도 상태와 인증 실행
 - `src/features/identity/identityVerificationFlow.ts`: 한국 다날 본인인증 prepare, PortOne SDK 실행, complete 처리
 - `src/features/identity/useIdentityVerificationRedirectResult.ts`: `/identity-verification/redirect` 복귀 결과 확인, complete, 사용자 상태 갱신
 - `src/features/search/useChartAttachment.ts`: 업로드 파일 검증, 미리보기 URL, 이미지 첨부 준비 상태
-- `src/features/search/useChartSearchFlow.ts`: chat thread/message 상태와 thread 제목 갱신, 검색 환경설정, ASSISTANT 검색 SSE 갱신, request polling fallback
+- `src/features/search/useChartSearchFlow.ts`: 검색 제출 조립, 검색 환경설정, ASSISTANT 메시지 상태 병합
+- `src/features/search/useChartSearchRealtime.ts`: ASSISTANT 검색 SSE 수명주기와 request polling fallback
+- `src/features/workspace/useWorkspaceThreads.ts`: chat thread 목록·선택·삭제·개수 제한·제목 갱신
+- `src/features/workspace/useWorkspaceMessages.ts`: 선택 thread 메시지 조회와 요청 상태
 - `src/features/market/useMarketCandles.ts`: `/charts` 최신 N개 또는 지정 구간 candle 조회, 부족분 기반 과거/미래 lazy loading, 활성 심볼 캐시 조립, stale response 방지
+- `src/features/market/useMarketCandlePreview.ts`: 워크스페이스 검색 결과 미니 차트 candle 조회
 - `src/features/market/marketCandleCache.ts`: 표시 창에서 제거된 캔들의 현재 심볼·타임프레임 전용 메모리 캐시 선택·상한 관리
 - `src/features/payment/usePricingPayment.ts`: `/pricing` 결제 준비, PortOne SDK 호출, confirm/start, 사용자 상태 갱신
 - `src/features/payment/usePaymentRedirectResult.ts`: `/payment/redirect` 복귀 결과 확인, confirm/start, pending 상태 정리
-- `src/pages/AccountProfileForm.tsx`: 프로필 폼과 서버 오류 상태
-- `src/pages/AccountCommunityActivity.tsx`: 마이페이지 커뮤니티 탭, 페이지, 조회 상태
+- `src/pages/account/AccountProfileForm.tsx`: 프로필 폼과 서버 오류 상태
+- `src/features/account/communityActivity`: 마이페이지 커뮤니티 활동 표시와 조회 상태 훅
 
 규칙:
 
@@ -206,7 +243,6 @@ API 호출은 `src/lib/api` 아래 도메인 파일에 둔다.
 - `marketChartRenderer`: 활성·표시 중인 캔들·지표 series 데이터 적용, 표시 설정, 패널 배치
 - `PhoneVerificationPromptModal`: 로그인 직후 본인인증 유도. `VITE_PHONE_VERIFICATION_PROMPT_ENABLED`로 제어하며 현재 기본값은 비활성화
 - `ToastViewport`: 전역 토스트 표시
-- `Summary`: 분석 요약/지표 표시
 
 공통 컴포넌트는 특정 페이지의 비즈니스 흐름을 직접 알지 않는 것이 좋다. 동작은 props로 전달한다.
 
@@ -230,9 +266,9 @@ src/features
     `-- TokenLedger.tsx
 ```
 
-현재 feature 폴더에는 인증 흐름, 차트 검색 흐름, 시장 데이터 흐름, 결제 SDK 래퍼와 결제 화면 흐름 훅이 있다. 결제 화면 자체는 `src/pages`에 있고, 요금제 카탈로그와 결제/구독/redirect 동작은 `src/features/payment`가 담당한다. 본인인증 redirect와 토큰 원장처럼 화면과 상태가 커지는 기능은 같은 경계로 확장한다.
+현재 feature 폴더에는 계정, 관리자, 인증, 커뮤니티, 홈, 본인인증, 시장 데이터, 결제, 차트 검색, 워크스페이스 도메인이 있다. 결제 화면 자체는 `src/pages/payment`에 있고, 요금제 카탈로그와 결제/구독/redirect 동작은 `src/features/payment`가 담당한다. 본인인증 redirect와 토큰 원장처럼 화면과 상태가 커지는 기능은 같은 경계로 확장한다.
 
-현재 페이지 내부 보조 컴포넌트가 커지는 경우에도 같은 원칙을 적용한다. 예를 들어 워크스페이스의 검색 결과 렌더링은 `src/pages/WorkspaceSearchResults.tsx`, 시장 차트 컨트롤은 `src/pages/MarketChartControls.tsx`, 마이페이지 프로필과 커뮤니티 활동은 `src/pages/AccountProfileForm.tsx`와 `src/pages/AccountCommunityActivity.tsx`로 분리해 라우트 페이지가 데이터 조립과 화면 배치에 집중하도록 한다.
+페이지 내부 보조 기능이 커지면 라우트 소유권은 유지하면서 안정된 기능 로직을 `features`로 옮긴다. 현재 워크스페이스 결과 조립은 `src/pages/workspace/WorkspaceSearchResults.tsx`, 미니 차트 조회는 `src/features/market/useMarketCandlePreview.ts`, 시장 차트 컨트롤은 `src/pages/market/MarketChartControls.tsx`, 마이페이지 커뮤니티 활동은 `src/features/account/communityActivity`가 담당한다.
 
 ## 작업 전 체크리스트
 
@@ -244,4 +280,4 @@ src/features
 
 ## 관리자 배치 경계
 
-`AdminBinanceBatchPage`는 기존 ADMIN 접근 제어 안에서 일일·월별 배치 화면을 조립한다. `features/adminBatch`의 훅이 요청 이력·실행·복구 task의 서버 상태를 관리하고, 입력 종류·폼·상세 펼침은 로컬 UI 상태로 유지한다. `lib/api/adminBatch.ts`는 일일·월별 생성 API와 공통 조회 API를 분리하며, `adminBatchTypes.ts`와 파서가 기간별 응답을 검증한다. 월별 진행 조회는 사용자 요청 시 시작하고 새로고침으로 갱신하며 자동 polling하지 않는다.
+`AdminBinanceBatchPage`는 기존 ADMIN 접근 제어 안에서 일일·월별 배치 화면을 조립한다. `features/admin/batch`의 훅이 요청 이력·실행·복구 task의 서버 상태를 관리하고, 입력 종류·폼·상세 펼침은 로컬 UI 상태로 유지한다. `lib/api/adminBatch.ts`는 일일·월별 생성 API와 공통 조회 API를 분리하며, `adminBatchTypes.ts`와 파서가 기간별 응답을 검증한다. 월별 진행 조회는 사용자 요청 시 시작하고 새로고침으로 갱신하며 자동 polling하지 않는다.

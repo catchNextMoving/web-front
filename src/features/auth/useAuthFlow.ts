@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { NavigateFunction } from 'react-router-dom'
-import { isPhoneVerificationPromptEnabled } from '../../config/featureFlags'
 import {
   getCurrentUser,
   getGoogleLoginUrl,
@@ -11,13 +10,9 @@ import {
 } from '../../lib/api/auth'
 import { listenSessionExpired } from '../../lib/api/session'
 import { refreshCsrfCookie } from '../../lib/api/client.ts'
-import {
-  getIdentityVerificationErrorMessage,
-  runKrIdentityVerification,
-} from '../identity/identityVerificationFlow'
-import type { KrIdentityVerificationCompleteResponse } from '../../lib/api/identity'
 import { pushAnalyticsEvent, setAnalyticsUserId } from '../../lib/analytics'
 import type { Page, Translator } from '../../types'
+import { useIdentityVerificationPrompt } from '../identity/useIdentityVerificationPrompt'
 
 type ToastTone = 'error' | 'info' | 'success'
 
@@ -40,10 +35,21 @@ export function useAuthFlow({
   t,
 }: UseAuthFlowOptions) {
   const [authUser, setAuthUser] = useState<AuthUser | null>(null)
-  const [showPhoneVerificationPrompt, setShowPhoneVerificationPrompt] = useState(false)
   const initialPageRef = useRef(page)
   const authUserRef = useRef<AuthUser | null>(null)
   const authRevisionRef = useRef(0)
+  const {
+    dismissPhoneVerificationPrompt,
+    handleStartPhoneVerification,
+    resetIdentityVerificationPrompt,
+    showPhoneVerificationPrompt,
+    showPromptForUser,
+  } = useIdentityVerificationPrompt({
+    onVerificationComplete: refreshCurrentUser,
+    showToast,
+    t,
+    user: authUser,
+  })
 
   const applyAuthUser = useCallback((user: AuthUser | null) => {
     authRevisionRef.current += 1
@@ -84,9 +90,9 @@ export function useAuthFlow({
       }
 
       applyAuthUser(null)
-      setShowPhoneVerificationPrompt(false)
+      resetIdentityVerificationPrompt()
     })
-  }, [applyAuthUser, showToast, t])
+  }, [applyAuthUser, resetIdentityVerificationPrompt, showToast, t])
 
   useEffect(() => {
     if (page !== 'authCallback') {
@@ -110,12 +116,7 @@ export function useAuthFlow({
             method: user.provider,
             user_status: user.status ?? 'unknown',
           })
-          if (isPhoneVerificationPromptEnabled && shouldShowPhoneVerificationPrompt(user)) {
-            pushAnalyticsEvent('phone_verification_prompt_shown', {
-              source: 'auth_callback',
-            })
-            setShowPhoneVerificationPrompt(true)
-          }
+          showPromptForUser(user)
         } else {
           pushAnalyticsEvent('login_failed', {
             reason: 'empty_user',
@@ -141,7 +142,7 @@ export function useAuthFlow({
     return () => {
       isMounted = false
     }
-  }, [applyAuthUser, page, routerNavigate, showToast, t])
+  }, [applyAuthUser, page, routerNavigate, showPromptForUser, showToast, t])
 
   function handleGoogleLogin() {
     try {
@@ -166,7 +167,7 @@ export function useAuthFlow({
       await logout()
       applyAuthUser(null)
       pushAnalyticsEvent('logout_complete')
-      setShowPhoneVerificationPrompt(false)
+      resetIdentityVerificationPrompt()
     } catch {
       onFailure?.()
       showToast(t('auth.logoutFailed'), 'error')
@@ -191,41 +192,6 @@ export function useAuthFlow({
     return user
   }
 
-  function dismissPhoneVerificationPrompt() {
-    if (authUser) {
-      markPhoneVerificationPromptSeen(authUser.id)
-    }
-    pushAnalyticsEvent('phone_verification_prompt_dismissed')
-    setShowPhoneVerificationPrompt(false)
-  }
-
-  async function handleStartPhoneVerification() {
-    if (authUser) {
-      markPhoneVerificationPromptSeen(authUser.id)
-    }
-    setShowPhoneVerificationPrompt(false)
-    pushAnalyticsEvent('phone_verification_start', {
-      source: 'prompt_or_account',
-    })
-
-    try {
-      const result = await runKrIdentityVerification()
-
-      if (!result) {
-        showToast(t('identity.toast.windowPending'), 'info')
-        return
-      }
-
-      await refreshCurrentUser()
-      showToast(identityVerificationToastMessage(result, t), result.verified ? 'success' : 'error')
-    } catch (error) {
-      pushAnalyticsEvent('phone_verification_start_failed', {
-        reason: 'request_failed',
-      })
-      showToast(getIdentityVerificationErrorMessage(error, t('identity.toast.failed')), 'error')
-    }
-  }
-
   return {
     authUser,
     dismissPhoneVerificationPrompt,
@@ -236,35 +202,4 @@ export function useAuthFlow({
     showPhoneVerificationPrompt,
     updateCurrentUserProfile,
   }
-}
-
-function phoneVerificationPromptKey(userId: string) {
-  return `catchnexttrading:phone-verification-prompt-seen:${userId}`
-}
-
-function shouldShowPhoneVerificationPrompt(user: AuthUser) {
-  return !user.identityVerified && !window.localStorage.getItem(phoneVerificationPromptKey(user.id))
-}
-
-function markPhoneVerificationPromptSeen(userId: string) {
-  window.localStorage.setItem(phoneVerificationPromptKey(userId), 'true')
-}
-
-function identityVerificationToastMessage(
-  result: KrIdentityVerificationCompleteResponse,
-  t: Translator,
-) {
-  if (!result.verified) {
-    return t('identity.toast.failed')
-  }
-
-  if (result.trialGranted) {
-    return t('identity.toast.completedWithTrial')
-  }
-
-  if (result.duplicateIdentity) {
-    return t('identity.toast.completedDuplicate')
-  }
-
-  return t('identity.toast.completed')
 }

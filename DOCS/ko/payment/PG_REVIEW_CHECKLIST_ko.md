@@ -63,7 +63,7 @@ PortOne 기반 결제 계약 및 PG 심사에서 자주 확인하는 항목을 �
 
 관련 파일:
 
-- `src/pages/LegalPage.tsx`
+- `src/pages/legal/LegalPage.tsx`
 
 확인 항목:
 

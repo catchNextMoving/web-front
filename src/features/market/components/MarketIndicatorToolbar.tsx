@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { CSSProperties, Dispatch, SetStateAction } from 'react'
-import { MarketIndicatorSettingsDialog } from '../../../components/MarketIndicatorSettingsDialog'
+import { MarketIndicatorSettingsDialog } from './MarketIndicatorSettingsDialog'
 import type { Translator } from '../../../types'
 import type { MarketIndicatorAppearanceSettings } from '../marketIndicatorAppearance'
 import {
