@@ -109,8 +109,14 @@ export type Page =
 - 로그인 시작, 로그인 완료/실패, 로그아웃 analytics 이벤트 전송
 - 서비스 회원 `userId`를 매핑한 `accountId`만 GA4 User-ID로 설정하고, 로그아웃 성공·세션 만료 시 해제한다. 개인정보로 대체하지 않으며 지연된 인증 응답이 이전 ID를 복원하지 않도록 보호한다.
 - 로그아웃 API 전에 차트 검색 SSE/polling 종료 callback을 실행하고 실패 callback으로 재연결 요청
-- 본인인증 유도 모달 노출 상태 관리
-- PortOne 다날 본인인증 prepare, SDK 실행, complete 호출과 toast 처리
+
+### `src/features/identity/useIdentityVerificationPrompt.ts`
+인증 상태와 분리된 로그인 직후 본인인증 유도 흐름을 담당한다.
+
+주요 역할:
+- 사용자가 1회 유도 모달 표시 대상인지 판별
+- 사용자별 모달 닫기 상태 저장
+- 본인인증 실행, 로그인 사용자 재조회와 toast 처리
 
 ### `src/features/identity/identityVerificationFlow.ts`
 한국 다날 본인인증 시작 흐름을 담당한다.
@@ -145,15 +151,28 @@ PortOne 다날 본인인증 redirect 복귀 결과 확인 흐름을 담당한다
 
 주요 역할:
 - 홈과 워크스페이스에서 `useChartAttachment()`를 통해 업로드 파일, 드래그 앤 드롭, 미리보기 URL, 이미지 첨부 준비 상태를 사용
-- chat thread와 message 목록 로딩 상태 관리
-- `PATCH /api/v1/chat/threads/{threadId}` 응답으로 좌측 thread 제목 상태 갱신
+- chat thread와 message 요청 상태를 워크스페이스 훅에 위임
 - 검색 환경설정을 담은 `contentJson`과 이미지를 multipart 메시지로 전송
-- 선택 thread의 credentialed SSE를 구독하고 최초/재연결 `snapshot`과 실시간 `chart-search` 이벤트 처리
 - snapshot request는 전체 교체하고 실시간 이벤트만 이전 request 상태와 부분 병합
 - `assistantMessageId` 기준으로 ASSISTANT 메시지 `contentJson` 갱신
 - `RUNNING` 중에도 `inputPattern`이 준비되면 입력 패턴 카드를 먼저 렌더링할 수 있도록 ASSISTANT 스냅샷을 그대로 반영
-- SSE를 사용할 수 없거나 연결 에러가 나면 PENDING/RUNNING 요청에 대해 `GET /api/v1/chart-search/requests/{requestId}` polling fallback 사용
 - 업로드/검색 analytics 이벤트 전송
+
+### `src/features/search/useChartSearchRealtime.ts`
+선택 thread의 실시간 전송 수명주기를 담당한다.
+
+주요 역할:
+- credentialed SSE 구독과 최초/재연결 `snapshot`, 실시간 `chart-search` 이벤트 처리
+- SSE를 사용할 수 없거나 연결이 저하되면 PENDING/RUNNING 검색 request polling fallback
+- 로그아웃 전후 실시간 연결 종료와 재개
+
+### `src/features/workspace/useWorkspaceThreads.ts`, `useWorkspaceMessages.ts`
+차트 검색 실행과 분리된 워크스페이스 대화 상태를 담당한다.
+
+주요 역할:
+- thread 조회·선택·삭제·이름 변경
+- 신규 thread 생성 전 개수 제한 확인
+- 선택 thread message 조회·초기화와 stale response 차단
 
 ### `src/features/search/useChartAttachment.ts`
 차트 이미지 첨부 상태를 담당한다.
@@ -181,6 +200,9 @@ PortOne 다날 본인인증 redirect 복귀 결과 확인 흐름을 담당한다
 - 동일 range 중복 요청 방지
 - 심볼·타임프레임 변경 시 메모리 캐시와 lazy loading 상태 초기화
 - 선택 종목/타임프레임 변경 직후 이전 응답이 새 차트에 섞이지 않도록 stale response 방지
+
+### `src/features/market/useMarketCandlePreview.ts`
+워크스페이스 결과 카드의 정확한 구간 candle 요청과 취소를 담당한다. 결과 컴포넌트는 반환된 상태만 표시하고 API를 직접 호출하지 않는다.
 
 ### `src/features/market/marketLabels.ts`
 시장 차트 UI의 자산군/상품 유형 라벨을 관리한다.
@@ -225,7 +247,7 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 - 처리 결과 상태와 화면 메시지 제공
 
 ## 페이지 구성
-### `src/pages/HomePage.tsx`
+### `src/pages/home/HomePage.tsx`
 서비스 첫 화면이다.
 
 주요 역할:
@@ -236,7 +258,7 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 - 분석 시작 버튼 제공
 - 사업자/푸터 정보 표시
 
-### `src/pages/WorkspacePage.tsx`
+### `src/pages/workspace/WorkspacePage.tsx`
 차트 분석 워크스페이스 화면이다.
 
 주요 역할:
@@ -261,7 +283,7 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 - 새 메시지나 검색 상태 갱신 시 메시지 타임라인을 최신 메시지 위치로 유지
 - `WorkspaceSearchResults`로 ASSISTANT 검색 결과 표시
 
-### `src/pages/WorkspaceSearchResults.tsx`
+### `src/pages/workspace/WorkspaceSearchResults.tsx`
 워크스페이스의 ASSISTANT 검색 결과 렌더링을 담당한다.
 
 주요 역할:
@@ -275,7 +297,7 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 
 차트 검색 진행 상태의 서버 간 권장 계약은 `DOCS/ko/chart-search/PROGRESSIVE_CHART_SEARCH_CONTRACT_ko.md`를 참고한다.
 
-### `src/pages/WorkspaceInputPatternCard.tsx`
+### `src/pages/workspace/WorkspaceInputPatternCard.tsx`
 검색에 사용된 입력 패턴 카드를 담당한다.
 
 주요 역할:
@@ -285,8 +307,8 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 - 추출된 입력 패턴 points를 작은 라인 그래프로 표시
 - 여러 메시지에 같은 카드가 렌더링되어도 SVG gradient id가 충돌하지 않도록 고유 id 사용
 
-### `src/pages/WorkspaceSearchResultCard.tsx`
-워크스페이스 유사 구간 결과 카드와 작은 캔들 차트를 담당한다.
+### `src/pages/workspace/WorkspaceSearchResultCard.tsx`
+워크스페이스 유사 구간 결과 카드와 작은 캔들 차트 표시를 담당한다. candle 요청 상태는 `src/features/market/useMarketCandlePreview.ts`가 담당한다.
 
 주요 역할:
 - 결과 카드 링크 구성
@@ -302,7 +324,7 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 - `inputPattern.extractionMethod`를 알려진 세 값으로 검증하고 과거 응답의 필드 누락 및 `null` 허용
 - 검색 결과에서 `/charts` 이동 URL 생성
 
-### `src/pages/AccountPage.tsx`
+### `src/pages/account/AccountPage.tsx`
 마이페이지 화면이다.
 
 주요 역할:
@@ -314,11 +336,11 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 
 `AccountProfileForm`은 프로필 폼 상태와 서버 오류를 담당하고, `AccountCountryCallingCodeDropdown`은 국가번호 선택과 키보드 상호작용을 담당한다. `accountPhoneNumber`는 `libphonenumber-js`를 이용해 국가별 번호를 검증하고 E.164로 정규화한다.
 
-`AccountCommunityActivity`는 작성한 글/댓글, 좋아요한 글/댓글, 스크랩한 글을 탭별로 조회한다. 서버 페이지 크기는 10개이며 현재 페이지 재선택은 무시한다. 댓글 항목은 `postCategory`, `postId`, 댓글 ID를 사용해 원문 댓글 위치로 연결한다.
+`src/features/account/communityActivity/AccountCommunityActivity.tsx`는 작성한 글/댓글, 좋아요한 글/댓글, 스크랩한 글을 표시한다. `useAccountCommunityActivity.ts`가 탭 선택, 10개 단위 서버 페이지네이션, 재시도와 요청 상태를 담당한다. 현재 페이지 재선택은 무시한다. 댓글 항목은 `postCategory`, `postId`, 댓글 ID를 사용해 원문 댓글 위치로 연결한다.
 
 현재 이용 불가 패널은 결제, 구독, 토큰 원장 API를 호출하지 않는다.
 
-### `src/pages/MarketChartPage.tsx`
+### `src/pages/market/MarketChartPage.tsx`
 시장 차트 조회 화면이다.
 
 주요 역할:
@@ -329,7 +351,7 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 - `MarketIndicatorToolbar`, `MarketChartMetrics`, `MarketCandlestickChart` 조립
 - 차트 이동 시 과거/미래 candle range 추가 조회
 
-### `src/pages/MarketChartControls.tsx`
+### `src/pages/market/MarketChartControls.tsx`
 시장 차트 조회 화면의 컨트롤 영역을 담당한다.
 
 주요 역할:
@@ -348,7 +370,7 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 ### `src/features/market/components/MarketChartMetrics.tsx`
 선택 listing 메타데이터와 표시 캔들을 한 번 순회해 계산한 OHLCV 요약값을 표시한다.
 
-### `src/pages/PricingPage.tsx`
+### `src/pages/payment/PricingPage.tsx`
 요금제 화면이다.
 
 주요 역할:
@@ -360,7 +382,7 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 - `usePricingPayment()`를 통한 백엔드 결제 confirm 또는 구독 start 호출
 - 헤더/푸터가 포함된 독립 라우트 화면 구성
 
-### `src/pages/PaymentRedirectPage.tsx`
+### `src/pages/payment/PaymentRedirectPage.tsx`
 PortOne 모바일/redirect 결제 복귀 화면이다.
 
 주요 역할:
@@ -368,7 +390,7 @@ PortOne 모바일/redirect 결제 복귀 화면이다.
 - PortOne 실패/성공/처리 중/대기 상태 안내
 - 마이페이지와 요금제 링크 제공
 
-### `src/pages/IdentityVerificationRedirectPage.tsx`
+### `src/pages/identity/IdentityVerificationRedirectPage.tsx`
 PortOne 다날 본인인증 모바일/redirect 복귀 화면이다.
 
 주요 역할:
@@ -384,7 +406,7 @@ PortOne 다날 본인인증 모바일/redirect 복귀 화면이다.
 
 현재 차트 페이지는 `listingId`, `symbol`, `timeframe`으로 초기 선택을 수행한다. 유효한 `startTime`, `endTime`이 함께 있으면 해당 정확한 구간을 첫 candle range로 조회하고, 없으면 실제로 존재하는 최신 N개 candle을 조회한다. `highlightStartTime`, `highlightEndTime`은 향후 강조 구간 overlay 용도로 URL 계약에만 보존되어 있다.
 
-### `src/components/MarketCandlestickChart.tsx`
+### `src/features/market/components/MarketCandlestickChart.tsx`
 시장 candle 차트 렌더링 컴포넌트다.
 
 주요 역할:
@@ -394,13 +416,13 @@ PortOne 다날 본인인증 모바일/redirect 복귀 화면이다.
 - 활성·표시 중인 지표 topology가 바뀔 때만 chart/series를 재구성하고 candle 갱신에서는 기존 series 유지
 - tooltip, 강조 구간, Bollinger 배경 overlay를 DOM ref와 animation frame으로 갱신해 pointer·pan 중 React 렌더링을 제한
 
-### `src/components/marketChartLazyLoading.ts`, `src/components/marketChartViewport.ts`
+### `src/features/market/components/marketChartLazyLoading.ts`, `src/features/market/components/marketChartViewport.ts`
 visible logical range의 실제 부족분·화면 밖 버퍼를 요청 개수로 변환하고, 캔들 prepend/trimming 전후의 시간 anchor로 viewport logical range를 복원한다.
 
 ### `src/features/market/marketCandleCache.ts`
 현재 심볼·타임프레임의 표시 창에서 제거된 캔들을 최대 5,000개까지 메모리에 보관한다. 요청 수량 전체를 캐시로 충족할 수 있을 때만 API 없이 복원하며 활성 표시 범위에 가까운 캔들을 우선 유지한다.
 
-### `src/components/marketChartRenderer.ts`
+### `src/features/market/components/marketChartRenderer.ts`
 활성·표시 중인 캔들·지표에 대해서만 타입이 보장된 series를 생성하고 데이터와 표시 설정을 적용하며 registry 정의에 따라 패널을 배치한다. 데이터 갱신과 패널 배치를 분리하고 색상·선 굵기 설정은 계산 입력에서 제외해 불필요한 series 재생성·지표 재계산을 막는다.
 
 ## 공통 컴포넌트
@@ -417,7 +439,7 @@ visible logical range의 실제 부족분·화면 밖 버퍼를 요청 개수로
 - 로그아웃 버튼
 - 언어 전환 버튼. 모바일에서는 언어 전환과 Google 로그인 영역을 같은 줄에 배치한다.
 
-### `src/components/PhoneVerificationPromptModal.tsx`
+### `src/features/identity/components/PhoneVerificationPromptModal.tsx`
 회원가입/로그인 직후 본인인증을 유도하는 모달이다.
 
 정책:
@@ -437,9 +459,6 @@ catchnexttrading:phone-verification-prompt-seen:{userId}
 
 ### `src/components/ToastViewport.tsx`
 전역 토스트 메시지 표시 컴포넌트다.
-
-### `src/components/Summary.tsx`
-분석 결과 요약과 지표 표시용 작은 UI 컴포넌트다.
 
 ## API 레이어
 API 호출은 `src/lib/api` 아래에 둔다.
@@ -643,7 +662,7 @@ catalog parser는 `defaultListingId`, `tradingSupported`, listing 상세 `status
 
 ## 관리자 배치 운영
 
-`src/pages/AdminBinanceBatchPage.tsx`는 `/admin/batch/binance`에서 ADMIN 전용 화면을 조립한다. `features/adminBatch`의 훅이 조회·요청 상태를 관리하고, API 호출과 응답 검증은 `lib/api/adminBatch*.ts`에 둔다.
+`src/pages/admin/AdminBinanceBatchPage.tsx`는 `/admin/batch/binance`에서 ADMIN 전용 화면을 조립한다. `features/admin/batch`의 훅이 조회·요청 상태를 관리하고, API 호출과 응답 검증은 `lib/api/adminBatch*.ts`에 둔다.
 
 수동 실행 탭은 기존 일일 실행과 월별 누락분 복구를 제공한다. 월별 입력은 이전 UTC 월·전체 시장·개별 심볼을 기본값으로 하며, 기준봉은 서버 정책에 고정한다. 공통 요청 타입은 `periodType`으로 일일 `targetDay`와 월별 `targetMonth`를 구분한다. 월별 요청 상세에서는 요청 ID에 연결된 최신 실행과 대상 월 전체의 현재 task 상태를 확인한다. POST 중 중복 제출을 막고 결과가 불확실하면 이력을 먼저 확인하도록 안내한다.
 

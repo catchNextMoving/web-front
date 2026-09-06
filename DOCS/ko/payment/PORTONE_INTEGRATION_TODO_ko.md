@@ -14,7 +14,7 @@
 - `src/features/identity/identityVerificationFlow.ts`가 본인인증 prepare, SDK 실행, complete 흐름을 담당한다.
 - `src/features/identity/useIdentityVerificationRedirectResult.ts`가 `/identity-verification/redirect` 복귀 처리를 담당한다.
 - `/identity-verification/redirect` 라우트와 `IdentityVerificationRedirectPage`가 추가되어 모바일/redirect 본인인증 복귀를 처리한다.
-- `src/features/auth/useAuthFlow.ts`의 본인인증 시작 동작은 기존 임시 API 대신 PortOne 본인인증 prepare/SDK/complete 흐름을 사용한다.
+- `src/features/identity/useIdentityVerificationPrompt.ts`의 본인인증 시작 동작은 PortOne 본인인증 prepare/SDK/complete 흐름을 사용한다.
 - 본인인증 완료 후 `/api/v1/auth/me`를 다시 조회해 `identityVerified`, `tokenBalance`를 갱신한다.
 - `src/lib/api/payment.ts`가 추가되어 단건 결제, 구독, 환불/해지 API를 호출한다.
 - `src/features/payment/portone.ts`가 추가되어 PortOne V2 SDK 호출을 감싼다.
@@ -253,12 +253,12 @@ src/features/payment/usePaymentRedirectResult.ts
 src/features/payment/usePricingPayment.ts
 src/i18n/identity.ts
 src/i18n/payment.ts
-src/pages/IdentityVerificationRedirectPage.tsx
-src/pages/IdentityVerificationRedirectPage.module.css
-src/pages/PricingPage.tsx
-src/pages/AccountPage.tsx
-src/pages/PaymentRedirectPage.tsx
-src/pages/PaymentRedirectPage.module.css
+src/pages/identity/IdentityVerificationRedirectPage.tsx
+src/pages/identity/IdentityVerificationRedirectPage.module.css
+src/pages/payment/PricingPage.tsx
+src/pages/account/AccountPage.tsx
+src/pages/payment/PaymentRedirectPage.tsx
+src/pages/payment/PaymentRedirectPage.module.css
 src/AppRoutes.tsx
 src/routes.ts
 src/types.ts

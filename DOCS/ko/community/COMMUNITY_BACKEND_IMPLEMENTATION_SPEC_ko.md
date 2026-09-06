@@ -370,9 +370,9 @@ DELETE /api/v1/community/comments/{commentId}/reaction
 ## 11. 프론트 모듈 경계
 
 - `src/lib/api/community.ts`: 요청, 응답 타입, API 호출, 오류 정규화
-- `src/pages/CommunityBoardPage.tsx`: 목록 Summary 렌더링과 페이지네이션
-- `src/pages/CommunityPostPage.tsx`: 상세, 조회 수, 게시글 반응과 소유자 동작
-- `src/pages/CommunityWritePage.tsx`: 생성·수정, 문서 검증, 첨부 생명주기
+- `src/pages/community/CommunityBoardPage.tsx`: 목록 Summary 렌더링과 페이지네이션
+- `src/pages/community/CommunityPostPage.tsx`: 상세, 조회 수, 게시글 반응과 소유자 동작
+- `src/pages/community/CommunityWritePage.tsx`: 생성·수정, 문서 검증, 첨부 생명주기
 - `src/features/community/CommunityCommentThread.tsx`: 2단계 댓글, 수정·삭제·반응
 - `src/features/community/CommunityRichTextEditor.tsx`: schema 기반 편집기
 - `src/features/community/CommunityRichTextRenderer.tsx`: 안전한 상세 본문 렌더링

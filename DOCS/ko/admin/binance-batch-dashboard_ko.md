@@ -213,33 +213,33 @@ Feature 지표는 한 줄에 표시하며, `totalProcessedRowCount`가 없으면
 
 ## 프론트 모듈 경계
 
-- `src/pages/AdminBinanceBatchPage.tsx`: 페이지 조합, 포매터, 접근 제어 화면
+- `src/pages/admin/AdminBinanceBatchPage.tsx`: 페이지 조합, 포매터, 접근 제어 화면
 - `src/lib/api/adminBatch.ts`: 외부 import를 유지하는 API 클라이언트와 배럴
 - `src/lib/api/adminBatchTypes.ts`: 실행, 대상일 run, 심볼 run, 생명주기 계약 타입
 - `src/lib/api/adminBatchParsers.ts`: 백엔드 응답의 런타임 검증과 변환
 - `src/lib/api/adminBatchJobTypes.ts`: 모든 Job과 월별 복구 계약 타입
 - `src/lib/api/adminBatchJobParsers.ts`: 공통 Job·step·복구 응답 런타임 검증
 - `src/lib/api/adminBatchResponseReaders.ts`: 배치 응답 파서가 공유하는 원시 타입·페이지 검증기
-- `src/features/adminBatch/useAdminBatchJobExecutions.ts`: 공통 현재 실행, 이력과 선택 상세
-- `src/features/adminBatch/useAdminHistoricalRecoveryTasks.ts`: 월별 복구 task 필터, 목록과 선택 상세
-- `src/features/adminBatch/useAdminBatchExecutions.ts`: 현재 실행과 실제 실행 이력
-- `src/features/adminBatch/useAdminBatchRuns.ts`: 대상일 run 목록과 선택 상세
-- `src/features/adminBatch/useAdminBatchSymbolRuns.ts`: 선택 run의 심볼 목록과 심볼 상세
-- `src/features/adminBatch/useAdminLifecycleEvents.ts`: 대상일별 또는 전체 심볼 변경 이벤트
-- `src/features/adminBatch/useAdminBatchTargetDay.ts`: run·심볼·변경 이벤트 컨트롤러를 충돌 없이 묶는 대상일 조합
-- `src/features/adminBatch/useAdminBatchManualRequests.ts`: 일일·월별 수동 요청 생성, 공통 이력과 선택 상세
-- `src/features/adminBatch/useAdminMonthlyRequestExecution.ts`: 요청 ID로 월별 실행 이력을 찾아 최신 실행 상세 조회
-- `src/features/adminBatch/components/AdminBatchMonthlyRequestProgress.tsx`: 연결된 실행과 월 전체 복구 task 조회 조합
-- `src/features/adminBatch/adminBatchManual.ts`: 입력 정규화, 생성 봉 계산과 검증
-- `src/features/adminBatch/useAdminSymbolLifecycle.ts`: 최신 심볼 상태
-- `src/features/adminBatch/useAdminBatchDashboard.ts`: 도메인별 컨트롤러 네임스페이스와 공통 새로고침 조합
-- `src/features/adminBatch/components/AdminBatchJobExecutionView.tsx`: 현재 Job과 실행 이력 조합
-- `src/features/adminBatch/components/AdminBatchJobExecutionDetail.tsx`: 공통 step 및 일일 Job 상세
-- `src/features/adminBatch/components/AdminBatchHistoricalRecovery.tsx`: 월별 복구 요약, 필터, task 상세
-- `src/features/adminBatch/components/AdminBatchJobMetrics.tsx`: Job 상세의 공통 지표 표현
-- `src/features/adminBatch/components`: 나머지 영역별 표시 컴포넌트
-- `src/features/adminBatch/AdminBatchDashboard.module.css`: 페이지 셸, 공통 패널, 대상일 작업 스타일
-- `src/features/adminBatch/components/*.module.css`: 실행, 내비게이션, 현재 심볼 등 컴포넌트 전용 스타일
+- `src/features/admin/batch/useAdminBatchJobExecutions.ts`: 공통 현재 실행, 이력과 선택 상세
+- `src/features/admin/batch/useAdminHistoricalRecoveryTasks.ts`: 월별 복구 task 필터, 목록과 선택 상세
+- `src/features/admin/batch/useAdminBatchExecutions.ts`: 현재 실행과 실제 실행 이력
+- `src/features/admin/batch/useAdminBatchRuns.ts`: 대상일 run 목록과 선택 상세
+- `src/features/admin/batch/useAdminBatchSymbolRuns.ts`: 선택 run의 심볼 목록과 심볼 상세
+- `src/features/admin/batch/useAdminLifecycleEvents.ts`: 대상일별 또는 전체 심볼 변경 이벤트
+- `src/features/admin/batch/useAdminBatchTargetDay.ts`: run·심볼·변경 이벤트 컨트롤러를 충돌 없이 묶는 대상일 조합
+- `src/features/admin/batch/useAdminBatchManualRequests.ts`: 일일·월별 수동 요청 생성, 공통 이력과 선택 상세
+- `src/features/admin/batch/useAdminMonthlyRequestExecution.ts`: 요청 ID로 월별 실행 이력을 찾아 최신 실행 상세 조회
+- `src/features/admin/batch/components/AdminBatchMonthlyRequestProgress.tsx`: 연결된 실행과 월 전체 복구 task 조회 조합
+- `src/features/admin/batch/adminBatchManual.ts`: 입력 정규화, 생성 봉 계산과 검증
+- `src/features/admin/batch/useAdminSymbolLifecycle.ts`: 최신 심볼 상태
+- `src/features/admin/batch/useAdminBatchDashboard.ts`: 도메인별 컨트롤러 네임스페이스와 공통 새로고침 조합
+- `src/features/admin/batch/components/AdminBatchJobExecutionView.tsx`: 현재 Job과 실행 이력 조합
+- `src/features/admin/batch/components/AdminBatchJobExecutionDetail.tsx`: 공통 step 및 일일 Job 상세
+- `src/features/admin/batch/components/AdminBatchHistoricalRecovery.tsx`: 월별 복구 요약, 필터, task 상세
+- `src/features/admin/batch/components/AdminBatchJobMetrics.tsx`: Job 상세의 공통 지표 표현
+- `src/features/admin/batch/components`: 나머지 영역별 표시 컴포넌트
+- `src/features/admin/batch/AdminBatchDashboard.module.css`: 페이지 셸, 공통 패널, 대상일 작업 스타일
+- `src/features/admin/batch/components/*.module.css`: 실행, 내비게이션, 현재 심볼 등 컴포넌트 전용 스타일
 - `src/i18n/adminBatch.ts`, `src/i18n/adminMonthly.ts`: 한국어·영어 배치 운영 및 월별 요청 문구
 
 페이지 컴포넌트에서 직접 API를 호출하거나, 실제 실행과 대상일 run의 상태를 하나의 서버 상태로

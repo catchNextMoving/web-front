@@ -55,9 +55,10 @@ Python 서버는 차트 이미지 분석, 패턴 추출, 데이터 분석, 유�
 - 전체 자동 테스트, lint, typecheck, build는 GitHub PR 워크플로에 맡깁니다. PR 요청을 받았다는 이유만으로 이를 로컬에서 다시 실행하지 않습니다. 로컬 검증은 구현·원인 진단에 필요한 변경 범위 또는 사용자가 명시적으로 요청한 경우에만 수행합니다. 핵심 플로우 수동 검증도 모든 PR의 필수 선행 조건으로 두지 않고, 변경과 관련이 있거나 사용자가 명시적으로 요청한 경우 수행합니다.
 
 ## 2-1) 파일/모듈 경계 규칙
-- 새 페이지는 기본적으로 `src/pages/{PageName}.tsx`에 별도 파일로 만듭니다. 단순 라우트라도 `App.tsx` 안에 페이지 전체 JSX를 길게 넣지 않습니다.
+- 새 페이지는 기본적으로 `src/pages/{domain}/{PageName}.tsx`에 별도 파일로 만듭니다. `home`, `workspace`, `community`, `admin`처럼 기존 제품 도메인 이름을 사용하며, 단순 라우트라도 `App.tsx` 안에 페이지 전체 JSX를 길게 넣지 않습니다.
 - `App.tsx`는 라우팅, 최상위 상태 연결, 전역 모달/토스트 조립에 집중합니다. 특정 페이지의 화면 구성과 세부 UI 로직은 page/component/API 모듈로 옮깁니다.
-- 페이지 내부에서만 쓰이고 작게 유지되는 보조 컴포넌트는 같은 page 파일 하단에 둘 수 있습니다. 여러 페이지에서 재사용되거나 제품 개념으로 독립된 UI는 `src/components` 또는 향후 `src/features/{feature}`로 분리합니다.
+- 한 페이지에서만 쓰는 작은 보조 컴포넌트는 `src/pages/{domain}`에서 페이지와 함께 둡니다. 도메인 전용 상태·흐름·재사용 UI는 `src/features/{domain}`에 두고, `src/components`에는 여러 도메인이 실제로 공유하는 UI만 둡니다.
+- 테스트는 운영 코드와 같은 도메인 이름의 `scripts/{domain}`에 둡니다. 여러 도메인이 공유하는 기반 테스트만 `scripts/api`, `scripts/common` 같은 폴더에 둡니다.
 - API 호출은 `src/lib/api/{domain}.ts`에 도메인별로 둡니다. 예: `auth.ts`, `chat.ts`, `marketData.ts`, 향후 `identity.ts`, `payment.ts`, `credit.ts`.
 - API 요청/응답 타입은 가능하면 해당 API 파일에 함께 둡니다. 여러 도메인에서 공유되는 타입만 `src/types.ts` 또는 별도 shared type 파일로 올립니다.
 - 사용자 노출 문구는 기능/화면 경계별 i18n 파일에 둡니다. 예: 공통 내비게이션은 `common.ts`, 인증은 `auth.ts`, 홈은 `home.ts`, 워크스페이스는 `workspace.ts`, 결제/마이페이지가 커지면 `account.ts`, `payment.ts`, `credit.ts`를 추가합니다.

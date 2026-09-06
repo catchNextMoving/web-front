@@ -13,7 +13,8 @@
 
 - `src/lib/api/chartSearchStream.ts`: EventSource 생성, payload 검증, snapshot/live 상태 보관
 - `src/features/search/chartSearchRealtimeState.ts`: 멱등 병합과 상태 퇴행 방지
-- `src/features/search/useChartSearchFlow.ts`: React 수명주기, polling, 메시지 반영, 연결 종료
+- `src/features/search/useChartSearchRealtime.ts`: React 전송 수명주기, polling, 연결 종료
+- `src/features/search/useChartSearchFlow.ts`: 검색 상태와 워크스페이스 메시지 병합
 - `src/features/auth/useAuthFlow.ts`: 로그아웃 API 전후 수명주기 callback 실행
 - `src/App.tsx`: 차트 검색 실시간 연결과 인증 로그아웃 순서 조립
 
@@ -227,7 +228,7 @@ backoff는 두지 않는다.
 
 ## 10. 검증
 
-- `scripts/chart-search-sse.test.ts`: credential URL, snapshot/live, payload 검증, 재연결 유지
-- `scripts/chart-search-flow.test.tsx`: thread 변경, polling, timeout, 로그아웃 suspend/resume
-- `scripts/auth-logout-flow.test.tsx`: realtime close가 로그아웃 API보다 먼저 실행되는 순서와 실패 복구
+- `scripts/search/chart-search-sse.test.ts`: credential URL, snapshot/live, payload 검증, 재연결 유지
+- `scripts/search/chart-search-flow.test.tsx`: thread 변경, polling, timeout, 로그아웃 suspend/resume
+- `scripts/auth/auth-logout-flow.test.tsx`: realtime close가 로그아웃 API보다 먼저 실행되는 순서와 실패 복구
 - 실제 배포 E2E: 진행 중 검색을 Blue에서 시작하고 Green 전환 후 snapshot 복구 확인

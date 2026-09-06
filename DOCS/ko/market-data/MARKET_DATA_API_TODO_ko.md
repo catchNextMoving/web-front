@@ -37,10 +37,10 @@
 관련 파일:
 
 - `src/lib/api/marketData.ts`
-- `src/pages/MarketChartPage.tsx`
-- `src/components/MarketCandlestickChart.tsx`
-- `src/components/MarketCandlestickChart.module.css`
-- `src/pages/MarketChartPage.module.css`
+- `src/pages/market/MarketChartPage.tsx`
+- `src/features/market/components/MarketCandlestickChart.tsx`
+- `src/features/market/components/MarketCandlestickChart.module.css`
+- `src/pages/market/MarketChartPage.module.css`
 - `src/i18n/marketChart.ts`
 
 구현 완료:

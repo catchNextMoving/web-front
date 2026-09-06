@@ -9,8 +9,8 @@
 관련 파일:
 
 - `src/lib/api/marketData.ts`
-- `src/pages/MarketChartPage.tsx`
-- `src/components/MarketCandlestickChart.tsx`
+- `src/pages/market/MarketChartPage.tsx`
+- `src/features/market/components/MarketCandlestickChart.tsx`
 - `src/i18n/marketChart.ts`
 
 현재 동작:

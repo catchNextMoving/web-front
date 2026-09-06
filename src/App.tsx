@@ -11,7 +11,7 @@ import { useAuthFlow } from './features/auth/useAuthFlow'
 import { useChartSearchFlow } from './features/search/useChartSearchFlow'
 import { createTranslator, type Locale } from './i18n/messages'
 import { initializeAnalytics, trackPageView } from './lib/analytics'
-import { PhoneVerificationPromptModal } from './components/PhoneVerificationPromptModal'
+import { PhoneVerificationPromptModal } from './features/identity/components/PhoneVerificationPromptModal'
 import { pageFromPath, pathFromPage } from './routes'
 import type { Page } from './types'
 
