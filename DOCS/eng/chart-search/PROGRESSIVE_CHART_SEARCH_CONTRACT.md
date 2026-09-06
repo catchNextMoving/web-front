@@ -290,6 +290,15 @@ Persist before publishing SSE. Then message loading and polling can restore the 
 - After `SUCCEEDED`, `FAILED`, `CANCELLED`, or `NEEDS_INPUT`, treat the request as terminal and ignore delayed PENDING/RUNNING updates.
 - Callback and queue consumers should assume duplicate messages are possible.
 
+## Chart Image Replacement
+
+- Check both `status=NEEDS_INPUT` and `errorCode=IMAGE_REPLACEMENT_REQUIRED` in SSE/status `assistantContentJson` and history `contentJson`. `missingFields=["image"]`; `inputPattern` and `resultSet` are null.
+- The request is terminal even with `stage=ANALYZING_IMAGE`. Stop loading and request polling without automatically retrying the same image. Keep the thread SSE connection available for subsequent searches.
+- Render the i18n copy `차트정보를 인식할 수 없습니다. 다른 이미지를 첨부해 주세요.` in Korean and `We couldn't recognize chart information. Please attach another image.` in English. Do not expose server-authored copy or raw `missingFields`.
+- Use `userMessageId` from live updates, polling, and reconnect snapshots to remove IMAGE attachments from that USER message and close any open enlarged preview. The existing successful submission flow releases the local upload preview. Preserve other messages' images and any newly selected image.
+- The server deletes the files, returns 404 for attachment retrieval, and excludes them from history `attachments` after refresh. Reapply known rejection states to delayed history responses so they cannot restore the image or restart the pending state.
+- Send a new image through the existing message upload flow to start a new search. Preserve the existing presentation and attachment retention for ordinary `SEARCH_NEEDS_INPUT` and `FAILED` responses.
+
 ## Failure Handling
 
 Search can fail after the input pattern is ready. In that case, include `inputPattern` in the `FAILED` `assistantContentJson` when possible.

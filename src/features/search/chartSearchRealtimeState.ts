@@ -1,4 +1,5 @@
 import type { ChatMessage } from '../../lib/api/chat'
+import { isImageReplacementRequired } from './chartSearchImageReplacement.ts'
 import type {
   ChartSearchSseChange,
   ChartSearchState,
@@ -48,11 +49,22 @@ export function mergeChartSearchStatesIntoMessages(
   messages: ChatMessage[],
   states: Iterable<ChartSearchState>,
 ) {
+  const searchStates = [...states]
   const statesByAssistantMessageId = new Map(
-    [...states].map((state) => [state.assistantMessageId, state]),
+    searchStates.map((state) => [state.assistantMessageId, state]),
   )
+  const rejectedUserMessageIds = new Set(searchStates
+    .filter((state) => isImageReplacementRequired(state.assistantContentJson))
+    .map((state) => state.userMessageId))
   let changed = false
   const nextMessages = messages.map((message) => {
+    if (message.role === 'USER' && rejectedUserMessageIds.has(message.id)) {
+      const attachments = message.attachments.filter((attachment) => attachment.type !== 'IMAGE')
+      if (attachments.length !== message.attachments.length) {
+        changed = true
+        return { ...message, attachments }
+      }
+    }
     if (message.role !== 'ASSISTANT') {
       return message
     }
@@ -81,7 +93,12 @@ export function reconcileLoadedMessages(
 
   for (const current of currentStates.values()) {
     const stateAtRequestStart = statesAtRequestStart.get(current.requestId)
-    if (!stateAtRequestStart || !areJsonValuesEqual(stateAtRequestStart, current)) {
+    // A delayed history response must not restore a rejected image or restart its search.
+    if (
+      isImageReplacementRequired(current.assistantContentJson)
+      || !stateAtRequestStart
+      || !areJsonValuesEqual(stateAtRequestStart, current)
+    ) {
       statesChangedDuringRequest.push(current)
     }
   }

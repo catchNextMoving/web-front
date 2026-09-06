@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import { AppHeader } from '../../src/components/AppHeader.tsx'
@@ -27,6 +27,38 @@ afterEach(() => {
 })
 
 describe('workspace message timeline', () => {
+  test('removing a rejected attachment closes an already open image preview', () => {
+    const user = { ...createMessage(1, 'USER'), attachments: [createImageAttachment(201, 'rejected.png')] }
+    const view = renderTimeline([user], false)
+    fireEvent.click(screen.getByAltText('rejected.png'))
+    expect(screen.getByRole('dialog')).not.toBeNull()
+    view.rerender(<MessageTimeline
+      isSearchPending={false} messageListStatus="success" messageListErrorMessage={null}
+      messages={[{ ...user, attachments: [] }]} selectedThreadId={1} t={t}
+    />)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByAltText('rejected.png')).toBeNull()
+    expect(screen.queryByText('rejected.png')).toBeNull()
+  })
+
+  test.each(['ko', 'en'] as const)('renders replacement history in %s without progress or missing-field jargon', (language) => {
+    const translate = createTranslator(language)
+    render(<MemoryRouter><MessageTimeline
+      isSearchPending={false} messageListStatus="success" messageListErrorMessage={null}
+      messages={[createMessage(1, 'USER'), createMessage(2, 'ASSISTANT', {
+        status: 'NEEDS_INPUT', stage: 'ANALYZING_IMAGE', errorCode: 'IMAGE_REPLACEMENT_REQUIRED',
+        message: 'server message', errorMessage: 'server error', missingFields: ['image'],
+        inputPattern: null, resultSet: null,
+      })]} selectedThreadId={1} t={translate}
+    /></MemoryRouter>)
+    expect(screen.getByText(translate('workspace.results.imageReplacementDescription'))).not.toBeNull()
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(screen.queryByText('server error')).toBeNull()
+    expect(screen.queryByText('image')).toBeNull()
+    expect(screen.queryByText(translate('workspace.inputPattern.title'))).toBeNull()
+    expect(screen.queryByText(translate('workspace.results.failed'))).toBeNull()
+  })
+
   test('shows original image filenames supplied with a user message', () => {
     const userMessage = {
       ...createMessage(1, 'USER'),

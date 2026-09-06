@@ -121,6 +121,7 @@ SSE, REST message 조회, polling 응답은 서로 다른 순서로 도착할 �
 - snapshot은 권위 있게 적용하고 live/polling에만 퇴행 방지를 적용한다.
 - 메시지와 thread 목록 REST 조회는 latest-request-wins sequence를 사용한다.
 - 메시지 조회 중 SSE가 바뀐 request만 REST 응답에 최신 상태를 다시 입힌다.
+- 단, `NEEDS_INPUT` + `IMAGE_REPLACEMENT_REQUIRED`는 조회 중 변경 여부와 관계없이 알려진 상태를 다시 적용한다. 늦은 REST 응답이 거절된 첨부나 검색 대기를 복원하지 않게 하기 위함이다.
 
 terminal 상태:
 
@@ -129,6 +130,11 @@ SUCCEEDED, FAILED, CANCELLED, NEEDS_INPUT
 ```
 
 실제 transition이 있을 때만 React 메시지 갱신과 필요한 REST 재조회를 실행한다.
+
+이미지 재첨부 요청은 `stage=ANALYZING_IMAGE`여도 로딩과 해당 요청의 polling을 종료한다.
+`userMessageId`에 해당하는 USER 메시지의 IMAGE 첨부와 열린 확대 미리보기를 제거하고 한·영
+재첨부 안내를 표시한다. 새 이미지는 기존 업로드 흐름으로 전송하며 thread의 SSE 연결은 유지한다.
+서버는 거절된 첨부 조회에 404를 반환하고 새로고침 후 이력에서도 첨부를 제외한다.
 
 ## 5. 연결 상태와 polling fallback
 
