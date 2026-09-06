@@ -164,7 +164,7 @@ Flow:
 
 The recommended chart-search progress contract between frontend, main server, and search server lives in `DOCS/eng/chart-search/PROGRESSIVE_CHART_SEARCH_CONTRACT.md`. It is a baseline proposal; server implementers should review it critically and propose structurally better alternatives when appropriate.
 
-The workspace input handles the first image file in a `paste` event. It reuses the PNG/JPEG and 8MB limit, image replacement, and preview cleanup from the existing upload flow. If there is no image, default paste remains available for text and links. It does not continuously read the clipboard, request extra clipboard permission, or download HTML image URLs. Pasting alone does not submit a search; the Send button uses the existing multipart image API.
+The workspace input handles the first image file in a `paste` event. It reuses the PNG/JPEG and 8MB limit, image replacement, and preview cleanup from the existing upload flow. If there is no image, default paste remains available for text and links. It does not continuously read the clipboard, request extra clipboard permission, or download HTML image URLs. Pasting alone does not submit a search; the Send button uses the existing multipart image API. Before sending, the remove button at the top-right of the preview clears only the attached file and its preview URL while preserving the draft prompt. This changes local attachment state and does not call a backend API.
 
 The workspace composer starts at 1 line, auto-expands up to 3 lines, and uses internal scrolling from the fourth line onward.
 

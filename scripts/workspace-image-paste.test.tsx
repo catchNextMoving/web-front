@@ -43,6 +43,7 @@ function WorkspaceHarness() {
     deletingThreadIds={[]} file={attachment.selectedFile} isFileAttaching={attachment.isFileAttaching}
     isResponsePending={false} messageListErrorMessage={null} messageListStatus="success" messages={[]}
     onDrop={attachment.handleDrop} onFileChange={attachment.handleFileChange} onPaste={attachment.handlePaste}
+    onRemoveFile={attachment.clearFile}
     onNavigateHome={vi.fn()} onNewAnalysis={attachment.clearFile} onPromptChange={setPrompt}
     onSubmit={() => onSubmit(attachment.selectedFile, prompt)} onThreadDelete={vi.fn()}
     onThreadRename={vi.fn()} onThreadSelect={vi.fn()} previewUrl={attachment.previewUrl} prompt={prompt}
@@ -96,6 +97,26 @@ test('ordinary text pastes normally and preserves the attached image', async () 
   expect(createObjectURL).toHaveBeenCalledTimes(1)
   await user.click(screen.getByRole('button', { name: t('workspace.send') }))
   expect(onSubmit).toHaveBeenCalledWith(file, '이 차트의 유사 구간을 찾아줘')
+})
+
+test('removing a pending attachment clears the image while preserving the prompt', async () => {
+  const user = userEvent.setup()
+  render(<WorkspaceHarness />)
+  pasteImages([imageFile()])
+  await user.click(screen.getByRole('textbox'))
+  await user.paste('이 문구는 유지해줘')
+
+  await user.click(screen.getByRole('button', { name: t('workspace.removeAttachment') }))
+
+  expect(screen.queryByText(t('workspace.filePreparing'))).toBeNull()
+  expect(screen.queryByRole('button', { name: t('workspace.removeAttachment') })).toBeNull()
+  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('이 문구는 유지해줘')
+  expect((screen.getByRole('button', { name: t('workspace.send') }) as HTMLButtonElement).disabled).toBe(true)
+  expect(revokeObjectURL).toHaveBeenCalledWith('blob:paste-1')
+
+  await finishImage()
+  expect(screen.queryByText('screenshot.png')).toBeNull()
+  expect(onSubmit).not.toHaveBeenCalled()
 })
 
 test('clipboard files fallback accepts JPEG and ignores non-image content', async () => {

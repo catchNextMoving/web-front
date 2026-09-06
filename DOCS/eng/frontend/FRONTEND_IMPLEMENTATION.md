@@ -169,6 +169,7 @@ Responsibilities:
 - Opens the rename dialog from the thread `...` menu and closes the menu on outside click or `Escape`
 - Normalizes rename input and limits it to 1–40 characters in the frontend, then updates the sidebar from the successful response
 - Accepts the current image through the composer `+` button, drag-and-drop, or image paste (Ctrl+V / ⌘V) in the composer input
+- Clears the current attachment and object URL from the preview's top-right remove button before sending while preserving the draft prompt
 - Accepts the prompt
 - Auto-expands the prompt input up to 3 lines, then switches to internal scrolling
 - Lets the user configure search preferences
@@ -314,7 +315,7 @@ Responsibilities:
 - Brand logo
 - Product-stage badge controlled by `VITE_PRODUCT_MODE` (`beta` by default)
 - Primary navigation. Pricing is visible only to admin users; Charts and Workspace remain available to regular navigation.
-- The signed-in user menu shows the Admin and Grafana monitoring links only to admin users. Grafana opens in a new tab and uses `http://localhost:3001` for local development or the public `VITE_GRAFANA_URL` setting in deployments. The link is hidden when a deployed URL is missing or is not HTTP(S).
+- The signed-in user menu shows the Admin and Grafana monitoring links only to admin users. Grafana opens in a new tab and uses `http://localhost:3001` for local development or the public `VITE_GRAFANA_URL` setting passed from a GitHub Repository Variable through a Docker build argument. The link is hidden when a deployed URL is missing or is not HTTP(S).
 - On mobile, primary navigation is shown as a single-row horizontal scroll list.
 - Google login button
 - Logout button

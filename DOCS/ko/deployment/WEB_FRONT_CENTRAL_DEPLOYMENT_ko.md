@@ -46,8 +46,9 @@ ghcr.io/catchnextmoving/web-front:<main merge commit SHA>
 ghcr.io/catchnextmoving/web-front@sha256:<digest>
 ```
 
-기존 `FRONTEND_PROD_ENV` secret이 있으면 BuildKit secret으로 빌드 단계에만 전달한다. 원본 환경 파일은 최종 이미지에 남지 않는다. Vite 환경값은 브라우저 번들에 포함되는 공개 설정만 사용해야 한다.
-관리자 사용자 메뉴에서 운영 Grafana 링크를 제공하려면 이 secret에 `VITE_GRAFANA_URL=https://<운영 Grafana 주소>`를 추가한다. 값이 없거나 HTTP(S) URL이 아니면 운영 빌드에서 링크를 표시하지 않는다.
+기존 `FRONTEND_PROD_ENV` secret이 있으면 BuildKit secret으로 빌드 단계에만 전달한다. 원본 환경 파일은 최종 이미지에 남지 않는다. API 주소와 GTM 등 기존 설정을 보존하기 위해 Grafana 주소만 추가하려고 이 secret 전체를 덮어쓰지 않는다.
+
+관리자 사용자 메뉴의 운영 Grafana 링크는 GitHub Repository Variable `VITE_GRAFANA_URL`로 관리한다. 릴리스 Workflow가 이 공개 값을 같은 이름의 Docker build argument로 전달하고, Dockerfile이 Vite 빌드 환경에 주입한다. 운영 값은 `http://172.30.1.200:13000`이며, 값이 없거나 HTTP(S) URL이 아니면 운영 빌드에서 링크를 표시하지 않는다.
 
 ## 중앙 호출 계약
 
@@ -77,6 +78,7 @@ payload:
 
 ```text
 Repository variable: CNT_DEPLOY_APP_CLIENT_ID
+Repository variable: VITE_GRAFANA_URL
 Repository secret:   CNT_DEPLOY_APP_PRIVATE_KEY
 ```
 
