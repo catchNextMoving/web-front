@@ -45,7 +45,7 @@ export function MarketChartMetrics({
     >
       <div className={styles.marketIdentity}>
         <span>{listing?.displayName ?? '-'}</span>
-        <strong>{timeframe.toUpperCase()}</strong>
+        <strong>{timeframe}</strong>
         {listing && !listing.tradingSupported ? (
           <span className={styles.unsupportedStatus}>
             {t('marketChart.tradingUnsupported')} · {getMarketListingStatusLabel(listing.status, t)}

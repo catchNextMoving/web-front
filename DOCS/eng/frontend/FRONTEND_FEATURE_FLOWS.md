@@ -258,6 +258,8 @@ Flow:
 10. The display window retains at most 5,000 candles; candles evicted from the opposite edge enter a 5,000-candle in-memory cache scoped to the current symbol and timeframe and are preferred on reverse pans.
 11. Unsupported and delisted symbols remain selectable for historical charts, with warning treatment in the symbol list and price summary.
 
+Monthly `1M` and yearly `1y` candles are selectable when provided by the catalog. Timeframe units use Korean `초·분·시·일·주·월·년` or English `s·m·h·d·w·M·y`, while request codes remain unchanged. Calendar pagination follows UTC month/year boundaries and short histories display the available candles. Results may include forming candles; monthly/yearly intervals are not added to similarity search.
+
 `highlightStartTime` and `highlightEndTime` are preserved in the URL contract for search-result navigation, but the chart highlight overlay is not rendered yet.
 
 The detailed backend contract and remaining TODOs live in `DOCS/ko/market-data/MARKET_DATA_BACKEND_INTEGRATION_ko.md`.

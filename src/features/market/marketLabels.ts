@@ -1,6 +1,23 @@
 import type { MarketListingStatus } from '../../lib/api/marketData'
 import type { Translator } from '../../types'
 
+export function getTimeframeUnitLabel(unit: string, t: Translator) {
+  const messageKey = {
+    s: 'marketChart.timeframeUnit.second',
+    m: 'marketChart.timeframeUnit.minute',
+    h: 'marketChart.timeframeUnit.hour',
+    d: 'marketChart.timeframeUnit.day',
+    w: 'marketChart.timeframeUnit.week',
+    M: 'marketChart.timeframeUnit.month',
+    y: 'marketChart.timeframeUnit.year',
+    other: 'marketChart.timeframeUnit.other',
+  } as const
+
+  return Object.hasOwn(messageKey, unit)
+    ? t(messageKey[unit as keyof typeof messageKey])
+    : unit
+}
+
 export function getAssetClassLabel(assetClass: string, t: Translator) {
   const messageKey = {
     commodity: 'marketChart.assetClassCommodity',

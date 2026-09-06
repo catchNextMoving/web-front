@@ -15,11 +15,50 @@ import { quickMarketIndicatorIds, toggleMarketIndicator } from '../src/features/
 import { useMarketIndicatorCalculationInputs } from '../src/features/market/useMarketIndicatorCalculationInputs.ts'
 import { createTranslator } from '../src/i18n/messages.ts'
 import type { MarketListing } from '../src/lib/api/marketData.ts'
-import { MarketChartControls } from '../src/pages/MarketChartControls.tsx'
+import { MarketChartControls, MarketTimeframeControls } from '../src/pages/MarketChartControls.tsx'
+import { createTimeframeGroups } from '../src/features/market/marketTimeframes.ts'
 
 const t = createTranslator('ko')
 
 afterEach(() => cleanup())
+
+describe('calendar timeframe controls', () => {
+  test.each(['ko', 'en'] as const)('selects catalog monthly/yearly codes with %s labels by keyboard', async (locale) => {
+    const user = userEvent.setup()
+    const onTimeframeChange = vi.fn()
+    render(<MarketTimeframeControls
+      availableTimeframeGroups={createTimeframeGroups(['1M', '1y'])}
+      onTimeframeChange={onTimeframeChange}
+      t={createTranslator(locale)}
+      timeframe="1M"
+    />)
+    expect(screen.getByText(locale === 'ko' ? '월' : 'M')).toBeTruthy()
+    expect(screen.getByText(locale === 'ko' ? '년' : 'y')).toBeTruthy()
+    expect(screen.getByRole('button', { name: locale === 'ko' ? '1월' : '1M' }).getAttribute('aria-pressed')).toBe('true')
+    await user.tab()
+    await user.keyboard('{Enter}')
+    expect(onTimeframeChange).toHaveBeenLastCalledWith('1M')
+    await user.tab()
+    await user.keyboard('{Enter}')
+    expect(onTimeframeChange).toHaveBeenLastCalledWith('1y')
+  })
+
+  test('does not offer calendar timeframes absent from the selected catalog listing', () => {
+    render(<MarketTimeframeControls
+      availableTimeframeGroups={createTimeframeGroups(['1d'])}
+      onTimeframeChange={vi.fn()}
+      t={t}
+      timeframe="1d"
+    />)
+    expect(screen.queryByRole('button', { name: '1월' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '1년' })).toBeNull()
+  })
+
+  test.each(['1m', '1M', '1y'])('preserves the case-sensitive %s code in the chart summary', (timeframe) => {
+    render(<MarketChartMetrics candles={[]} listing={marketListing()} locale="ko" t={t} timeframe={timeframe} />)
+    expect(screen.getByText(timeframe)).toBeTruthy()
+  })
+})
 
 describe('market indicator controls', () => {
   test('quick controls keep MA, BOLL, RSI, and VOL in their configured order', () => {

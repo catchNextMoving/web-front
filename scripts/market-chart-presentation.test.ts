@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { advanceTimeframe, createTimeframeGroups } from '../src/features/market/marketTimeframes.ts'
 import {
   getCandleChangePercent,
   getChartTooltipPosition,
@@ -57,6 +58,31 @@ import {
 import type { MarketCandle } from '../src/lib/api/marketData.ts'
 import type { MarketListing } from '../src/lib/api/marketData.ts'
 import { filterMarketListingOptions } from '../src/features/market/useMarketSymbolCombobox.ts'
+
+test('calendar timeframes retain catalog order and distinguish minutes, months, and years', () => {
+  assert.deepEqual(createTimeframeGroups(['1m', '5m', '1w', '1M', '1y']), [
+    { label: 'm', items: ['1m', '5m'] },
+    { label: 'w', items: ['1w'] },
+    { label: 'M', items: ['1M'] },
+    { label: 'y', items: ['1y'] },
+  ])
+  assert.deepEqual(createTimeframeGroups(['1d']), [{ label: 'd', items: ['1d'] }])
+})
+
+test('calendar ranges advance across short months, leap years, and year boundaries in UTC', () => {
+  const epoch = (date: string) => Date.parse(date) / 1_000
+  for (const [start, timeframe, count, end] of [
+    ['2023-02-01T00:00:00Z', '1M', 1, '2023-03-01T00:00:00Z'],
+    ['2024-02-01T00:00:00Z', '1M', 1, '2024-03-01T00:00:00Z'],
+    ['2024-12-01T00:00:00Z', '1M', 2, '2025-02-01T00:00:00Z'],
+    ['2024-01-01T00:00:00Z', '1y', 1, '2025-01-01T00:00:00Z'],
+    ['2023-01-01T00:00:00Z', '1y', 3, '2026-01-01T00:00:00Z'],
+  ] as const) {
+    assert.equal(advanceTimeframe(epoch(start), timeframe, count), epoch(end))
+  }
+  assert.equal(advanceTimeframe(1_000, '5m', 3), 1_900)
+  assert.equal(advanceTimeframe(1_000, '1h', 2), 8_200)
+})
 
 test('price precision follows the loaded candle values up to exchange-style eight decimals', () => {
   assert.equal(getMarketPriceFractionDigits([candle(63_245.12)]), 2)
