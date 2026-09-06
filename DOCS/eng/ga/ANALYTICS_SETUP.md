@@ -37,6 +37,20 @@ Related files:
 - Backend-dependent values such as sign-up completion should be sent only after the API response includes the required field.
 - After changing GTM tag settings, verify event delivery through GTM Preview and GA4 DebugView.
 
+### Member identification: GA4 User-ID
+
+- Map the permanent service `userId` from `/api/v1/auth/me` to the string `AuthUser.accountId`. Never substitute email, name, phone number, or OAuth `sub`. Omit User-ID when the value is absent or invalid. The server must serialize large numeric IDs as strings to avoid precision loss.
+- On session restoration, auth callback, and profile refresh, queue the equivalent of `gtag('set', { user_id: accountId })` in the existing `window.dataLayer`. Use the Google `gtag` queue's `Arguments` format; do not load an additional Google script or add a measurement ID to the frontend.
+- Set identity before the login-completion event and subsequent navigation. Clear an existing ID with actual `null` on successful logout, session expiry, or an anonymous response. Emit `logout_complete` after clearing. Preserve identity when the logout request fails.
+- Skip repeated updates for the same ID. Check auth-state revisions so a response started before logout or expiry cannot restore a stale identity.
+- When `VITE_GTM_ID` is empty, queue neither User-ID nor events. Preserve the disabled tracking in local `.env.local`.
+- The initial page view can be anonymous while the member request is pending. Do not resend it just to attach an ID.
+- Let the existing GTM Google tag use the global setting. Do not override `user_id` in tag settings or register it as an event parameter, user property, or custom dimension.
+- In GA Admin → Data display → Reporting identity, use **Blended** or **Observed** to use User-ID in reports, not Device-based.
+- This connects activity across browsers signed in with the same member ID. It does not reduce visit/event counts to one or retroactively merge all anonymous or pre-implementation activity. Internal-traffic exclusion is separate.
+
+Reference: [Google's User-ID implementation guide](https://developers.google.com/analytics/devguides/collection/ga4/user-id).
+
 ## 3) Currently Implemented Events
 
 ### `page_view`
@@ -54,7 +68,7 @@ page_path
 page_title
 ```
 
-GTM/GA4 setup status:
+GTM workspace configuration (distinct from the live publication status in section 5):
 
 - Google tag automatic page views are not used to avoid duplicate page-view collection.
 - Three GTM Data Layer Variables have been created.
@@ -310,7 +324,14 @@ Status:
 
 ## 5) GTM Setup Status
 
-Completed setup:
+Console inspection on 2026-09-05:
+
+- GA property `538469109` already uses **Blended** reporting identity. It supports User-ID, so it was left unchanged.
+- GTM live version is **2 — GA4 기본 태그 추가**. It runs one Google tag targeting `G-VLVGD84Q8K` on `Initialization - All Pages`, with no separate `user_id` override. No tags were added or published for this User-ID implementation.
+- Workspace 3 has six pre-existing unpublished changes: one Google tag modification and five additions for the page-view event tag, trigger, and variables. The page-view configuration below describes the workspace, not a completed production publication. These changes were neither modified nor published and require separate review.
+- Internal/developer traffic filters were not changed during User-ID implementation. Later on 2026-09-05, the user confirmed the internal-traffic test results and requested activation: `Internal Traffic` was set to **Active**, while `Developer Traffic` remained **Testing**. This PR does not publish filter settings or existing GTM changes.
+
+Page-view configuration prepared in the workspace:
 
 1. Set up a Google tag or GA4 tag that targets `G-VLVGD84Q8K`.
 2. Disable Google tag automatic page views or exclude them from GA4 delivery criteria to prevent duplicate collection.
@@ -354,6 +375,8 @@ Local code verification:
 ```bash
 npm run build
 npm run lint
+npm run test:analytics
+npm run test:account
 ```
 
 Browser verification:
@@ -364,3 +387,14 @@ Browser verification:
 4. After the auth callback, verify `login_complete` or `login_failed`.
 5. Upload an image and verify `chart_image_selected`.
 6. Run a search and verify `chart_search_start`, `chart_search_success`, or `chart_search_failure`.
+
+Post-deployment User-ID verification:
+
+1. Keep production tracking disabled locally and use the automated tests above to verify command ordering, identity clearing, stale responses, and the tracking-disabled guard.
+2. Verify that the actual `/auth/me` response includes the permanent service `userId`. If absent, extend the backend contract; do not substitute personal information.
+3. In GTM Preview, verify that the User-ID setting is processed before navigation events after login and that the GA collection request's `uid` contains the member ID. Requests after logout must not contain the previous `uid`.
+4. Sign into the same account in a different browser and verify the same `uid`. Different accounts must use different IDs.
+5. After GA processing, use the built-in Signed in with user ID dimension or User Explorer to validate collection. Do not create a custom dimension to expose raw IDs.
+6. Verify from a separate test network that is not excluded as internal traffic. Keep the internal-traffic filter active and the developer-traffic filter in testing until separately validated. Do not re-enable production GA tracking locally or enable debug mode for every visitor.
+
+Code verification does not replace live collection verification. Do not consider production User-ID complete before deployment.

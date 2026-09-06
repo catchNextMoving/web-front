@@ -107,6 +107,7 @@ export type Page =
 - 앱 최초 진입 시 현재 사용자 조회
 - `/auth/callback` 진입 시 사용자 조회 후 `/`로 replace 이동
 - 로그인 시작, 로그인 완료/실패, 로그아웃 analytics 이벤트 전송
+- 서비스 회원 `userId`를 매핑한 `accountId`만 GA4 User-ID로 설정하고, 로그아웃 성공·세션 만료 시 해제한다. 개인정보로 대체하지 않으며 지연된 인증 응답이 이전 ID를 복원하지 않도록 보호한다.
 - 로그아웃 API 전에 차트 검색 SSE/polling 종료 callback을 실행하고 실패 callback으로 재연결 요청
 - 본인인증 유도 모달 노출 상태 관리
 - PortOne 다날 본인인증 prepare, SDK 실행, complete 호출과 toast 처리

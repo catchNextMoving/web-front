@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { NavigateFunction } from 'react-router-dom'
 import { isPhoneVerificationPromptEnabled } from '../../config/featureFlags'
 import {
@@ -16,7 +16,7 @@ import {
   runKrIdentityVerification,
 } from '../identity/identityVerificationFlow'
 import type { KrIdentityVerificationCompleteResponse } from '../../lib/api/identity'
-import { pushAnalyticsEvent } from '../../lib/analytics'
+import { pushAnalyticsEvent, setAnalyticsUserId } from '../../lib/analytics'
 import type { Page, Translator } from '../../types'
 
 type ToastTone = 'error' | 'info' | 'success'
@@ -43,25 +43,31 @@ export function useAuthFlow({
   const [showPhoneVerificationPrompt, setShowPhoneVerificationPrompt] = useState(false)
   const initialPageRef = useRef(page)
   const authUserRef = useRef<AuthUser | null>(null)
+  const authRevisionRef = useRef(0)
 
-  useEffect(() => {
-    authUserRef.current = authUser
-  }, [authUser])
+  const applyAuthUser = useCallback((user: AuthUser | null) => {
+    authRevisionRef.current += 1
+    authUserRef.current = user
+    // Update synchronously, before login events or navigation can use the previous identity.
+    setAnalyticsUserId(user?.accountId)
+    setAuthUser(user)
+  }, [])
 
   useEffect(() => {
     let isMounted = true
+    const revision = authRevisionRef.current
 
     if (initialPageRef.current !== 'authCallback') {
       refreshCsrfCookie()
         .then(getCurrentUser)
         .then((user) => {
-          if (isMounted) {
-            setAuthUser(user)
+          if (isMounted && revision === authRevisionRef.current) {
+            applyAuthUser(user)
           }
         })
         .catch(() => {
-          if (isMounted) {
-            setAuthUser(null)
+          if (isMounted && revision === authRevisionRef.current) {
+            applyAuthUser(null)
           }
         })
     }
@@ -69,7 +75,7 @@ export function useAuthFlow({
     return () => {
       isMounted = false
     }
-  }, [])
+  }, [applyAuthUser])
 
   useEffect(() => {
     return listenSessionExpired(() => {
@@ -77,11 +83,10 @@ export function useAuthFlow({
         showToast(t('auth.sessionExpired'), 'info')
       }
 
-      authUserRef.current = null
-      setAuthUser(null)
+      applyAuthUser(null)
       setShowPhoneVerificationPrompt(false)
     })
-  }, [showToast, t])
+  }, [applyAuthUser, showToast, t])
 
   useEffect(() => {
     if (page !== 'authCallback') {
@@ -89,16 +94,17 @@ export function useAuthFlow({
     }
 
     let isMounted = true
+    const revision = authRevisionRef.current
 
     refreshCsrfCookie()
       .then(getCurrentUser)
       .then((user) => {
-        if (!isMounted) {
+        if (!isMounted || revision !== authRevisionRef.current) {
           return
         }
 
+        applyAuthUser(user)
         if (user) {
-          setAuthUser(user)
           pushAnalyticsEvent('login_complete', {
             identity_verified: Boolean(user.identityVerified),
             method: user.provider,
@@ -120,10 +126,11 @@ export function useAuthFlow({
         routerNavigate('/', { replace: true })
       })
       .catch(() => {
-        if (!isMounted) {
+        if (!isMounted || revision !== authRevisionRef.current) {
           return
         }
 
+        applyAuthUser(null)
         showToast(t('auth.loginFailed'), 'error')
         pushAnalyticsEvent('login_failed', {
           reason: 'current_user_request_failed',
@@ -134,7 +141,7 @@ export function useAuthFlow({
     return () => {
       isMounted = false
     }
-  }, [page, routerNavigate, showToast, t])
+  }, [applyAuthUser, page, routerNavigate, showToast, t])
 
   function handleGoogleLogin() {
     try {
@@ -157,8 +164,8 @@ export function useAuthFlow({
     try {
       beforeRequest?.()
       await logout()
+      applyAuthUser(null)
       pushAnalyticsEvent('logout_complete')
-      setAuthUser(null)
       setShowPhoneVerificationPrompt(false)
     } catch {
       onFailure?.()
@@ -167,15 +174,20 @@ export function useAuthFlow({
   }
 
   async function refreshCurrentUser() {
+    const revision = authRevisionRef.current
     const user = await getCurrentUser()
-    setAuthUser(user)
-    return user
+    if (revision === authRevisionRef.current) {
+      applyAuthUser(user)
+    }
+    return authUserRef.current
   }
 
   async function updateCurrentUserProfile(input: UpdateMyProfileInput) {
+    const revision = authRevisionRef.current
     const user = await updateMyProfile(input)
-    authUserRef.current = user
-    setAuthUser(user)
+    if (revision === authRevisionRef.current) {
+      applyAuthUser(user)
+    }
     return user
   }
 

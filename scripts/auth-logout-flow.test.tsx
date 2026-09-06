@@ -5,7 +5,15 @@ import type { NavigateFunction } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { useAuthFlow } from '../src/features/auth/useAuthFlow.ts'
 import type { AuthUser } from '../src/lib/api/auth.ts'
-import type { Translator } from '../src/types.ts'
+import { notifySessionExpired } from '../src/lib/api/session.ts'
+import type { Page, Translator } from '../src/types.ts'
+
+const analyticsMocks = vi.hoisted(() => ({
+  setAnalyticsUserId: vi.fn(),
+  pushAnalyticsEvent: vi.fn(),
+}))
+
+vi.mock('../src/lib/analytics', () => analyticsMocks)
 
 const authApiMocks = vi.hoisted(() => ({
   getCurrentUser: vi.fn(),
@@ -34,6 +42,8 @@ vi.mock('../src/lib/api/client.ts', async (importOriginal) => ({
 const t = ((key: string) => key) as Translator
 
 beforeEach(() => {
+  analyticsMocks.setAnalyticsUserId.mockReset()
+  analyticsMocks.pushAnalyticsEvent.mockReset()
   authApiMocks.getCurrentUser.mockReset()
   authApiMocks.getGoogleLoginUrl.mockReset()
   authApiMocks.logout.mockReset()
@@ -108,16 +118,127 @@ describe('profile update lifecycle', () => {
   })
 })
 
-function renderAuthFlow() {
+describe('analytics identity lifecycle', () => {
+  test('restores the service account ID, never the email or OAuth subject', async () => {
+    const user = createAuthUser({ accountId: '42' })
+    authApiMocks.getCurrentUser.mockResolvedValue(user)
+    const { result } = renderAuthFlow()
+    await waitFor(() => expect(result.current.authUser).toEqual(user))
+    expect(analyticsMocks.setAnalyticsUserId).toHaveBeenLastCalledWith('42')
+  })
+
+  test('sets identity before the login event and navigation', async () => {
+    authApiMocks.getCurrentUser.mockResolvedValue(createAuthUser({ accountId: '42' }))
+    const { routerNavigate } = renderAuthFlow('authCallback')
+    await waitFor(() => expect(routerNavigate).toHaveBeenCalled())
+    expect(analyticsMocks.setAnalyticsUserId).toHaveBeenCalledWith('42')
+    expect(analyticsMocks.pushAnalyticsEvent).toHaveBeenCalledWith('login_complete', expect.any(Object))
+    expect(analyticsMocks.setAnalyticsUserId.mock.invocationCallOrder[0])
+      .toBeLessThan(analyticsMocks.pushAnalyticsEvent.mock.invocationCallOrder[0])
+    expect(analyticsMocks.setAnalyticsUserId.mock.invocationCallOrder[0])
+      .toBeLessThan(routerNavigate.mock.invocationCallOrder[0])
+  })
+
+  test('does not substitute personal information when accountId is absent', async () => {
+    authApiMocks.getCurrentUser.mockResolvedValue(createAuthUser())
+    const { result } = renderAuthFlow()
+    await waitFor(() => expect(result.current.authUser).not.toBeNull())
+    expect(analyticsMocks.setAnalyticsUserId).toHaveBeenLastCalledWith(undefined)
+  })
+
+  test('clears identity before logout_complete, but preserves it on logout failure', async () => {
+    authApiMocks.getCurrentUser.mockResolvedValue(createAuthUser({ accountId: '42' }))
+    const { result } = renderAuthFlow()
+    await waitFor(() => expect(result.current.authUser).not.toBeNull())
+    authApiMocks.logout.mockRejectedValueOnce(new Error('offline'))
+    await act(async () => result.current.handleLogout())
+    expect(analyticsMocks.setAnalyticsUserId).toHaveBeenLastCalledWith('42')
+    expect(result.current.authUser?.accountId).toBe('42')
+    await act(async () => result.current.handleLogout())
+    expect(result.current.authUser).toBeNull()
+    expect(analyticsMocks.setAnalyticsUserId).toHaveBeenLastCalledWith(undefined)
+    expect(analyticsMocks.setAnalyticsUserId.mock.invocationCallOrder.at(-1))
+      .toBeLessThan(analyticsMocks.pushAnalyticsEvent.mock.invocationCallOrder.at(-1)!)
+  })
+
+  test.each(['refresh', 'profile'] as const)('does not restore a logged-out ID from a late %s response', async (operation) => {
+    const user = createAuthUser({ accountId: '42' })
+    authApiMocks.getCurrentUser.mockResolvedValue(user)
+    const { result } = renderAuthFlow()
+    await waitFor(() => expect(result.current.authUser).toEqual(user))
+    const pending = deferred<AuthUser>()
+    if (operation === 'refresh') authApiMocks.getCurrentUser.mockReturnValueOnce(pending.promise)
+    else authApiMocks.updateMyProfile.mockReturnValueOnce(pending.promise)
+    let request: Promise<unknown>
+    act(() => {
+      request = operation === 'refresh'
+        ? result.current.refreshCurrentUser()
+        : result.current.updateCurrentUserProfile({ nickname: 'updated' })
+    })
+    await act(async () => result.current.handleLogout())
+    await act(async () => {
+      pending.resolve(user)
+      await request
+    })
+    expect(result.current.authUser).toBeNull()
+    expect(analyticsMocks.setAnalyticsUserId).toHaveBeenLastCalledWith(undefined)
+  })
+
+  test('clears identity on expiry and ignores an outstanding refresh', async () => {
+    const user = createAuthUser({ accountId: '42' })
+    authApiMocks.getCurrentUser.mockResolvedValue(user)
+    const { result } = renderAuthFlow()
+    await waitFor(() => expect(result.current.authUser).toEqual(user))
+    const pending = deferred<AuthUser>()
+    authApiMocks.getCurrentUser.mockReturnValueOnce(pending.promise)
+    let request: Promise<unknown>
+    act(() => { request = result.current.refreshCurrentUser() })
+    act(() => notifySessionExpired())
+    expect(analyticsMocks.setAnalyticsUserId).toHaveBeenLastCalledWith(undefined)
+    await act(async () => { pending.resolve(user); await request })
+    expect(result.current.authUser).toBeNull()
+    expect(analyticsMocks.setAnalyticsUserId).toHaveBeenCalledTimes(2)
+  })
+
+  test('ignores initial restoration after session expiry', async () => {
+    const pending = deferred<AuthUser>()
+    authApiMocks.getCurrentUser.mockReturnValue(pending.promise)
+    const { result } = renderAuthFlow()
+    await waitFor(() => expect(authApiMocks.getCurrentUser).toHaveBeenCalled())
+    act(() => notifySessionExpired())
+    await act(async () => pending.resolve(createAuthUser({ accountId: '42' })))
+    expect(result.current.authUser).toBeNull()
+    expect(analyticsMocks.setAnalyticsUserId).not.toHaveBeenCalledWith('42')
+  })
+
+  test('clears identity on a failed auth callback', async () => {
+    authApiMocks.getCurrentUser.mockRejectedValue(new Error('offline'))
+    const { routerNavigate } = renderAuthFlow('authCallback')
+    await waitFor(() => expect(routerNavigate).toHaveBeenCalled())
+    expect(analyticsMocks.setAnalyticsUserId).toHaveBeenLastCalledWith(undefined)
+    expect(analyticsMocks.pushAnalyticsEvent).toHaveBeenCalledWith('login_failed', {
+      reason: 'current_user_request_failed',
+    })
+  })
+})
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((resolvePromise) => { resolve = resolvePromise })
+  return { promise, resolve }
+}
+
+function renderAuthFlow(page: Page = 'workspace') {
   const showToast = vi.fn()
+  const routerNavigate = vi.fn()
   const rendered = renderHook(() => useAuthFlow({
-    page: 'workspace',
-    routerNavigate: vi.fn() as NavigateFunction,
+    page,
+    routerNavigate: routerNavigate as NavigateFunction,
     showToast,
     t,
   }))
 
-  return { ...rendered, showToast }
+  return { ...rendered, showToast, routerNavigate }
 }
 
 function createAuthUser(overrides: Partial<AuthUser> = {}): AuthUser {

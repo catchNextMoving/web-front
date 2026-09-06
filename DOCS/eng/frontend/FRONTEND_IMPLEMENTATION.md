@@ -103,6 +103,7 @@ Responsibilities:
 - Load the current user on initial app entry
 - Handle `/auth/callback`, then replace the URL with `/`
 - Send login start/complete/failure and logout analytics events
+- Set GA4 User-ID only from `accountId`, mapped from the permanent service `userId`, and clear it on successful logout or session expiry. Never substitute personal information; guard against delayed auth responses restoring a stale ID.
 - Run chart-search SSE/polling cleanup before the logout API and request reconnect through the failure callback
 - Manage identity verification prompt state
 - Start identity verification and show toast feedback
