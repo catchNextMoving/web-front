@@ -109,6 +109,8 @@ export type WorkspaceMessageKey =
   | 'workspace.results.more'
   | 'workspace.results.needsInput'
   | 'workspace.results.needsInputDescription'
+  | 'workspace.results.imageReplacement'
+  | 'workspace.results.imageReplacementDescription'
   | 'workspace.results.missingFields'
   | 'workspace.results.empty'
   | 'workspace.results.emptyDescription'
@@ -230,6 +232,8 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.results.more': '5위 이후 결과 보기',
     'workspace.results.needsInput': '추가 정보가 필요합니다.',
     'workspace.results.needsInputDescription': '심볼, 봉 단위, 기간 정보를 보완한 뒤 다시 검색하세요.',
+    'workspace.results.imageReplacement': '다른 차트 이미지를 첨부해 주세요',
+    'workspace.results.imageReplacementDescription': '차트정보를 인식할 수 없습니다. 다른 이미지를 첨부해 주세요.',
     'workspace.results.missingFields': '필요한 항목',
     'workspace.results.empty': '검색 결과가 없습니다.',
     'workspace.results.emptyDescription': '검색 범위를 넓히거나 다른 차트 이미지로 다시 시도하세요.',
@@ -350,6 +354,8 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.results.more': 'Show results after rank 4',
     'workspace.results.needsInput': 'More information is needed.',
     'workspace.results.needsInputDescription': 'Add the symbol, timeframe, or date range and search again.',
+    'workspace.results.imageReplacement': 'Attach another chart image',
+    'workspace.results.imageReplacementDescription': "We couldn't recognize chart information. Please attach another image.",
     'workspace.results.missingFields': 'Required fields',
     'workspace.results.empty': 'No search results.',
     'workspace.results.emptyDescription': 'Try a wider scope or another chart image.',

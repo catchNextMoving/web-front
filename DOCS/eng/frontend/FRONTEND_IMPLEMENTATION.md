@@ -209,10 +209,13 @@ Responsibilities:
 - Adds a thin divider after each completed question-answer turn
 - Opens user-message image attachments only by mouse click, not Enter/Space, in a viewport-sized preview that preserves the original aspect ratio
 - Closes the image preview by close button, backdrop click, or `Escape`, with keyboard focus restored after closing
+- Resolves the enlarged preview by attachment ID from the current message, closing it when an image replacement response removes the attachment
 - Keeps the message timeline pinned to the latest message when new messages or search states arrive
 - Delegates assistant result rendering to `WorkspaceSearchResults`
 
 ### `src/pages/workspace/WorkspaceSearchResults.tsx`
+Uses `chartSearchImageReplacement.ts` to identify `NEEDS_INPUT` + `IMAGE_REPLACEMENT_REQUIRED` and render Korean/English replacement guidance instead of server-authored copy. `chartSearchRealtimeState.ts` removes the associated USER image attachments and preserves rejection across delayed history responses. Ordinary additional-input and failure handling remain unchanged.
+
 Renders assistant search results inside the workspace.
 
 Responsibilities:

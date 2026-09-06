@@ -280,10 +280,13 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 - 완료된 질문-응답 단위 끝에 얇은 구분선 표시
 - USER 메시지 첨부 이미지를 마우스로 클릭하면 원본 비율을 유지한 확대 미리보기 표시하며, Enter/Space 키로는 열지 않음
 - 확대 미리보기는 닫기 버튼, 배경 클릭, `Escape` 키로 닫고 열기/닫기 후 키보드 포커스 복원
+- 확대 미리보기는 현재 메시지의 첨부 ID로 조회하므로 이미지 재첨부 요청으로 첨부가 제거되면 함께 닫힘
 - 새 메시지나 검색 상태 갱신 시 메시지 타임라인을 최신 메시지 위치로 유지
 - `WorkspaceSearchResults`로 ASSISTANT 검색 결과 표시
 
 ### `src/pages/workspace/WorkspaceSearchResults.tsx`
+`chartSearchImageReplacement.ts`로 `NEEDS_INPUT` + `IMAGE_REPLACEMENT_REQUIRED`를 식별하고 서버 문구 대신 한·영 재첨부 안내를 표시한다. `chartSearchRealtimeState.ts`는 해당 USER 이미지 첨부를 제거하고 늦은 이력 응답에도 거절 상태를 유지한다. 일반 추가 정보 요청과 실패 처리는 기존대로 유지한다.
+
 워크스페이스의 ASSISTANT 검색 결과 렌더링을 담당한다.
 
 주요 역할:

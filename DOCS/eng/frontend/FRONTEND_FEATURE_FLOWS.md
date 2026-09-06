@@ -203,6 +203,8 @@ Upload size limit:
 8MB
 ```
 
+`NEEDS_INPUT` + `IMAGE_REPLACEMENT_REQUIRED` ends search loading and request polling even during image analysis, and displays Korean/English replacement guidance. Live, polling, and reconnect responses identify the rejected USER image by `userMessageId`; remove it and close any open enlarged preview. The local upload preview is released after successful submission. The server also excludes the attachment from refreshed history, and known rejection states are reapplied to delayed history responses. Users submit a new image through the existing upload flow to start a new search. Ordinary `SEARCH_NEEDS_INPUT` and `FAILED` presentation and attachment retention remain unchanged.
+
 ## Workspace Result Selection
 
 Related files:

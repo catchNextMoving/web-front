@@ -763,8 +763,9 @@ function UserMessageArticle({
     const fileName = attachment.originalFilename?.trim()
     return fileName ? [{ id: attachment.id, fileName }] : []
   })
-  const [previewAttachment, setPreviewAttachment] = useState<ChatAttachment | null>(null)
-  const closeImagePreview = useCallback(() => setPreviewAttachment(null), [])
+  const [previewAttachmentId, setPreviewAttachmentId] = useState<number | null>(null)
+  const previewAttachment = message.attachments.find((attachment) => attachment.id === previewAttachmentId)
+  const closeImagePreview = useCallback(() => setPreviewAttachmentId(null), [])
 
   return (
     <>
@@ -775,7 +776,7 @@ function UserMessageArticle({
               <span
                 className={styles.userMessageAttachmentFrame}
                 key={attachment.id}
-                onClick={() => setPreviewAttachment(attachment)}
+                onClick={() => setPreviewAttachmentId(attachment.id)}
                 title={t('workspace.imagePreview.open')}
               >
                 <img

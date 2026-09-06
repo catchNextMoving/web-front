@@ -6,6 +6,7 @@ import {
   formatScore,
 } from '../../features/search/chartSearchPresentation'
 import { getChartSearchFailureMessage } from '../../features/search/chartSearchErrorPresentation'
+import { isImageReplacementRequired } from '../../features/search/chartSearchImageReplacement'
 import { readResultSet } from '../../features/search/chartSearchResponse'
 import {
   readString,
@@ -31,6 +32,14 @@ export function AssistantSearchContent({
   }
 
   if (normalizedStatus === 'NEEDS_INPUT' || normalizedStatus === 'NEEDS_CLARIFICATION') {
+    if (isImageReplacementRequired(contentJson)) {
+      return (
+        <SearchProgressState
+          message={t('workspace.results.imageReplacementDescription')}
+          title={t('workspace.results.imageReplacement')}
+        />
+      )
+    }
     const missingFields = readStringList(contentJson.missingFields) ?? readStringList(contentJson.missing_fields) ?? []
     const missingFieldText = missingFields.length > 0 ? missingFields.join(', ') : null
     const description = readString(contentJson.errorMessage) ?? message ?? t('workspace.results.needsInputDescription')

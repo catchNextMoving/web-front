@@ -2,6 +2,7 @@
 
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import type { DragEvent } from 'react'
 import type { ChatMessage, ChatThread } from '../../src/lib/api/chat.ts'
 import type {
   ChartSearchSseChange,
@@ -233,6 +234,179 @@ describe('chat thread title updates', () => {
     expect(result.current.threads.find(({ id }) => id === threadOne.id)).toEqual(updatedThread)
   })
 })
+
+describe('chart image replacement', () => {
+  test.each(['chart-search', 'snapshot', 'polling'] as const)(
+    '%s stops the rejected request and removes only its image', async (source) => {
+      const rejectedUser = createImageMessage(99)
+      const otherUser = createImageMessage(199)
+      apiMocks.fetchChatMessages.mockResolvedValue({
+        messages: [rejectedUser, createAssistantMessage(1, 100, 'RUNNING'), otherUser],
+        nextBeforeMessageId: null,
+      })
+      const { result } = renderChartSearchFlow()
+      await selectThread(result, threadOne)
+      expect(result.current.isResponsePending).toBe(true)
+      const connection = connections[0]!
+      const state = replacementState()
+      vi.useFakeTimers()
+
+      if (source === 'polling') {
+        apiMocks.fetchChartSearchRequest.mockResolvedValue(state)
+        act(() => connection.options.onError?.())
+        await act(async () => vi.advanceTimersByTimeAsync(0))
+      } else {
+        act(() => connection.onChanged([state], { changedRequestIds: [100], source }))
+        act(() => connection.options.onError?.())
+      }
+
+      expect(result.current.isResponsePending).toBe(false)
+      expect(result.current.messages.find(({ id }) => id === 99)?.attachments).toEqual([])
+      expect(result.current.messages.find(({ id }) => id === 199)).toEqual(otherUser)
+      const pollCount = apiMocks.fetchChartSearchRequest.mock.calls.length
+      await act(async () => vi.advanceTimersByTimeAsync(12000))
+      expect(apiMocks.fetchChartSearchRequest).toHaveBeenCalledTimes(pollCount)
+      expect(apiMocks.createChatMessage).not.toHaveBeenCalled()
+      expect(apiMocks.createChatThread).not.toHaveBeenCalled()
+
+      // An older polling result cannot resume this completed request.
+      act(() => connection.onChanged([createSearchState(1, 100, 'RUNNING')], {
+        changedRequestIds: [100], source: 'chart-search',
+      }))
+      expect(result.current.isResponsePending).toBe(false)
+    },
+  )
+
+  test('a stale history reload cannot restore the rejected attachment', async () => {
+    apiMocks.fetchChatMessages.mockResolvedValue({
+      messages: [createImageMessage(99), createAssistantMessage(1, 100, 'RUNNING')],
+      nextBeforeMessageId: null,
+    })
+    const { result } = renderChartSearchFlow()
+    await selectThread(result, threadOne)
+    act(() => connections[0]!.onChanged([replacementState()], {
+      changedRequestIds: [100], source: 'chart-search',
+    }))
+    act(() => result.current.handleThreadSelect(threadOne))
+    await waitFor(() => expect(result.current.messageListStatus).toBe('success'))
+    expect(result.current.messages[0]?.attachments).toEqual([])
+    expect(result.current.isResponsePending).toBe(false)
+  })
+
+  test('fresh history keeps replacement terminal without polling or retry', async () => {
+    apiMocks.fetchChatMessages.mockResolvedValue({
+      messages: [
+        { ...createImageMessage(99), attachments: [] },
+        { ...createAssistantMessage(1, 100, 'NEEDS_INPUT'), contentJson: replacementState().assistantContentJson },
+      ],
+      nextBeforeMessageId: null,
+    })
+    const { result } = renderChartSearchFlow()
+    await selectThread(result, threadOne)
+    expect(result.current.isResponsePending).toBe(false)
+    expect(result.current.messages[0]?.attachments).toEqual([])
+    vi.useFakeTimers()
+    act(() => connections[0]!.options.onError?.())
+    await act(async () => vi.advanceTimersByTimeAsync(12000))
+    expect(apiMocks.fetchChartSearchRequest).not.toHaveBeenCalled()
+    expect(apiMocks.createChatMessage).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    ['NEEDS_INPUT', 'SEARCH_NEEDS_INPUT'],
+    ['FAILED', 'IMAGE_ANALYSIS_FAILED'],
+  ])('preserves the original image for %s / %s', async (status, errorCode) => {
+    const user = createImageMessage(99)
+    apiMocks.fetchChatMessages.mockResolvedValue({
+      messages: [user, createAssistantMessage(1, 100, 'RUNNING')], nextBeforeMessageId: null,
+    })
+    const { result } = renderChartSearchFlow()
+    await selectThread(result, threadOne)
+    const state = replacementState()
+    state.status = status
+    state.assistantContentJson = { status, errorCode, requestId: 100 }
+    act(() => connections[0]!.onChanged([state], { changedRequestIds: [100], source: 'chart-search' }))
+    expect(result.current.messages[0]).toEqual(user)
+    expect(result.current.isResponsePending).toBe(false)
+  })
+
+  test('clears the uploaded local preview and submits a new image through the same upload flow', async () => {
+    const revokeObjectURL = vi.fn()
+    vi.stubGlobal('URL', class extends URL {
+      static createObjectURL = vi.fn((file: File) => `blob:${file.name}`)
+      static revokeObjectURL = revokeObjectURL
+    })
+    vi.stubGlobal('Image', class {
+      onload: (() => void) | null = null
+      set src(_value: string) { this.onload?.() }
+    })
+    const { result } = renderChartSearchFlow()
+    await selectThread(result, threadOne)
+    apiMocks.createChatMessage.mockResolvedValue({})
+    apiMocks.fetchChatMessages.mockResolvedValue({
+      messages: [createImageMessage(99), createAssistantMessage(1, 100, 'RUNNING')],
+      nextBeforeMessageId: null,
+    })
+
+    const first = new File(['invalid chart'], 'first.png', { type: 'image/png' })
+    await attachImage(result, first)
+    act(() => result.current.handleComposerSubmit())
+    await waitFor(() => expect(result.current.sendStatus).toBe('success'))
+    expect(result.current.previewUrl).toBeNull()
+    expect(result.current.selectedFile).toBeNull()
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:first.png')
+
+    act(() => connections[0]!.onChanged([replacementState()], {
+      changedRequestIds: [100], source: 'chart-search',
+    }))
+    expect(result.current.canSubmit).toBe(false)
+    const second = new File(['chart'], 'second.png', { type: 'image/png' })
+    await attachImage(result, second)
+    expect(result.current.canSubmit).toBe(true)
+    // A repeated old event must preserve the newly selected image.
+    act(() => connections[0]!.onChanged([replacementState()], {
+      changedRequestIds: [100], source: 'chart-search',
+    }))
+    expect(result.current.selectedFile).toBe(second)
+    apiMocks.fetchChatMessages.mockResolvedValue({
+      messages: [createImageMessage(199), createAssistantMessage(1, 200, 'PENDING')],
+      nextBeforeMessageId: null,
+    })
+    act(() => result.current.handleComposerSubmit())
+    await waitFor(() => expect(result.current.sendStatus).toBe('success'))
+    expect(apiMocks.createChatMessage).toHaveBeenCalledTimes(2)
+    expect(apiMocks.createChatMessage).toHaveBeenLastCalledWith(1, expect.objectContaining({ images: [second] }))
+    expect(result.current.isResponsePending).toBe(true)
+  })
+})
+
+function createImageMessage(id: number): ChatMessage {
+  return {
+    ...createAssistantMessage(1, id, ''), role: 'USER', contentJson: null,
+    attachments: [{
+      id: id + 1000, type: 'IMAGE', contentUrl: `/attachments/${id}`, originalFilename: `${id}.png`,
+      storageProvider: 'LOCAL', storageKey: `${id}`, mimeType: 'image/png', fileSizeBytes: 10,
+      width: 100, height: 100, sha256: null, metadataJson: null, createdAt: 1,
+    }],
+  }
+}
+
+function replacementState(): ChartSearchState {
+  return {
+    ...createSearchState(1, 100, 'NEEDS_INPUT'), userMessageId: 99,
+    stage: 'ANALYZING_IMAGE', completedAt: 2,
+    assistantContentJson: {
+      requestId: 100, status: 'NEEDS_INPUT', stage: 'ANALYZING_IMAGE',
+      errorCode: 'IMAGE_REPLACEMENT_REQUIRED', missingFields: ['image'], inputPattern: null, resultSet: null,
+    },
+  }
+}
+
+async function attachImage(result: ReturnType<typeof renderChartSearchFlow>['result'], file: File) {
+  await act(async () => result.current.handleDrop({
+    preventDefault: vi.fn(), dataTransfer: { files: [file] },
+  } as unknown as DragEvent<HTMLElement>))
+}
 
 function renderChartSearchFlow() {
   return renderHook(() => useChartSearchFlow({
