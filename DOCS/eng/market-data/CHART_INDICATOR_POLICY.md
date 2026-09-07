@@ -11,6 +11,7 @@ This document defines the data source, calculation rules, defaults, placement, a
 
 ## Candle loading and warmup
 
+- When the complete stored history is shorter than the display/warmup request, as with monthly/yearly candles, only available candles are used. Candles are neither synthesized nor replaced with another timeframe to fill indicator periods. Exact-range warmup loads the latest candles with an end time one second before the range starts and is skipped when its count is zero.
 - The initial display size is 180 candles. Lazy loading calculates the actual shortage from the visible logical range plus a buffer of 25% of the visible width or at least 40 candles, then makes one directional request for at least 180 and at most 1,000 candles. Applying data does not trigger an automatic same-direction recheck or chained refill.
 - The client retains at least 200 earlier candles for indicator warmup. The required warmup expands from the active indicators and their current periods, including nested periods such as StochRSI and MACD signal smoothing.
 - The displayed candle window retains at most 5,000 candles for the current symbol and timeframe. Loading toward one edge evicts candles from the opposite edge.

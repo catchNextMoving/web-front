@@ -290,6 +290,15 @@ SSE 이벤트 발행 전에 DB를 먼저 갱신한다. 그래야 SSE 수신 실�
 - `SUCCEEDED`, `FAILED`, `CANCELLED`, `NEEDS_INPUT` 이후에는 같은 request를 terminal 상태로 보고 지연 도착한 PENDING/RUNNING update를 무시한다.
 - callback 또는 queue consumer는 중복 메시지를 받을 수 있다고 가정한다.
 
+## 차트 이미지 재첨부
+
+- SSE·상태 조회의 `assistantContentJson`, 대화 이력의 `contentJson`에서 `status=NEEDS_INPUT`과 `errorCode=IMAGE_REPLACEMENT_REQUIRED`를 함께 확인한다. `missingFields=["image"]`이며 `inputPattern`, `resultSet`은 null이다.
+- `stage=ANALYZING_IMAGE`여도 해당 요청은 종료 상태다. 로딩과 요청별 폴링을 종료하며 같은 이미지로 자동 재시도하지 않는다. 대화 단위 SSE 연결은 다음 검색을 위해 유지한다.
+- 한국어는 `차트정보를 인식할 수 없습니다. 다른 이미지를 첨부해 주세요.`, 영어는 `We couldn't recognize chart information. Please attach another image.`를 i18n 키로 표시한다. 서버 문구나 원시 `missingFields`를 그대로 노출하지 않는다.
+- 실시간·폴링·재접속 스냅샷의 `userMessageId`로 해당 USER 메시지의 IMAGE 첨부를 제거한다. 열려 있는 확대 미리보기도 닫는다. 업로드용 로컬 미리보기는 기존 전송 성공 흐름에서 해제한다. 다른 메시지의 이미지와 새로 선택한 이미지는 유지한다.
+- 서버가 파일을 삭제하고 첨부 조회에 404를 반환하며, 새로고침 후 이력의 `attachments`에서도 제외한다. 알려진 이미지 거절 상태는 늦은 이력 응답에도 적용해 이미지나 검색 대기가 복원되지 않게 한다.
+- 새 이미지는 기존 메시지 업로드 흐름으로 전송해 새 검색을 시작한다. 일반 `SEARCH_NEEDS_INPUT`과 `FAILED`의 안내 및 첨부 보존 동작은 유지한다.
+
 ## 실패 처리
 
 입력 패턴까지 준비된 뒤 검색이 실패할 수 있다. 이때는 `FAILED`의 `assistantContentJson`에도 가능하면 `inputPattern`을 포함한다.

@@ -6,49 +6,49 @@ import type { ChatFlowStatus, SearchPreferences } from './features/search/useCha
 import type { Locale } from './i18n/messages'
 import type { AuthUser, UpdateMyProfileInput } from './lib/api/auth'
 import type { ChatMessage, ChatThread } from './lib/api/chat'
-import { HomePage } from './pages/HomePage'
+import { HomePage } from './pages/home/HomePage'
 import type { Page, Translator } from './types'
 
 const AccountPage = lazy(() =>
-  import('./pages/AccountPage').then(({ AccountPage }) => ({ default: AccountPage })),
+  import('./pages/account/AccountPage').then(({ AccountPage }) => ({ default: AccountPage })),
 )
 const LegalPage = lazy(() =>
-  import('./pages/LegalPage').then(({ LegalPage }) => ({ default: LegalPage })),
+  import('./pages/legal/LegalPage').then(({ LegalPage }) => ({ default: LegalPage })),
 )
 const MarketChartPage = lazy(() =>
-  import('./pages/MarketChartPage').then(({ MarketChartPage }) => ({ default: MarketChartPage })),
+  import('./pages/market/MarketChartPage').then(({ MarketChartPage }) => ({ default: MarketChartPage })),
 )
 const IdentityVerificationRedirectPage = lazy(() =>
-  import('./pages/IdentityVerificationRedirectPage')
+  import('./pages/identity/IdentityVerificationRedirectPage')
     .then(({ IdentityVerificationRedirectPage }) => ({ default: IdentityVerificationRedirectPage })),
 )
 const PricingPage = lazy(() =>
-  import('./pages/PricingPage').then(({ PricingPage }) => ({ default: PricingPage })),
+  import('./pages/payment/PricingPage').then(({ PricingPage }) => ({ default: PricingPage })),
 )
 const PaymentRedirectPage = lazy(() =>
-  import('./pages/PaymentRedirectPage').then(({ PaymentRedirectPage }) => ({ default: PaymentRedirectPage })),
+  import('./pages/payment/PaymentRedirectPage').then(({ PaymentRedirectPage }) => ({ default: PaymentRedirectPage })),
 )
 const WorkspacePage = lazy(() =>
-  import('./pages/WorkspacePage').then(({ WorkspacePage }) => ({ default: WorkspacePage })),
+  import('./pages/workspace/WorkspacePage').then(({ WorkspacePage }) => ({ default: WorkspacePage })),
 )
 const CommunityBoardPage = lazy(() =>
-  import('./pages/CommunityBoardPage').then(({ CommunityBoardPage }) => ({ default: CommunityBoardPage })),
+  import('./pages/community/CommunityBoardPage').then(({ CommunityBoardPage }) => ({ default: CommunityBoardPage })),
 )
 const CommunityPostPage = lazy(() =>
-  import('./pages/CommunityPostPage').then(({ CommunityPostPage }) => ({ default: CommunityPostPage })),
+  import('./pages/community/CommunityPostPage').then(({ CommunityPostPage }) => ({ default: CommunityPostPage })),
 )
 const CommunityWritePage = lazy(() =>
-  import('./pages/CommunityWritePage').then(({ CommunityWritePage }) => ({ default: CommunityWritePage })),
+  import('./pages/community/CommunityWritePage').then(({ CommunityWritePage }) => ({ default: CommunityWritePage })),
 )
 const AdminBinanceBatchPage = lazy(() =>
-  import('./pages/AdminBinanceBatchPage')
+  import('./pages/admin/AdminBinanceBatchPage')
     .then(({ AdminBinanceBatchPage }) => ({ default: AdminBinanceBatchPage })),
 )
 const AdminPage = lazy(() =>
-  import('./pages/AdminPage').then(({ AdminPage }) => ({ default: AdminPage })),
+  import('./pages/admin/AdminPage').then(({ AdminPage }) => ({ default: AdminPage })),
 )
 const AdminBatchAccessPage = lazy(() =>
-  import('./pages/AdminBinanceBatchPage')
+  import('./pages/admin/AdminBinanceBatchPage')
     .then(({ AdminBatchAccessPage }) => ({ default: AdminBatchAccessPage })),
 )
 

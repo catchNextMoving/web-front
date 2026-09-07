@@ -7,17 +7,16 @@ import {
   type PaymentCustomer,
   prepareOneTimePayment,
   prepareSubscription,
-  startSubscription,
 } from '../../lib/api/payment'
 import type { Translator } from '../../types'
 import {
   clearPendingOneTimePayment,
-  clearPendingSubscription,
   PortOneClientError,
   requestOneTimePayment,
   requestSubscriptionBillingKey,
 } from './portone'
 import type { PricingPlan } from './pricingPlans'
+import { startSubscriptionAndRefresh } from './subscriptionActions'
 
 type ToastTone = 'error' | 'info' | 'success'
 
@@ -170,12 +169,10 @@ export function usePricingPayment({
       return
     }
 
-    const startResult = await startSubscription({
+    const startResult = await startSubscriptionAndRefresh({
       billingKey: billingKeyResult.billingKey,
       planCode: plan.planCode,
-    })
-    clearPendingSubscription()
-    await onAuthUserRefresh()
+    }, onAuthUserRefresh)
 
     if (startResult.subscriptionActivated) {
       showToast(t('payment.pricing.subscriptionActive'), 'success')

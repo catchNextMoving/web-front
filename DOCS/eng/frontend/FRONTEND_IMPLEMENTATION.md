@@ -103,24 +103,44 @@ Responsibilities:
 - Load the current user on initial app entry
 - Handle `/auth/callback`, then replace the URL with `/`
 - Send login start/complete/failure and logout analytics events
+- Set GA4 User-ID only from `accountId`, mapped from the permanent service `userId`, and clear it on successful logout or session expiry. Never substitute personal information; guard against delayed auth responses restoring a stale ID.
 - Run chart-search SSE/polling cleanup before the logout API and request reconnect through the failure callback
-- Manage identity verification prompt state
-- Start identity verification and show toast feedback
+
+### `src/features/identity/useIdentityVerificationPrompt.ts`
+Owns post-login identity-verification prompting independently from authentication state.
+
+Responsibilities:
+- Decide whether an eligible user should see the one-time prompt
+- Persist prompt dismissal per user
+- Start identity verification, refresh the authenticated user, and show toast feedback
 
 ### `src/features/search/useChartSearchFlow.ts`
 Owns the chart upload and backend chat/search flow.
 
 Responsibilities:
 - Uses `useChartAttachment()` on home and workspace for upload file input, drag-and-drop, preview URL, and image attachment readiness
-- Manage chat thread and message list loading state
-- Update the sidebar thread title from the `PATCH /api/v1/chat/threads/{threadId}` response
+- Delegate chat thread and message request state to the workspace hooks
 - Submit multipart chat messages with `contentJson` search preferences
-- Subscribe to credentialed SSE for the selected thread and handle initial/reconnect `snapshot` plus live `chart-search` events
 - Replace snapshot requests completely and merge only live events with previous request state
 - Update assistant message `contentJson` by `assistantMessageId`
 - Reflect assistant snapshots directly so `inputPattern` can render first while the request is still `RUNNING`
-- Fall back to `GET /api/v1/chart-search/requests/{requestId}` polling for PENDING/RUNNING requests when SSE is unavailable or errors
 - Send upload/search analytics events
+
+### `src/features/search/useChartSearchRealtime.ts`
+Owns the selected thread's realtime transport lifecycle.
+
+Responsibilities:
+- Subscribe to credentialed SSE and handle initial/reconnect `snapshot` plus live `chart-search` events
+- Fall back to request polling for PENDING/RUNNING searches when SSE is unavailable or degraded
+- Stop and resume realtime transports around logout
+
+### `src/features/workspace/useWorkspaceThreads.ts` and `useWorkspaceMessages.ts`
+Own workspace conversation state independently from chart-search execution.
+
+Responsibilities:
+- Load, select, delete, and rename threads
+- Enforce the thread-count guard before creating a thread
+- Load and clear the selected thread's messages while rejecting stale responses
 
 ### `src/features/search/useChartAttachment.ts`
 Owns chart image attachment state.
@@ -138,6 +158,10 @@ Owns candle data loading for the market chart page.
 
 Responsibilities:
 - Loads the latest available candles for normal entry using the selected `listingId`, `timeframe`, and range size
+- Selects and loads catalog-provided monthly `1M` and yearly `1y` candles with Korean/English group labels; preserves case in API requests, URLs, and the summary
+- Timeframe group units and button accessible names use Korean `초·분·시·일·주·월·년` or English `s·m·h·d·w·M·y`; no forced uppercase conversion, so minutes and months remain distinct
+- Computes forward month/year range ends using the UTC calendar; pagination and indicator warmup exclude the existing boundary candle using timestamps ±1 second
+- Skips zero-count warmup requests and displays short monthly/yearly histories as returned; results may include forming candles, and similarity-search support remains unchanged
 - Loads the exact `startTime`/`endTime` candle range for search-result entry
 - Converts the visible logical-range shortage plus an off-screen buffer into one older/newer lazy-loading request of at least 180 and at most 1,000 candles
 - Bounds the display window at 5,000 candles and reuses candles evicted from the opposite edge through a current-symbol/timeframe in-memory cache of at most 5,000 candles
@@ -145,11 +169,14 @@ Responsibilities:
 - Resets the in-memory cache and lazy-loading state when the symbol or timeframe changes
 - Prevents stale responses from a previous symbol/timeframe from entering the active chart
 
+### `src/features/market/useMarketCandlePreview.ts`
+Loads and cancels exact-range candle requests for workspace result-card previews. The result component only renders the returned state and never calls the API directly.
+
 ### `src/features/market/marketLabels.ts`
 Provides market chart labels for asset classes and instrument types.
 
 ## Pages
-### `src/pages/HomePage.tsx`
+### `src/pages/home/HomePage.tsx`
 The service landing and upload screen.
 
 Responsibilities:
@@ -160,7 +187,7 @@ Responsibilities:
 - Provides the analysis start action
 - Displays business/footer information
 
-### `src/pages/WorkspacePage.tsx`
+### `src/pages/workspace/WorkspacePage.tsx`
 The chart analysis workspace.
 
 Responsibilities:
@@ -182,10 +209,13 @@ Responsibilities:
 - Adds a thin divider after each completed question-answer turn
 - Opens user-message image attachments only by mouse click, not Enter/Space, in a viewport-sized preview that preserves the original aspect ratio
 - Closes the image preview by close button, backdrop click, or `Escape`, with keyboard focus restored after closing
+- Resolves the enlarged preview by attachment ID from the current message, closing it when an image replacement response removes the attachment
 - Keeps the message timeline pinned to the latest message when new messages or search states arrive
 - Delegates assistant result rendering to `WorkspaceSearchResults`
 
-### `src/pages/WorkspaceSearchResults.tsx`
+### `src/pages/workspace/WorkspaceSearchResults.tsx`
+Uses `chartSearchImageReplacement.ts` to identify `NEEDS_INPUT` + `IMAGE_REPLACEMENT_REQUIRED` and render Korean/English replacement guidance instead of server-authored copy. `chartSearchRealtimeState.ts` removes the associated USER image attachments and preserves rejection across delayed history responses. Ordinary additional-input and failure handling remain unchanged.
+
 Renders assistant search results inside the workspace.
 
 Responsibilities:
@@ -199,7 +229,7 @@ Responsibilities:
 
 The recommended server-side chart-search progress contract lives in `DOCS/eng/chart-search/PROGRESSIVE_CHART_SEARCH_CONTRACT.md`.
 
-### `src/pages/WorkspaceInputPatternCard.tsx`
+### `src/pages/workspace/WorkspaceInputPatternCard.tsx`
 Owns the input-pattern card used by workspace search responses.
 
 Responsibilities:
@@ -209,8 +239,8 @@ Responsibilities:
 - Renders extracted input-pattern points as a compact line graph
 - Uses a unique SVG gradient id so multiple cards can render in message history without DOM id collisions
 
-### `src/pages/WorkspaceSearchResultCard.tsx`
-Owns similar-window result cards and their mini candlestick chart.
+### `src/pages/workspace/WorkspaceSearchResultCard.tsx`
+Owns similar-window result-card presentation and its mini candlestick chart. Candle request state belongs to `src/features/market/useMarketCandlePreview.ts`.
 
 Responsibilities:
 - Builds the result card link
@@ -226,7 +256,7 @@ Responsibilities:
 - Validates `inputPattern.extractionMethod` against the three known values while allowing missing and `null` fields in older responses
 - Builds `/charts` navigation URLs from result targets
 
-### `src/pages/AccountPage.tsx`
+### `src/pages/account/AccountPage.tsx`
 The user account page.
 
 Responsibilities:
@@ -238,11 +268,11 @@ Responsibilities:
 
 `AccountProfileForm` owns profile form state and server errors. `AccountCountryCallingCodeDropdown` owns country-code selection and keyboard interaction. `accountPhoneNumber` validates country-specific numbers with `libphonenumber-js` and normalizes them to E.164.
 
-`AccountCommunityActivity` loads authored, liked, and bookmarked posts/comments in ten-item server pages. Selecting the current page is ignored. Comment activity links use `postCategory`, `postId`, and the comment id to navigate to the exact source comment.
+`src/features/account/communityActivity/AccountCommunityActivity.tsx` renders authored, liked, and bookmarked posts/comments. `useAccountCommunityActivity.ts` owns tab selection, ten-item server pagination, retry, and request state. Selecting the current page is ignored. Comment activity links use `postCategory`, `postId`, and the comment id to navigate to the exact source comment.
 
 Unavailable panels do not call payment, subscription, or token-ledger APIs.
 
-### `src/pages/MarketChartPage.tsx`
+### `src/pages/market/MarketChartPage.tsx`
 The market chart viewer.
 
 Responsibilities:
@@ -253,7 +283,7 @@ Responsibilities:
 - Composes `MarketIndicatorToolbar`, `MarketChartMetrics`, and `MarketCandlestickChart`
 - Loads older/newer candle ranges while the chart is panned
 
-### `src/pages/MarketChartControls.tsx`
+### `src/pages/market/MarketChartControls.tsx`
 Owns the control area for the market chart viewer.
 
 Responsibilities:
@@ -272,7 +302,7 @@ Owns quick indicator toggles, the categorized indicator picker, and settings-dia
 ### `src/features/market/components/MarketChartMetrics.tsx`
 Presents selected-listing metadata and OHLCV summary values calculated in one pass over the displayed candles.
 
-### `src/pages/PricingPage.tsx`
+### `src/pages/payment/PricingPage.tsx`
 The pricing page.
 
 Responsibilities:
@@ -288,7 +318,7 @@ Search result navigation uses this URL contract:
 
 The chart page uses `listingId`, `symbol`, and `timeframe` for initial selection. When valid `startTime` and `endTime` values are both present, it loads that exact initial range; otherwise it loads the latest N candles that actually exist. `highlightStartTime` and `highlightEndTime` are reserved for the future highlighted-range overlay.
 
-### `src/components/MarketCandlestickChart.tsx`
+### `src/features/market/components/MarketCandlestickChart.tsx`
 The chart rendering component for market candles.
 
 Responsibilities:
@@ -298,13 +328,13 @@ Responsibilities:
 - Rebuilds chart/series topology only when active or visible indicator topology changes and preserves existing series for candle updates
 - Updates the tooltip, highlight range, and Bollinger background overlay through DOM refs and animation frames to limit React rendering during pointer movement and panning
 
-### `src/components/marketChartLazyLoading.ts`, `src/components/marketChartViewport.ts`
+### `src/features/market/components/marketChartLazyLoading.ts`, `src/features/market/components/marketChartViewport.ts`
 Convert visible logical-range shortage and off-screen buffer into a request count, and restore the logical viewport from candle-time anchors across prepend/trim updates.
 
 ### `src/features/market/marketCandleCache.ts`
 Retains at most 5,000 candles evicted from the current symbol/timeframe display window. It restores data without an API call only when it can satisfy the complete requested batch, and prefers cached candles nearest to the active display range.
 
-### `src/components/marketChartRenderer.ts`
+### `src/features/market/components/marketChartRenderer.ts`
 Creates typed series only for active and visible candle/indicator plots, applies data and appearance, and assigns panes from the registry. Data updates are separated from pane placement, while color and line-width settings stay out of calculation inputs to avoid unnecessary series recreation and indicator recomputation.
 
 ## Shared Components
@@ -321,7 +351,7 @@ Responsibilities:
 - Logout button
 - Locale switcher. On mobile, the locale switcher and Google login area share one row.
 
-### `src/components/PhoneVerificationPromptModal.tsx`
+### `src/features/identity/components/PhoneVerificationPromptModal.tsx`
 The post-sign-up identity verification prompt modal.
 
 Policy:
@@ -341,25 +371,25 @@ If the backend later provides an explicit new-user flag or verification prompt p
 ### `src/components/ToastViewport.tsx`
 Displays global toast messages.
 
-### `src/components/Summary.tsx`
-Small display components for analysis summaries and metrics.
-
 ## API Layer
 API calls live under `src/lib/api`.
 
 ### `src/lib/api/auth.ts`
 Handles authentication and current-user APIs.
 
+Maps `accountTier` from `GET`/`PATCH /api/v1/auth/me` into required `AuthUser.accountTier`, defaulting missing fields to `FREE`. Profile PATCH sends only `nickname` and `phoneNumber`. See [Account Tier](ACCOUNT_TIER.md) for tier display and refresh after subscription changes.
+
 Current main types:
 - `AuthProvider`
 - `AuthUser`
-- `PhoneVerificationStartResponse`
+- `AccountTier`
+- `UpdateMyProfileInput`
 
 Current main functions:
 - `getGoogleLoginUrl()`
 - `getCurrentUser()`
+- `updateMyProfile()`
 - `logout()`
-- `startPhoneVerification()`
 
 `getCurrentUser()` calls:
 
@@ -367,20 +397,7 @@ Current main functions:
 GET /api/v1/auth/me
 ```
 
-`startPhoneVerification()` is currently wired to:
-
-```text
-POST /api/v1/auth/phone-verification/start
-```
-
-However, the backend documentation currently describes the Korean PortOne identity verification flow with:
-
-```text
-POST /api/v1/identity-verifications/kr/portone/prepare
-POST /api/v1/identity-verifications/kr/portone/complete
-```
-
-When the real PortOne SDK integration is implemented, the frontend can keep the public function name while changing the internal flow to `prepare -> run PortOne SDK -> complete -> refetch /me`.
+Identity verification is owned by `src/lib/api/identity.ts` and `src/features/identity`.
 
 ### `src/lib/api/chat.ts`
 Handles backend chat thread and message APIs for the workspace image-search flow.
@@ -505,7 +522,7 @@ Current styling approach:
 
 ## Admin Batch Operations
 
-`src/pages/AdminBinanceBatchPage.tsx` composes the ADMIN-only screen at `/admin/batch/binance`. Hooks under `features/adminBatch` own query and submission state; `lib/api/adminBatch*.ts` owns API calls and response validation.
+`src/pages/admin/AdminBinanceBatchPage.tsx` composes the ADMIN-only screen at `/admin/batch/binance`. Hooks under `features/admin/batch` own query and submission state; `lib/api/adminBatch*.ts` owns API calls and response validation.
 
 The manual execution tab supports daily batches and monthly gap recovery. Monthly defaults are the previous UTC month, both markets, and explicit symbols; source intervals follow a fixed server policy. Shared request types distinguish daily `targetDay` from monthly `targetMonth` using `periodType`. Monthly request details connect to the latest execution with the same request ID and the current tasks for the entire month. Submissions are guarded against duplicate in-flight requests; uncertain outcomes direct the operator to check history first.
 

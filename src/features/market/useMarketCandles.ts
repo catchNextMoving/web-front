@@ -6,7 +6,7 @@ import {
   type MarketListing,
   type MarketTimeframe,
 } from '../../lib/api/marketData'
-import { getTimeframeStepSeconds } from './marketTimeframes'
+import { advanceTimeframe } from './marketTimeframes'
 import {
   selectIndicatorCalculationCandles,
   selectLatestDisplayCandles,
@@ -124,7 +124,6 @@ export function useMarketCandles({
     activeRequestKeyRef.current = currentRequestKey
     resetLazyLoadingState()
 
-    const stepSeconds = getTimeframeStepSeconds(timeframe)
     const candleRequest = isChartTargetActive
       ? Promise.all([
           fetchMarketCandles({
@@ -135,14 +134,14 @@ export function useMarketCandles({
           }, {
             signal: abortController.signal,
           }),
-          fetchLatestMarketCandles({
-            endTime: chartTargetRange.startTime - stepSeconds,
+          warmupCandleCount > 0 ? fetchLatestMarketCandles({
+            endTime: chartTargetRange.startTime - 1,
             limit: warmupCandleCount,
             listingId: selectedListing.id,
             timeframe,
           }, {
             signal: abortController.signal,
-          }),
+          }) : Promise.resolve({ candles: [] }),
         ]).then(([rangeResponse, warmupResponse]) => ({
           calculationCandles: mergeCandles(warmupResponse.candles, rangeResponse.candles),
           displayCandles: selectSlidingCandleWindow(
@@ -335,9 +334,8 @@ export function useMarketCandles({
       }
 
       loadingDirectionRef.current = direction
-      const stepSeconds = getTimeframeStepSeconds(timeframe)
-      const startTime = loadedRange.endTime + stepSeconds
-      const endTime = loadedRange.endTime + stepSeconds * requestedCandleCount
+      const startTime = loadedRange.endTime + 1
+      const endTime = advanceTimeframe(loadedRange.endTime, timeframe, requestedCandleCount)
       const seriesKey = `${selectedListing.id}:${timeframe}`
       const requestKey = direction === 'before'
         ? `${selectedListing.id}:${timeframe}:before:${loadedRange.startTime}:${requestedCandleCount}:${warmupCandleCount}`
@@ -353,7 +351,7 @@ export function useMarketCandles({
 
       const candleRequest = direction === 'before'
         ? fetchLatestMarketCandles({
-            endTime: loadedRange.startTime - stepSeconds,
+            endTime: loadedRange.startTime - 1,
             limit: Math.min(
               maximumMarketCandleRequestCount,
               requestedCandleCount + warmupCandleCount,

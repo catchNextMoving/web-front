@@ -14,7 +14,8 @@ Related implementation:
 
 - `src/lib/api/chartSearchStream.ts`: EventSource creation, payload validation, snapshot/live state
 - `src/features/search/chartSearchRealtimeState.ts`: idempotent reconciliation and regression guards
-- `src/features/search/useChartSearchFlow.ts`: React lifecycle, polling, message updates, cleanup
+- `src/features/search/useChartSearchRealtime.ts`: React transport lifecycle, polling, and cleanup
+- `src/features/search/useChartSearchFlow.ts`: search-state reconciliation with workspace messages
 - `src/features/auth/useAuthFlow.ts`: lifecycle callbacks around the logout API
 - `src/App.tsx`: orchestration between realtime search and authentication logout
 
@@ -122,6 +123,7 @@ SSE, REST message loads, and polling responses can arrive out of order.
 - Snapshots are authoritative; regression guards apply to live/polling updates.
 - Message and thread-list REST loads use latest-request-wins sequences.
 - Only requests changed by SSE during a message load are overlaid onto its REST response.
+- Exception: known `NEEDS_INPUT` + `IMAGE_REPLACEMENT_REQUIRED` states are reapplied even when unchanged during the load, preventing delayed REST responses from restoring rejected attachments or pending searches.
 
 Terminal statuses:
 
@@ -130,6 +132,12 @@ SUCCEEDED, FAILED, CANCELLED, NEEDS_INPUT
 ```
 
 React updates and dependent REST reloads run only for real transitions.
+
+Image replacement ends loading and polling for that request even with `stage=ANALYZING_IMAGE`.
+Remove IMAGE attachments and any open enlarged preview for the USER message identified by
+`userMessageId`, and render localized Korean/English replacement guidance. Send a new image through
+the existing upload flow while keeping the thread SSE connection. The server returns 404 for rejected
+attachments and excludes them from history after refresh.
 
 ## 5. Stream Health and Polling Fallback
 
@@ -229,7 +237,7 @@ Backend:
 
 ## 10. Verification
 
-- `scripts/chart-search-sse.test.ts`: credential URL, snapshots/live events, validation, reconnect
-- `scripts/chart-search-flow.test.tsx`: thread changes, polling, timeout, logout suspend/resume
-- `scripts/auth-logout-flow.test.tsx`: close-before-logout ordering and failure recovery
+- `scripts/search/chart-search-sse.test.ts`: credential URL, snapshots/live events, validation, reconnect
+- `scripts/search/chart-search-flow.test.tsx`: thread changes, polling, timeout, logout suspend/resume
+- `scripts/auth/auth-logout-flow.test.tsx`: close-before-logout ordering and failure recovery
 - Deployment E2E: start a search on Blue, switch traffic to Green, verify snapshot recovery

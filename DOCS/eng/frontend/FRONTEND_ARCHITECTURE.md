@@ -8,11 +8,29 @@ The frontend is a React + TypeScript + Vite single-page application.
 
 ```text
 src
-|-- components          Shared UI components
-|-- i18n                User-facing messages
-|-- features            Feature-level state and flow hooks
+|-- components          UI components shared by multiple domains
+|-- config              Runtime product-mode and feature-flag configuration
+|-- features            Domain state, flows, and domain-owned components
+|   |-- admin
+|   |-- auth
+|   |-- community
+|   |-- home
+|   |-- identity
+|   |-- market
+|   |-- payment
+|   `-- search
+|-- i18n                Domain-named user-facing message files
 |-- lib/api             Backend API clients
-|-- pages               Route-level screens
+|-- pages               Route screens and page-owned helpers
+|   |-- account
+|   |-- admin
+|   |-- community
+|   |-- home
+|   |-- identity
+|   |-- legal
+|   |-- market
+|   |-- payment
+|   `-- workspace
 |-- utils               Pure utilities such as formatting
 |-- AppRoutes.tsx       React Router route table
 |-- routes.ts           Page-to-path mapping helpers
@@ -20,8 +38,22 @@ src
 |-- App.css             Minimal global utilities
 |-- App.module.css      App-owned styles
 |-- index.css           Reset, CSS variables, global base styles
+|-- main.tsx            React app entry point
 `-- types.ts            Shared app types
+
+scripts
+|-- account
+|-- admin
+|-- api
+|-- auth
+|-- common
+|-- community
+|-- market
+|-- search
+`-- workspace           Domain-grouped contract and UI tests
 ```
+
+Domain placement follows code responsibility. Route screens and helpers used only by those screens live under `src/pages/{domain}`. Cross-screen state and flows, plus reusable UI owned by one domain, live under `src/features/{domain}`. Keep only UI that is genuinely shared by multiple domains in `src/components`. Tests mirror the production domain under `scripts/{domain}`. API and i18n filenames already expose their domain boundary, so avoid single-file subdirectories until those areas grow enough to justify another level.
 
 ## App Entry
 
@@ -78,13 +110,19 @@ Backend API paths such as `/api/...` should not be handled by the SPA fallback.
 Current state ownership:
 
 - `App.tsx`: locale, toast message, global modal composition, router/analytics wiring
-- `src/features/auth/useAuthFlow.ts`: authenticated user, auth callback handling, logout, identity verification prompt state
+- `src/features/auth/useAuthFlow.ts`: authenticated user, auth callback handling, and logout
+- `src/features/identity/useIdentityVerificationPrompt.ts`: post-login identity prompt state and verification execution
 - `src/features/search/useChartAttachment.ts`: upload validation, preview URL, image attachment readiness
-- `src/features/search/useChartSearchFlow.ts`: chat thread/message state and thread title updates, search preferences, assistant search SSE updates, request polling fallback
+- `src/features/search/useChartSearchFlow.ts`: search submission orchestration, search preferences, and reconciliation with assistant messages
+- `src/features/search/useChartSearchRealtime.ts`: assistant search SSE lifecycle and request polling fallback
+- `src/features/workspace/useWorkspaceThreads.ts`: chat thread list, selection, deletion, limits, and title updates
+- `src/features/workspace/useWorkspaceMessages.ts`: selected-thread message loading and request state
 - `src/features/market/useMarketCandles.ts`: `/charts` latest-N or exact-range candle loading, shortage-based older/newer lazy loading, active-series cache composition, stale response protection
+- `src/features/market/useMarketCandlePreview.ts`: mini-chart candle loading for workspace search results
 - `src/features/market/marketCandleCache.ts`: selection and bounds for the current symbol/timeframe in-memory cache of candles evicted from the display window
-- `src/pages/AccountProfileForm.tsx`: profile form and server-error state
-- `src/pages/AccountCommunityActivity.tsx`: account community tabs, page, and request state
+- `src/pages/account/AccountProfileForm.tsx`: profile form and server-error state
+- `src/features/payment/subscriptionActions.ts`: shared subscription start and user refresh; refresh actions are also prepared for the disabled cancellation/plan-change UI
+- `src/features/account/communityActivity`: account community activity presentation and request-state hook
 
 Rules:
 
@@ -99,7 +137,7 @@ API calls live in domain files under `src/lib/api`.
 
 Current files:
 
-- `auth.ts`: login URL, current user, logout, temporary identity verification start
+- `auth.ts`: login URL, current user and account tier, profile update, logout
 - `marketData.ts`: market catalog, latest-candle, and exact-range candle queries for `/charts`
 - `chat.ts`: workspace chat thread queries/title updates, messages, multipart image search requests, attachment URLs
 
@@ -184,7 +222,6 @@ Profile, calling-code input, and community activity own separate components and 
 - `marketChartRenderer`: typed data application, appearance, and pane assignment for active and visible candle/indicator series
 - `PhoneVerificationPromptModal`: post-login identity verification prompt controlled by `VITE_PHONE_VERIFICATION_PROMPT_ENABLED`; disabled by default
 - `ToastViewport`: global toast display
-- `Summary`: analysis summary and metric display
 
 Shared components should not know page-specific business flows. Pass behavior through props.
 
@@ -207,9 +244,9 @@ src/features
     `-- TokenLedger.tsx
 ```
 
-The `features` directory currently contains auth and chart search flow hooks. Larger flows such as payment, identity redirect handling, and token ledger screens should grow within the same boundary.
+The `features` directory currently contains account, admin, auth, community, home, identity, market, payment, chart-search, and workspace domains. Payment screens live under `src/pages/payment`, while pricing data and payment, subscription, and redirect flows belong to `src/features/payment`. Larger domains such as a token ledger should grow within the same boundary.
 
-When route pages become too large, split page-owned helpers without moving route ownership. Current examples are `src/pages/WorkspaceSearchResults.tsx` for workspace result rendering, `src/pages/MarketChartControls.tsx` for chart controls, and `src/pages/AccountProfileForm.tsx` plus `src/pages/AccountCommunityActivity.tsx` for account features.
+When route pages become too large, move stable feature behavior out of `pages` while retaining route ownership. Current examples are `src/pages/workspace/WorkspaceSearchResults.tsx` for workspace result composition, `src/features/market/useMarketCandlePreview.ts` for its market-data loading, `src/pages/market/MarketChartControls.tsx` for chart controls, and `src/features/account/communityActivity` for account community activity.
 
 ## Pre-Work Checklist
 
@@ -221,4 +258,4 @@ When route pages become too large, split page-owned helpers without moving route
 
 ## Admin Batch Boundary
 
-`AdminBinanceBatchPage` composes daily/monthly batch screens within the existing ADMIN access control. Hooks under `features/adminBatch` own request history, execution, and recovery-task server state; execution type, form values, and expanded detail remain local UI state. `lib/api/adminBatch.ts` separates daily/monthly creation endpoints from shared queries, with period-aware types and parsers. Monthly progress inspection starts on demand and refreshes explicitly without polling.
+`AdminBinanceBatchPage` composes daily/monthly batch screens within the existing ADMIN access control. Hooks under `features/admin/batch` own request history, execution, and recovery-task server state; execution type, form values, and expanded detail remain local UI state. `lib/api/adminBatch.ts` separates daily/monthly creation endpoints from shared queries, with period-aware types and parsers. Monthly progress inspection starts on demand and refreshes explicitly without polling.

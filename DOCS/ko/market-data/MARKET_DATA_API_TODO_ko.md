@@ -22,6 +22,7 @@
   - `1h`, `2h`, `4h`, `6h`, `8h`, `12h`
   - `1d`, `3d`
   - `1w`
+  - `1M`, `1y` (차트 조회용 월봉·년봉, 유사 패턴 검색 대상 제외)
 
 추후 확장 후보:
 
@@ -36,10 +37,10 @@
 관련 파일:
 
 - `src/lib/api/marketData.ts`
-- `src/pages/MarketChartPage.tsx`
-- `src/components/MarketCandlestickChart.tsx`
-- `src/components/MarketCandlestickChart.module.css`
-- `src/pages/MarketChartPage.module.css`
+- `src/pages/market/MarketChartPage.tsx`
+- `src/features/market/components/MarketCandlestickChart.tsx`
+- `src/features/market/components/MarketCandlestickChart.module.css`
+- `src/pages/market/MarketChartPage.module.css`
 - `src/i18n/marketChart.ts`
 
 구현 완료:
@@ -52,6 +53,7 @@
 - [x] catalog 기반 자산군/거래소/상품 유형/심볼 선택
 - [x] 현재 선택 범위 안에서 심볼 검색형 combobox 제공
 - [x] listing별 지원 타임프레임만 표시
+- [x] 월봉·년봉의 UTC 달력 조회 경계와 한국어/영어 타임프레임 단위 표시
 - [x] Lightweight Charts 기반 캔들 차트 표시
 - [x] 거래량과 MA 기본 toggle
 - [x] OHLCV 기반 보조지표 선택·설정·localStorage 저장

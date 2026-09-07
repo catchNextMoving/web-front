@@ -34,6 +34,14 @@ export type MarketChartMessageKey =
   | 'marketChart.listingStatus.DELISTED'
   | 'marketChart.listingStatus.UNKNOWN'
   | 'marketChart.timeframe'
+  | 'marketChart.timeframeUnit.second'
+  | 'marketChart.timeframeUnit.minute'
+  | 'marketChart.timeframeUnit.hour'
+  | 'marketChart.timeframeUnit.day'
+  | 'marketChart.timeframeUnit.week'
+  | 'marketChart.timeframeUnit.month'
+  | 'marketChart.timeframeUnit.year'
+  | 'marketChart.timeframeUnit.other'
   | 'marketChart.indicators'
   | 'marketChart.addIndicator'
   | 'marketChart.indicatorPickerTitle'
@@ -204,6 +212,14 @@ export const marketChartMessages: LocalizedMessages<MarketChartMessageKey> = {
     'marketChart.listingStatus.DELISTED': '상장폐지',
     'marketChart.listingStatus.UNKNOWN': '상태 미확인',
     'marketChart.timeframe': '타임프레임',
+    'marketChart.timeframeUnit.second': '초',
+    'marketChart.timeframeUnit.minute': '분',
+    'marketChart.timeframeUnit.hour': '시',
+    'marketChart.timeframeUnit.day': '일',
+    'marketChart.timeframeUnit.week': '주',
+    'marketChart.timeframeUnit.month': '월',
+    'marketChart.timeframeUnit.year': '년',
+    'marketChart.timeframeUnit.other': '기타',
     'marketChart.indicators': '지표',
     'marketChart.addIndicator': '지표 추가',
     'marketChart.indicatorPickerTitle': '차트 지표',
@@ -373,6 +389,14 @@ export const marketChartMessages: LocalizedMessages<MarketChartMessageKey> = {
     'marketChart.listingStatus.DELISTED': 'Delisted',
     'marketChart.listingStatus.UNKNOWN': 'Status unknown',
     'marketChart.timeframe': 'Timeframe',
+    'marketChart.timeframeUnit.second': 's',
+    'marketChart.timeframeUnit.minute': 'm',
+    'marketChart.timeframeUnit.hour': 'h',
+    'marketChart.timeframeUnit.day': 'd',
+    'marketChart.timeframeUnit.week': 'w',
+    'marketChart.timeframeUnit.month': 'M',
+    'marketChart.timeframeUnit.year': 'y',
+    'marketChart.timeframeUnit.other': 'Other',
     'marketChart.indicators': 'Indicators',
     'marketChart.addIndicator': 'Add indicator',
     'marketChart.indicatorPickerTitle': 'Chart indicators',

@@ -101,7 +101,8 @@ On success:
 Related files:
 
 - `src/features/auth/useAuthFlow.ts`
-- `src/components/PhoneVerificationPromptModal.tsx`
+- `src/features/identity/useIdentityVerificationPrompt.ts`
+- `src/features/identity/components/PhoneVerificationPromptModal.tsx`
 - `src/lib/api/auth.ts`
 
 Display conditions:
@@ -135,10 +136,13 @@ See `DOCS/ko/payment/PORTONE_INTEGRATION_TODO_ko.md` for the detailed implementa
 
 Related files:
 
-- `src/pages/HomePage.tsx`
-- `src/pages/WorkspacePage.tsx`
+- `src/pages/home/HomePage.tsx`
+- `src/pages/workspace/WorkspacePage.tsx`
 - `src/features/search/useChartAttachment.ts`
 - `src/features/search/useChartSearchFlow.ts`
+- `src/features/search/useChartSearchRealtime.ts`
+- `src/features/workspace/useWorkspaceThreads.ts`
+- `src/features/workspace/useWorkspaceMessages.ts`
 - `src/types.ts`
 - `src/lib/api/chat.ts`
 - `src/lib/api/marketData.ts`
@@ -199,12 +203,16 @@ Upload size limit:
 8MB
 ```
 
+`NEEDS_INPUT` + `IMAGE_REPLACEMENT_REQUIRED` ends search loading and request polling even during image analysis, and displays Korean/English replacement guidance. Live, polling, and reconnect responses identify the rejected USER image by `userMessageId`; remove it and close any open enlarged preview. The local upload preview is released after successful submission. The server also excludes the attachment from refreshed history, and known rejection states are reapplied to delayed history responses. Users submit a new image through the existing upload flow to start a new search. Ordinary `SEARCH_NEEDS_INPUT` and `FAILED` presentation and attachment retention remain unchanged.
+
+See [Account Tier](ACCOUNT_TIER.md) for response compatibility, tier display, and user refresh after subscription changes. Tier is never included in search requests.
+
 ## Workspace Result Selection
 
 Related files:
 
-- `src/pages/WorkspacePage.tsx`
-- `src/pages/WorkspaceSearchResults.tsx`
+- `src/pages/workspace/WorkspacePage.tsx`
+- `src/pages/workspace/WorkspaceSearchResults.tsx`
 - `src/lib/api/chat.ts`
 - `src/lib/api/marketData.ts`
 
@@ -225,11 +233,11 @@ Flow:
 
 Related files:
 
-- `src/pages/MarketChartPage.tsx`
-- `src/pages/MarketChartControls.tsx`
+- `src/pages/market/MarketChartPage.tsx`
+- `src/pages/market/MarketChartControls.tsx`
 - `src/features/market/useMarketCandles.ts`
 - `src/features/market/marketCandleCache.ts`
-- `src/components/MarketCandlestickChart.tsx`
+- `src/features/market/components/MarketCandlestickChart.tsx`
 - `src/lib/api/marketData.ts`
 
 Path:
@@ -258,6 +266,8 @@ Flow:
 10. The display window retains at most 5,000 candles; candles evicted from the opposite edge enter a 5,000-candle in-memory cache scoped to the current symbol and timeframe and are preferred on reverse pans.
 11. Unsupported and delisted symbols remain selectable for historical charts, with warning treatment in the symbol list and price summary.
 
+Monthly `1M` and yearly `1y` candles are selectable when provided by the catalog. Timeframe units use Korean `초·분·시·일·주·월·년` or English `s·m·h·d·w·M·y`, while request codes remain unchanged. Calendar pagination follows UTC month/year boundaries and short histories display the available candles. Results may include forming candles; monthly/yearly intervals are not added to similarity search.
+
 `highlightStartTime` and `highlightEndTime` are preserved in the URL contract for search-result navigation, but the chart highlight overlay is not rendered yet.
 
 The detailed backend contract and remaining TODOs live in `DOCS/ko/market-data/MARKET_DATA_BACKEND_INTEGRATION_ko.md`.
@@ -266,11 +276,12 @@ The detailed backend contract and remaining TODOs live in `DOCS/ko/market-data/M
 
 Related files:
 
-- `src/pages/AccountPage.tsx`
-- `src/pages/AccountProfileForm.tsx`
-- `src/pages/AccountCountryCallingCodeDropdown.tsx`
-- `src/pages/accountPhoneNumber.ts`
-- `src/pages/AccountCommunityActivity.tsx`
+- `src/pages/account/AccountPage.tsx`
+- `src/pages/account/AccountProfileForm.tsx`
+- `src/pages/account/AccountCountryCallingCodeDropdown.tsx`
+- `src/pages/account/accountPhoneNumber.ts`
+- `src/features/account/communityActivity/AccountCommunityActivity.tsx`
+- `src/features/account/communityActivity/useAccountCommunityActivity.ts`
 - `src/lib/api/auth.ts`
 - `src/lib/api/community.ts`
 
@@ -295,7 +306,7 @@ Profile updates send only changed fields to `PATCH /api/v1/auth/me`, then replac
 
 Related files:
 
-- `src/pages/LegalPage.tsx`
+- `src/pages/legal/LegalPage.tsx`
 - `src/components/BusinessFooter.tsx`
 - `src/AppRoutes.tsx`
 
@@ -346,6 +357,8 @@ Related files:
 The frontend currently sends GTM-based events for `page_view`, login, logout, chart image selection, search start/success/failure, and identity-verification start.
 
 The GA4 Measurement ID is managed in the GTM console, not in frontend source code.
+
+On authenticated-user lookup, callback, and profile refresh, send `AuthUser.accountId` through a Google `set` command in the existing data layer. Clear User-ID on successful logout or session expiry; never substitute email or OAuth subject when the account ID is absent. Send nothing locally when `VITE_GTM_ID` is empty. Linking the same member across devices requires Blended or Observed reporting identity, and production collection must be verified separately after deployment.
 
 For the detailed event specification, policy, setup status, and TODO list, see `DOCS/eng/ga/ANALYTICS_SETUP.md`.
 

@@ -14,7 +14,7 @@
 - `src/features/identity/identityVerificationFlow.ts`가 본인인증 prepare, SDK 실행, complete 흐름을 담당한다.
 - `src/features/identity/useIdentityVerificationRedirectResult.ts`가 `/identity-verification/redirect` 복귀 처리를 담당한다.
 - `/identity-verification/redirect` 라우트와 `IdentityVerificationRedirectPage`가 추가되어 모바일/redirect 본인인증 복귀를 처리한다.
-- `src/features/auth/useAuthFlow.ts`의 본인인증 시작 동작은 기존 임시 API 대신 PortOne 본인인증 prepare/SDK/complete 흐름을 사용한다.
+- `src/features/identity/useIdentityVerificationPrompt.ts`의 본인인증 시작 동작은 PortOne 본인인증 prepare/SDK/complete 흐름을 사용한다.
 - 본인인증 완료 후 `/api/v1/auth/me`를 다시 조회해 `identityVerified`, `tokenBalance`를 갱신한다.
 - `src/lib/api/payment.ts`가 추가되어 단건 결제, 구독, 환불/해지 API를 호출한다.
 - `src/features/payment/portone.ts`가 추가되어 PortOne V2 SDK 호출을 감싼다.
@@ -86,6 +86,8 @@ token_max
 6. `subscriptionActivated=true`일 때 구독 활성화로 안내
 7. 모바일/redirect 방식에서는 `/payment/redirect`가 `billingKey`를 받아 start를 수행
 
+결제창과 redirect 모두 `subscriptionActions.ts`의 `startSubscriptionAndRefresh`로 start 응답 후 임시 결제 정보를 정리하고 `/api/v1/auth/me`를 다시 조회한다. 유료 여부는 서버의 `accountTier`만 사용한다.
+
 플랜 코드:
 
 ```text
@@ -98,6 +100,8 @@ plus_x2
 `/account`의 결제/구독 관리 기능은 현재 비활성화되어 있다. 화면에는 이용 불가 패널만 표시하며, 진입 시 결제·구독 API를 호출하지 않는다.
 
 다시 활성화할 때 연결할 계약:
+
+해지·플랜 변경은 `cancelSubscriptionAndRefresh`, `changeSubscriptionPlanAndRefresh`를 사용해 성공 후 사용자 정보를 다시 조회한다. 해지 후에도 이용 기간이 남으면 `PAID`가 유지될 수 있다. 자세한 계약은 [계정 이용 등급](../frontend/ACCOUNT_TIER_ko.md)을 따른다.
 
 - `GET /api/v1/subscriptions/me`: 현재 구독 상태 조회
 - `POST /api/v1/subscriptions/cancel`: 구독 해지
@@ -253,12 +257,12 @@ src/features/payment/usePaymentRedirectResult.ts
 src/features/payment/usePricingPayment.ts
 src/i18n/identity.ts
 src/i18n/payment.ts
-src/pages/IdentityVerificationRedirectPage.tsx
-src/pages/IdentityVerificationRedirectPage.module.css
-src/pages/PricingPage.tsx
-src/pages/AccountPage.tsx
-src/pages/PaymentRedirectPage.tsx
-src/pages/PaymentRedirectPage.module.css
+src/pages/identity/IdentityVerificationRedirectPage.tsx
+src/pages/identity/IdentityVerificationRedirectPage.module.css
+src/pages/payment/PricingPage.tsx
+src/pages/account/AccountPage.tsx
+src/pages/payment/PaymentRedirectPage.tsx
+src/pages/payment/PaymentRedirectPage.module.css
 src/AppRoutes.tsx
 src/routes.ts
 src/types.ts

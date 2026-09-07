@@ -39,8 +39,8 @@ src/App.css
 페이지:
 
 ```text
-src/pages/HomePage.tsx
-src/pages/HomePage.module.css
+src/pages/home/HomePage.tsx
+src/pages/home/HomePage.module.css
 ```
 
 컴포넌트:

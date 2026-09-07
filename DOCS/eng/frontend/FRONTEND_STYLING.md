@@ -39,8 +39,8 @@ src/App.css
 Pages:
 
 ```text
-src/pages/HomePage.tsx
-src/pages/HomePage.module.css
+src/pages/home/HomePage.tsx
+src/pages/home/HomePage.module.css
 ```
 
 Components:

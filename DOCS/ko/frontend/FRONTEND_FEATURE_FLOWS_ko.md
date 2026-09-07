@@ -101,11 +101,12 @@ POST /api/v1/auth/logout
 관련 파일:
 
 - `src/features/auth/useAuthFlow.ts`
+- `src/features/identity/useIdentityVerificationPrompt.ts`
 - `src/features/identity/identityVerificationFlow.ts`
 - `src/features/identity/portone.ts`
 - `src/features/identity/useIdentityVerificationRedirectResult.ts`
-- `src/components/PhoneVerificationPromptModal.tsx`
-- `src/pages/IdentityVerificationRedirectPage.tsx`
+- `src/features/identity/components/PhoneVerificationPromptModal.tsx`
+- `src/pages/identity/IdentityVerificationRedirectPage.tsx`
 - `src/lib/api/auth.ts`
 - `src/lib/api/identity.ts`
 
@@ -141,10 +142,13 @@ prepare API -> PortOne requestIdentityVerification -> complete API -> /me 재조
 
 관련 파일:
 
-- `src/pages/HomePage.tsx`
-- `src/pages/WorkspacePage.tsx`
+- `src/pages/home/HomePage.tsx`
+- `src/pages/workspace/WorkspacePage.tsx`
 - `src/features/search/useChartAttachment.ts`
 - `src/features/search/useChartSearchFlow.ts`
+- `src/features/search/useChartSearchRealtime.ts`
+- `src/features/workspace/useWorkspaceThreads.ts`
+- `src/features/workspace/useWorkspaceMessages.ts`
 - `src/types.ts`
 - `src/lib/api/chat.ts`
 - `src/lib/api/marketData.ts`
@@ -205,12 +209,16 @@ image/jpeg
 8MB
 ```
 
+`NEEDS_INPUT` + `IMAGE_REPLACEMENT_REQUIRED`가 오면 이미지 분석 단계여도 검색 대기와 해당 요청의 폴링을 종료하고 한·영 재첨부 안내를 표시한다. 실시간·폴링·재접속 응답의 `userMessageId`로 거절된 이미지와 열린 확대 미리보기를 제거한다. 업로드용 로컬 미리보기는 전송 성공 시 해제된다. 서버가 새로고침 후 이력에서도 첨부를 제외하며, 알려진 거절 상태는 늦은 이력 응답에도 다시 적용한다. 사용자는 새 이미지를 기존 업로드 흐름으로 전송해 새 검색을 시작한다. 일반 `SEARCH_NEEDS_INPUT`과 `FAILED`의 안내와 첨부 보존 처리는 유지한다.
+
+계정 이용 등급의 응답 호환, 표시, 구독 변경 후 사용자 정보 갱신은 [계정 이용 등급](ACCOUNT_TIER_ko.md)을 따른다. 등급은 검색 요청에 포함하지 않는다.
+
 ## 워크스페이스 결과 선택
 
 관련 파일:
 
-- `src/pages/WorkspacePage.tsx`
-- `src/pages/WorkspaceSearchResults.tsx`
+- `src/pages/workspace/WorkspacePage.tsx`
+- `src/pages/workspace/WorkspaceSearchResults.tsx`
 - `src/lib/api/chat.ts`
 - `src/lib/api/marketData.ts`
 
@@ -231,11 +239,11 @@ image/jpeg
 
 관련 파일:
 
-- `src/pages/MarketChartPage.tsx`
-- `src/pages/MarketChartControls.tsx`
+- `src/pages/market/MarketChartPage.tsx`
+- `src/pages/market/MarketChartControls.tsx`
 - `src/features/market/useMarketCandles.ts`
 - `src/features/market/marketCandleCache.ts`
-- `src/components/MarketCandlestickChart.tsx`
+- `src/features/market/components/MarketCandlestickChart.tsx`
 - `src/lib/api/marketData.ts`
 
 경로:
@@ -264,6 +272,8 @@ image/jpeg
 10. 표시 창은 최대 5,000개를 유지하고 반대쪽에서 밀려난 캔들은 현재 심볼·타임프레임 전용 5,000개 메모리 캐시에 저장해 역방향 이동에서 우선 복원
 11. 거래 미지원·상장폐지 심볼도 과거 차트 조회를 위해 선택할 수 있고 심볼 목록과 가격 요약 영역에는 경고 스타일 표시
 
+카탈로그에 월봉 `1M`·년봉 `1y`가 있으면 선택·조회할 수 있다. 타임프레임 단위는 한국어 `초·분·시·일·주·월·년`, 영어 `s·m·h·d·w·M·y`로 표시하며 조회 코드는 그대로 유지한다. 월·년봉의 추가 조회는 UTC 달력 경계를 따르고 저장 이력이 짧으면 있는 캔들만 표시한다. 형성 중인 봉도 포함될 수 있으며 월·년봉은 유사 패턴 검색 대상으로 추가하지 않는다.
+
 `highlightStartTime`, `highlightEndTime`은 검색 결과 이동 URL 계약에는 포함되어 있지만, 차트에서 강조 구간 overlay 렌더링은 아직 구현하지 않았다.
 
 현재는 백엔드 market data API를 호출한다. 백엔드 연동 세부 내용은 `DOCS/ko/market-data/MARKET_DATA_BACKEND_INTEGRATION_ko.md`를 본다.
@@ -272,11 +282,12 @@ image/jpeg
 
 관련 파일:
 
-- `src/pages/AccountPage.tsx`
-- `src/pages/AccountProfileForm.tsx`
-- `src/pages/AccountCountryCallingCodeDropdown.tsx`
-- `src/pages/accountPhoneNumber.ts`
-- `src/pages/AccountCommunityActivity.tsx`
+- `src/pages/account/AccountPage.tsx`
+- `src/pages/account/AccountProfileForm.tsx`
+- `src/pages/account/AccountCountryCallingCodeDropdown.tsx`
+- `src/pages/account/accountPhoneNumber.ts`
+- `src/features/account/communityActivity/AccountCommunityActivity.tsx`
+- `src/features/account/communityActivity/useAccountCommunityActivity.ts`
 - `src/lib/api/auth.ts`
 - `src/lib/api/community.ts`
 
@@ -308,8 +319,8 @@ image/jpeg
 
 관련 파일:
 
-- `src/pages/PricingPage.tsx`
-- `src/pages/PaymentRedirectPage.tsx`
+- `src/pages/payment/PricingPage.tsx`
+- `src/pages/payment/PaymentRedirectPage.tsx`
 - `src/features/payment/portone.ts`
 - `src/features/payment/pricingPlans.ts`
 - `src/features/payment/usePaymentRedirectResult.ts`
@@ -346,8 +357,8 @@ token_max
 
 관련 파일:
 
-- `src/pages/PricingPage.tsx`
-- `src/pages/PaymentRedirectPage.tsx`
+- `src/pages/payment/PricingPage.tsx`
+- `src/pages/payment/PaymentRedirectPage.tsx`
 - `src/features/payment/portone.ts`
 - `src/features/payment/pricingPlans.ts`
 - `src/features/payment/usePaymentRedirectResult.ts`
@@ -378,7 +389,7 @@ plus_x2
 
 관련 파일:
 
-- `src/pages/LegalPage.tsx`
+- `src/pages/legal/LegalPage.tsx`
 - `src/components/BusinessFooter.tsx`
 - `src/AppRoutes.tsx`
 
@@ -428,6 +439,8 @@ PG 심사와 사용자 접근성을 위해 개별 URL을 유지한다.
 현재 GTM 기반으로 `page_view`, 로그인, 로그아웃, 차트 이미지 선택, 검색 시작/성공/실패, 본인인증 시작 이벤트를 전송한다.
 
 GA4 Measurement ID는 프론트 코드가 아니라 GTM 콘솔에서 관리한다.
+
+로그인 사용자 조회·콜백·회원 정보 갱신 시 `AuthUser.accountId`를 기존 데이터 레이어의 Google `set` 명령으로 전달한다. 로그아웃 성공·세션 만료 시 User-ID를 해제하며, 회원 ID가 없으면 이메일이나 OAuth subject로 대체하지 않는다. `VITE_GTM_ID`가 비어 있는 로컬에서는 전송하지 않는다. 동일 회원의 기기 간 활동 연결에는 GA 보고 ID의 혼합됨 또는 관찰됨 설정이 필요하며, 운영 수집은 배포 후 별도로 검증한다.
 
 상세 이벤트 명세, 정책, 진행 상태, TODO는 `DOCS/ko/ga/ANALYTICS_SETUP_ko.md`를 본다.
 

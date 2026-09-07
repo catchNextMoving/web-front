@@ -2,13 +2,15 @@ import { notifySessionExpired } from './session.ts'
 import { sessionFetch } from './client.ts'
 
 export type AuthProvider = 'google'
+export type AccountTier = 'FREE' | 'PAID'
 
 export const NICKNAME_MAX_LENGTH = 15
 
 type AuthMeResponse = {
+  accountTier?: AccountTier
   provider: string
   sub: string
-  userId?: string | number
+  userId?: string | number | null
   email: string
   emailVerified?: boolean
   phoneNumber?: string | null
@@ -24,6 +26,7 @@ type AuthMeResponse = {
 }
 
 export type AuthUser = {
+  accountTier: AccountTier
   id: string
   accountId?: string
   email: string
@@ -99,7 +102,7 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
 
 export async function updateMyProfile(input: UpdateMyProfileInput): Promise<AuthUser> {
   const response = await sessionFetch(`${apiBaseUrl}/api/v1/auth/me`, {
-    body: JSON.stringify(input),
+    body: JSON.stringify({ nickname: input.nickname, phoneNumber: input.phoneNumber }),
     headers: {
       'Content-Type': 'application/json',
     },
@@ -128,8 +131,9 @@ export async function logout(): Promise<void> {
 
 function toAuthUser(user: AuthMeResponse): AuthUser {
   return {
+    accountTier: user.accountTier === 'PAID' ? 'PAID' : 'FREE',
     id: user.sub,
-    accountId: user.userId === undefined ? undefined : String(user.userId),
+    accountId: toAccountId(user.userId),
     email: user.email,
     emailVerified: Boolean(user.emailVerified),
     phoneNumber: user.phoneNumber ?? undefined,
@@ -144,6 +148,17 @@ function toAuthUser(user: AuthMeResponse): AuthUser {
     status: user.status,
     tokenBalance: user.tokenBalance,
   }
+}
+
+function toAccountId(value: unknown): string | undefined {
+  if (typeof value === 'number') {
+    return Number.isSafeInteger(value) ? String(value) : undefined
+  }
+  if (typeof value !== 'string') {
+    return undefined
+  }
+  const id = value.trim()
+  return id && !['null', 'undefined'].includes(id.toLowerCase()) ? id : undefined
 }
 
 async function toAuthApiError(response: Response, fallbackMessage: string) {
