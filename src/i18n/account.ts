@@ -2,6 +2,9 @@ import type { LocalizedMessages } from './schema'
 
 export type AccountMessageKey =
   | 'account.title'
+  | 'account.tier'
+  | 'account.tier.free'
+  | 'account.tier.paid'
   | 'account.loginRequiredDescription'
   | 'account.heroEyebrow'
   | 'account.heroDescription'
@@ -81,6 +84,9 @@ export const accountMessages: LocalizedMessages<AccountMessageKey> = {
     'account.heroEyebrow': 'My account',
     'account.heroDescription': '인증 상태, 보유 토큰, 결제 정보를 한 곳에서 확인합니다.',
     'account.tokenBalance': '보유 토큰',
+    'account.tier': '이용 등급',
+    'account.tier.free': '무료',
+    'account.tier.paid': '유료',
     'account.verificationEyebrow': 'Phone verification',
     'account.verificationTitle': '휴대폰 본인인증',
     'account.verificationCompleteDescription': '본인인증이 완료된 계정입니다.',
@@ -155,6 +161,9 @@ export const accountMessages: LocalizedMessages<AccountMessageKey> = {
     'account.heroEyebrow': 'My account',
     'account.heroDescription': 'Review verification status, token balance, and payment information in one place.',
     'account.tokenBalance': 'Token balance',
+    'account.tier': 'Account tier',
+    'account.tier.free': 'Free',
+    'account.tier.paid': 'Paid',
     'account.verificationEyebrow': 'Phone verification',
     'account.verificationTitle': 'Phone verification',
     'account.verificationCompleteDescription': 'Identity verification is complete for this account.',

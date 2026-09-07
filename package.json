@@ -22,7 +22,8 @@
     "test:sse:contract": "node --experimental-strip-types --test scripts/search/chart-search-sse.test.ts",
     "test:sse:ui": "vitest run scripts/search/chart-search-flow.test.tsx scripts/auth/auth-logout-flow.test.tsx",
     "test:workspace": "vitest run scripts/workspace/workspace-timeline.test.tsx scripts/workspace/workspace-thread-rename.test.tsx scripts/workspace/workspace-image-paste.test.tsx",
-    "test:ci": "npm run verify:contracts && npm run test:api-client && npm run test:analytics && npm run test:admin && npm run test:account && npm run test:community && npm run test:market-chart && npm run test:sse && npm run test:workspace",
+    "test:payment": "vitest run scripts/payment/subscription-account-tier.test.tsx",
+    "test:ci": "npm run verify:contracts && npm run test:api-client && npm run test:analytics && npm run test:admin && npm run test:account && npm run test:payment && npm run test:community && npm run test:market-chart && npm run test:sse && npm run test:workspace",
     "verify:contracts": "node --experimental-strip-types --test scripts/search/contract-fixtures.test.ts",
     "preview": "vite preview"
   },

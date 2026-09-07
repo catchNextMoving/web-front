@@ -143,6 +143,10 @@ export function AccountProfileForm({
     <form className={styles.profileForm} onSubmit={handleSubmit}>
       <dl className={styles.profileList}>
         <div className={styles.profileRow}>
+          <dt>{t('account.tier')}</dt>
+          <dd>{t(user.accountTier === 'PAID' ? 'account.tier.paid' : 'account.tier.free')}</dd>
+        </div>
+        <div className={styles.profileRow}>
           <dt>{t('account.name')}</dt>
           <dd>{user.name}</dd>
         </div>

@@ -86,6 +86,8 @@ token_max
 6. `subscriptionActivated=true`일 때 구독 활성화로 안내
 7. 모바일/redirect 방식에서는 `/payment/redirect`가 `billingKey`를 받아 start를 수행
 
+결제창과 redirect 모두 `subscriptionActions.ts`의 `startSubscriptionAndRefresh`로 start 응답 후 임시 결제 정보를 정리하고 `/api/v1/auth/me`를 다시 조회한다. 유료 여부는 서버의 `accountTier`만 사용한다.
+
 플랜 코드:
 
 ```text
@@ -98,6 +100,8 @@ plus_x2
 `/account`의 결제/구독 관리 기능은 현재 비활성화되어 있다. 화면에는 이용 불가 패널만 표시하며, 진입 시 결제·구독 API를 호출하지 않는다.
 
 다시 활성화할 때 연결할 계약:
+
+해지·플랜 변경은 `cancelSubscriptionAndRefresh`, `changeSubscriptionPlanAndRefresh`를 사용해 성공 후 사용자 정보를 다시 조회한다. 해지 후에도 이용 기간이 남으면 `PAID`가 유지될 수 있다. 자세한 계약은 [계정 이용 등급](../frontend/ACCOUNT_TIER_ko.md)을 따른다.
 
 - `GET /api/v1/subscriptions/me`: 현재 구독 상태 조회
 - `POST /api/v1/subscriptions/cancel`: 구독 해지

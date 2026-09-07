@@ -15,6 +15,7 @@ import { AccountPage } from '../../src/pages/account/AccountPage.tsx'
 
 const t = createTranslator('ko')
 const baseUser: AuthUser = {
+  accountTier: 'FREE',
   email: 'user@example.com',
   emailVerified: true,
   id: 'google-sub',
@@ -30,6 +31,15 @@ afterEach(() => {
 })
 
 describe('account profile editor', () => {
+  test.each([
+    ['PAID', 'user', 0, 'account.tier.paid'],
+    ['FREE', 'admin', 10000, 'account.tier.free'],
+  ] as const)('shows %s tier separately from %s permissions and balance', (accountTier, role, tokenBalance, key) => {
+    renderAccount({ user: { ...baseUser, accountTier, role, tokenBalance } })
+    expect(screen.getByText(t('account.tier'))).not.toBeNull()
+    expect(screen.getByText(t(key))).not.toBeNull()
+    expect(screen.queryByRole('textbox', { name: t('account.tier') })).toBeNull()
+  })
   test('shows read-only account data and editable profile rows without rendering account status', () => {
     renderAccount()
 

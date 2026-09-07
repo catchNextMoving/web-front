@@ -27,6 +27,24 @@ beforeEach(() => {
 
 describe('auth profile API', () => {
   test.each([
+    ['PAID', 'user', 0, 'PAID'],
+    ['FREE', 'admin', 10000, 'FREE'],
+    [undefined, 'admin', 10000, 'FREE'],
+    [null, 'user', 10000, 'FREE'],
+  ])('maps tier %s independently of role %s and balance %s', async (accountTier, role, tokenBalance, expected) => {
+    const response = { sub: 'google-sub', email: 'user@example.com', accountTier, role, tokenBalance }
+    clientMocks.sessionFetch.mockImplementation(async () => jsonResponse(response))
+    expect(await getCurrentUser()).toMatchObject({ accountTier: expected, role, tokenBalance })
+    expect(await updateMyProfile({ nickname: 'updated' })).toMatchObject({ accountTier: expected })
+  })
+
+  test('only sends editable profile fields even when a user object carries accountTier', async () => {
+    clientMocks.sessionFetch.mockResolvedValue(jsonResponse({ sub: 'google-sub', email: 'user@example.com' }))
+    const input = { nickname: 'updated', accountTier: 'PAID', role: 'admin' }
+    await updateMyProfile(input)
+    expect(JSON.parse(clientMocks.sessionFetch.mock.calls[0]![1].body)).toEqual({ nickname: 'updated' })
+  })
+  test.each([
     [7, '7'], ['account-42', 'account-42'], [undefined, undefined],
     [null, undefined], ['', undefined], ['null', undefined], ['undefined', undefined],
     [Number.MAX_SAFE_INTEGER + 1, undefined], [1.5, undefined], [false, undefined],
