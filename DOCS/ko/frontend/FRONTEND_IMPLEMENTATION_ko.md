@@ -469,13 +469,18 @@ API 호출은 `src/lib/api` 아래에 둔다.
 ### `src/lib/api/auth.ts`
 인증과 사용자 정보 API를 담당한다.
 
+`GET`/`PATCH /api/v1/auth/me`의 `accountTier`를 필수 `AuthUser.accountTier`로 변환하며, 필드가 없으면 `FREE`로 처리한다. 프로필 PATCH는 `nickname`, `phoneNumber`만 전송한다. 등급 표시와 구독 변경 후 갱신은 [계정 이용 등급](ACCOUNT_TIER_ko.md)을 따른다.
+
 현재 주요 타입:
 - `AuthProvider`
 - `AuthUser`
+- `AccountTier`
+- `UpdateMyProfileInput`
 
 현재 주요 함수:
 - `getGoogleLoginUrl()`
 - `getCurrentUser()`
+- `updateMyProfile()`
 - `logout()`
 
 `getCurrentUser()`는 다음 백엔드 API를 호출한다.

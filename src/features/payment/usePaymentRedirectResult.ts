@@ -2,16 +2,15 @@ import { useEffect, useRef, useState } from 'react'
 import { SessionApiError } from '../../lib/api/client'
 import {
   confirmOneTimePayment,
-  startSubscription,
   type SubscriptionPlanCode,
 } from '../../lib/api/payment'
 import type { Translator } from '../../types'
 import {
   clearPendingOneTimePayment,
-  clearPendingSubscription,
   readPendingOneTimePayment,
   readPendingSubscription,
 } from './portone'
+import { startSubscriptionAndRefresh } from './subscriptionActions'
 
 export type PaymentRedirectStatus = 'pending' | 'success' | 'error'
 
@@ -103,12 +102,10 @@ export function usePaymentRedirectResult({
       }
 
       try {
-        const result = await startSubscription({
+        const result = await startSubscriptionAndRefresh({
           billingKey,
           planCode,
-        })
-        clearPendingSubscription()
-        await onAuthUserRefresh()
+        }, onAuthUserRefresh)
 
         if (result.subscriptionActivated) {
           setStatus('success')

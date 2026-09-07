@@ -205,6 +205,11 @@ export function PricingPage({
           <p className="eyebrow">{t('payment.pricing.heroEyebrow')}</p>
           <h1>{t('payment.pricing.heroTitle')}</h1>
           <p>{t('payment.pricing.heroDescription')}</p>
+          {user ? (
+            <p>
+              {t('account.tier')}: {t(user.accountTier === 'PAID' ? 'account.tier.paid' : 'account.tier.free')}
+            </p>
+          ) : null}
         </section>
 
         <section className={styles.planChooser} aria-label={t('payment.pricing.heroEyebrow')}>

@@ -95,6 +95,7 @@ describe('profile update lifecycle', () => {
   test('replaces the global auth user with the profile PATCH response', async () => {
     const initialUser = createAuthUser({ nickname: '기존 닉네임' })
     const updatedUser = createAuthUser({
+      accountTier: 'PAID',
       nickname: '새 닉네임',
       phoneNumber: '+821012345678',
     })
@@ -119,6 +120,20 @@ describe('profile update lifecycle', () => {
 })
 
 describe('analytics identity lifecycle', () => {
+  test('refreshes server-owned tier and keeps PAID when access remains after cancellation', async () => {
+    authApiMocks.getCurrentUser.mockResolvedValue(createAuthUser({ accountTier: 'FREE', role: 'admin' }))
+    const { result } = renderAuthFlow()
+    await waitFor(() => expect(result.current.authUser?.accountTier).toBe('FREE'))
+    authApiMocks.getCurrentUser.mockResolvedValue(createAuthUser({ accountTier: 'PAID', role: 'admin' }))
+    await act(async () => { await result.current.refreshCurrentUser() })
+    expect(result.current.authUser?.accountTier).toBe('PAID')
+    await act(async () => { await result.current.refreshCurrentUser() })
+    expect(result.current.authUser?.accountTier).toBe('PAID')
+    authApiMocks.getCurrentUser.mockResolvedValue(createAuthUser({ accountTier: 'FREE', role: 'admin' }))
+    await act(async () => { await result.current.refreshCurrentUser() })
+    expect(result.current.authUser?.accountTier).toBe('FREE')
+    expect(result.current.authUser?.role).toBe('admin')
+  })
   test('restores the service account ID, never the email or OAuth subject', async () => {
     const user = createAuthUser({ accountId: '42' })
     authApiMocks.getCurrentUser.mockResolvedValue(user)
@@ -243,6 +258,7 @@ function renderAuthFlow(page: Page = 'workspace') {
 
 function createAuthUser(overrides: Partial<AuthUser> = {}): AuthUser {
   return {
+    accountTier: 'FREE',
     email: 'user@example.com',
     emailVerified: true,
     id: 'google-sub',

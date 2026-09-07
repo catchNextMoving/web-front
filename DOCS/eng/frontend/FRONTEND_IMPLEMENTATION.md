@@ -377,16 +377,19 @@ API calls live under `src/lib/api`.
 ### `src/lib/api/auth.ts`
 Handles authentication and current-user APIs.
 
+Maps `accountTier` from `GET`/`PATCH /api/v1/auth/me` into required `AuthUser.accountTier`, defaulting missing fields to `FREE`. Profile PATCH sends only `nickname` and `phoneNumber`. See [Account Tier](ACCOUNT_TIER.md) for tier display and refresh after subscription changes.
+
 Current main types:
 - `AuthProvider`
 - `AuthUser`
-- `PhoneVerificationStartResponse`
+- `AccountTier`
+- `UpdateMyProfileInput`
 
 Current main functions:
 - `getGoogleLoginUrl()`
 - `getCurrentUser()`
+- `updateMyProfile()`
 - `logout()`
-- `startPhoneVerification()`
 
 `getCurrentUser()` calls:
 
@@ -394,20 +397,7 @@ Current main functions:
 GET /api/v1/auth/me
 ```
 
-`startPhoneVerification()` is currently wired to:
-
-```text
-POST /api/v1/auth/phone-verification/start
-```
-
-However, the backend documentation currently describes the Korean PortOne identity verification flow with:
-
-```text
-POST /api/v1/identity-verifications/kr/portone/prepare
-POST /api/v1/identity-verifications/kr/portone/complete
-```
-
-When the real PortOne SDK integration is implemented, the frontend can keep the public function name while changing the internal flow to `prepare -> run PortOne SDK -> complete -> refetch /me`.
+Identity verification is owned by `src/lib/api/identity.ts` and `src/features/identity`.
 
 ### `src/lib/api/chat.ts`
 Handles backend chat thread and message APIs for the workspace image-search flow.

@@ -134,7 +134,7 @@ describe('workspace message timeline', () => {
 
 describe('header navigation', () => {
   test('shows the beta badge but hides pricing from a regular user', () => {
-    renderHeader({ ...baseUser, role: 'USER' }, 'https://grafana.example.com')
+    renderHeader({ ...baseUser, accountTier: 'PAID', role: 'USER' }, 'https://grafana.example.com')
 
     expect(screen.getByText(t('app.beta'))).not.toBeNull()
     expect(screen.queryByRole('link', { name: t('nav.pricing') })).toBeNull()
@@ -266,6 +266,7 @@ function renderTimeline(messages: ChatMessage[], isSearchPending: boolean) {
 }
 
 const baseUser: AuthUser = {
+  accountTier: 'FREE',
   email: 'user@example.com',
   emailVerified: true,
   id: 'user-1',

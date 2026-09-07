@@ -121,6 +121,7 @@ Current state ownership:
 - `src/features/market/useMarketCandlePreview.ts`: mini-chart candle loading for workspace search results
 - `src/features/market/marketCandleCache.ts`: selection and bounds for the current symbol/timeframe in-memory cache of candles evicted from the display window
 - `src/pages/account/AccountProfileForm.tsx`: profile form and server-error state
+- `src/features/payment/subscriptionActions.ts`: shared subscription start and user refresh; refresh actions are also prepared for the disabled cancellation/plan-change UI
 - `src/features/account/communityActivity`: account community activity presentation and request-state hook
 
 Rules:
@@ -136,7 +137,7 @@ API calls live in domain files under `src/lib/api`.
 
 Current files:
 
-- `auth.ts`: login URL, current user, logout, temporary identity verification start
+- `auth.ts`: login URL, current user and account tier, profile update, logout
 - `marketData.ts`: market catalog, latest-candle, and exact-range candle queries for `/charts`
 - `chat.ts`: workspace chat thread queries/title updates, messages, multipart image search requests, attachment URLs
 

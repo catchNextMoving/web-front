@@ -126,6 +126,7 @@ try_files $uri $uri/ /index.html;
 - `src/features/market/marketCandleCache.ts`: 표시 창에서 제거된 캔들의 현재 심볼·타임프레임 전용 메모리 캐시 선택·상한 관리
 - `src/features/payment/usePricingPayment.ts`: `/pricing` 결제 준비, PortOne SDK 호출, confirm/start, 사용자 상태 갱신
 - `src/features/payment/usePaymentRedirectResult.ts`: `/payment/redirect` 복귀 결과 확인, confirm/start, pending 상태 정리
+- `src/features/payment/subscriptionActions.ts`: 구독 시작과 사용자 정보 갱신의 공통 처리. 비활성 해지·플랜 변경 UI를 위한 갱신 함수도 준비
 - `src/pages/account/AccountProfileForm.tsx`: 프로필 폼과 서버 오류 상태
 - `src/features/account/communityActivity`: 마이페이지 커뮤니티 활동 표시와 조회 상태 훅
 
