@@ -1,0 +1,90 @@
+// @vitest-environment jsdom
+
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, expect, test, vi } from 'vitest'
+import { MemoryRouter } from 'react-router-dom'
+import { AppHeader } from '../../src/components/AppHeader.tsx'
+import { createTranslator } from '../../src/i18n/messages.ts'
+import type { AuthUser } from '../../src/lib/api/auth.ts'
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+function renderHeader(user: AuthUser | null = null) {
+  const handlers = { onGoogleLogin: vi.fn(), onLocaleChange: vi.fn(), onLogout: vi.fn(), onWorkspaceClick: vi.fn() }
+  render(<MemoryRouter>
+    <AppHeader {...handlers} grafanaUrl="https://monitoring.example.com" locale="ko" t={createTranslator('ko')} user={user} />
+  </MemoryRouter>)
+  return handlers
+}
+
+test('mobile menu focuses its controls and Escape returns focus to the trigger', async () => {
+  const user = userEvent.setup()
+  renderHeader()
+  expect(screen.queryByRole('region', { name: '계정 및 언어 메뉴' })).toBeNull()
+  await user.click(screen.getByRole('button', { name: '메뉴 열기' }))
+  const menu = screen.getByRole('region', { name: '계정 및 언어 메뉴' })
+  expect(document.activeElement).toBe(within(menu).getByRole('button', { name: 'Google로 로그인' }))
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('region', { name: '계정 및 언어 메뉴' })).toBeNull()
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: '메뉴 열기' }))
+})
+
+test('language selection invokes the existing action and closes the menu', async () => {
+  const user = userEvent.setup()
+  const handlers = renderHeader()
+  await user.click(screen.getByRole('button', { name: '메뉴 열기' }))
+  await user.click(within(screen.getByRole('region')).getByRole('button', { name: 'English' }))
+  expect(handlers.onLocaleChange).toHaveBeenCalledWith('en')
+  expect(screen.queryByRole('region')).toBeNull()
+})
+
+test('outside clicks and tabbing out dismiss the menu without hiding primary navigation', async () => {
+  const user = userEvent.setup()
+  renderHeader()
+  await user.click(screen.getByRole('button', { name: '메뉴 열기' }))
+  fireEvent.pointerDown(screen.getByRole('link', { name: '차트' }))
+  expect(screen.queryByRole('region')).toBeNull()
+  await user.click(screen.getByRole('button', { name: '메뉴 열기' }))
+  await user.tab()
+  await user.tab()
+  await user.tab()
+  expect(screen.queryByRole('region')).toBeNull()
+  expect(document.activeElement).toBe(screen.getByRole('link', { name: '차트' }))
+})
+
+test.each(['USER', 'ADMIN'])('signed-in %s receives account actions directly in the mobile menu', async (role) => {
+  const user = userEvent.setup()
+  const handlers = renderHeader({
+    accountTier: 'FREE', id: 'test-user', email: 'test@example.com', emailVerified: true,
+    name: '테스트 사용자', nickname: '모바일 사용자', provider: 'google', role,
+  })
+  await user.click(screen.getByRole('button', { name: '메뉴 열기' }))
+  const menu = within(screen.getByRole('region'))
+  expect(menu.getByText('모바일 사용자')).toBeTruthy()
+  expect(menu.getByRole('link', { name: '마이페이지' }).getAttribute('href')).toBe('/account')
+  expect(menu.queryAllByRole('link').some((link) => link.getAttribute('href') === '/admin')).toBe(role === 'ADMIN')
+  expect(menu.queryAllByRole('link').some((link) => link.getAttribute('href') === 'https://monitoring.example.com')).toBe(role === 'ADMIN')
+  await user.click(menu.getByRole('button', { name: '로그아웃' }))
+  expect(handlers.onLogout).toHaveBeenCalledOnce()
+  expect(screen.queryByRole('region')).toBeNull()
+})
+
+test('switching to desktop closes an open mobile menu and cleans up its listener', async () => {
+  const user = userEvent.setup()
+  let onResize = () => {}
+  const media = {
+    matches: true,
+    addEventListener: vi.fn((_event, listener) => { onResize = listener }),
+    removeEventListener: vi.fn(),
+  }
+  vi.stubGlobal('matchMedia', vi.fn(() => media))
+  renderHeader()
+  await user.click(screen.getByRole('button', { name: '메뉴 열기' }))
+  act(() => { media.matches = false; onResize() })
+  expect(screen.queryByRole('region')).toBeNull()
+  expect(media.removeEventListener).toHaveBeenCalledWith('change', onResize)
+})

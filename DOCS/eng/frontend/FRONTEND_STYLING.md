@@ -149,8 +149,10 @@ Extract when:
 - Avoid font sizes that scale directly with viewport width.
 - Scale the home hero title and supporting description together across notebook and mobile breakpoints.
 - For Korean copy, keep `word-break: keep-all` in the owning module when needed to avoid awkward syllable-level wrapping.
-- On mobile, keep the header's primary navigation available as a single-row horizontal scroll list instead of hiding it.
-- Keep the mobile locale switcher and login controls on one row when space allows.
+- At 680px or below, the shared header has two rows: branding/menu trigger and primary navigation. Primary links remain visible and scroll horizontally only when needed.
+- Mobile login and locale controls live in the menu on the right. Signed-in users get account/logout actions and role-appropriate administrator links directly in the menu. The panel overlays the page without changing chart height.
+- Escape, outside clicks, focus leaving the menu, activating an item, or switching to desktop close the menu. Opening focuses its first control; Escape restores focus to the trigger.
+- The brand tagline stays on one line using container-relative font sizing based on the space beside the logo. Above 680px, retain the existing header layout and authentication controls.
 
 ## Colors and Palette
 
