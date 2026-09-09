@@ -76,6 +76,7 @@ function MiniCandlestickChart({
         vertLines: { visible: false },
       },
       layout: {
+        // Attribution and the TradingView link are provided by the public BusinessFooter.
         attributionLogo: false,
         background: { color: '#0f1724', type: ColorType.Solid },
         textColor: 'rgba(230, 240, 255, 0.58)',

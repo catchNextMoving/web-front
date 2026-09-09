@@ -23,6 +23,8 @@ import {
   type TimeframeGroup,
 } from '../../features/market/marketTimeframes'
 import styles from './MarketChartPage.module.css'
+import { useMobileMarketChart } from '../../features/market/useMobileMarketChart'
+import { MarketMobileTimeframeControls } from './MarketMobileTimeframeControls'
 
 type MarketChartControlsProps = {
   activeSymbolIndex: number
@@ -232,6 +234,10 @@ export function MarketTimeframeControls({
   t,
   timeframe,
 }: MarketTimeframeControlsProps) {
+  const isMobile = useMobileMarketChart()
+  if (isMobile) return <MarketMobileTimeframeControls availableTimeframeGroups={availableTimeframeGroups}
+    onTimeframeChange={onTimeframeChange} t={t} timeframe={timeframe} />
+
   return (
     <div className={styles.timeframeGroup}>
       <span>{t('marketChart.timeframe')}</span>

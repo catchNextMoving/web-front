@@ -217,7 +217,7 @@ Profile, calling-code input, and community activity own separate components and 
 ## Shared Component Responsibilities
 
 - `AppHeader`: brand and product-stage badge, role-aware navigation, login/logout, locale switcher
-- `BusinessFooter`: business information, legal/policy links, support link
+- `BusinessFooter`: business information, legal/policy links, support link, TradingView creator/copyright attribution and full license links
 - `MarketCandlestickChart`: Lightweight Charts lifecycle, shortage callbacks, viewport-anchor restoration, and DOM/RAF tooltip and overlay interaction
 - `marketChartRenderer`: typed data application, appearance, and pane assignment for active and visible candle/indicator series
 - `PhoneVerificationPromptModal`: post-login identity verification prompt controlled by `VITE_PHONE_VERIFICATION_PROMPT_ENABLED`; disabled by default
@@ -259,3 +259,7 @@ When route pages become too large, move stable feature behavior out of `pages` w
 ## Admin Batch Boundary
 
 `AdminBinanceBatchPage` composes daily/monthly batch screens within the existing ADMIN access control. Hooks under `features/admin/batch` own request history, execution, and recovery-task server state; execution type, form values, and expanded detail remain local UI state. `lib/api/adminBatch.ts` separates daily/monthly creation endpoints from shared queries, with period-aware types and parsers. Monthly progress inspection starts on demand and refreshes explicitly without polling.
+
+## Home landing composition
+
+`HomePage` composes the upload hero, `HomeLandingStory`, and business footer. `src/features/home` owns the introduction, historical cases, recent chart comparisons, and return-to-upload CTA. `StoryCaseCarousel` shares slide behavior between historical and recent cases; Korean and English copy lives in `src/i18n/homeStory.ts`.

@@ -411,6 +411,8 @@ plus_x2
 
 PG 심사와 사용자 접근성을 위해 개별 URL을 유지한다.
 
+개인정보 보호책임자 이메일은 푸터 고객지원과 동일한 `support@catchnexttrading.com`을 사용합니다. 공통 푸터의 TradingView 링크와 `/licenses/lightweight-charts-LICENSE.txt`, `/licenses/lightweight-charts-NOTICE.txt`는 로그인 없이 접근할 수 있습니다. 고지 방식은 [Lightweight Charts 제작자 고지](../market-data/LIGHTWEIGHT_CHARTS_ATTRIBUTION_ko.md)에 기록합니다.
+
 ## 토스트
 
 관련 파일:
@@ -460,3 +462,9 @@ GA4 Measurement ID는 프론트 코드가 아니라 GTM 콘솔에서 관리한�
 6. 새로고침으로 상태를 갱신한다. 오류 원인을 확인한 뒤 같은 범위를 재요청하면 서버가 완료 단계를 보존하고 미완료 단계부터 재개한다.
 
 상세 계약은 [배치 대시보드 문서](../admin/binance-batch-dashboard_ko.md)를 참고한다.
+
+## 홈 랜딩 탐색
+
+히어로의 안내 링크는 랜딩 시작점으로 스크롤하고 포커스를 옮깁니다. 마지막 CTA는 기존 선택 파일을 유지한 채 상단 업로드 입력으로 복귀하며 검색을 자동 실행하지 않습니다.
+
+여러 사례는 8초 간격 자동 전환, 마우스 드래그, 터치 스와이프, 좌우 방향키 및 페이지 선택을 지원합니다. 양 끝에서도 같은 방향으로 순환합니다. 마우스 호버·포커스·드래그·화면 밖·비활성 탭·동작 줄이기 설정에서는 자동 전환을 멈춥니다. 한 사례만 있으면 복제 슬라이드와 이동 버튼을 만들지 않습니다.

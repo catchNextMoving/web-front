@@ -28,6 +28,12 @@ export function BusinessFooter({ t }: { t: Translator }) {
       <p className={styles.disclaimer}>
         {t('footer.disclaimer')}
       </p>
+      <p className={styles.chartAttribution}>
+        <a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">{t('footer.chartCreator')}</a>
+        <span>{t('footer.chartCopyright')}</span>
+        <a href="/licenses/lightweight-charts-LICENSE.txt" target="_blank" rel="noopener noreferrer">{t('footer.chartLicense')}</a>
+        <a href="/licenses/lightweight-charts-NOTICE.txt" target="_blank" rel="noopener noreferrer">{t('footer.chartNotice')}</a>
+      </p>
       <div className={styles.bottomBar}>
         <p className={styles.copyright}>
           © 2026 Catch Next Trading Inc. All rights reserved.

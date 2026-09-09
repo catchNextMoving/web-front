@@ -15,17 +15,19 @@
     "test:analytics": "vitest run scripts/analytics/analytics-user-id.test.ts scripts/auth/auth-logout-flow.test.tsx",
     "test:account": "vitest run scripts/auth/auth-profile-api.test.ts scripts/account/account-phone-number.test.ts scripts/community/community-my-activity-api.test.ts scripts/account/account-profile.test.tsx scripts/account/account-community-activity.test.tsx",
     "test:community": "node --experimental-strip-types --test scripts/community/community-rich-text.test.ts scripts/community/community-list-contract.test.ts",
+    "test:common": "vitest run scripts/common/app-header-mobile.test.tsx",
     "test:market-chart": "npm run test:market-chart:unit && npm run test:market-chart:ui",
     "test:market-chart:unit": "node --experimental-strip-types --test scripts/market/market-chart-presentation.test.ts",
     "test:market-chart:ui": "vitest run scripts/market/market-chart-ui.test.tsx scripts/market/market-candle-loading.test.tsx scripts/market/market-chart-renderer.test.tsx scripts/common/business-footer.test.tsx",
     "test:sse": "npm run test:sse:contract && npm run test:sse:ui",
     "test:sse:contract": "node --experimental-strip-types --test scripts/search/chart-search-sse.test.ts",
     "test:sse:ui": "vitest run scripts/search/chart-search-flow.test.tsx scripts/auth/auth-logout-flow.test.tsx",
-    "test:workspace": "vitest run scripts/workspace/workspace-timeline.test.tsx scripts/workspace/workspace-thread-rename.test.tsx scripts/workspace/workspace-image-paste.test.tsx",
+    "test:workspace": "vitest run scripts/workspace/workspace-timeline.test.tsx scripts/workspace/workspace-thread-rename.test.tsx scripts/workspace/workspace-image-paste.test.tsx scripts/workspace/workspace-mobile.test.tsx",
     "test:payment": "vitest run scripts/payment/subscription-account-tier.test.tsx",
-    "test:ci": "npm run verify:contracts && npm run test:api-client && npm run test:analytics && npm run test:admin && npm run test:account && npm run test:payment && npm run test:community && npm run test:market-chart && npm run test:sse && npm run test:workspace",
+    "test:ci": "npm run verify:contracts && npm run test:api-client && npm run test:analytics && npm run test:admin && npm run test:account && npm run test:payment && npm run test:community && npm run test:common && npm run test:market-chart && npm run test:sse && npm run test:workspace && npm run test:home",
     "verify:contracts": "node --experimental-strip-types --test scripts/search/contract-fixtures.test.ts",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:home": "vitest run scripts/home/home-landing-story.test.tsx scripts/home/historical-case-carousel.test.tsx"
   },
   "dependencies": {
     "@portone/browser-sdk": "^0.1.8",

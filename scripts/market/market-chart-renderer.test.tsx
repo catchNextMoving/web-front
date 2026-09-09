@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, waitFor } from '@testing-library/react'
+import { act, cleanup, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 const chartMocks = vi.hoisted(() => {
@@ -48,6 +48,7 @@ const chartMocks = vi.hoisted(() => {
       unsubscribeVisibleLogicalRangeChange: vi.fn(),
     }
     return {
+      applyOptions: vi.fn(),
       addSeries: vi.fn((_seriesType, _options, paneIndex = 0) => {
         const series = createSeries(paneIndex)
         state.series.push(series)
@@ -114,9 +115,41 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 describe('market chart renderer lifecycle', () => {
+  test('mobile gestures release vertical page scrolling and restore desktop behavior without resetting the chart', () => {
+    let onMediaChange = () => {}
+    const media = {
+      matches: true,
+      addEventListener: vi.fn((_event, listener) => { onMediaChange = listener }),
+      removeEventListener: vi.fn(),
+    }
+    vi.stubGlobal('matchMedia', vi.fn(() => media))
+    const { unmount } = renderChart(createCandles(40), createTranslator('ko'))
+    const chartApi = chartMocks.state.chart!
+    expect(chartApi.applyOptions).toHaveBeenLastCalledWith({
+      handleScroll: { horzTouchDrag: true, vertTouchDrag: false },
+      handleScale: { axisPressedMouseMove: false, pinch: true },
+      layout: { panes: { enableResize: false } },
+    })
+    chartApi.timeScale().setVisibleLogicalRange({ from: 10, to: 20 })
+    act(() => {
+      media.matches = false
+      onMediaChange()
+    })
+    expect(chartApi.applyOptions).toHaveBeenLastCalledWith({
+      handleScroll: { horzTouchDrag: true, vertTouchDrag: true },
+      handleScale: { axisPressedMouseMove: true, pinch: true },
+      layout: { panes: { enableResize: true } },
+    })
+    expect(chartMocks.createChart).toHaveBeenCalledOnce()
+    expect(chartApi.timeScale().getVisibleLogicalRange()).toEqual({ from: 10, to: 20 })
+    unmount()
+    expect(media.removeEventListener).toHaveBeenCalledWith('change', onMediaChange)
+  })
+
   test('creates series only for active and enabled indicators', async () => {
     render(chart(createCandles(3), createTranslator('ko'), {
       activeIndicators: ['sma', 'volume'],

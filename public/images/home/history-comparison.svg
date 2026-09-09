@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300" fill="none">
+  <!-- Original conceptual illustration. These paths are not historical market data. -->
+  <defs>
+    <linearGradient id="trace" x1="50" y1="0" x2="590" y2="0" gradientUnits="userSpaceOnUse"><stop stop-color="#718899"/><stop offset="1" stop-color="#718899" stop-opacity=".15"/></linearGradient>
+    <linearGradient id="area" x1="0" y1="70" x2="0" y2="265" gradientUnits="userSpaceOnUse"><stop stop-color="#7ce0d0" stop-opacity=".13"/><stop offset="1" stop-color="#7ce0d0" stop-opacity="0"/></linearGradient>
+  </defs>
+  <path d="M35 75H605M35 135H605M35 195H605M35 255H605M80 40V265M200 40V265M320 40V265M440 40V265M560 40V265" stroke="#2d4452" stroke-opacity=".55"/>
+  <path d="M35 227L65 220L85 230L112 205L135 210L160 167L185 180L208 142L236 161L265 120L291 136L320 73L343 100L366 94L389 125L415 112L438 156L459 138L486 181L510 167L535 211L566 198L605 240V265H35Z" fill="url(#area)"/>
+  <path d="M35 235L60 223L90 226L114 210L140 217L164 179L188 185L214 153L238 168L268 134L296 146L324 88L348 109L369 102L392 137L420 125L444 167L468 157L490 192L517 183L543 225L569 213L605 248" stroke="url(#trace)" stroke-width="2.5" stroke-dasharray="6 5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M35 227L65 220L85 230L112 205L135 210L160 167L185 180L208 142L236 161L265 120L291 136L320 73L343 100L366 94L389 125L415 112L438 156L459 138L486 181L510 167L535 211L566 198L605 240" stroke="#85dece" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="320" cy="73" r="12" stroke="#85dece" stroke-opacity=".3"/><circle cx="320" cy="73" r="4" fill="#b3eee0"/>
+</svg>

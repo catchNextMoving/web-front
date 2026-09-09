@@ -17,12 +17,34 @@ import { createTranslator } from '../../src/i18n/messages.ts'
 import type { MarketListing } from '../../src/lib/api/marketData.ts'
 import { createTimeframeGroups } from '../../src/features/market/marketTimeframes.ts'
 import { MarketChartControls, MarketTimeframeControls } from '../../src/pages/market/MarketChartControls.tsx'
+import { MarketMobileTimeframeControls } from '../../src/pages/market/MarketMobileTimeframeControls.tsx'
 
 const t = createTranslator('ko')
 
 afterEach(() => cleanup())
 
 describe('calendar timeframe controls', () => {
+  test.each(['ko', 'en'] as const)('mobile picker keeps every supported timeframe including calendar codes in %s', async (locale) => {
+    const user = userEvent.setup()
+    const onTimeframeChange = vi.fn()
+    const translator = createTranslator(locale)
+    render(<MarketMobileTimeframeControls
+      availableTimeframeGroups={createTimeframeGroups(['15m', '1h', '4h', '1d', '1M', '1y'])}
+      onTimeframeChange={onTimeframeChange}
+      t={translator}
+      timeframe="1d"
+    />)
+    const picker = screen.getByRole('combobox', { name: translator('marketChart.allTimeframes') })
+    expect(screen.getAllByRole('option').map((option) => (option as HTMLOptionElement).value))
+      .toEqual(['15m', '1h', '4h', '1d', '1M', '1y'])
+    await user.selectOptions(picker, '1M')
+    expect(onTimeframeChange).toHaveBeenLastCalledWith('1M')
+    await user.selectOptions(picker, '1y')
+    expect(onTimeframeChange).toHaveBeenLastCalledWith('1y')
+    await user.click(screen.getByRole('button', { name: locale === 'ko' ? '15분' : '15m' }))
+    expect(onTimeframeChange).toHaveBeenLastCalledWith('15m')
+  })
+
   test.each(['ko', 'en'] as const)('selects catalog monthly/yearly codes with %s labels by keyboard', async (locale) => {
     const user = userEvent.setup()
     const onTimeframeChange = vi.fn()

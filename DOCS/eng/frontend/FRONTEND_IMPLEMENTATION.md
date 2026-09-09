@@ -213,6 +213,12 @@ Responsibilities:
 - Keeps the message timeline pinned to the latest message when new messages or search states arrive
 - Delegates assistant result rendering to `WorkspaceSearchResults`
 
+Responsive composition:
+- At 980px or below, `WorkspaceSessionSidebar` provides one row of branding, session access, and new analysis, plus a session modal occupying 80% of the viewport width. `useCompactWorkspace` subscribes to width changes; desktop retains the existing sidebar.
+- Compact search preferences open from a 29px gear inside the composer. Empty sessions show a collapsed search-option guide and start at the beginning of the guidance.
+- Compact user requests place 117×98px images below the request label on the left, with filenames, request text, and dates on the right. Top result charts scroll horizontally; at 680px or below, input patterns use a 110px graph and two-column metadata.
+- See the responsive workspace section in `FRONTEND_STYLING.md` for layout and breakpoint details.
+
 ### `src/pages/workspace/WorkspaceSearchResults.tsx`
 Uses `chartSearchImageReplacement.ts` to identify `NEEDS_INPUT` + `IMAGE_REPLACEMENT_REQUIRED` and render Korean/English replacement guidance instead of server-authored copy. `chartSearchRealtimeState.ts` removes the associated USER image attachments and preserves rejection across delayed history responses. Ordinary additional-input and failure handling remain unchanged.
 
@@ -349,7 +355,7 @@ Responsibilities:
 - On mobile, primary navigation is shown as a single-row horizontal scroll list.
 - Google login button
 - Logout button
-- Locale switcher. On mobile, the locale switcher and Google login area share one row.
+- Locale switcher. At 680px or below, `AppHeaderMobileMenu` contains login, locale, and account actions; primary navigation remains in a second row below the branding. Outside clicks, Escape, focus leaving, and item activation dismiss the menu.
 
 ### `src/features/identity/components/PhoneVerificationPromptModal.tsx`
 The post-sign-up identity verification prompt modal.
@@ -527,3 +533,10 @@ Current styling approach:
 The manual execution tab supports daily batches and monthly gap recovery. Monthly defaults are the previous UTC month, both markets, and explicit symbols; source intervals follow a fixed server policy. Shared request types distinguish daily `targetDay` from monthly `targetMonth` using `periodType`. Monthly request details connect to the latest execution with the same request ID and the current tasks for the entire month. Submissions are guarded against duplicate in-flight requests; uncertain outcomes direct the operator to check history first.
 
 Copy lives in `src/i18n/admin.ts`, `adminBatch.ts`, and `adminMonthly.ts`; styling uses the existing batch CSS Modules. The [batch dashboard guide (Korean)](../../ko/admin/binance-batch-dashboard_ko.md) documents the operational contract and state meanings.
+
+## Home landing cases and static charts
+
+- The four sections cover intent reflected in charts, historical examples, similar chart patterns, and the return-to-upload CTA.
+- Historical cases describe an anonymous hedge fund team comparing the Dow and an anonymous trader comparing Bitcoin. Identities, sources, and data-use conditions remain in `scripts/data/home-story`.
+- The recent case displays 106 completed daily candles each for CLOUSDT and MAGMAUSDT, 2026-05-20 through 2026-09-02. Static SVGs contain candles and volume without indicator overlays. Page visits do not query the DB or refresh prices.
+- Generators and source data live in `scripts/home` and `scripts/data/home-story`; rendered assets live in `public/images/home`. Transformations are documented in `RECENT_CASES.md`, `BITCOIN.md`, and the data README.

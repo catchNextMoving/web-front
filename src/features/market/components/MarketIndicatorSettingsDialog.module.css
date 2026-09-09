@@ -353,12 +353,36 @@
 
 @media (max-width: 680px) {
   .indicatorSettingsBackdrop {
-    padding: 8px;
+    align-items: flex-end;
+    padding: 0;
   }
 
   .indicatorSettingsPanel {
-    max-height: calc(100vh - 16px);
+    border-bottom: 0;
+    border-radius: 18px 18px 0 0;
+    max-height: 90dvh;
     width: 100%;
+  }
+
+  .indicatorSettingsBody {
+    overscroll-behavior-y: contain;
+  }
+
+  .settingsCloseButton {
+    height: 44px;
+    width: 44px;
+    flex-shrink: 0;
+  }
+
+  .indicatorSettingsTitle {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    min-width: 0;
+  }
+
+  .indicatorSettingsTitle p {
+    flex-basis: 100%;
+    white-space: normal;
   }
 
   .indicatorSettingsHeader,
@@ -385,7 +409,18 @@
   }
 
   .indicatorSettingsActions button {
+    min-height: 44px;
     padding: 0 11px;
+  }
+
+  .indicatorSettingsActions {
+    padding-bottom: calc(13px + env(safe-area-inset-bottom));
+  }
+
+  .indicatorSettingsBody input[type='number'],
+  .indicatorSettingsBody select {
+    font-size: 16px;
+    min-height: 44px;
   }
 }
 

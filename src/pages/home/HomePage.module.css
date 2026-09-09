@@ -1,17 +1,35 @@
 .frame {
+  background: #080f18;
+  overflow: hidden;
+}
+
+.storySeam {
+  background:
+    linear-gradient(
+      180deg,
+      rgb(0 0 0 / 95%) 0,
+      rgb(0 0 0 / 80%) 3px,
+      rgb(0 0 0 / 55%) 9px,
+      rgb(0 0 0 / 25%) 18px,
+      transparent 30px
+    ),
+    #e6ba4c;
+  height: clamp(44px, 4vw, 64px);
+}
+
+.hero {
   background-image:
     linear-gradient(90deg, rgba(5, 9, 16, 0.42), rgba(5, 9, 16, 0.12) 48%, rgba(5, 9, 16, 0.5)),
     linear-gradient(180deg, rgba(5, 9, 16, 0.14), rgba(5, 9, 16, 0.58)),
     url('/background.png');
   background-position: center top;
   background-size: cover;
-  border-bottom: 1px solid rgba(151, 179, 215, 0.16);
   min-height: 1080px;
   overflow: hidden;
   position: relative;
 }
 
-.frame::after {
+.hero::after {
   background-image:
     linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
     linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
@@ -27,10 +45,69 @@
 .inner {
   margin: 0 auto;
   min-height: 1080px;
-  padding: 18px 0 96px;
+  padding: 18px 0 0;
   position: relative;
   width: min(1500px, calc(100% - 80px));
   z-index: 3;
+}
+
+.footerInner {
+  margin: 0 auto;
+  padding-top: clamp(112px, 12vw, 200px);
+  padding-bottom: 48px;
+  width: min(1500px, calc(100% - 80px));
+}
+
+.footerInner > footer { margin-top: 0; }
+
+.storyLink {
+  align-items: center;
+  align-self: center;
+  color: #e4eff8;
+  display: inline-flex;
+  flex-direction: column;
+  font-size: clamp(16px, 1.25vw, 17px);
+  font-weight: 550;
+  gap: 16px;
+  justify-content: center;
+  margin-top: 132px;
+  max-width: 100%;
+  min-height: 60px;
+  padding: 12px 24px;
+  text-decoration: none;
+  transition: color 220ms ease, transform 220ms ease;
+  word-break: keep-all;
+}
+
+.storyLink > svg {
+  color: #76cde5;
+  flex: 0 0 auto;
+  transition: color 220ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .storyLink:hover {
+    color: #ffffff;
+    transform: scale(1.1);
+  }
+
+  .storyLink:hover > svg {
+    animation: storyArrowGuide 1.15s ease-in-out infinite;
+    color: #a1e6f7;
+  }
+}
+
+@keyframes storyArrowGuide {
+  0%, 100% { transform: translateY(0); }
+  55% { transform: translateY(7px); }
+}
+
+.storyLink:focus-visible { outline: 2px solid #85e0d5; outline-offset: 6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .storyLink,
+  .storyLink > svg { transition: none; }
+  .storyLink:hover > svg { animation: none; }
 }
 
 .section {
@@ -40,7 +117,7 @@
   gap: 0;
   justify-content: flex-start;
   min-height: 940px;
-  padding: 80px 0 168px;
+  padding: 80px 0 88px;
   text-align: center;
 }
 
@@ -393,7 +470,7 @@
   .section {
     align-items: stretch;
     min-height: 800px;
-    padding: 84px 0 148px;
+    padding: 84px 0 68px;
   }
 
   .uploadPanel {
@@ -431,9 +508,12 @@
     width: min(100% - 20px, 1180px);
   }
 
+  .footerInner { width: calc(100% - 20px); }
+  .storyLink { margin-top: 32px; }
+
   .section {
     gap: 64px;
-    padding: 70px 0 84px;
+    padding: 70px 0 52px;
   }
 
   .uploadPanel {

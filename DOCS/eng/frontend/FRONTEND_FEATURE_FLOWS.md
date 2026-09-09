@@ -328,6 +328,8 @@ Structure:
 
 Keep separate URLs for PG review and user accessibility.
 
+The privacy officer contact uses `support@catchnexttrading.com`, matching footer support. The public footer links to TradingView and to `/licenses/lightweight-charts-LICENSE.txt` and `/licenses/lightweight-charts-NOTICE.txt` without authentication. See [Lightweight Charts attribution](../market-data/LIGHTWEIGHT_CHARTS_ATTRIBUTION.md).
+
 ## Toasts
 
 Related files:
@@ -378,3 +380,9 @@ For the detailed event specification, policy, setup status, and TODO list, see `
 6. Refresh status explicitly. After addressing the error, resubmitting the same scope lets the server preserve completed stages and resume incomplete work.
 
 See the [batch dashboard guide (Korean)](../../ko/admin/binance-batch-dashboard_ko.md) for the detailed contract.
+
+## Home landing navigation
+
+The hero link scrolls and focuses the start of the story. The final CTA returns to the upload input while preserving the selected file and does not start a search.
+
+Multiple cases support eight-second automatic rotation, mouse dragging, touch swiping, arrow keys, and page selection. Both ends wrap in the requested direction. Hover, focus, dragging, offscreen visibility, inactive tabs, and reduced-motion preferences stop automatic rotation. A single case has no duplicate slides or navigation buttons.

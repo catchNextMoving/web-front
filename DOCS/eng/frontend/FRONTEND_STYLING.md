@@ -149,8 +149,21 @@ Extract when:
 - Avoid font sizes that scale directly with viewport width.
 - Scale the home hero title and supporting description together across notebook and mobile breakpoints.
 - For Korean copy, keep `word-break: keep-all` in the owning module when needed to avoid awkward syllable-level wrapping.
-- On mobile, keep the header's primary navigation available as a single-row horizontal scroll list instead of hiding it.
-- Keep the mobile locale switcher and login controls on one row when space allows.
+- At 680px or below, the shared header has two rows: branding/menu trigger and primary navigation. Primary links remain visible and scroll horizontally only when needed.
+- Mobile login and locale controls live in the menu on the right. Signed-in users get account/logout actions and role-appropriate administrator links directly in the menu. The panel overlays the page without changing chart height.
+- Escape, outside clicks, focus leaving the menu, activating an item, or switching to desktop close the menu. Opening focuses its first control; Escape restores focus to the trigger.
+- The brand tagline stays on one line using container-relative font sizing based on the space beside the logo. Above 680px, retain the existing header layout and authentication controls.
+
+### Responsive workspace layout
+
+- At the workspace's existing single-column breakpoint of 980px or below, place branding, the session icon, and new analysis in one row. Omit the separate title row to give the message stream more room; identify the current session by its selected state in the list. Above 980px, retain the existing left sidebar and title row.
+- `WorkspaceSessionSidebar` owns responsive session presentation, dismissal, and focus restoration. The compact list opens in a modal panel and shares the existing selection, new-analysis, rename, and delete callbacks. Escape during renaming closes only the rename dialog.
+- Keep the width condition in `useCompactWorkspace` aligned with the 980px rules in `WorkspacePage.module.css`. Use `100dvh` for the layout height and let the message stream scroll within the remaining space.
+- Compact search preferences use a circular gear control inside the composer and expand upward in a height-limited panel spanning the composer width. Outside presses and Escape dismiss it. Icon controls retain accessible names. The search-option guide is collapsible; search conditions and coverage policy remain unchanged.
+- On compact screens, an empty new analysis starts at the beginning of the guidance. Sessions with messages retain their existing scroll-to-latest behavior.
+- On compact screens, the session panel occupies 80% of the viewport width and the preference gear is 29px. Up to four preview charts form a horizontal scrolling list with part of the next card visible; remaining results keep the existing collapsible list.
+- Compact user messages show the request label above a row with attachments on the left and filenames, request text, and date on the right. Image thumbnails are 117×98px and retain the existing enlarged preview on activation. Long filenames wrap, while requests without images use the full width. Desktop image sizes and result grids remain unchanged.
+- At 680px or below, input-pattern graphs are 110px tall. Pair symbol/timeframe and asset class/instrument type in two columns, with confidence spanning the final row. Hide the repeated point count only when the header badge already displays it. Preserve long values through wrapping.
 
 ## Colors and Palette
 
@@ -169,3 +182,7 @@ When adding colors:
 - Is any global class dependency intentional?
 - Do build and lint pass?
 - Could a small change accidentally affect another screen?
+
+## Home landing styles
+
+A yellow strip with black vertical gradient shadows above and below forms a recessed boundary between the hero and story. Shadows remain consistent across the full width. `HomeLandingStory.module.css` owns story styles. Recent charts use two desktop columns and one column at 760px or below, with larger labels in mobile SVGs. Section 3 body copy has a 900px maximum width and wraps naturally on smaller screens.

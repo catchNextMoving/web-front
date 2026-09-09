@@ -67,6 +67,17 @@ VWAP is not a rolling fixed-candle average. For each UTC day, it cumulatively we
 - Volume uses a pane and right scale separate from price and includes the base-asset unit.
 - Each selected pane indicator receives an independent lower pane.
 
+## Mobile chart UX
+
+- The header, collapsed notice/market controls, chart toolbar, and plot fit the current browser viewport height (`dvh`). The price chart and lower indicator panes share the remaining space without increasing total height when indicators are added. The plot has a 240px minimum; expanded controls or shorter viewports allow page scrolling. Desktop keeps its indicator-count-based chart height policy.
+- The data availability notice starts collapsed above the symbol/market selector and toggles through its heading. Desktop keeps the full notice in its existing position.
+- At widths of 680px or less, symbol/market filters start collapsed and the summary shows only the latest close. Range high, range low, and total range volume are hidden.
+- Quick timeframe options are the supported subset of `15m`, `1h`, `4h`, and `1d`. More exposes every timeframe supported by the listing, preserving the distinction between `m` and `M`.
+- Quick indicators scroll horizontally while the Indicators button stays on the right. Indicator selection and settings use bottom panels that lock background page scrolling while open.
+- At widths of 680px or less, or with a coarse primary pointer, vertical dragging is reserved for page scrolling. Horizontal chart movement and pinch zoom remain enabled; axis drag scaling and pane resizing are disabled.
+- Viewport/input changes update gesture options without rebuilding the chart. Desktop layout and existing mouse behavior are preserved.
+- Verify vertical scroll, diagonal movement, pinch, long press, and scrolling inside indicator panels on physical phones. Desktop viewport checks do not replace real touch verification.
+
 ## Verification requirements
 
 - Calculation functions reject invalid periods and ranges.
