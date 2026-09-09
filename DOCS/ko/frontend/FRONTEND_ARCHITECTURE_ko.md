@@ -239,7 +239,7 @@ API 호출은 `src/lib/api` 아래 도메인 파일에 둔다.
 ## 공통 컴포넌트 책임
 
 - `AppHeader`: 브랜드와 제품 단계 배지, 역할 기반 주요 이동, 로그인/로그아웃, 언어 전환
-- `BusinessFooter`: 사업자 정보, 약관/정책 링크, 고객지원 링크
+- `BusinessFooter`: 사업자 정보, 약관/정책 링크, 고객지원 링크, TradingView 제작자·저작권 고지와 라이선스 원문 링크
 - `MarketCandlestickChart`: Lightweight Charts lifecycle, 부족분 계산 callback, viewport anchor 복원, DOM/RAF 기반 tooltip·overlay 상호작용 처리
 - `marketChartRenderer`: 활성·표시 중인 캔들·지표 series 데이터 적용, 표시 설정, 패널 배치
 - `PhoneVerificationPromptModal`: 로그인 직후 본인인증 유도. `VITE_PHONE_VERIFICATION_PROMPT_ENABLED`로 제어하며 현재 기본값은 비활성화

@@ -411,6 +411,8 @@ plus_x2
 
 PG 심사와 사용자 접근성을 위해 개별 URL을 유지한다.
 
+개인정보 보호책임자 이메일은 푸터 고객지원과 동일한 `support@catchnexttrading.com`을 사용합니다. 공통 푸터의 TradingView 링크와 `/licenses/lightweight-charts-LICENSE.txt`, `/licenses/lightweight-charts-NOTICE.txt`는 로그인 없이 접근할 수 있습니다. 고지 방식은 [Lightweight Charts 제작자 고지](../market-data/LIGHTWEIGHT_CHARTS_ATTRIBUTION_ko.md)에 기록합니다.
+
 ## 토스트
 
 관련 파일:

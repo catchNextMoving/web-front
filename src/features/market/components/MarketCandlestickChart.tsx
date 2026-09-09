@@ -359,6 +359,7 @@ export function MarketCandlestickChart({
         },
       },
       layout: {
+        // Attribution and the TradingView link are provided by the public BusinessFooter.
         attributionLogo: false,
         background: {
           color: '#07111f',

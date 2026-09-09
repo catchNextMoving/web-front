@@ -217,7 +217,7 @@ Profile, calling-code input, and community activity own separate components and 
 ## Shared Component Responsibilities
 
 - `AppHeader`: brand and product-stage badge, role-aware navigation, login/logout, locale switcher
-- `BusinessFooter`: business information, legal/policy links, support link
+- `BusinessFooter`: business information, legal/policy links, support link, TradingView creator/copyright attribution and full license links
 - `MarketCandlestickChart`: Lightweight Charts lifecycle, shortage callbacks, viewport-anchor restoration, and DOM/RAF tooltip and overlay interaction
 - `marketChartRenderer`: typed data application, appearance, and pane assignment for active and visible candle/indicator series
 - `PhoneVerificationPromptModal`: post-login identity verification prompt controlled by `VITE_PHONE_VERIFICATION_PROMPT_ENABLED`; disabled by default

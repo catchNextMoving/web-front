@@ -8,6 +8,10 @@ export type CommonMessageKey =
   | 'app.localeKo'
   | 'app.localeEn'
   | 'footer.disclaimer'
+  | 'footer.chartCreator'
+  | 'footer.chartCopyright'
+  | 'footer.chartLicense'
+  | 'footer.chartNotice'
   | 'nav.product'
   | 'nav.research'
   | 'nav.pricing'
@@ -18,6 +22,10 @@ export type CommonMessageKey =
 
 export const commonMessages: LocalizedMessages<CommonMessageKey> = {
   ko: {
+    'footer.chartCreator': 'TradingView Lightweight Charts™',
+    'footer.chartCopyright': 'Copyright (с) 2025 TradingView, Inc.',
+    'footer.chartLicense': '차트 라이선스 (Apache 2.0)',
+    'footer.chartNotice': '저작권 고지',
     'app.badge': 'Historical Market Chart Similarity Search',
     'app.brand': 'Catch Next Trading',
     'app.beta': 'Beta',
@@ -34,6 +42,10 @@ export const commonMessages: LocalizedMessages<CommonMessageKey> = {
     'nav.account': '마이페이지',
   },
   en: {
+    'footer.chartCreator': 'TradingView Lightweight Charts™',
+    'footer.chartCopyright': 'Copyright (с) 2025 TradingView, Inc.',
+    'footer.chartLicense': 'Chart license (Apache 2.0)',
+    'footer.chartNotice': 'Copyright notice',
     'app.badge': 'Historical Market Chart Similarity Search',
     'app.brand': 'Catch Next Trading',
     'app.beta': 'Beta',
