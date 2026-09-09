@@ -169,3 +169,7 @@ When adding colors:
 - Is any global class dependency intentional?
 - Do build and lint pass?
 - Could a small change accidentally affect another screen?
+
+## Home landing styles
+
+A yellow strip with black vertical gradient shadows above and below forms a recessed boundary between the hero and story. Shadows remain consistent across the full width. `HomeLandingStory.module.css` owns story styles. Recent charts use two desktop columns and one column at 760px or below, with larger labels in mobile SVGs. Section 3 body copy has a 900px maximum width and wraps naturally on smaller screens.

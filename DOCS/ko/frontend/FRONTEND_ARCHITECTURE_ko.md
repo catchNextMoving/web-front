@@ -282,3 +282,7 @@ src/features
 ## 관리자 배치 경계
 
 `AdminBinanceBatchPage`는 기존 ADMIN 접근 제어 안에서 일일·월별 배치 화면을 조립한다. `features/admin/batch`의 훅이 요청 이력·실행·복구 task의 서버 상태를 관리하고, 입력 종류·폼·상세 펼침은 로컬 UI 상태로 유지한다. `lib/api/adminBatch.ts`는 일일·월별 생성 API와 공통 조회 API를 분리하며, `adminBatchTypes.ts`와 파서가 기간별 응답을 검증한다. 월별 진행 조회는 사용자 요청 시 시작하고 새로고침으로 갱신하며 자동 polling하지 않는다.
+
+## 홈 랜딩 구성
+
+`HomePage`가 업로드 히어로, `HomeLandingStory`, 사업자 푸터를 조합합니다. `src/features/home`은 소개·과거 사례·최근 차트 비교·업로드 복귀 CTA를 담당합니다. `StoryCaseCarousel`은 과거 사례와 최근 비교 카드의 공통 슬라이드 동작을 관리하며, 문구는 `src/i18n/homeStory.ts`의 한국어·영어 메시지로 분리합니다.

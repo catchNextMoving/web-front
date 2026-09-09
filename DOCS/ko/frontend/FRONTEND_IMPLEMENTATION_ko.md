@@ -675,3 +675,10 @@ catalog parser는 `defaultListingId`, `tradingSupported`, listing 상세 `status
 수동 실행 탭은 기존 일일 실행과 월별 누락분 복구를 제공한다. 월별 입력은 이전 UTC 월·전체 시장·개별 심볼을 기본값으로 하며, 기준봉은 서버 정책에 고정한다. 공통 요청 타입은 `periodType`으로 일일 `targetDay`와 월별 `targetMonth`를 구분한다. 월별 요청 상세에서는 요청 ID에 연결된 최신 실행과 대상 월 전체의 현재 task 상태를 확인한다. POST 중 중복 제출을 막고 결과가 불확실하면 이력을 먼저 확인하도록 안내한다.
 
 화면 문구는 `src/i18n/admin.ts`, `adminBatch.ts`, `adminMonthly.ts`, 표시 스타일은 기존 배치 CSS Modules에서 관리한다. 운영 계약과 상태 의미는 [배치 대시보드 문서](../admin/binance-batch-dashboard_ko.md)를 따른다.
+
+## 홈 랜딩 사례와 정적 차트
+
+- 01 차트에 남은 의도, 02 과거 사례, 03 무수히 많은 유사한 개형들, 04 업로드 복귀 CTA 순서입니다.
+- 과거 사례는 익명 헤지펀드 운용팀의 다우지수 비교와 익명 트레이더의 비트코인 비교입니다. 실명·출처·데이터 이용 조건은 `scripts/data/home-story` 문서에 보관합니다.
+- 최근 사례는 CLOUSDT와 MAGMAUSDT의 2026-05-20~2026-09-02 확정 일봉 106개씩을 표시합니다. 캔들과 거래량을 정적 SVG로 생성하며 지표 오버레이는 없습니다. 방문 시 DB를 호출하거나 실시간 갱신하지 않습니다.
+- 차트 생성 코드와 원자료는 `scripts/home` 및 `scripts/data/home-story`, 표시 자산은 `public/images/home`에 있습니다. 자세한 변환 방식은 `RECENT_CASES.md`, `BITCOIN.md`, 데이터 README에 기록합니다.

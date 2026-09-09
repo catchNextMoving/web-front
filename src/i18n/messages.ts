@@ -7,6 +7,7 @@ import { chartSearchMessages, type ChartSearchMessageKey } from './chartSearch'
 import { commonMessages, type CommonMessageKey } from './common'
 import { communityMessages, type CommunityMessageKey } from './community'
 import { homeMessages, type HomeMessageKey } from './home'
+import { homeStoryMessages, type HomeStoryMessageKey } from './homeStory'
 import { identityMessages, type IdentityMessageKey } from './identity'
 import { marketChartMessages, type MarketChartMessageKey } from './marketChart'
 import { paymentMessages, type PaymentMessageKey } from './payment'
@@ -24,6 +25,7 @@ type MessageKey =
   | CommunityMessageKey
   | AuthMessageKey
   | HomeMessageKey
+  | HomeStoryMessageKey
   | IdentityMessageKey
   | MarketChartMessageKey
   | PaymentMessageKey
@@ -40,6 +42,7 @@ export const messages: Record<Locale, Record<MessageKey, string>> = {
     ...communityMessages.ko,
     ...authMessages.ko,
     ...homeMessages.ko,
+    ...homeStoryMessages.ko,
     ...identityMessages.ko,
     ...marketChartMessages.ko,
     ...paymentMessages.ko,
@@ -55,6 +58,7 @@ export const messages: Record<Locale, Record<MessageKey, string>> = {
     ...communityMessages.en,
     ...authMessages.en,
     ...homeMessages.en,
+    ...homeStoryMessages.en,
     ...identityMessages.en,
     ...marketChartMessages.en,
     ...paymentMessages.en,
