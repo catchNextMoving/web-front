@@ -6,7 +6,7 @@ const businessInfo = [
   { label: '상호명', value: '캐치넥스트트레이딩' },
   { label: '대표자', value: '심경보' },
   { label: '사업자등록번호', value: '474-10-03212' },
-  { label: '통신판매업신고', value: '2026-경기군포-0401' },
+  { label: '통신판매업신고', value: '2026-성남분당A-0846' },
   { label: '주소', value: '경기 성남시 분당구 판교역로 136, B1030 - S8호 (13529)' },
   { label: '고객센터', value: '070-8886-2468' },
   { label: '이메일', value: 'support@catchnexttrading.com' },
