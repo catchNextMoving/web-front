@@ -527,3 +527,10 @@ Current styling approach:
 The manual execution tab supports daily batches and monthly gap recovery. Monthly defaults are the previous UTC month, both markets, and explicit symbols; source intervals follow a fixed server policy. Shared request types distinguish daily `targetDay` from monthly `targetMonth` using `periodType`. Monthly request details connect to the latest execution with the same request ID and the current tasks for the entire month. Submissions are guarded against duplicate in-flight requests; uncertain outcomes direct the operator to check history first.
 
 Copy lives in `src/i18n/admin.ts`, `adminBatch.ts`, and `adminMonthly.ts`; styling uses the existing batch CSS Modules. The [batch dashboard guide (Korean)](../../ko/admin/binance-batch-dashboard_ko.md) documents the operational contract and state meanings.
+
+## Home landing cases and static charts
+
+- The four sections cover intent reflected in charts, historical examples, similar chart patterns, and the return-to-upload CTA.
+- Historical cases describe an anonymous hedge fund team comparing the Dow and an anonymous trader comparing Bitcoin. Identities, sources, and data-use conditions remain in `scripts/data/home-story`.
+- The recent case displays 106 completed daily candles each for CLOUSDT and MAGMAUSDT, 2026-05-20 through 2026-09-02. Static SVGs contain candles and volume without indicator overlays. Page visits do not query the DB or refresh prices.
+- Generators and source data live in `scripts/home` and `scripts/data/home-story`; rendered assets live in `public/images/home`. Transformations are documented in `RECENT_CASES.md`, `BITCOIN.md`, and the data README.

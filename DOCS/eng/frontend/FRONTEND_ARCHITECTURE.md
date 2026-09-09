@@ -259,3 +259,7 @@ When route pages become too large, move stable feature behavior out of `pages` w
 ## Admin Batch Boundary
 
 `AdminBinanceBatchPage` composes daily/monthly batch screens within the existing ADMIN access control. Hooks under `features/admin/batch` own request history, execution, and recovery-task server state; execution type, form values, and expanded detail remain local UI state. `lib/api/adminBatch.ts` separates daily/monthly creation endpoints from shared queries, with period-aware types and parsers. Monthly progress inspection starts on demand and refreshes explicitly without polling.
+
+## Home landing composition
+
+`HomePage` composes the upload hero, `HomeLandingStory`, and business footer. `src/features/home` owns the introduction, historical cases, recent chart comparisons, and return-to-upload CTA. `StoryCaseCarousel` shares slide behavior between historical and recent cases; Korean and English copy lives in `src/i18n/homeStory.ts`.
