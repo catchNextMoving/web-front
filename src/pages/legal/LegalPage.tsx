@@ -31,7 +31,7 @@ const legalTabs: Array<{
 
 const privacyContact = {
   privacyOfficer: '심경보',
-  email: 'wcwdfucode@gmail.com',
+  email: 'support@catchnexttrading.com',
 }
 
 export function LegalPage({

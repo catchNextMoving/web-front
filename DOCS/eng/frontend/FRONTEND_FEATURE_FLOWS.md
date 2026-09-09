@@ -328,6 +328,8 @@ Structure:
 
 Keep separate URLs for PG review and user accessibility.
 
+The privacy officer contact uses `support@catchnexttrading.com`, matching footer support. The public footer links to TradingView and to `/licenses/lightweight-charts-LICENSE.txt` and `/licenses/lightweight-charts-NOTICE.txt` without authentication. See [Lightweight Charts attribution](../market-data/LIGHTWEIGHT_CHARTS_ATTRIBUTION.md).
+
 ## Toasts
 
 Related files:

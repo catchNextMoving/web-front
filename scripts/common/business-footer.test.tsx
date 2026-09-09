@@ -9,6 +9,16 @@ import { createTranslator } from '../../src/i18n/messages.ts'
 afterEach(() => cleanup())
 
 describe('business footer localization', () => {
+  test.each(['ko', 'en'] as const)('provides creator attribution and readable license links in %s', (locale) => {
+    const t = createTranslator(locale)
+    render(<MemoryRouter><BusinessFooter t={t} /></MemoryRouter>)
+
+    expect(screen.getByRole('link', { name: 'TradingView Lightweight Charts™' }).getAttribute('href')).toBe('https://www.tradingview.com/')
+    expect(screen.getByText('Copyright (с) 2025 TradingView, Inc.')).toBeTruthy()
+    expect(screen.getByRole('link', { name: t('footer.chartLicense') }).getAttribute('href')).toBe('/licenses/lightweight-charts-LICENSE.txt')
+    expect(screen.getByRole('link', { name: t('footer.chartNotice') }).getAttribute('href')).toBe('/licenses/lightweight-charts-NOTICE.txt')
+  })
+
   test('renders the disclaimer in the active locale', () => {
     const { rerender } = render(
       <MemoryRouter>

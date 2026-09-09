@@ -54,6 +54,20 @@
   color: rgba(226, 237, 250, 0.42);
 }
 
+.chartAttribution {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 0;
+}
+
+.chartAttribution a { color: inherit; text-underline-offset: 3px; }
+.chartAttribution a:hover { color: #ffffff; }
+.chartAttribution a:focus-visible { outline: 2px solid #85e0d5; outline-offset: 3px; }
+
 .bottomBar {
   align-items: center;
   display: flex;
