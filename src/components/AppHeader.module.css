@@ -337,7 +337,7 @@
   .topbar {
     align-items: center;
     display: grid;
-    gap: 4px 8px;
+    gap: 10px 8px;
     grid-template-columns: minmax(0, 1fr) 44px;
     padding: 8px 10px;
     position: relative;
@@ -385,8 +385,12 @@
   }
 
   .nav {
+    flex-wrap: nowrap;
     gap: 4px;
     grid-column: 1 / -1;
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
     padding-bottom: 0;
   }
 
@@ -395,9 +399,10 @@
     display: flex;
     flex: 1 0 auto;
     justify-content: center;
-    min-height: 44px;
-    min-width: 0;
-    padding: 6px 10px;
+    min-height: 36px;
+    min-width: 86px;
+    padding: 4px 10px;
+    white-space: nowrap;
   }
 
   .mobileMenu {
