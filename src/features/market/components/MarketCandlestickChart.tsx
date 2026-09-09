@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
   ColorType,
   createChart,
@@ -10,6 +10,7 @@ import {
   type UTCTimestamp,
 } from 'lightweight-charts'
 import { calculateMarketIndicatorData } from '../marketIndicatorData'
+import { bindMarketChartGestures } from '../marketChartGestures'
 import {
   getMarketChartPriceFormat,
   getMarketChartVolumeFormat,
@@ -388,6 +389,7 @@ export function MarketCandlestickChart({
     })
 
 
+    const unbindGestures = bindMarketChartGestures(chart)
     const series = createMarketChartSeries({
       chart,
       priceFormat: priceFormatRef.current,
@@ -533,6 +535,7 @@ export function MarketCandlestickChart({
       chart.unsubscribeCrosshairMove(handleCrosshairMove)
       if (overlayAnimationFrame !== null) window.cancelAnimationFrame(overlayAnimationFrame)
       if (tooltipAnimationFrame !== null) window.cancelAnimationFrame(tooltipAnimationFrame)
+      unbindGestures()
       chart.remove()
       chartRef.current = null
       seriesRef.current = null
@@ -640,8 +643,8 @@ export function MarketCandlestickChart({
   ])
 
   return (
-    <div className={styles.chartShell}>
-      <div className={styles.chart} ref={containerRef} style={{ height: `${chartHeight}px` }} />
+    <div className={styles.chartShell} style={{ '--market-chart-height': `${chartHeight}px` } as CSSProperties}>
+      <div className={styles.chart} ref={containerRef} />
       {showBollingerBackground ? (
         <svg aria-hidden="true" className={styles.bollingerOverlay}>
           <path

@@ -1,6 +1,9 @@
 import type { LocalizedMessages } from './schema'
 
 export type MarketChartMessageKey =
+  | 'marketChart.chooseMarket'
+  | 'marketChart.allTimeframes'
+  | 'marketChart.moreTimeframes'
   | 'marketChart.title'
   | 'marketChart.badge'
   | 'marketChart.dataDelayTitle'
@@ -179,6 +182,9 @@ export type MarketChartMessageKey =
 
 export const marketChartMessages: LocalizedMessages<MarketChartMessageKey> = {
   ko: {
+    'marketChart.chooseMarket': '종목·시장 선택',
+    'marketChart.allTimeframes': '전체 타임프레임',
+    'marketChart.moreTimeframes': '더보기',
     'marketChart.title': '차트 조회',
     'marketChart.badge': 'Market Data Preview',
     'marketChart.dataDelayTitle': '데이터 제공 시점 안내',
@@ -356,6 +362,9 @@ export const marketChartMessages: LocalizedMessages<MarketChartMessageKey> = {
     'marketChart.highlightRange': '검색된 구간',
   },
   en: {
+    'marketChart.chooseMarket': 'Symbol & market',
+    'marketChart.allTimeframes': 'All timeframes',
+    'marketChart.moreTimeframes': 'More',
     'marketChart.title': 'Market chart viewer',
     'marketChart.badge': 'Market Data Preview',
     'marketChart.dataDelayTitle': 'Data availability notice',

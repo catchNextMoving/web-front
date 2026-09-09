@@ -1848,12 +1848,297 @@
   .panel {
     min-height: auto;
   }
+
+  .workspace {
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100dvh;
+  }
+
+  .panel {
+    grid-template-rows: minmax(0, 1fr) auto;
+    height: auto;
+    min-height: 0;
+    min-width: 0;
+  }
+
+  .mobileTopbar {
+    align-items: center;
+    background: #070708;
+    border-bottom: 1px solid #1f1f22;
+    display: flex;
+    gap: 8px;
+    justify-content: space-between;
+    padding: 8px 12px;
+  }
+
+  .mobileTopbar .brand {
+    flex: 1;
+    font-size: 14px;
+    gap: 7px;
+    margin: 0;
+    min-width: 0;
+    padding: 0;
+    width: auto;
+  }
+
+  .mobileTopbar .brand img {
+    height: 30px;
+    width: 30px;
+  }
+
+  .mobileTopbar .brandName {
+    gap: 2px;
+  }
+
+  .mobileTopbar .brandName small {
+    font-size: 7px;
+    padding: 2px 4px;
+  }
+
+  .mobileTopbar .compactButton {
+    flex-shrink: 0;
+    font-size: 12px;
+    min-height: 40px;
+    padding: 6px 8px;
+    white-space: nowrap;
+  }
+
+  .sessionToggle {
+    padding: 0;
+    width: 44px;
+  }
+
+  .sessionToggle,
+  .sessionClose {
+    align-items: center;
+    background: #19191d;
+    border: 1px solid #303037;
+    border-radius: 8px;
+    color: #f4f4f5;
+    cursor: pointer;
+    display: inline-flex;
+    flex-shrink: 0;
+    font: inherit;
+    font-size: 12px;
+    gap: 6px;
+    justify-content: center;
+    min-height: 44px;
+    padding: 6px 10px;
+  }
+
+  .sessionDrawer {
+    background: #070708;
+    border: 0;
+    border-right: 1px solid #303037;
+    color: #f4f4f5;
+    color-scheme: dark;
+    height: 100dvh;
+    inset: 0 auto 0 0;
+    margin: 0;
+    max-height: 100dvh;
+    max-width: 100%;
+    overflow: visible;
+    padding: 0;
+    width: 80vw;
+  }
+
+  .sessionDrawer::backdrop {
+    background: rgba(0, 0, 0, 0.65);
+  }
+
+  .sessionDrawerContent {
+    height: 100%;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    padding: 12px 12px max(16px, env(safe-area-inset-bottom));
+  }
+
+  .sessionClose {
+    display: flex;
+    font-size: 24px;
+    width: 44px;
+  }
+
+  .sessionDrawer .heading {
+    gap: 8px;
+  }
+
+  .sessionDrawer .heading > span {
+    flex: 1;
+  }
+
+  .sessionDrawer .historyMenuButton,
+  .sessionDrawer .historyMenuPanel button {
+    min-height: 44px;
+  }
+
+  .sessionDrawer .historyMenuButton {
+    min-width: 44px;
+  }
+
+  .sessionDrawer .historyItemButton strong {
+    font-size: 13px;
+  }
+
+  .sessionDrawer .historyItemButton small {
+    font-size: 10px;
+  }
+
+  .stream {
+    min-height: 0;
+    overscroll-behavior-y: contain;
+    padding: 16px 12px;
+  }
+
+  .composer {
+    gap: 8px;
+    padding: 8px 12px max(12px, env(safe-area-inset-bottom));
+  }
+
+  .preferencePanel {
+    align-self: center;
+    background: transparent;
+    border: 0;
+    flex: 0 0 auto;
+    padding: 0;
+    position: static;
+  }
+
+  .preferencePanel[open] {
+    box-shadow: none;
+  }
+
+  .preferenceHeader {
+    align-items: center;
+    display: flex;
+    border: 1px solid #4a4a50;
+    border-radius: 50%;
+    color: #d4d4d8;
+    height: 29px;
+    justify-content: center;
+    padding: 0;
+    width: 29px;
+  }
+
+  .preferenceHeader svg {
+    height: 15px;
+    width: 15px;
+  }
+
+  .preferenceHeader::after {
+    display: none;
+  }
+
+  .preferencePanel[open] .preferenceHeader {
+    background: #17345a;
+    border-color: #67b4ff;
+    color: #b9d9ff;
+  }
+
+  .preferenceGrid {
+    color-scheme: dark;
+    max-height: min(55dvh, 560px);
+    overscroll-behavior-y: contain;
+  }
+
+  .preferenceGuide > summary {
+    color: #f4f4f5;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 800;
+    min-height: 36px;
+    padding: 8px 0;
+  }
+
+  .preferenceGuide[open] > summary {
+    margin-bottom: 10px;
+  }
+
+  .composerBox textarea {
+    font-size: 16px;
+  }
+
+  .composerBox {
+    position: relative;
+  }
+
+  .userMessage {
+    gap: 10px;
+    min-height: 0;
+  }
+
+  .userMessage:has(> .userMessageAttachments) {
+    grid-template-columns: 117px minmax(0, 1fr);
+  }
+
+  .userMessage > .userMessageHeader {
+    grid-column: 1 / -1;
+  }
+
+  .userMessageBody {
+    align-self: center;
+    grid-template-rows: auto auto;
+    height: auto;
+  }
+
+  .userMessageFileNames li {
+    overflow: visible;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .userMessageAttachmentFrame {
+    height: 98px;
+    width: 117px;
+  }
+
+  .searchResults {
+    min-width: 0;
+  }
+
+  .previewGrid {
+    grid-auto-columns: calc(100% - 28px);
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    padding-bottom: 6px;
+    scroll-snap-type: x mandatory;
+    scrollbar-color: #334155 transparent;
+    scrollbar-width: thin;
+  }
+
+  .previewGrid:has(> :only-child) {
+    grid-auto-columns: 100%;
+  }
+
+  .previewCard {
+    scroll-snap-align: start;
+  }
+
+  .previewCard:focus-visible {
+    outline: 2px solid #67b4ff;
+    outline-offset: -2px;
+  }
+
+  .segmentedOption {
+    align-content: center;
+    min-height: 40px;
+  }
+
+  .segmentedOption:focus-within,
+  .sessionToggle:focus-visible,
+  .sessionClose:focus-visible,
+  .preferenceHeader:focus-visible {
+    outline: 2px solid #67b4ff;
+    outline-offset: -2px;
+  }
 }
 
 @media (max-width: 680px) {
   .metricRow,
   .messageRail,
-  .previewGrid,
   .inputPatternBody,
   .summaryListCompact {
     display: grid;
@@ -1869,13 +2154,31 @@
   }
 
   .inputPatternGraph {
-    height: 140px;
-    min-height: 140px;
+    height: 110px;
+    min-height: 110px;
   }
 
-  .preferenceHeader {
-    align-items: flex-start;
-    display: grid;
+  .inputPatternMetrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
+  }
+
+  .inputPatternMetrics > div {
+    gap: 6px;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .inputPatternMetrics dd {
+    text-align: right;
+  }
+
+  .inputPatternMetrics > .inputPatternRepeatedMetric {
+    display: none;
+  }
+
+  .inputPatternMetrics > .inputPatternConfidence {
+    grid-column: 1 / -1;
+    grid-template-columns: 88px minmax(0, 1fr);
   }
 
   .welcomeNotices,

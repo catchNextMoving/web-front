@@ -284,6 +284,12 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 - 새 메시지나 검색 상태 갱신 시 메시지 타임라인을 최신 메시지 위치로 유지
 - `WorkspaceSearchResults`로 ASSISTANT 검색 결과 표시
 
+반응형 구성:
+- 980px 이하에서는 `WorkspaceSessionSidebar`가 브랜드·세션 아이콘·새 분석 버튼 한 줄과 화면 너비 80%의 세션 모달을 제공한다. `useCompactWorkspace`가 화면 폭 변경을 구독하며 데스크톱에서는 기존 사이드바를 유지한다.
+- 모바일 검색 설정은 입력창 안의 29px 톱니 버튼으로 열고, 빈 세션의 검색 옵션 안내는 접어서 제공한다. 빈 세션은 안내 시작 위치를 보여준다.
+- 모바일 사용자 요청은 제목 아래 왼쪽에 117×98px 사진, 오른쪽에 파일명·요청·날짜를 배치한다. 상위 결과 차트는 가로 스크롤하고 680px 이하 입력 패턴은 110px 그래프와 두 열 정보로 압축한다.
+- 세부 배치와 전환 기준은 `FRONTEND_STYLING_ko.md`의 작업실 반응형 배치를 따른다.
+
 ### `src/pages/workspace/WorkspaceSearchResults.tsx`
 `chartSearchImageReplacement.ts`로 `NEEDS_INPUT` + `IMAGE_REPLACEMENT_REQUIRED`를 식별하고 서버 문구 대신 한·영 재첨부 안내를 표시한다. `chartSearchRealtimeState.ts`는 해당 USER 이미지 첨부를 제거하고 늦은 이력 응답에도 거절 상태를 유지한다. 일반 추가 정보 요청과 실패 처리는 기존대로 유지한다.
 
@@ -440,7 +446,7 @@ visible logical range의 실제 부족분·화면 밖 버퍼를 요청 개수로
 - 모바일에서는 주요 화면 이동 메뉴를 한 줄 가로 스크롤 목록으로 표시한다.
 - Google 로그인 버튼
 - 로그아웃 버튼
-- 언어 전환 버튼. 모바일에서는 언어 전환과 Google 로그인 영역을 같은 줄에 배치한다.
+- 언어 전환 버튼. 680px 이하에서는 `AppHeaderMobileMenu` 안에 로그인·언어·계정 액션을 배치하고, 주요 내비게이션은 브랜드 아래 둘째 줄에 유지한다. 외부 클릭·Escape·포커스 이탈·항목 실행 시 메뉴를 닫는다.
 
 ### `src/features/identity/components/PhoneVerificationPromptModal.tsx`
 회원가입/로그인 직후 본인인증을 유도하는 모달이다.

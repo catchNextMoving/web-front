@@ -1,6 +1,9 @@
 import type { LocalizedMessages } from './schema'
 
 export type CommonMessageKey =
+  | 'app.openMenu'
+  | 'app.closeMenu'
+  | 'app.mobileMenu'
   | 'app.badge'
   | 'app.brand'
   | 'app.beta'
@@ -22,6 +25,9 @@ export type CommonMessageKey =
 
 export const commonMessages: LocalizedMessages<CommonMessageKey> = {
   ko: {
+    'app.openMenu': '메뉴 열기',
+    'app.closeMenu': '메뉴 닫기',
+    'app.mobileMenu': '계정 및 언어 메뉴',
     'footer.chartCreator': 'TradingView Lightweight Charts™',
     'footer.chartCopyright': 'Copyright (с) 2025 TradingView, Inc.',
     'footer.chartLicense': '차트 라이선스 (Apache 2.0)',
@@ -42,6 +48,9 @@ export const commonMessages: LocalizedMessages<CommonMessageKey> = {
     'nav.account': '마이페이지',
   },
   en: {
+    'app.openMenu': 'Open menu',
+    'app.closeMenu': 'Close menu',
+    'app.mobileMenu': 'Account and language menu',
     'footer.chartCreator': 'TradingView Lightweight Charts™',
     'footer.chartCopyright': 'Copyright (с) 2025 TradingView, Inc.',
     'footer.chartLicense': 'Chart license (Apache 2.0)',

@@ -324,3 +324,175 @@
     padding: 7px 8px;
   }
 }
+
+.desktopActions {
+  display: contents;
+}
+
+.mobileMenu {
+  display: none;
+}
+
+@media (max-width: 680px) {
+  .topbar {
+    align-items: center;
+    display: grid;
+    gap: 10px 8px;
+    grid-template-columns: minmax(0, 1fr) 44px;
+    padding: 8px 10px;
+    position: relative;
+    z-index: 15;
+  }
+
+  .desktopActions {
+    display: none;
+  }
+
+  .brand {
+    gap: 8px;
+    width: 100%;
+  }
+
+  .brand img {
+    flex-shrink: 0;
+    height: 36px;
+    width: 36px;
+  }
+
+  .brandTitle {
+    gap: 5px;
+  }
+
+  .brandTitle strong {
+    font-size: 16px;
+    white-space: nowrap;
+  }
+
+  .brandTitle small {
+    font-size: 8px;
+    padding: 2px 4px;
+  }
+
+  .brandCopy {
+    container-type: inline-size;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .brandCopy :global(.eyebrow) {
+    font-size: clamp(7px, 3.5cqi, 11px);
+    white-space: nowrap;
+  }
+
+  .nav {
+    flex-wrap: nowrap;
+    gap: 4px;
+    grid-column: 1 / -1;
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    padding-bottom: 0;
+  }
+
+  .nav a {
+    align-items: center;
+    display: flex;
+    flex: 1 0 auto;
+    justify-content: center;
+    min-height: 36px;
+    min-width: 86px;
+    padding: 4px 10px;
+    white-space: nowrap;
+  }
+
+  .mobileMenu {
+    display: block;
+  }
+
+  .mobileMenuToggle {
+    align-items: center;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(213, 226, 245, 0.14);
+    border-radius: 8px;
+    color: #f4f9ff;
+    cursor: pointer;
+    display: flex;
+    height: 44px;
+    justify-content: center;
+    padding: 0;
+    width: 44px;
+  }
+
+  .mobileMenuToggle[aria-expanded='true'] {
+    background: rgba(22, 119, 255, 0.2);
+    border-color: #67b4ff;
+  }
+
+  .mobileMenuToggle:focus-visible,
+  .mobileMenuPanel :focus-visible {
+    outline: 2px solid #67b4ff;
+    outline-offset: -2px;
+  }
+
+  .mobileMenuPanel {
+    background: #081421;
+    border: 1px solid rgba(96, 165, 250, 0.36);
+    border-radius: 12px;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+    max-height: calc(100dvh - 150px);
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    padding: 12px;
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    width: min(300px, 100%);
+  }
+
+  .mobileMenuPanel .actions {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .mobileMenuPanel .localeSwitcher {
+    order: 0;
+  }
+
+  .mobileMenuPanel .localeSwitcher button,
+  .mobileMenuPanel .googleButton,
+  .mobileMenuPanel .authMenuPanel a,
+  .mobileMenuPanel .authMenuPanel button {
+    align-items: center;
+    display: flex;
+    min-height: 44px;
+  }
+
+  .mobileMenuPanel .localeSwitcher button {
+    justify-content: center;
+  }
+
+  .mobileIdentity {
+    display: grid;
+    gap: 4px;
+    padding: 4px 6px 12px;
+  }
+
+  .mobileIdentity span {
+    color: rgba(226, 237, 250, 0.72);
+    font-size: 12px;
+  }
+
+  .mobileIdentity strong {
+    font-size: 15px;
+    overflow-wrap: anywhere;
+  }
+
+  .mobileMenuPanel .authMenuPanel {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    min-width: 0;
+    padding: 0;
+  }
+}

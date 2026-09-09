@@ -35,7 +35,11 @@ export function InputPatternCard({ pattern, t }: { pattern: ChartInputPattern; t
       label: displayProfile.instrumentTypeLabel,
       value: formatInstrumentType(sourceChart?.instrumentType ?? pattern.instrumentType, t),
     },
-    { label: t('workspace.inputPattern.pointCount'), value: formatPointCount(pattern.pointCount, t) },
+    {
+      label: t('workspace.inputPattern.pointCount'),
+      value: formatPointCount(pattern.pointCount, t),
+      repeatedInHeader: Boolean(pattern.pointCount),
+    },
   ]
 
   return (
@@ -57,7 +61,7 @@ export function InputPatternCard({ pattern, t }: { pattern: ChartInputPattern; t
         <InputPatternGraph dateRange={dateRange} points={pattern.points} t={t} />
         <dl className={styles.inputPatternMetrics}>
           {items.map((item) => (
-            <div key={item.label}>
+            <div className={item.repeatedInHeader ? styles.inputPatternRepeatedMetric : undefined} key={item.label}>
               <dt>{item.label}</dt>
               <dd>{item.value}</dd>
             </div>
