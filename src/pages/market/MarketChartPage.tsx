@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { AppHeader } from '../../components/AppHeader'
 import { BusinessFooter } from '../../components/BusinessFooter'
@@ -11,6 +11,7 @@ import {
 import { useMarketCatalogSelection } from '../../features/market/useMarketCatalogSelection'
 import { useMarketCandles, type ChartTargetRange } from '../../features/market/useMarketCandles'
 import { useMarketChartPreferences } from '../../features/market/useMarketChartPreferences'
+import { useMobileMarketChart } from '../../features/market/useMobileMarketChart'
 import { useMarketSymbolCombobox } from '../../features/market/useMarketSymbolCombobox'
 import type { Locale } from '../../i18n/messages'
 import type { AuthUser } from '../../lib/api/auth'
@@ -42,6 +43,8 @@ export function MarketChartPage({
   user,
 }: MarketChartPageProps) {
   const [searchParams] = useSearchParams()
+  const isMobile = useMobileMarketChart()
+  const [isMobileControlsOpen, setIsMobileControlsOpen] = useState(false)
   const {
     activeIndicators,
     indicatorAppearanceSettings,
@@ -158,172 +161,190 @@ export function MarketChartPage({
   return (
     <section className={styles.page}>
       <div className={styles.shell}>
-        <AppHeader
-          locale={locale}
-          onGoogleLogin={onGoogleLogin}
-          onLocaleChange={onLocaleChange}
-          onLogout={onLogout}
-          onWorkspaceClick={onWorkspaceClick}
-          t={t}
-          user={user}
-        />
+        <div className={styles.viewportStage}>
+          <AppHeader
+            locale={locale}
+            onGoogleLogin={onGoogleLogin}
+            onLocaleChange={onLocaleChange}
+            onLogout={onLogout}
+            onWorkspaceClick={onWorkspaceClick}
+            t={t}
+            user={user}
+          />
 
-        <section className={styles.workspace}>
-          <aside className={styles.controls}>
-            <div className={styles.controlsHeader}>
-              <div className={styles.heading}>
-                <p className="eyebrow">{t('marketChart.badge')}</p>
-                <h1>{t('marketChart.title')}</h1>
-              </div>
-            </div>
-
-            {catalogStatus === 'loading' ? (
-              <InlineState message={t('marketChart.catalogLoading')} />
+          <section className={styles.workspace}>
+            {isMobile ? (
+              <details className={`${styles.dataDelayNotice} ${styles.mobileDataDelayNotice}`}>
+                <summary>{t('marketChart.dataDelayTitle')}</summary>
+                <p>{t('marketChart.dataDelayDescription')}</p>
+              </details>
             ) : null}
-            {catalogStatus === 'error' ? (
-              <InlineState
-                message={t('marketChart.catalogErrorDescription')}
-                title={t('marketChart.catalogErrorTitle')}
-              />
-            ) : null}
-            {catalogStatus === 'empty' ? (
-              <InlineState
-                message={t('marketChart.catalogEmptyDescription')}
-                title={t('marketChart.catalogEmptyTitle')}
-              />
-            ) : null}
-
-            <MarketChartControls
-              activeSymbolIndex={symbolCombobox.activeIndex}
-              assetClass={assetClass}
-              assetClassOptions={assetClassOptions}
-              catalogStatus={catalogStatus}
-              exchange={exchange}
-              exchangeOptions={exchangeOptions}
-              filteredSymbolOptions={symbolCombobox.filteredOptions}
-              instrumentType={instrumentType}
-              instrumentTypeOptions={instrumentTypeOptions}
-              isSymbolComboboxOpen={symbolCombobox.isOpen}
-              listingId={listingId}
-              locale={locale}
-              onAssetClassChange={handleAssetClassChange}
-              onExchangeChange={handleExchangeChange}
-              onInstrumentTypeChange={handleInstrumentTypeChange}
-              onProductFormChange={handleProductFormChange}
-              onListingChange={symbolCombobox.selectListingId}
-              onSymbolBlur={symbolCombobox.handleBlur}
-              onSymbolFocus={symbolCombobox.handleFocus}
-              onSymbolInputChange={symbolCombobox.handleInputChange}
-              onSymbolKeyDown={symbolCombobox.handleKeyDown}
-              onSymbolToggle={symbolCombobox.handleToggle}
-              productForm={productForm}
-              productFormOptions={productFormOptions}
-              symbolOptionsCount={symbolOptions.length}
-              symbolQuery={symbolCombobox.inputValue}
-              t={t}
-            />
-          </aside>
-
-          <section className={styles.chartArea}>
-            <aside className={styles.dataDelayNotice}>
-              <strong>{t('marketChart.dataDelayTitle')}</strong>
-              <p>{t('marketChart.dataDelayDescription')}</p>
-            </aside>
-
-            <section className={styles.chartModule}>
-              <MarketChartMetrics
-                candles={candles}
-                listing={selectedListing}
-                locale={locale}
-                t={t}
-                timeframe={timeframe}
-              />
-
-              <div className={styles.chartToolbar}>
-                <MarketTimeframeControls
-                  availableTimeframeGroups={availableTimeframeGroups}
-                  onTimeframeChange={setTimeframe}
-                  t={t}
-                  timeframe={timeframe}
-                />
-
-                <MarketIndicatorToolbar
-                  activeIndicators={activeIndicators}
-                  indicatorAppearanceSettings={indicatorAppearanceSettings}
-                  indicatorSettings={indicatorSettings}
-                  movingAverageLines={movingAverageLines}
-                  setActiveIndicators={setActiveIndicators}
-                  setIndicatorAppearanceSettings={setIndicatorAppearanceSettings}
-                  setIndicatorSettings={setIndicatorSettings}
-                  setMovingAverageLines={setMovingAverageLines}
-                  t={t}
-                />
-              </div>
-
-              <div className={styles.chartPanel}>
-                {catalogStatus === 'success' && status === 'success' && loadMoreErrorDirection ? (
-                  <div className={styles.loadMoreNotice} role="status">
-                    <span>{t('marketChart.loadMoreError')}</span>
-                    <button onClick={retryLoadMore} type="button">
-                      {t('marketChart.retry')}
-                    </button>
+            <aside className={styles.controls} data-expanded={isMobileControlsOpen}>
+              <button className={styles.mobileControlsToggle} type="button" aria-expanded={isMobileControlsOpen}
+                aria-controls="market-catalog-controls" onClick={() => setIsMobileControlsOpen((current) => !current)}>
+                <span>{t('marketChart.chooseMarket')}</span>
+                <strong>{selectedListing?.displayName ?? t('marketChart.title')}</strong>
+                <span aria-hidden="true">{isMobileControlsOpen ? '−' : '+'}</span>
+              </button>
+              <div id="market-catalog-controls" className={styles.catalogControls}>
+                <div className={styles.controlsHeader}>
+                  <div className={styles.heading}>
+                    <p className="eyebrow">{t('marketChart.badge')}</p>
+                    <h1>{t('marketChart.title')}</h1>
                   </div>
+                </div>
+
+                {catalogStatus === 'loading' ? (
+                  <InlineState message={t('marketChart.catalogLoading')} />
                 ) : null}
-                {catalogStatus === 'loading' ? <StateMessage message={t('marketChart.catalogLoading')} /> : null}
                 {catalogStatus === 'error' ? (
-                  <StateMessage
+                  <InlineState
                     message={t('marketChart.catalogErrorDescription')}
                     title={t('marketChart.catalogErrorTitle')}
                   />
                 ) : null}
                 {catalogStatus === 'empty' ? (
-                  <StateMessage
+                  <InlineState
                     message={t('marketChart.catalogEmptyDescription')}
                     title={t('marketChart.catalogEmptyTitle')}
                   />
                 ) : null}
-                {catalogStatus === 'success' && status === 'loading' ? (
-                  <StateMessage message={t('marketChart.loading')} />
-                ) : null}
-                {catalogStatus === 'success' && status === 'error' ? (
-                  <StateMessage
-                    message={t('marketChart.errorDescription')}
-                    title={t('marketChart.errorTitle')}
+
+                <MarketChartControls
+                  activeSymbolIndex={symbolCombobox.activeIndex}
+                  assetClass={assetClass}
+                  assetClassOptions={assetClassOptions}
+                  catalogStatus={catalogStatus}
+                  exchange={exchange}
+                  exchangeOptions={exchangeOptions}
+                  filteredSymbolOptions={symbolCombobox.filteredOptions}
+                  instrumentType={instrumentType}
+                  instrumentTypeOptions={instrumentTypeOptions}
+                  isSymbolComboboxOpen={symbolCombobox.isOpen}
+                  listingId={listingId}
+                  locale={locale}
+                  onAssetClassChange={handleAssetClassChange}
+                  onExchangeChange={handleExchangeChange}
+                  onInstrumentTypeChange={handleInstrumentTypeChange}
+                  onProductFormChange={handleProductFormChange}
+                  onListingChange={symbolCombobox.selectListingId}
+                  onSymbolBlur={symbolCombobox.handleBlur}
+                  onSymbolFocus={symbolCombobox.handleFocus}
+                  onSymbolInputChange={symbolCombobox.handleInputChange}
+                  onSymbolKeyDown={symbolCombobox.handleKeyDown}
+                  onSymbolToggle={symbolCombobox.handleToggle}
+                  productForm={productForm}
+                  productFormOptions={productFormOptions}
+                  symbolOptionsCount={symbolOptions.length}
+                  symbolQuery={symbolCombobox.inputValue}
+                  t={t}
+                />
+              </div>
+            </aside>
+
+            <section className={styles.chartArea}>
+              {!isMobile ? (
+                <aside className={styles.dataDelayNotice}>
+                  <strong>{t('marketChart.dataDelayTitle')}</strong>
+                  <p>{t('marketChart.dataDelayDescription')}</p>
+                </aside>
+              ) : null}
+
+              <section className={styles.chartModule}>
+                <MarketChartMetrics
+                  candles={candles}
+                  listing={selectedListing}
+                  locale={locale}
+                  t={t}
+                  timeframe={timeframe}
+                />
+
+                <div className={styles.chartToolbar}>
+                  <MarketTimeframeControls
+                    availableTimeframeGroups={availableTimeframeGroups}
+                    onTimeframeChange={setTimeframe}
+                    t={t}
+                    timeframe={timeframe}
                   />
-                ) : null}
-                {catalogStatus === 'success' && status === 'empty' ? (
-                  <StateMessage
-                    message={t('marketChart.emptyDescription')}
-                    title={t('marketChart.emptyTitle')}
-                  />
-                ) : null}
-                {catalogStatus === 'success' && status === 'success' && selectedListing ? (
-                  <MarketCandlestickChart
-                    candles={candles}
-                    indicatorCandles={indicatorCandles}
-                    highlightLabel={t('marketChart.highlightRange')}
-                    highlightRange={chartTargetRange}
-                    locale={locale}
-                    onLoadMoreAfter={handleLoadMoreAfter}
-                    onLoadMoreBefore={handleLoadMoreBefore}
-                    resetKey={
-                      chartTargetRange
-                        ? `${selectedListing.id}:${timeframe}:${chartTargetRange.startTime}:${chartTargetRange.endTime}`
-                        : `${selectedListing.id}:${timeframe}:latest:${automaticCandleBatchSize}`
-                    }
+
+                  <MarketIndicatorToolbar
                     activeIndicators={activeIndicators}
                     indicatorAppearanceSettings={indicatorAppearanceSettings}
                     indicatorSettings={indicatorSettings}
                     movingAverageLines={movingAverageLines}
+                    setActiveIndicators={setActiveIndicators}
+                    setIndicatorAppearanceSettings={setIndicatorAppearanceSettings}
+                    setIndicatorSettings={setIndicatorSettings}
+                    setMovingAverageLines={setMovingAverageLines}
                     t={t}
-                    volumeUnit={volumeUnit}
                   />
-                ) : null}
-              </div>
+                </div>
+
+                <div className={styles.chartPanel}>
+                  {catalogStatus === 'success' && status === 'success' && loadMoreErrorDirection ? (
+                    <div className={styles.loadMoreNotice} role="status">
+                      <span>{t('marketChart.loadMoreError')}</span>
+                      <button onClick={retryLoadMore} type="button">
+                        {t('marketChart.retry')}
+                      </button>
+                    </div>
+                  ) : null}
+                  {catalogStatus === 'loading' ? <StateMessage message={t('marketChart.catalogLoading')} /> : null}
+                  {catalogStatus === 'error' ? (
+                    <StateMessage
+                      message={t('marketChart.catalogErrorDescription')}
+                      title={t('marketChart.catalogErrorTitle')}
+                    />
+                  ) : null}
+                  {catalogStatus === 'empty' ? (
+                    <StateMessage
+                      message={t('marketChart.catalogEmptyDescription')}
+                      title={t('marketChart.catalogEmptyTitle')}
+                    />
+                  ) : null}
+                  {catalogStatus === 'success' && status === 'loading' ? (
+                    <StateMessage message={t('marketChart.loading')} />
+                  ) : null}
+                  {catalogStatus === 'success' && status === 'error' ? (
+                    <StateMessage
+                      message={t('marketChart.errorDescription')}
+                      title={t('marketChart.errorTitle')}
+                    />
+                  ) : null}
+                  {catalogStatus === 'success' && status === 'empty' ? (
+                    <StateMessage
+                      message={t('marketChart.emptyDescription')}
+                      title={t('marketChart.emptyTitle')}
+                    />
+                  ) : null}
+                  {catalogStatus === 'success' && status === 'success' && selectedListing ? (
+                    <MarketCandlestickChart
+                      candles={candles}
+                      indicatorCandles={indicatorCandles}
+                      highlightLabel={t('marketChart.highlightRange')}
+                      highlightRange={chartTargetRange}
+                      locale={locale}
+                      onLoadMoreAfter={handleLoadMoreAfter}
+                      onLoadMoreBefore={handleLoadMoreBefore}
+                      resetKey={
+                        chartTargetRange
+                          ? `${selectedListing.id}:${timeframe}:${chartTargetRange.startTime}:${chartTargetRange.endTime}`
+                          : `${selectedListing.id}:${timeframe}:latest:${automaticCandleBatchSize}`
+                      }
+                      activeIndicators={activeIndicators}
+                      indicatorAppearanceSettings={indicatorAppearanceSettings}
+                      indicatorSettings={indicatorSettings}
+                      movingAverageLines={movingAverageLines}
+                      t={t}
+                      volumeUnit={volumeUnit}
+                    />
+                  ) : null}
+                </div>
+              </section>
             </section>
           </section>
-        </section>
 
+        </div>
         <BusinessFooter t={t} />
       </div>
     </section>

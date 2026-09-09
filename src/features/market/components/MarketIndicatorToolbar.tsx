@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { CSSProperties, Dispatch, SetStateAction } from 'react'
 import { MarketIndicatorSettingsDialog } from './MarketIndicatorSettingsDialog'
+import { MarketIndicatorPickerSurface } from './MarketIndicatorPickerSurface'
 import type { Translator } from '../../../types'
 import type { MarketIndicatorAppearanceSettings } from '../marketIndicatorAppearance'
 import {
@@ -42,6 +43,8 @@ export function MarketIndicatorToolbar({
 }: MarketIndicatorToolbarProps) {
   const [isPickerOpen, setIsPickerOpen] = useState(false)
   const [editingIndicatorId, setEditingIndicatorId] = useState<MarketIndicatorId | null>(null)
+  const [settingsTrigger, setSettingsTrigger] = useState<HTMLElement | null>(null)
+  const pickerButtonRef = useRef<HTMLButtonElement>(null)
   const secondaryActiveIndicatorCount = activeIndicators.filter((indicatorId) => (
     !quickMarketIndicatorIds.includes(indicatorId)
   )).length
@@ -56,6 +59,8 @@ export function MarketIndicatorToolbar({
   }
 
   function openSettings(indicatorId: MarketIndicatorId) {
+    const focusedElement = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    setSettingsTrigger(isPickerOpen ? pickerButtonRef.current : focusedElement)
     setEditingIndicatorId(indicatorId)
     setIsPickerOpen(false)
   }
@@ -63,6 +68,7 @@ export function MarketIndicatorToolbar({
   return (
     <div className={styles.chartIndicators} aria-label={t('marketChart.indicators')}>
       <div className={styles.activeIndicators} role="group">
+        <div className={styles.quickIndicatorScroll}>
         {quickMarketIndicatorIds.map((indicatorId) => {
           const definition = marketIndicatorRegistryById[indicatorId]
           return (
@@ -82,10 +88,12 @@ export function MarketIndicatorToolbar({
             </div>
           )
         })}
+        </div>
         <button
           aria-controls="market-indicator-picker"
           aria-expanded={isPickerOpen}
           className={styles.indicatorPickerButton}
+          ref={pickerButtonRef}
           data-active={secondaryActiveIndicatorCount > 0}
           onClick={() => {
             setEditingIndicatorId(null)
@@ -101,14 +109,7 @@ export function MarketIndicatorToolbar({
       </div>
 
       {isPickerOpen ? (
-        <section
-          aria-label={t('marketChart.indicatorPickerTitle')}
-          className={styles.indicatorPicker}
-          id="market-indicator-picker"
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') setIsPickerOpen(false)
-          }}
-        >
+        <MarketIndicatorPickerSurface title={t('marketChart.indicatorPickerTitle')} onClose={() => setIsPickerOpen(false)}>
           <div className={styles.indicatorPickerHeader}>
             <div>
               <strong>{t('marketChart.indicatorPickerTitle')}</strong>
@@ -151,11 +152,12 @@ export function MarketIndicatorToolbar({
             ))}
           </div>
           <p className={styles.indicatorCompatibilityNote}>{t('marketChart.indicatorCompatibilityNote')}</p>
-        </section>
+        </MarketIndicatorPickerSurface>
       ) : null}
 
       {editingIndicatorId ? (
         <MarketIndicatorSettingsDialog
+          returnFocusTo={settingsTrigger}
           indicatorId={editingIndicatorId}
           indicatorAppearanceSettings={indicatorAppearanceSettings}
           indicatorSettings={indicatorSettings}

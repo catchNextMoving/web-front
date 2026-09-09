@@ -24,6 +24,36 @@
   display: inline-flex;
 }
 
+.quickIndicatorScroll {
+  display: contents;
+}
+
+.mobileIndicatorSheet {
+  background: #081421;
+  border: 1px solid rgba(96, 165, 250, 0.36);
+  border-bottom: 0;
+  border-radius: 18px 18px 0 0;
+  bottom: 0;
+  color: #f4f8ff;
+  margin: 0;
+  max-height: 85dvh;
+  max-width: 100%;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  padding: 0;
+  position: fixed;
+  top: auto;
+  width: 100%;
+}
+
+.mobileIndicatorSheet::backdrop {
+  background: rgba(2, 8, 18, 0.65);
+}
+
+.mobileIndicatorSheetContent {
+  padding: 16px 16px calc(20px + env(safe-area-inset-bottom));
+}
+
 .configurableIndicatorChip .indicatorToggle {
   border-radius: 8px 0 0 8px;
 }
@@ -221,11 +251,59 @@
 @media (max-width: 680px) {
   .chartIndicators {
     border-top: 1px solid rgba(148, 177, 216, 0.14);
-    flex-wrap: wrap;
+    margin-left: 0;
+    padding: 4px 8px;
+    width: 100%;
   }
 
   .activeIndicators {
     justify-content: flex-start;
+    min-width: 0;
+    gap: 6px;
+  }
+
+  .quickIndicatorScroll {
+    display: flex;
+    flex: 1;
+    gap: 6px;
+    min-width: 0;
+    overflow-x: auto;
+    padding: 2px;
+    scrollbar-color: #405b7e transparent;
+    scrollbar-width: thin;
+  }
+
+  .activeIndicatorChip {
+    flex: 0 0 auto;
+  }
+
+  .indicatorToggle,
+  .indicatorPickerButton {
+    min-height: 44px;
+  }
+
+  .indicatorPickerButton {
+    align-self: center;
+    background: #10233b;
+    border-style: solid;
+  }
+
+  .indicatorSettingsButton {
+    min-width: 40px;
+  }
+
+  .indicatorPickerHeader {
+    background: #081421;
+    padding-bottom: 12px;
+    position: sticky;
+    top: -16px;
+    z-index: 1;
+  }
+
+  .indicatorPickerHeader button {
+    flex-shrink: 0;
+    min-height: 44px;
+    min-width: 44px;
   }
 
   .indicatorPicker {

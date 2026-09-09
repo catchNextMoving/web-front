@@ -324,3 +324,24 @@
     padding: 7px 8px;
   }
 }
+
+@media (max-width: 680px) {
+  .brand {
+    width: 100%;
+  }
+
+  .brand img {
+    flex-shrink: 0;
+  }
+
+  .brandCopy {
+    container-type: inline-size;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .brandCopy :global(.eyebrow) {
+    font-size: clamp(7px, 3.5cqi, 11px);
+    white-space: nowrap;
+  }
+}

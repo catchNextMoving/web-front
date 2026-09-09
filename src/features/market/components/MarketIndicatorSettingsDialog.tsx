@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
+import { createPortal } from 'react-dom'
+import { useMobileMarketChart } from '../useMobileMarketChart'
 import {
   cloneMarketIndicatorAppearanceSettings,
   defaultMarketIndicatorAppearanceSettings,
@@ -29,6 +31,7 @@ export function MarketIndicatorSettingsDialog({
   movingAverageLines,
   onApply,
   onClose,
+  returnFocusTo,
   t,
 }: {
   indicatorId: MarketIndicatorId
@@ -41,9 +44,11 @@ export function MarketIndicatorSettingsDialog({
     movingAverageLines: MarketMovingAverageLine[] | null,
   ) => void
   onClose: () => void
+  returnFocusTo?: HTMLElement | null
   t: Translator
 }) {
   const dialogRef = useRef<HTMLElement | null>(null)
+  const isMobile = useMobileMarketChart()
   const previouslyFocusedElementRef = useRef<HTMLElement | null>(null)
   const [draftSettings, setDraftSettings] = useState<Record<string, number>>(() => ({
     ...indicatorSettings[indicatorId],
@@ -70,11 +75,20 @@ export function MarketIndicatorSettingsDialog({
   const hasValidSettings = isMarketIndicatorSettingsValid(indicatorId, draftSettings)
 
   useEffect(() => {
-    previouslyFocusedElementRef.current = document.activeElement instanceof HTMLElement
+    previouslyFocusedElementRef.current = returnFocusTo ?? (document.activeElement instanceof HTMLElement
       ? document.activeElement
-      : null
+      : null)
+    // The native picker restores focus when closing; focus this panel afterwards.
+    dialogRef.current?.querySelector<HTMLButtonElement>('button')?.focus()
     return () => previouslyFocusedElementRef.current?.focus()
-  }, [])
+  }, [returnFocusTo])
+
+  useEffect(() => {
+    if (!isMobile) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = previousOverflow }
+  }, [isMobile])
 
   function updateMovingAverageLine(index: number, values: Partial<MarketMovingAverageLine>) {
     setDraftMovingAverageLines((current) => current.map((line, lineIndex) => (
@@ -127,7 +141,7 @@ export function MarketIndicatorSettingsDialog({
     }
   }
 
-  return (
+  return createPortal(
     <div
       className={styles.indicatorSettingsBackdrop}
       onKeyDown={handleDialogKeyDown}
@@ -357,6 +371,6 @@ export function MarketIndicatorSettingsDialog({
         </div>
       </footer>
     </section>
-    </div>
+    </div>, document.body,
   )
 }
