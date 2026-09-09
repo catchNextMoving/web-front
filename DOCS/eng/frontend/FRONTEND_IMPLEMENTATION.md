@@ -213,6 +213,12 @@ Responsibilities:
 - Keeps the message timeline pinned to the latest message when new messages or search states arrive
 - Delegates assistant result rendering to `WorkspaceSearchResults`
 
+Responsive composition:
+- At 980px or below, `WorkspaceSessionSidebar` provides one row of branding, session access, and new analysis, plus a session modal occupying 80% of the viewport width. `useCompactWorkspace` subscribes to width changes; desktop retains the existing sidebar.
+- Compact search preferences open from a 29px gear inside the composer. Empty sessions show a collapsed search-option guide and start at the beginning of the guidance.
+- Compact user requests place 117×98px images below the request label on the left, with filenames, request text, and dates on the right. Top result charts scroll horizontally; at 680px or below, input patterns use a 110px graph and two-column metadata.
+- See the responsive workspace section in `FRONTEND_STYLING.md` for layout and breakpoint details.
+
 ### `src/pages/workspace/WorkspaceSearchResults.tsx`
 Uses `chartSearchImageReplacement.ts` to identify `NEEDS_INPUT` + `IMAGE_REPLACEMENT_REQUIRED` and render Korean/English replacement guidance instead of server-authored copy. `chartSearchRealtimeState.ts` removes the associated USER image attachments and preserves rejection across delayed history responses. Ordinary additional-input and failure handling remain unchanged.
 
@@ -349,7 +355,7 @@ Responsibilities:
 - On mobile, primary navigation is shown as a single-row horizontal scroll list.
 - Google login button
 - Logout button
-- Locale switcher. On mobile, the locale switcher and Google login area share one row.
+- Locale switcher. At 680px or below, `AppHeaderMobileMenu` contains login, locale, and account actions; primary navigation remains in a second row below the branding. Outside clicks, Escape, focus leaving, and item activation dismiss the menu.
 
 ### `src/features/identity/components/PhoneVerificationPromptModal.tsx`
 The post-sign-up identity verification prompt modal.

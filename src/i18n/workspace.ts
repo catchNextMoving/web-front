@@ -4,6 +4,9 @@ export type WorkspaceMessageKey =
   | 'workspace.title'
   | 'workspace.subtitle'
   | 'workspace.history'
+  | 'workspace.closeSessions'
+  | 'workspace.promptLabel'
+  | 'workspace.mobileComposerPlaceholder'
   | 'workspace.newSearch'
   | 'workspace.noHistory'
   | 'workspace.historyLoading'
@@ -127,6 +130,9 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.title': '차트 분석 워크스페이스',
     'workspace.subtitle': '이미지와 요청을 함께 보내고, 검색 이력과 결과를 한 화면에서 확인합니다.',
     'workspace.history': '분석 세션',
+    'workspace.closeSessions': '분석 세션 닫기',
+    'workspace.promptLabel': '검색 요청',
+    'workspace.mobileComposerPlaceholder': '요청을 입력하세요',
     'workspace.newSearch': '새 분석',
     'workspace.noHistory': '저장된 분석 세션이 없습니다.',
     'workspace.historyLoading': '분석 세션을 불러오는 중입니다.',
@@ -249,6 +255,9 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.title': 'Chart analysis workspace',
     'workspace.subtitle': 'Send images and notes together, then review search history and results in one place.',
     'workspace.history': 'Analysis sessions',
+    'workspace.closeSessions': 'Close analysis sessions',
+    'workspace.promptLabel': 'Search request',
+    'workspace.mobileComposerPlaceholder': 'Enter your request',
     'workspace.newSearch': 'New analysis',
     'workspace.noHistory': 'No saved analysis sessions.',
     'workspace.historyLoading': 'Loading analysis sessions.',

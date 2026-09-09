@@ -21,6 +21,8 @@ import styles from './WorkspacePage.module.css'
 import { InputPatternCard } from './WorkspaceInputPatternCard'
 import { AssistantSearchContent } from './WorkspaceSearchResults'
 import { WorkspaceThreadRenameDialog } from './WorkspaceThreadRenameDialog'
+import { WorkspaceSessionSidebar } from './WorkspaceSessionSidebar'
+import { useCompactWorkspace } from './useCompactWorkspace'
 
 type WorkspacePageProps = {
   canSubmit: boolean
@@ -87,6 +89,7 @@ export function WorkspacePage({
   threadListErrorMessage,
   threads,
 }: WorkspacePageProps) {
+  const isCompact = useCompactWorkspace()
   const promptTextareaRef = useRef<HTMLTextAreaElement>(null)
 
   useLayoutEffect(() => {
@@ -101,40 +104,27 @@ export function WorkspacePage({
   return (
     <section className={styles.page}>
       <section className={styles.workspace} id="dashboard">
-        <aside className={styles.sidebar} aria-label={t('workspace.history')}>
-          <button className={styles.brand} onClick={onNavigateHome} type="button">
-            <img src="/catchnexttrading_logo.png" alt={t('app.brand')} />
-            <span className={styles.brandName}>
-              <span className={styles.brandTitle}>{t('app.brand')}</span>
-              {isBetaMode ? <small>{t('app.beta')}</small> : null}
-            </span>
-          </button>
-          <div className={styles.heading}>
-            <span>{t('workspace.history')}</span>
-            <button className={styles.compactButton} onClick={onNewAnalysis} type="button">
-              {t('workspace.newSearch')}
-            </button>
-          </div>
-          <ThreadList
+        <WorkspaceSessionSidebar onNavigateHome={onNavigateHome} onNewAnalysis={onNewAnalysis} t={t}>
+          {(close) => <ThreadList
             deletingThreadIds={deletingThreadIds}
             onThreadDelete={onThreadDelete}
             onThreadRename={onThreadRename}
-            onThreadSelect={onThreadSelect}
+            onThreadSelect={(thread) => { onThreadSelect(thread); close() }}
             selectedThreadId={selectedThreadId}
             status={threadListStatus}
             t={t}
             threadListErrorMessage={threadListErrorMessage}
             threads={threads}
-          />
-        </aside>
+          />}
+        </WorkspaceSessionSidebar>
 
         <section className={styles.panel} aria-live="polite">
-          <div className={styles.header}>
+          {!isCompact ? <div className={styles.header}>
             <div>
               <p className="eyebrow">{t('workspace.title')}</p>
               <h2>{t('workspace.subtitle')}</h2>
             </div>
-          </div>
+          </div> : null}
 
           <MessageTimeline
             messageListStatus={messageListStatus}
@@ -152,11 +142,11 @@ export function WorkspacePage({
               onSubmit()
             }}
           >
-            <SearchPreferencePanel
+            {!isCompact ? <SearchPreferencePanel
               preferences={searchPreferences}
               setPreferences={setSearchPreferences}
               t={t}
-            />
+            /> : null}
             <div
               className={previewUrl ? `${styles.composerBox} ${styles.composerBoxActive}` : styles.composerBox}
               onDragOver={(event) => event.preventDefault()}
@@ -171,9 +161,15 @@ export function WorkspacePage({
                   type="file"
                 />
               </label>
+              {isCompact ? <SearchPreferencePanel
+                preferences={searchPreferences}
+                setPreferences={setSearchPreferences}
+                t={t}
+              /> : null}
               <textarea
+                aria-label={t('workspace.promptLabel')}
                 onChange={handlePromptChange}
-                placeholder={t('workspace.composerPlaceholder')}
+                placeholder={t(isCompact ? 'workspace.mobileComposerPlaceholder' : 'workspace.composerPlaceholder')}
                 ref={promptTextareaRef}
                 rows={1}
                 value={prompt}
@@ -249,6 +245,29 @@ function SearchPreferencePanel({
   setPreferences: (preferences: SearchPreferences) => void
   t: Translator
 }) {
+  const isCompact = useCompactWorkspace()
+  const panelRef = useRef<HTMLDetailsElement>(null)
+
+  useEffect(() => {
+    if (!isCompact) return
+    const onPointerDown = (event: PointerEvent) => {
+      const panel = panelRef.current
+      if (panel?.open && event.target instanceof Node && !panel.contains(event.target)) panel.open = false
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      const panel = panelRef.current
+      if (event.key === 'Escape' && panel?.open) {
+        panel.open = false
+        panel.querySelector('summary')?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [isCompact])
   const resultLimitSummary = formatMessage(t('workspace.preferences.resultLimit.summary'), {
     count: preferences.resultLimit,
   })
@@ -274,10 +293,15 @@ function SearchPreferencePanel({
     SAME_PRODUCT_FORM: 'workspace.preferences.productForm.same.summary',
   } as const
   return (
-    <details className={styles.preferencePanel}>
-      <summary className={styles.preferenceHeader}>
-        <strong>{t('workspace.preferences.title')}</strong>
-        <span>{t('workspace.preferences.description')}</span>
+    <details className={styles.preferencePanel} ref={panelRef}>
+      <summary className={styles.preferenceHeader} aria-label={isCompact ? t('workspace.preferences.title') : undefined}
+        title={isCompact ? t('workspace.preferences.title') : undefined}>
+        {isCompact ? (
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round">
+            <path d="m9.5 3-.6 2.2-1.5.9-2.2-.6-2.5 4.3 1.6 1.6v1.7l-1.6 1.6 2.5 4.3 2.2-.6 1.5.9.6 2.2h5l.6-2.2 1.5-.9 2.2.6 2.5-4.3-1.6-1.6v-1.7l1.6-1.6-2.5-4.3-2.2.6-1.5-.9L14.5 3Z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+        ) : <><strong>{t('workspace.preferences.title')}</strong><span>{t('workspace.preferences.description')}</span></>}
       </summary>
       <div className={styles.preferenceGrid}>
         <PreferenceGroup
@@ -525,6 +549,7 @@ function ThreadList({
             key={thread.id}
           >
             <button
+              aria-current={thread.id === selectedThreadId ? 'true' : undefined}
               className={styles.historyItemButton}
               onClick={() => onThreadSelect(thread)}
               type="button"
@@ -607,6 +632,7 @@ export function MessageTimeline({
   selectedThreadId: number | null
   t: Translator
 }) {
+  const isCompact = useCompactWorkspace()
   const streamRef = useRef<HTMLDivElement>(null)
   const latestMessageKey = messages.map((message) => {
     const status = typeof message.contentJson?.status === 'string' ? message.contentJson.status : ''
@@ -631,11 +657,11 @@ export function MessageTimeline({
     }
 
     const frameId = window.requestAnimationFrame(() => {
-      stream.scrollTop = stream.scrollHeight
+      stream.scrollTop = isCompact && messages.length === 0 && !isSearchPending ? 0 : stream.scrollHeight
     })
 
     return () => window.cancelAnimationFrame(frameId)
-  }, [isSearchPending, latestMessageKey, messageListStatus, selectedThreadId])
+  }, [isCompact, isSearchPending, latestMessageKey, messageListStatus, messages.length, selectedThreadId])
 
   if (selectedThreadId && messageListStatus === 'loading') {
     return (
@@ -758,7 +784,12 @@ function UserMessageArticle({
   message: ChatMessage
   t: Translator
 }) {
+  const isCompact = useCompactWorkspace()
   const userTurnLabel = typeof message.userTurnIndex === 'number' ? `#${message.userTurnIndex}` : null
+  const requestHeader = <div className={styles.userMessageHeader}>
+    <span>{t('workspace.userRequest')}</span>
+    {userTurnLabel ? <span className={styles.userTurnBadge}>{userTurnLabel}</span> : null}
+  </div>
   const attachmentFileNames = message.attachments.flatMap((attachment) => {
     const fileName = attachment.originalFilename?.trim()
     return fileName ? [{ id: attachment.id, fileName }] : []
@@ -770,6 +801,7 @@ function UserMessageArticle({
   return (
     <>
       <article className={`${styles.message} ${styles.userMessage}`}>
+        {isCompact ? requestHeader : null}
         {message.attachments.length > 0 ? (
           <div className={styles.userMessageAttachments}>
             {message.attachments.map((attachment) => (
@@ -788,10 +820,7 @@ function UserMessageArticle({
           </div>
         ) : null}
         <div className={styles.userMessageBody}>
-          <div className={styles.userMessageHeader}>
-            <span>{t('workspace.userRequest')}</span>
-            {userTurnLabel ? <span className={styles.userTurnBadge}>{userTurnLabel}</span> : null}
-          </div>
+          {!isCompact ? requestHeader : null}
           {attachmentFileNames.length > 0 || message.content ? (
             <div className={styles.userMessageContent}>
               {attachmentFileNames.length > 0 ? (
@@ -929,6 +958,9 @@ function StateMessage({ body, title }: { body: string; title: string }) {
 }
 
 function WorkspaceWelcome({ t }: { t: Translator }) {
+  const isCompact = useCompactWorkspace()
+  const Guide = isCompact ? 'details' : 'section'
+  const GuideHeading = isCompact ? 'summary' : 'h4'
   const preferenceItems = [
     {
       descriptionKey: 'workspace.preferences.resultLimit.description',
@@ -1004,8 +1036,8 @@ function WorkspaceWelcome({ t }: { t: Translator }) {
           </section>
         </div>
 
-        <section className={styles.preferenceGuide}>
-          <h4>{t('workspace.preferenceGuideTitle')}</h4>
+        <Guide className={styles.preferenceGuide}>
+          <GuideHeading>{t('workspace.preferenceGuideTitle')}</GuideHeading>
           <dl>
             {preferenceItems.map((item) => (
               <div key={item.labelKey}>
@@ -1026,7 +1058,7 @@ function WorkspaceWelcome({ t }: { t: Translator }) {
               </div>
             ))}
           </dl>
-        </section>
+        </Guide>
       </article>
 
       <aside className={styles.coverageCard}>
