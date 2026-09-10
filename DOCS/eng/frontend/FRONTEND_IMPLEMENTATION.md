@@ -491,18 +491,12 @@ Once payment/top-up contracts are finalized, the frontend can add:
 The account page currently does not call payment, subscription, or token-ledger APIs. When those features return, backend policy keeps payment transaction records separate from the token ledger, so the frontend must avoid mixing payment history with token usage/grant history in one list.
 
 ## i18n
-User-facing messages are managed under `src/shared/i18n`.
+Domains own their messages, and app composes the complete locale catalogues.
 
-Current files:
-- `common.ts`
-- `account.ts`
-- `auth.ts`
-- `home.ts`
-- `marketChart.ts`
-- `workspace.ts`
-- `chartSearch.ts`
-- `messages.ts`
-- `schema.ts`
+- Common messages and translation type contracts: `src/shared/i18n/common.ts`, `src/shared/i18n/schema.ts`
+- Domain messages: `src/modules/{domain}/messages.ts`
+- Domains with multiple message files: `src/modules/{domain}/messages/` and a public `messages.ts`
+- Catalogue assembly and message-key registration: `src/app/i18n.ts`
 
 New user-facing strings should generally be added through i18n messages, and Korean/English entries should be updated together.
 

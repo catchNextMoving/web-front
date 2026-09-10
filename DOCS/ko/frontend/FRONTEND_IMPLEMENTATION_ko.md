@@ -639,20 +639,12 @@ catalog parser는 `defaultListingId`, `tradingSupported`, listing 상세 `status
 마이페이지는 현재 결제/구독/토큰 원장 API를 호출하지 않는다. 기능을 다시 활성화할 때도 백엔드 정책에 따라 결제 거래 기록과 토큰 원장을 분리하고, 결제 내역과 토큰 사용/지급 내역을 같은 목록으로 섞지 않는다.
 
 ## i18n
-문구는 `src/shared/i18n` 아래에서 관리한다.
+문구는 소유 도메인에 두고 앱에서 전체 언어별 목록을 조립한다.
 
-현재 구조:
-- `common.ts`
-- `account.ts`
-- `auth.ts`
-- `home.ts`
-- `identity.ts`
-- `marketChart.ts`
-- `payment.ts`
-- `workspace.ts`
-- `chartSearch.ts`
-- `messages.ts`
-- `schema.ts`
+- 공통 문구와 번역 타입 계약: `src/shared/i18n/common.ts`, `src/shared/i18n/schema.ts`
+- 도메인 문구: `src/modules/{domain}/messages.ts`
+- 여러 문구 파일이 필요한 도메인: `src/modules/{domain}/messages/`와 공개 `messages.ts`
+- 전체 문구 병합과 키 타입 등록: `src/app/i18n.ts`
 
 새로운 사용자 노출 문구는 가능하면 i18n 메시지로 추가하고, 한국어와 영어를 함께 갱신한다.
 
