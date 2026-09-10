@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { getCommunityPostSummaryContent } from '../../src/features/community/communityPresentation.ts'
-import type { CommunityPostSummary } from '../../src/lib/api/community.ts'
+import { getCommunityPostSummaryContent } from '../../src/modules/community/model/communityPresentation.ts'
+import type { CommunityPostSummary } from '../../src/modules/community/api/community.ts'
 
 const summaryBase = {
   id: 'post-1',

@@ -4,9 +4,9 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
-import { AppHeader } from '../../src/components/AppHeader.tsx'
-import { createTranslator } from '../../src/i18n/messages.ts'
-import type { AuthUser } from '../../src/lib/api/auth.ts'
+import { AppHeader } from '../../src/modules/shell/components/AppHeader.tsx'
+import { createTranslator } from '../../src/app/i18n.ts'
+import type { AuthUser } from '../../src/modules/auth/api/auth.ts'
 
 afterEach(() => {
   cleanup()

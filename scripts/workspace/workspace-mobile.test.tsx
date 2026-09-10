@@ -3,10 +3,10 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { defaultSearchPreferences } from '../../src/features/search/searchPreferences.ts'
-import { createTranslator } from '../../src/i18n/messages.ts'
-import type { ChatThread } from '../../src/lib/api/chat.ts'
-import { WorkspacePage } from '../../src/pages/workspace/WorkspacePage.tsx'
+import { defaultSearchPreferences } from '../../src/modules/search/model/searchPreferences.ts'
+import { createTranslator } from '../../src/app/i18n.ts'
+import type { ChatThread } from '../../src/modules/workspace/api/chat.ts'
+import { WorkspacePage } from '../../src/modules/workspace/pages/WorkspacePage.tsx'
 
 const t = createTranslator('ko')
 const thread: ChatThread = {

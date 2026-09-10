@@ -3,7 +3,7 @@
 ## Response and State
 
 `GET /api/v1/auth/me` and `PATCH /api/v1/auth/me` return `accountTier` as `FREE` or `PAID`.
-`src/lib/api/auth.ts` normalizes it into required `AuthUser.accountTier`, defaulting missing legacy fields and unknown values to `FREE`. Login, session restoration, profile updates, and user refresh use the same mapping.
+`src/modules/auth/api/auth.ts` normalizes it into required `AuthUser.accountTier`, defaulting missing legacy fields and unknown values to `FREE`. Login, session restoration, profile updates, and user refresh use the same mapping.
 
 - Administrator permissions continue to use `role`. `PAID` does not grant administrator access.
 - Tier comes exclusively from the server's `accountTier`. Never infer it from role, token balance, or subscription status.
@@ -12,7 +12,7 @@
 
 ## Refresh After Subscription Changes
 
-`src/features/payment/subscriptionActions.ts` awaits user refresh after successful subscription mutations.
+`src/modules/payment/model/subscriptionActions.ts` awaits user refresh after successful subscription mutations.
 
 | Action | Behavior |
 | --- | --- |

@@ -12,12 +12,13 @@ connection is explicitly closed.
 
 Related implementation:
 
-- `src/lib/api/chartSearchStream.ts`: EventSource creation, payload validation, snapshot/live state
-- `src/features/search/chartSearchRealtimeState.ts`: idempotent reconciliation and regression guards
-- `src/features/search/useChartSearchRealtime.ts`: React transport lifecycle, polling, and cleanup
-- `src/features/search/useChartSearchFlow.ts`: search-state reconciliation with workspace messages
-- `src/features/auth/useAuthFlow.ts`: lifecycle callbacks around the logout API
-- `src/App.tsx`: orchestration between realtime search and authentication logout
+- `src/modules/search/api/chartSearch.ts`: search-request polling API; uses `src/shared/api/request.ts` for timeout, cancellation and 401 handling
+- `src/modules/search/api/chartSearchStream.ts`: EventSource creation, payload validation, snapshot/live state
+- `src/modules/workspace/model/chartSearchMessageState.ts`: idempotent reconciliation and regression guards
+- `src/modules/search/model/useChartSearchRealtime.ts`: React transport lifecycle, polling, and cleanup
+- `src/modules/workspace/model/useWorkspaceSearchFlow.ts`: search-state reconciliation with workspace messages
+- `src/modules/auth/model/useAuthFlow.ts`: lifecycle callbacks around the logout API
+- `src/app/App.tsx`: orchestration between realtime search and authentication logout
 
 ## Lifecycle Overview
 
@@ -238,6 +239,6 @@ Backend:
 ## 10. Verification
 
 - `scripts/search/chart-search-sse.test.ts`: credential URL, snapshots/live events, validation, reconnect
-- `scripts/search/chart-search-flow.test.tsx`: thread changes, polling, timeout, logout suspend/resume
+- `scripts/workspace/workspace-search-flow.test.tsx`: thread changes, polling, timeout, logout suspend/resume
 - `scripts/auth/auth-logout-flow.test.tsx`: close-before-logout ordering and failure recovery
 - Deployment E2E: start a search on Blue, switch traffic to Green, verify snapshot recovery

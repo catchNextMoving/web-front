@@ -22,10 +22,10 @@ The GA4 Measurement ID is not hardcoded in frontend source code. It is managed i
 Related files:
 
 - `index.html`
-- `src/lib/analytics.ts`
-- `src/App.tsx`
-- `src/features/auth/useAuthFlow.ts`
-- `src/features/search/useChartSearchFlow.ts`
+- `src/shared/lib/analytics.ts`
+- `src/app/App.tsx`
+- `src/modules/auth/model/useAuthFlow.ts`
+- `src/modules/workspace/model/useWorkspaceSearchFlow.ts`
 
 ## 2) Baseline Policy
 
@@ -365,7 +365,7 @@ Remaining GTM setup:
 - Implement `sign_up_complete` after the backend auth response includes new-user status.
 - Split search failure reasons more precisely after the search API is fully connected to the real backend.
 - Add purchase and token events after the payment/token flows are finalized.
-- If analytics events continue to grow, split event types in `src/lib/analytics.ts` into domain-specific files.
+- If analytics events continue to grow, split event types in `src/shared/lib/analytics.ts` into domain-specific files.
 - Add a deployment checklist item confirming that production secret `FRONTEND_PROD_ENV` includes `VITE_GTM_ID=GTM-54FBBFL8`.
 
 ## 7) Verification

@@ -92,16 +92,16 @@ vi.mock('lightweight-charts', () => ({
   createChart: chartMocks.createChart,
 }))
 
-import { MarketCandlestickChart } from '../../src/features/market/components/MarketCandlestickChart.tsx'
+import { MarketCandlestickChart } from '../../src/modules/market/components/MarketCandlestickChart.tsx'
 import {
   cloneMarketIndicatorAppearanceSettings,
   defaultMarketIndicatorAppearanceSettings,
-} from '../../src/features/market/marketIndicatorAppearance.ts'
-import { defaultMarketIndicatorSettings } from '../../src/features/market/marketIndicatorSettings.ts'
-import type { MarketIndicatorId } from '../../src/features/market/marketIndicatorDefinitions.ts'
-import { defaultMarketMovingAverageLines } from '../../src/features/market/marketMovingAverageSettings.ts'
-import { createTranslator } from '../../src/i18n/messages.ts'
-import type { MarketCandle } from '../../src/lib/api/marketData.ts'
+} from '../../src/modules/market/model/marketIndicatorAppearance.ts'
+import { defaultMarketIndicatorSettings } from '../../src/modules/market/model/marketIndicatorSettings.ts'
+import type { MarketIndicatorId } from '../../src/modules/market/model/marketIndicatorDefinitions.ts'
+import { defaultMarketMovingAverageLines } from '../../src/modules/market/model/marketMovingAverageSettings.ts'
+import { createTranslator } from '../../src/app/i18n.ts'
+import type { MarketCandle } from '../../src/modules/market/api/marketData.ts'
 
 beforeEach(() => {
   chartMocks.reset()

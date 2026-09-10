@@ -4,62 +4,54 @@ This document explains the runtime structure, routing, state ownership, API boun
 
 ## Overall Structure
 
-The frontend is a React + TypeScript + Vite single-page application.
+This React + TypeScript + Vite SPA groups code by product ownership, with internal layers only where needed. A domain owns its pages, UI, state, API contracts, and messages together.
 
 ```text
-src
-|-- components          UI components shared by multiple domains
-|-- config              Runtime product-mode and feature-flag configuration
-|-- features            Domain state, flows, and domain-owned components
-|   |-- admin
-|   |-- auth
-|   |-- community
-|   |-- home
-|   |-- identity
-|   |-- market
-|   |-- payment
-|   `-- search
-|-- i18n                Domain-named user-facing message files
-|-- lib/api             Backend API clients
-|-- pages               Route screens and page-owned helpers
-|   |-- account
-|   |-- admin
-|   |-- community
-|   |-- home
-|   |-- identity
-|   |-- legal
-|   |-- market
-|   |-- payment
-|   `-- workspace
-|-- utils               Pure utilities such as formatting
-|-- AppRoutes.tsx       React Router route table
-|-- routes.ts           Page-to-path mapping helpers
-|-- App.tsx             App composition, global toast/modal wiring
-|-- App.css             Minimal global utilities
-|-- App.module.css      App-owned styles
-|-- index.css           Reset, CSS variables, global base styles
-|-- main.tsx            React app entry point
-`-- types.ts            Shared app types
+src/
+  app/                     App, AppRoutes, routes, i18n assembly
+  modules/
+    account/               Profile and community activity
+    admin/                 Admin pages and batch/{api,model,components}
+    auth/                  Current user and login/logout flows
+    community/             Boards, posts, comments, rich text
+    home/                  Upload landing and historical stories
+    identity/              Identity verification
+    legal/                 Legal pages
+    market/                Market data, indicators, chart rendering
+    payment/               Pricing, payment, subscription flows
+    search/                Image input, search contracts, realtime transport
+    shell/                 Product header and business footer
+    workspace/             Chat history and search orchestration
+  shared/
+    api/                   HTTP, CSRF, session-expiration signals
+    config/                Runtime configuration
+    i18n/                  Translation contracts and common messages
+    lib/                   Analytics and generic formatting
+    ui/                    Generic toast UI
+    types.ts               Shared navigation/event contracts
+  main.tsx                 React entry point
+  index.css                Global reset and tokens
 
-scripts
-|-- account
-|-- admin
-|-- api
-|-- auth
-|-- common
-|-- community
-|-- market
-|-- search
-`-- workspace           Domain-grouped contract and UI tests
+scripts/{domain}/          Domain contract and UI tests
+scripts/common/            Architecture and generic UI checks
+scripts/api/               HTTP/CSRF checks
 ```
 
-Domain placement follows code responsibility. Route screens and helpers used only by those screens live under `src/pages/{domain}`. Cross-screen state and flows, plus reusable UI owned by one domain, live under `src/features/{domain}`. Keep only UI that is genuinely shared by multiple domains in `src/components`. Tests mirror the production domain under `scripts/{domain}`. API and i18n filenames already expose their domain boundary, so avoid single-file subdirectories until those areas grow enough to justify another level.
+Payment lives in `modules/payment/pages`, `model`, `api`, and `messages.ts`. Large domains may have cohesive submodules; small domains do not need every layer. Product-aware headers and footers belong to `shell`; generic toast and transport infrastructure belong to `shared`. Charts remain market-owned even when several screens use them.
+
+## Dependencies and Public Boundaries
+
+- App composes domains through focused public entries. Cross-domain imports use `api.ts`, `model.ts`, `hooks.ts`, `ui.ts`, or `messages.ts`.
+- Only `AppRoutes.tsx` directly imports individual `pages/*Page.tsx` entries. Keep existing per-page lazy imports rather than an export file that eagerly loads every page.
+- Modules never import app. Shared never imports app or modules, even for types. Runtime domain dependencies remain acyclic. Internal code imports implementation files instead of its own public entry.
+- `npm run test:architecture` checks these boundaries and import resolution and runs through GitHub's `test:ci`. Tests may inspect their subject's internals.
+- `app/i18n.ts` merges all locale catalogues and registers the complete message key union through the `MessageCatalog` interface in `shared/i18n/schema.ts`. This preserves key checking without shared importing app code.
 
 ## App Entry
 
 `src/main.tsx` mounts the React app into `#root` and wraps it in `BrowserRouter`. If app-level providers are introduced later, place them either here or at the top of `App.tsx`.
 
-There is currently no global state management library. Cross-screen flows such as auth and chart search live in hooks under `src/features/*`, while `App.tsx` focuses on app composition and global toast/modal wiring.
+There is currently no global state management library. Cross-screen flows such as auth and chart search live in hooks under `src/modules/*`, while `App.tsx` focuses on app composition and global toast/modal wiring.
 
 ## Routing
 
@@ -67,10 +59,10 @@ The app uses `react-router-dom` with `BrowserRouter`, `Routes`, `Route`, `Link`,
 
 Routing is defined in:
 
-- `Page` in `src/types.ts`
-- `pageFromPath()` in `src/routes.ts`
-- `pathFromPage()` in `src/routes.ts`
-- The `<Routes>` table in `src/AppRoutes.tsx`
+- `Page` in `src/shared/types.ts`
+- `pageFromPath()` in `src/app/routes.ts`
+- `pathFromPage()` in `src/app/routes.ts`
+- The `<Routes>` table in `src/app/AppRoutes.tsx`
 
 Current major paths:
 
@@ -89,7 +81,7 @@ Current major paths:
 /refund-policy         refundPolicy
 ```
 
-When adding a new screen, update `Page`, `src/routes.ts`, and `src/AppRoutes.tsx` together. Internal navigation in shared UI should prefer React Router `Link` or `NavLink`.
+When adding a new screen, update `Page`, `src/app/routes.ts`, and `src/app/AppRoutes.tsx` together. Internal navigation in shared UI should prefer React Router `Link` or `NavLink`.
 
 ## SPA Server Fallback
 
@@ -110,30 +102,30 @@ Backend API paths such as `/api/...` should not be handled by the SPA fallback.
 Current state ownership:
 
 - `App.tsx`: locale, toast message, global modal composition, router/analytics wiring
-- `src/features/auth/useAuthFlow.ts`: authenticated user, auth callback handling, and logout
-- `src/features/identity/useIdentityVerificationPrompt.ts`: post-login identity prompt state and verification execution
-- `src/features/search/useChartAttachment.ts`: upload validation, preview URL, image attachment readiness
-- `src/features/search/useChartSearchFlow.ts`: search submission orchestration, search preferences, and reconciliation with assistant messages
-- `src/features/search/useChartSearchRealtime.ts`: assistant search SSE lifecycle and request polling fallback
-- `src/features/workspace/useWorkspaceThreads.ts`: chat thread list, selection, deletion, limits, and title updates
-- `src/features/workspace/useWorkspaceMessages.ts`: selected-thread message loading and request state
-- `src/features/market/useMarketCandles.ts`: `/charts` latest-N or exact-range candle loading, shortage-based older/newer lazy loading, active-series cache composition, stale response protection
-- `src/features/market/useMarketCandlePreview.ts`: mini-chart candle loading for workspace search results
-- `src/features/market/marketCandleCache.ts`: selection and bounds for the current symbol/timeframe in-memory cache of candles evicted from the display window
-- `src/pages/account/AccountProfileForm.tsx`: profile form and server-error state
-- `src/features/payment/subscriptionActions.ts`: shared subscription start and user refresh; refresh actions are also prepared for the disabled cancellation/plan-change UI
-- `src/features/account/communityActivity`: account community activity presentation and request-state hook
+- `src/modules/auth/model/useAuthFlow.ts`: authenticated user, auth callback handling, and logout
+- `src/modules/identity/model/useIdentityVerificationPrompt.ts`: post-login identity prompt state and verification execution
+- `src/modules/search/model/useChartAttachment.ts`: upload validation, preview URL, image attachment readiness
+- `src/modules/workspace/model/useWorkspaceSearchFlow.ts`: search submission orchestration, search preferences, and reconciliation with assistant messages
+- `src/modules/search/model/useChartSearchRealtime.ts`: assistant search SSE lifecycle and request polling fallback
+- `src/modules/workspace/model/useWorkspaceThreads.ts`: chat thread list, selection, deletion, limits, and title updates
+- `src/modules/workspace/model/useWorkspaceMessages.ts`: selected-thread message loading and request state
+- `src/modules/market/model/useMarketCandles.ts`: `/charts` latest-N or exact-range candle loading, shortage-based older/newer lazy loading, active-series cache composition, stale response protection
+- `src/modules/market/model/useMarketCandlePreview.ts`: mini-chart candle loading for workspace search results
+- `src/modules/market/model/marketCandleCache.ts`: selection and bounds for the current symbol/timeframe in-memory cache of candles evicted from the display window
+- `src/modules/account/pages/AccountProfileForm.tsx`: profile form and server-error state
+- `src/modules/payment/model/subscriptionActions.ts`: shared subscription start and user refresh; refresh actions are also prepared for the disabled cancellation/plan-change UI
+- `src/modules/account/communityActivity`: account community activity presentation and request-state hook
 
 Rules:
 
 - Cross-screen flows should live in feature hooks or feature modules.
 - State used only by one screen belongs in that page component.
 - If backend response caching and revalidation become important, consider React Query or a similar tool.
-- Long flows such as payments and identity verification should live under `src/features/{feature}`.
+- Long flows such as payments and identity verification should live under `src/modules/{feature}`.
 
 ## API Boundary
 
-API calls live in domain files under `src/lib/api`.
+API calls and request/response types live in the owning domain’s `api/`; `shared/api` contains HTTP, CSRF and session infrastructure only.
 
 Current files:
 
@@ -214,7 +206,7 @@ Profile, calling-code input, and community activity own separate components and 
 - Refund policy
 - Handles `/terms`, `/privacy`, and `/refund-policy` with one shared screen
 
-## Shared Component Responsibilities
+## Key Component Responsibilities
 
 - `AppHeader`: brand and product-stage badge, role-aware navigation, login/logout, locale switcher
 - `BusinessFooter`: business information, legal/policy links, support link, TradingView creator/copyright attribution and full license links
@@ -227,39 +219,30 @@ Shared components should not know page-specific business flows. Pass behavior th
 
 ## Extension Direction
 
-Recommended shape when the next features grow:
+Choose a domain owner before adding a feature. Explicitly expose only symbols with real external consumers. Multiple consumers do not turn domain code into generic shared infrastructure.
 
-```text
-src/features
-|-- identity
-|   |-- identityApi.ts
-|   |-- useIdentityVerification.ts
-|   `-- IdentityRedirectPage.tsx
-|-- payment
-|   |-- paymentApi.ts
-|   |-- TokenProductSelector.tsx
-|   `-- PaymentRedirectPage.tsx
-`-- token
-    |-- tokenApi.ts
-    `-- TokenLedger.tsx
-```
+Workspace's `useWorkspaceSearchFlow` composes threads, messages, submission, route activation, and logout. Search's `useChartSearchRealtime` receives `enabled` and manages transport, using its own `api/chartSearch.ts` for request polling. Chat-message/search-state reconciliation lives in workspace's `chartSearchMessageState.ts`. The flow hook remains mounted in app, preserving the home-upload/workspace state lifetime.
 
-The `features` directory currently contains account, admin, auth, community, home, identity, market, payment, chart-search, and workspace domains. Payment screens live under `src/pages/payment`, while pricing data and payment, subscription, and redirect flows belong to `src/features/payment`. Larger domains such as a token ledger should grow within the same boundary.
+`WorkspacePage` composes `WorkspaceSearchPreferences`, `WorkspaceThreadList`, and `WorkspaceMessageTimeline`. `useCommunityPostDetail` owns detail loading, in-flight deduplication, comments, reactions and deletion; the page retains routes, focus, dialogs and rendering.
 
-When route pages become too large, move stable feature behavior out of `pages` while retaining route ownership. Current examples are `src/pages/workspace/WorkspaceSearchResults.tsx` for workspace result composition, `src/features/market/useMarketCandlePreview.ts` for its market-data loading, `src/pages/market/MarketChartControls.tsx` for chart controls, and `src/features/account/communityActivity` for account community activity.
+`src/app/useApplicationSession.ts` maps the authenticated user to `{ id, identityVerified }` after login and connects verification completion to a user refresh. Auth does not know route objects or identity, and identity does not reference `AuthUser`. Verification results arriving after session loss do not trigger a user refresh or success notification. The existing prompt feature flag and per-user display policy are preserved.
+
+Shared timeout, caller cancellation, 401 session-expiry notification and error-body parsing live in `shared/api/request.ts`; `ChatApiError` and `ChartSearchApiError` remain domain-owned. Search update types come from a pure search model file; workspace owns its flow-state types and workspace-specific failure copy mapping.
+
+Global translation-key registration remains app composition. Domains own their messages, app combines them, and the shared `Translator` contract does not import app.
 
 ## Pre-Work Checklist
 
-- For a new screen, did you update `Page`, `src/routes.ts`, and `src/AppRoutes.tsx`?
-- For a new API, did you add typed functions under `src/lib/api`?
+- For a new screen, did you update `Page`, `src/app/routes.ts`, and `src/app/AppRoutes.tsx`?
+- For a new API, did you add typed functions under `src/modules/{domain}/api`?
 - For new styles, did you create a neighboring `*.module.css` file?
 - For user-facing copy, should it go into i18n?
 - For direct URL access, does the deployment fallback support the route?
 
 ## Admin Batch Boundary
 
-`AdminBinanceBatchPage` composes daily/monthly batch screens within the existing ADMIN access control. Hooks under `features/admin/batch` own request history, execution, and recovery-task server state; execution type, form values, and expanded detail remain local UI state. `lib/api/adminBatch.ts` separates daily/monthly creation endpoints from shared queries, with period-aware types and parsers. Monthly progress inspection starts on demand and refreshes explicitly without polling.
+`AdminBinanceBatchPage` composes daily/monthly batch screens within the existing ADMIN access control. Hooks under `modules/admin/batch` own request history, execution, and recovery-task server state; execution type, form values, and expanded detail remain local UI state. `modules/admin/batch/api/adminBatch.ts` separates daily/monthly creation endpoints from shared queries, with period-aware types and parsers. Monthly progress inspection starts on demand and refreshes explicitly without polling.
 
 ## Home landing composition
 
-`HomePage` composes the upload hero, `HomeLandingStory`, and business footer. `src/features/home` owns the introduction, historical cases, recent chart comparisons, and return-to-upload CTA. `StoryCaseCarousel` shares slide behavior between historical and recent cases; Korean and English copy lives in `src/i18n/homeStory.ts`.
+`HomePage` composes the upload hero, `HomeLandingStory`, and business footer. `src/modules/home` owns the introduction, historical cases, recent chart comparisons, and return-to-upload CTA. `StoryCaseCarousel` shares slide behavior between historical and recent cases; Korean and English copy lives in `src/modules/home/messages/homeStory.ts`.

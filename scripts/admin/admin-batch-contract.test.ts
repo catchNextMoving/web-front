@@ -26,7 +26,7 @@ import {
   parseAdminSymbolLifecycleEventSummary,
   parseAdminSymbolLifecyclePage,
   parseAdminSymbolLifecycleSummary,
-} from '../../src/lib/api/adminBatch.ts'
+} from '../../src/modules/admin/batch/api/adminBatch.ts'
 import {
   durationBetween,
   EXECUTION_PAGE_SIZE,
@@ -40,7 +40,7 @@ import {
   SYMBOL_RUN_PAGE_SIZE,
   sourceFileStatuses,
   statusTone,
-} from '../../src/features/admin/batch/adminBatchPresentation.ts'
+} from '../../src/modules/admin/batch/model/adminBatchPresentation.ts'
 import {
   createInitialLifecycleFilters,
   getAdminBatchViewRequestPolicy,
@@ -52,13 +52,13 @@ import {
   lifecycleFilterReducer,
   shiftIsoDate,
   toggleExpandedExecution,
-} from '../../src/features/admin/batch/adminBatchState.ts'
+} from '../../src/modules/admin/batch/model/adminBatchState.ts'
 import {
   getGeneratedIntervals,
   getYesterdayInUtc,
   normalizeManualSymbols,
   validateManualDraft,
-} from '../../src/features/admin/batch/adminBatchManual.ts'
+} from '../../src/modules/admin/batch/model/adminBatchManual.ts'
 
 test('Seoul defaults use the KST calendar day and its previous day', () => {
   const beforeKstMidnight = new Date('2026-08-15T14:59:00Z')
@@ -82,7 +82,7 @@ test('UTC target-day summaries distinguish one day from a sorted multi-day range
   const labels = ((key: string) => ({
     'adminBatch.utcTargetDaySummaryLabel': 'UTC 대상일',
     'adminBatch.targetDayCountUnit': '일',
-  })[key] ?? key) as import('../../src/types.ts').Translator
+  })[key] ?? key) as import('../../src/shared/types.ts').Translator
 
   assert.equal(formatUtcTargetDaySummary(['2026-08-27'], labels), 'UTC 대상일 2026-08-27')
   assert.equal(

@@ -8,10 +8,10 @@
 
 관련 파일:
 
-- `src/lib/api/marketData.ts`
-- `src/pages/market/MarketChartPage.tsx`
-- `src/features/market/components/MarketCandlestickChart.tsx`
-- `src/i18n/marketChart.ts`
+- `src/modules/market/api/marketData.ts`
+- `src/modules/market/pages/MarketChartPage.tsx`
+- `src/modules/market/components/MarketCandlestickChart.tsx`
+- `src/modules/market/messages.ts`
 
 현재 동작:
 
@@ -30,7 +30,7 @@
 VITE_API_BASE_URL=http://localhost:8080
 ```
 
-`src/lib/api/marketData.ts`에는 더 이상 `localhost:8080` 하드코딩 fallback을 두지 않는다. 로컬 개발에서는 `.env.local`에 `VITE_API_BASE_URL`을 설정해야 한다.
+`src/modules/market/api/marketData.ts`에는 더 이상 `localhost:8080` 하드코딩 fallback을 두지 않는다. 로컬 개발에서는 `.env.local`에 `VITE_API_BASE_URL`을 설정해야 한다.
 
 ## API 1. Market Catalog
 

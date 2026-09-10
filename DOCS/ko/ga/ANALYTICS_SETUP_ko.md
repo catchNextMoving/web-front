@@ -22,10 +22,10 @@ GA4 Measurement ID는 프론트 코드에 직접 넣지 않는다. GTM 콘솔의
 관련 파일:
 
 - `index.html`
-- `src/lib/analytics.ts`
-- `src/App.tsx`
-- `src/features/auth/useAuthFlow.ts`
-- `src/features/search/useChartSearchFlow.ts`
+- `src/shared/lib/analytics.ts`
+- `src/app/App.tsx`
+- `src/modules/auth/model/useAuthFlow.ts`
+- `src/modules/workspace/model/useWorkspaceSearchFlow.ts`
 
 ## 2) 기본 정책
 
@@ -365,7 +365,7 @@ page_title = {{DLV - page_title}}
 - 백엔드 인증 응답에 신규 가입 여부를 추가한 뒤 `sign_up_complete`를 구현한다.
 - 검색 API가 실제 백엔드로 완전히 연결되면 실패 사유를 더 세분화한다.
 - 결제/토큰 플로우 확정 후 구매 및 토큰 이벤트를 추가한다.
-- 이벤트가 늘어나면 `src/lib/analytics.ts`의 이벤트 타입을 도메인별 파일로 분리한다.
+- 이벤트가 늘어나면 `src/shared/lib/analytics.ts`의 이벤트 타입을 도메인별 파일로 분리한다.
 - 운영 배포 secret `FRONTEND_PROD_ENV`에 `VITE_GTM_ID=GTM-54FBBFL8`가 포함되어 있는지 배포 체크리스트에 추가한다.
 
 ## 7) 검증 방법

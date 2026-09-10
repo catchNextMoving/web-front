@@ -68,7 +68,7 @@ npm.cmd run lint
 
 ## 프론트엔드 가이드
 
-- UI 컴포넌트 안에서 API를 직접 호출하지 않고 `src/lib/api` 같은 API 레이어를 사용합니다.
+- UI 컴포넌트 안에서 API를 직접 호출하지 않고 `src/modules/{domain}/api` 같은 API 레이어를 사용합니다.
 - API 요청/응답 경계에는 타입을 명시합니다.
 - 사용자에게 보이는 문구는 i18n 메시지 파일에서 관리하고, 한국어와 영어를 함께 갱신합니다.
 - 비동기 화면은 loading, error, empty, success 상태를 처리합니다.
@@ -145,7 +145,7 @@ npm.cmd run lint
 
 ## Frontend Guidelines
 
-- Keep API calls in an API layer such as `src/lib/api`, not directly inside UI components.
+- Keep API calls in an API layer such as `src/modules/{domain}/api`, not directly inside UI components.
 - Define request and response types at API boundaries.
 - Keep user-facing strings in i18n message files and update Korean and English together.
 - Handle loading, error, empty, and success states for async views.

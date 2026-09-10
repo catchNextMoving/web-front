@@ -6,10 +6,11 @@ This document describes the current frontend user flows and the code locations i
 
 Related files:
 
-- `src/App.tsx`
-- `src/components/AppHeader.tsx`
-- `src/features/auth/useAuthFlow.ts`
-- `src/lib/api/auth.ts`
+- `src/app/App.tsx`
+- `src/modules/shell/components/AppHeader.tsx`
+- `src/app/useApplicationSession.ts`
+- `src/modules/auth/model/useAuthFlow.ts`
+- `src/modules/auth/api/auth.ts`
 
 Flow:
 
@@ -29,16 +30,17 @@ Current login URL:
 
 Related files:
 
-- `src/App.tsx`
-- `src/AppRoutes.tsx`
-- `src/features/auth/useAuthFlow.ts`
-- `src/lib/api/auth.ts`
+- `src/app/App.tsx`
+- `src/app/AppRoutes.tsx`
+- `src/app/useApplicationSession.ts`
+- `src/modules/auth/model/useAuthFlow.ts`
+- `src/modules/auth/api/auth.ts`
 
 Flow:
 
 1. User lands on `/auth/callback`.
 2. React Router renders the `/auth/callback` route.
-3. `useAuthFlow()` resolves the current page as `authCallback` and calls `getCurrentUser()`.
+3. App resolves the current page as `authCallback`, supplies `isAuthCallback`, and `useAuthFlow()` calls `getCurrentUser()`.
 4. On success, `authUser` is updated.
 5. If `VITE_PHONE_VERIFICATION_PROMPT_ENABLED=true` and the user is eligible, `PhoneVerificationPromptModal` is shown. The current default is disabled.
 6. `useNavigate('/', { replace: true })` replaces the URL with `/` and returns to home.
@@ -52,7 +54,7 @@ On failure:
 
 Related file:
 
-- `src/lib/api/auth.ts`
+- `src/modules/auth/api/auth.ts`
 
 API:
 
@@ -75,8 +77,9 @@ Fields commonly used by screens:
 
 Related files:
 
-- `src/features/auth/useAuthFlow.ts`
-- `src/lib/api/auth.ts`
+- `src/app/useApplicationSession.ts`
+- `src/modules/auth/model/useAuthFlow.ts`
+- `src/modules/auth/api/auth.ts`
 
 API:
 
@@ -98,12 +101,15 @@ On success:
 
 ## Identity Verification Prompt
 
+`src/app/useApplicationSession.ts` maps the authenticated user to `{ id, identityVerified }` after login and connects verification completion to a user refresh. Auth does not know route objects or identity, and identity does not reference `AuthUser`. Verification results arriving after session loss do not trigger a user refresh or success notification. The existing prompt feature flag and per-user display policy are preserved.
+
 Related files:
 
-- `src/features/auth/useAuthFlow.ts`
-- `src/features/identity/useIdentityVerificationPrompt.ts`
-- `src/features/identity/components/PhoneVerificationPromptModal.tsx`
-- `src/lib/api/auth.ts`
+- `src/app/useApplicationSession.ts`
+- `src/modules/auth/model/useAuthFlow.ts`
+- `src/modules/identity/model/useIdentityVerificationPrompt.ts`
+- `src/modules/identity/components/PhoneVerificationPromptModal.tsx`
+- `src/modules/auth/api/auth.ts`
 
 Display conditions:
 
@@ -118,34 +124,35 @@ localStorage key:
 catchnexttrading:phone-verification-prompt-seen:{userId}
 ```
 
-Current start API:
+Current verification APIs:
 
 ```text
-POST /api/v1/auth/phone-verification/start
+POST /api/v1/identity-verifications/kr/portone/prepare
+POST /api/v1/identity-verifications/kr/portone/complete
 ```
 
-Future PortOne flow:
+Current Danal/PortOne flow:
 
 ```text
-prepare API -> PortOne SDK -> complete API -> refetch /me
+prepare API -> PortOne requestIdentityVerification -> complete API -> refetch /me
 ```
 
-See `DOCS/ko/payment/PORTONE_INTEGRATION_TODO_ko.md` for the detailed implementation checklist.
+On mobile/redirect return, `/identity-verification/redirect` completes verification using the pending or query `identityVerificationId`. See `DOCS/ko/payment/PORTONE_INTEGRATION_TODO_ko.md` for the implementation checklist.
 
 ## Chart Upload and Search
 
 Related files:
 
-- `src/pages/home/HomePage.tsx`
-- `src/pages/workspace/WorkspacePage.tsx`
-- `src/features/search/useChartAttachment.ts`
-- `src/features/search/useChartSearchFlow.ts`
-- `src/features/search/useChartSearchRealtime.ts`
-- `src/features/workspace/useWorkspaceThreads.ts`
-- `src/features/workspace/useWorkspaceMessages.ts`
-- `src/types.ts`
-- `src/lib/api/chat.ts`
-- `src/lib/api/marketData.ts`
+- `src/modules/home/pages/HomePage.tsx`
+- `src/modules/workspace/pages/WorkspacePage.tsx`
+- `src/modules/search/model/useChartAttachment.ts`
+- `src/modules/workspace/model/useWorkspaceSearchFlow.ts`
+- `src/modules/search/model/useChartSearchRealtime.ts`
+- `src/modules/workspace/model/useWorkspaceThreads.ts`
+- `src/modules/workspace/model/useWorkspaceMessages.ts`
+- `src/shared/types.ts`
+- `src/modules/workspace/api/chat.ts`
+- `src/modules/market/api/marketData.ts`
 
 Flow:
 
@@ -211,10 +218,10 @@ See [Account Tier](ACCOUNT_TIER.md) for response compatibility, tier display, an
 
 Related files:
 
-- `src/pages/workspace/WorkspacePage.tsx`
-- `src/pages/workspace/WorkspaceSearchResults.tsx`
-- `src/lib/api/chat.ts`
-- `src/lib/api/marketData.ts`
+- `src/modules/workspace/pages/WorkspacePage.tsx`
+- `src/modules/workspace/components/WorkspaceSearchResults.tsx`
+- `src/modules/workspace/api/chat.ts`
+- `src/modules/market/api/marketData.ts`
 
 Flow:
 
@@ -233,12 +240,12 @@ Flow:
 
 Related files:
 
-- `src/pages/market/MarketChartPage.tsx`
-- `src/pages/market/MarketChartControls.tsx`
-- `src/features/market/useMarketCandles.ts`
-- `src/features/market/marketCandleCache.ts`
-- `src/features/market/components/MarketCandlestickChart.tsx`
-- `src/lib/api/marketData.ts`
+- `src/modules/market/pages/MarketChartPage.tsx`
+- `src/modules/market/pages/MarketChartControls.tsx`
+- `src/modules/market/model/useMarketCandles.ts`
+- `src/modules/market/model/marketCandleCache.ts`
+- `src/modules/market/components/MarketCandlestickChart.tsx`
+- `src/modules/market/api/marketData.ts`
 
 Path:
 
@@ -276,14 +283,14 @@ The detailed backend contract and remaining TODOs live in `DOCS/ko/market-data/M
 
 Related files:
 
-- `src/pages/account/AccountPage.tsx`
-- `src/pages/account/AccountProfileForm.tsx`
-- `src/pages/account/AccountCountryCallingCodeDropdown.tsx`
-- `src/pages/account/accountPhoneNumber.ts`
-- `src/features/account/communityActivity/AccountCommunityActivity.tsx`
-- `src/features/account/communityActivity/useAccountCommunityActivity.ts`
-- `src/lib/api/auth.ts`
-- `src/lib/api/community.ts`
+- `src/modules/account/pages/AccountPage.tsx`
+- `src/modules/account/pages/AccountProfileForm.tsx`
+- `src/modules/account/pages/AccountCountryCallingCodeDropdown.tsx`
+- `src/modules/account/pages/accountPhoneNumber.ts`
+- `src/modules/account/communityActivity/components/AccountCommunityActivity.tsx`
+- `src/modules/account/communityActivity/model/useAccountCommunityActivity.ts`
+- `src/modules/auth/api/auth.ts`
+- `src/modules/community/api/community.ts`
 
 Logged-out state:
 
@@ -306,9 +313,9 @@ Profile updates send only changed fields to `PATCH /api/v1/auth/me`, then replac
 
 Related files:
 
-- `src/pages/legal/LegalPage.tsx`
-- `src/components/BusinessFooter.tsx`
-- `src/AppRoutes.tsx`
+- `src/modules/legal/pages/LegalPage.tsx`
+- `src/modules/shell/components/BusinessFooter.tsx`
+- `src/app/AppRoutes.tsx`
 
 Paths:
 
@@ -334,8 +341,8 @@ The privacy officer contact uses `support@catchnexttrading.com`, matching footer
 
 Related files:
 
-- `src/App.tsx`
-- `src/components/ToastViewport.tsx`
+- `src/app/App.tsx`
+- `src/shared/ui/ToastViewport.tsx`
 
 Usage:
 
@@ -349,10 +356,11 @@ Usage:
 Related files:
 
 - `index.html`
-- `src/lib/analytics.ts`
-- `src/App.tsx`
-- `src/features/auth/useAuthFlow.ts`
-- `src/features/search/useChartSearchFlow.ts`
+- `src/shared/lib/analytics.ts`
+- `src/app/App.tsx`
+- `src/app/useApplicationSession.ts`
+- `src/modules/auth/model/useAuthFlow.ts`
+- `src/modules/workspace/model/useWorkspaceSearchFlow.ts`
 - `DOCS/eng/ga/ANALYTICS_SETUP.md`
 - `DOCS/ko/ga/ANALYTICS_SETUP_ko.md`
 

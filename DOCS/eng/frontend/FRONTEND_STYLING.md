@@ -20,7 +20,7 @@ src/index.css
 - Base element styles for `body`, `button`, `input`, `textarea`, and similar elements
 
 ```text
-src/App.css
+src/app/App.css
 ```
 
 - Minimal global utilities
@@ -39,15 +39,15 @@ src/App.css
 Pages:
 
 ```text
-src/pages/home/HomePage.tsx
-src/pages/home/HomePage.module.css
+src/modules/home/pages/HomePage.tsx
+src/modules/home/pages/HomePage.module.css
 ```
 
 Components:
 
 ```text
-src/components/AppHeader.tsx
-src/components/AppHeader.module.css
+src/modules/shell/components/AppHeader.tsx
+src/modules/shell/components/AppHeader.module.css
 ```
 
 Rules:
@@ -131,8 +131,8 @@ For now, each page/component owns the button styles it needs.
 If repetition grows, move the pattern to a shared component:
 
 ```text
-src/components/Button.tsx
-src/components/Button.module.css
+src/shared/ui/Button.tsx
+src/shared/ui/Button.module.css
 ```
 
 Extract when:
@@ -158,7 +158,7 @@ Extract when:
 
 - At the workspace's existing single-column breakpoint of 980px or below, place branding, the session icon, and new analysis in one row. Omit the separate title row to give the message stream more room; identify the current session by its selected state in the list. Above 980px, retain the existing left sidebar and title row.
 - `WorkspaceSessionSidebar` owns responsive session presentation, dismissal, and focus restoration. The compact list opens in a modal panel and shares the existing selection, new-analysis, rename, and delete callbacks. Escape during renaming closes only the rename dialog.
-- Keep the width condition in `useCompactWorkspace` aligned with the 980px rules in `WorkspacePage.module.css`. Use `100dvh` for the layout height and let the message stream scroll within the remaining space.
+- Keep the width condition in `useCompactWorkspace` aligned with the 980px rules in `Workspace.module.css`. Use `100dvh` for the layout height and let the message stream scroll within the remaining space.
 - Compact search preferences use a circular gear control inside the composer and expand upward in a height-limited panel spanning the composer width. Outside presses and Escape dismiss it. Icon controls retain accessible names. The search-option guide is collapsible; search conditions and coverage policy remain unchanged.
 - On compact screens, an empty new analysis starts at the beginning of the guidance. Sessions with messages retain their existing scroll-to-latest behavior.
 - On compact screens, the session panel occupies 80% of the viewport width and the preference gear is 29px. Up to four preview charts form a horizontal scrolling list with part of the next card visible; remaining results keep the existing collapsible list.

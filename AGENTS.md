@@ -37,13 +37,13 @@ Service identity: "Historical Market Chart Similarity Search"
 - When adding filters, result cards, chart labels, or API payloads, consider whether the same structure can represent stock charts later.
 
 ## 2) Frontend Quality Rules (React + TypeScript + Vite)
-- Do not call APIs directly inside UI components. Use an API layer (e.g., `src/lib/api`) and define request/response types.
+- Do not call APIs directly inside UI components. Use an API layer (e.g., `src/modules/{domain}/api`) and define request/response types.
 - Separate server state and UI state. Keep fetched data in a server-state pattern and local UI interactions in component/local state.
 - Every user-facing async view must handle `loading`, `error`, `empty`, and `success` states.
 - Keep components single-responsibility. Page components should focus on composition, while feature logic lives in feature modules.
 - Design and code for future extension and convenient maintenance, not only for the current prototype screen.
 - Split code by responsibility once a file starts mixing page layout, shared components, feature logic, API types, and utilities.
-- Prefer feature/page boundaries such as `pages`, `components`, `features`, `lib/api`, `utils`, and shared `types` over dumping everything into `App.tsx`.
+- Prefer domain modules with necessary internal layers under `src/modules`, plus `src/app` and `src/shared`, over global folders grouped by file type.
 - Keep `App.tsx` focused on app-level composition, routing, and top-level state wiring. It should not become a large feature implementation file.
 - Avoid copy-paste UI logic. Extract reusable components only when they represent a real repeated concept or a stable product boundary.
 - Name types and props around product concepts, not temporary UI details, so the code can grow with auth, search history, multi-asset results, and future routing.
@@ -55,17 +55,18 @@ Service identity: "Historical Market Chart Similarity Search"
 - Rely on the GitHub PR workflow for full automated tests, lint, typecheck, and build. Do not rerun them locally merely because the user requests a PR. Run targeted local checks only when needed for implementation or diagnosis, or when explicitly requested by the user. Manual core-flow validation is not a mandatory prerequisite for every PR; perform it when relevant to the change or explicitly requested.
 
 ## 2-1) File and Module Boundary Rules
-- Create new pages as separate files under `src/pages/{domain}/{PageName}.tsx` by default. Use the existing product domain name such as `home`, `workspace`, `community`, or `admin`; do not put full page JSX directly inside `App.tsx`, even for a simple route.
-- Keep `App.tsx` focused on routing, top-level state wiring, and global modal/toast composition. Page layout and detailed UI logic should live in page/component/API modules.
-- Small helper components that are used only by one page may stay beside that page under `src/pages/{domain}`. Domain-owned state, flows, and reusable UI belong under `src/features/{domain}`. Keep `src/components` for UI genuinely shared by multiple domains.
-- Group tests under `scripts/{domain}` using the same domain names as production code. Keep only cross-domain infrastructure tests under folders such as `scripts/api` or `scripts/common`.
-- Put API calls in domain-specific files under `src/lib/api/{domain}.ts`. Examples: `auth.ts`, `chat.ts`, `marketData.ts`, and future `identity.ts`, `payment.ts`, `credit.ts`.
-- Keep API request/response types close to the API file when possible. Promote only cross-domain shared types to `src/types.ts` or another shared type file.
-- Put user-facing strings in i18n files by feature/screen boundary. Examples: shared navigation in `common.ts`, auth in `auth.ts`, home in `home.ts`, workspace in `workspace.ts`; add `account.ts`, `payment.ts`, or `credit.ts` as those areas grow.
-- When adding a new i18n file, wire it into `src/i18n/messages.ts` by updating the `MessageKey` union and `messages` merge, and add both `ko` and `en` entries.
-- Global types such as `Translator`, `Page`, and app-wide event handler types may live in `src/types.ts`. Props used by only one screen should stay near that file.
-- Follow the current global CSS approach (`src/App.css`, `src/index.css`), but prefix classes by page or feature for new screens. Examples: `account-*`, `workspace-*`, `payment-*`.
-- Treat a file as ready for splitting when it starts mixing page layout, API calls, data transformation, modal state, and style-dependent UI logic.
+- Organize product code by ownership under `src/modules/{domain}`. Route pages, domain UI, state/flows, API contracts, and messages belong to the same module. Add internal `pages`, `components`, `model`, and `api` folders only where needed; admin batch and account community activity may retain cohesive submodules.
+- Keep `src/app` focused on app composition, routing, and locale catalogue assembly. Keep `src/shared` for product-independent HTTP/CSRF/session infrastructure, translation contracts, configuration, generic UI, and utilities. Shared code must not import app or product modules, including types.
+- Cross-domain consumers must use the module's focused public entry files: `api.ts`, `model.ts`, `hooks.ts`, `ui.ts`, or `messages.ts`. Export only required symbols. Within a module, import implementation files directly rather than importing its own public entry.
+- Only `src/app/AppRoutes.tsx` may import individual `modules/{domain}/pages/*Page.tsx` route entries directly. Keep lazy routes separate from runtime model/API entries so charts, editors, and payment pages are not eagerly loaded through a universal barrel.
+- Product modules must not import `src/app`. Runtime domain dependencies must remain acyclic. Shared domain types stay with their owner and are exposed through its public entry; usage in several domains does not make them generic shared types.
+- `workspace/model/useWorkspaceSearchFlow.ts` owns chat threads/messages, search submission orchestration, route activation, and logout coordination. The search module owns image attachment, search preferences/results, and realtime transport. Supply realtime activation through options; search owns both SSE and request polling in its API layer and must not depend on workspace. Export pure state/update types from model entries rather than forwarding them through flow hooks.
+- `src/app/useApplicationSession.ts` connects authentication and identity verification. Auth emits login/session lifecycle callbacks; identity accepts a minimal verification subject and a completion callback. Neither module imports the other, even for types.
+- Keep API request/response types near the owning API file. Use `shared/api` for transport infrastructure only. Modules such as payment and identity keep their own backend contracts and SDK flows.
+- Put Korean and English messages together in each domain's `messages.ts` or a domain-owned `messages/` folder with a public `messages.ts`. Assemble all catalogues and register the full key union in `src/app/i18n.ts`; translation contracts remain in `shared/i18n/schema.ts` without an upward import.
+- Put tests under `scripts/{domain}`; tests may import their subject's internals and mock its concrete adapters. Keep architecture and infrastructure checks under `scripts/common` and `scripts/api`. `npm run test:architecture` checks import resolution, public boundaries, and runtime domain cycles and is included in `test:ci`.
+- Keep CSS Modules with the owning UI. Keep `src/index.css` and `src/app/App.css` for existing global foundations; do not change visual behavior merely to relocate files.
+- Split files when they combine page composition, data loading/mutations, dialogs, and substantial independent UI. Small page-only helpers may remain with their page. Do not add service/repository layers or empty folders without a concrete need.
 
 ## 4) Development Rules
 - Prefer existing code style and patterns.

@@ -19,7 +19,7 @@ effects were also mixed in one React hook.
 
 The implementation was improved as follows:
 
-- Extracted the SSE client into `src/lib/api/chartSearchStream.ts`.
+- Extracted the SSE client into `src/modules/search/api/chartSearchStream.ts`.
 - Created `EventSource` with `withCredentials: true` for session cookies.
 - Reconciled initial/reconnect `snapshot` and live `chart-search` events idempotently by `requestId`.
 - Kept EventSource open on `server-restarting` and `onerror` so browser reconnect remained active.
@@ -60,7 +60,7 @@ Solution:
 - Used deep equality and produced transitions only for real state changes.
 - Triggered message/thread reloads only from meaningful transitions.
 - Extracted pure reconciliation logic into
-  `src/features/search/chartSearchRealtimeState.ts`.
+  `src/modules/workspace/model/chartSearchMessageState.ts`.
 
 Maintenance improvement:
 

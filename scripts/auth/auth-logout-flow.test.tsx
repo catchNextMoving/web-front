@@ -1,19 +1,18 @@
 // @vitest-environment jsdom
 
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
-import type { NavigateFunction } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { useAuthFlow } from '../../src/features/auth/useAuthFlow.ts'
-import type { AuthUser } from '../../src/lib/api/auth.ts'
-import { notifySessionExpired } from '../../src/lib/api/session.ts'
-import type { Page, Translator } from '../../src/types.ts'
+import { useAuthFlow } from '../../src/modules/auth/model/useAuthFlow.ts'
+import type { AuthUser } from '../../src/modules/auth/api/auth.ts'
+import { notifySessionExpired } from '../../src/shared/api/session.ts'
+import type { Page, Translator } from '../../src/shared/types.ts'
 
 const analyticsMocks = vi.hoisted(() => ({
   setAnalyticsUserId: vi.fn(),
   pushAnalyticsEvent: vi.fn(),
 }))
 
-vi.mock('../../src/lib/analytics', () => analyticsMocks)
+vi.mock('../../src/shared/lib/analytics', () => analyticsMocks)
 
 const authApiMocks = vi.hoisted(() => ({
   getCurrentUser: vi.fn(),
@@ -26,16 +25,16 @@ const clientMocks = vi.hoisted(() => ({
   refreshCsrfCookie: vi.fn(),
 }))
 
-vi.mock('../../src/lib/api/auth.ts', async (importOriginal) => ({
-  ...await importOriginal<typeof import('../../src/lib/api/auth.ts')>(),
+vi.mock('../../src/modules/auth/api/auth.ts', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../src/modules/auth/api/auth.ts')>(),
   getCurrentUser: authApiMocks.getCurrentUser,
   getGoogleLoginUrl: authApiMocks.getGoogleLoginUrl,
   logout: authApiMocks.logout,
   updateMyProfile: authApiMocks.updateMyProfile,
 }))
 
-vi.mock('../../src/lib/api/client.ts', async (importOriginal) => ({
-  ...await importOriginal<typeof import('../../src/lib/api/client.ts')>(),
+vi.mock('../../src/shared/api/client.ts', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../src/shared/api/client.ts')>(),
   refreshCsrfCookie: clientMocks.refreshCsrfCookie,
 }))
 
@@ -246,9 +245,10 @@ function deferred<T>() {
 function renderAuthFlow(page: Page = 'workspace') {
   const showToast = vi.fn()
   const routerNavigate = vi.fn()
+  const onAuthCallbackComplete = () => routerNavigate('/', { replace: true })
   const rendered = renderHook(() => useAuthFlow({
-    page,
-    routerNavigate: routerNavigate as NavigateFunction,
+    isAuthCallback: page === 'authCallback',
+    onAuthCallbackComplete,
     showToast,
     t,
   }))

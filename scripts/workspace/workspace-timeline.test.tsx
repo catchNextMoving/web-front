@@ -3,13 +3,13 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
-import { AppHeader } from '../../src/components/AppHeader.tsx'
-import { resolveGrafanaUrl } from '../../src/config/monitoring.ts'
-import { createTranslator } from '../../src/i18n/messages.ts'
-import type { AuthUser } from '../../src/lib/api/auth.ts'
-import type { ChatMessage } from '../../src/lib/api/chat.ts'
-import { MessageTimeline } from '../../src/pages/workspace/WorkspacePage.tsx'
-import { AssistantSearchContent } from '../../src/pages/workspace/WorkspaceSearchResults.tsx'
+import { AppHeader } from '../../src/modules/shell/components/AppHeader.tsx'
+import { resolveGrafanaUrl } from '../../src/shared/config/monitoring.ts'
+import { createTranslator } from '../../src/app/i18n.ts'
+import type { AuthUser } from '../../src/modules/auth/api/auth.ts'
+import type { ChatMessage } from '../../src/modules/workspace/api/chat.ts'
+import { MessageTimeline } from '../../src/modules/workspace/components/WorkspaceMessageTimeline.tsx'
+import { AssistantSearchContent } from '../../src/modules/workspace/components/WorkspaceSearchResults.tsx'
 
 const t = createTranslator('ko')
 

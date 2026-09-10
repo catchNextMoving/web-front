@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { advanceTimeframe, createTimeframeGroups } from '../../src/features/market/marketTimeframes.ts'
+import { advanceTimeframe, createTimeframeGroups } from '../../src/modules/market/model/marketTimeframes.ts'
 import {
   getCandleChangePercent,
   getChartTooltipPosition,
   getMarketPriceFractionDigits,
-} from '../../src/features/market/marketPricePresentation.ts'
-import { getMarketChartPriceFormat } from '../../src/features/market/marketChartFormats.ts'
+} from '../../src/modules/market/model/marketPricePresentation.ts'
+import { getMarketChartPriceFormat } from '../../src/modules/market/model/marketChartFormats.ts'
 import {
   calculateAtr,
   calculateBollingerBands,
@@ -26,38 +26,38 @@ import {
   calculateSupertrend,
   calculateVwap,
   calculateWilliamsR,
-} from '../../src/features/market/marketIndicators.ts'
-import { selectLatestDisplayCandles } from '../../src/features/market/marketCandleWindow.ts'
+} from '../../src/modules/market/model/marketIndicators.ts'
+import { selectLatestDisplayCandles } from '../../src/modules/market/model/marketCandleWindow.ts'
 import {
   loadMarketChartPreferences,
   parseMarketChartPreferences,
   saveMarketChartPreferences,
-} from '../../src/features/market/marketChartPreferences.ts'
+} from '../../src/modules/market/model/marketChartPreferences.ts'
 import {
   defaultMarketIndicatorIds,
   marketIndicatorRegistry,
   marketPaneIndicatorIds,
-} from '../../src/features/market/marketIndicatorRegistry.ts'
-import { calculateMarketIndicatorData } from '../../src/features/market/marketIndicatorData.ts'
+} from '../../src/modules/market/model/marketIndicatorRegistry.ts'
+import { calculateMarketIndicatorData } from '../../src/modules/market/model/marketIndicatorData.ts'
 import {
   defaultMarketIndicatorAppearanceSettings,
   parseMarketIndicatorAppearanceSettings,
-} from '../../src/features/market/marketIndicatorAppearance.ts'
+} from '../../src/modules/market/model/marketIndicatorAppearance.ts'
 import {
   defaultMarketIndicatorSettings,
   getMarketIndicatorParameterSummary,
   isMarketIndicatorSettingsValid,
   marketIndicatorParameterDefinitions,
   normalizeMarketIndicatorSettings,
-} from '../../src/features/market/marketIndicatorSettings.ts'
-import { defaultMarketMovingAverageLines } from '../../src/features/market/marketMovingAverageSettings.ts'
+} from '../../src/modules/market/model/marketIndicatorSettings.ts'
+import { defaultMarketMovingAverageLines } from '../../src/modules/market/model/marketMovingAverageSettings.ts'
 import {
   getRequiredMarketIndicatorWarmup,
   minimumMarketIndicatorWarmup,
-} from '../../src/features/market/marketIndicatorWarmup.ts'
-import type { MarketCandle } from '../../src/lib/api/marketData.ts'
-import type { MarketListing } from '../../src/lib/api/marketData.ts'
-import { filterMarketListingOptions } from '../../src/features/market/useMarketSymbolCombobox.ts'
+} from '../../src/modules/market/model/marketIndicatorWarmup.ts'
+import type { MarketCandle } from '../../src/modules/market/api/marketData.ts'
+import type { MarketListing } from '../../src/modules/market/api/marketData.ts'
+import { filterMarketListingOptions } from '../../src/modules/market/model/useMarketSymbolCombobox.ts'
 
 test('calendar timeframes retain catalog order and distinguish minutes, months, and years', () => {
   assert.deepEqual(createTimeframeGroups(['1m', '5m', '1w', '1M', '1y']), [

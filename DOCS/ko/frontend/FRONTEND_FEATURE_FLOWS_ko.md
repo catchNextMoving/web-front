@@ -6,10 +6,11 @@
 
 관련 파일:
 
-- `src/App.tsx`
-- `src/components/AppHeader.tsx`
-- `src/features/auth/useAuthFlow.ts`
-- `src/lib/api/auth.ts`
+- `src/app/App.tsx`
+- `src/modules/shell/components/AppHeader.tsx`
+- `src/app/useApplicationSession.ts`
+- `src/modules/auth/model/useAuthFlow.ts`
+- `src/modules/auth/api/auth.ts`
 
 흐름:
 
@@ -29,16 +30,17 @@
 
 관련 파일:
 
-- `src/App.tsx`
-- `src/AppRoutes.tsx`
-- `src/features/auth/useAuthFlow.ts`
-- `src/lib/api/auth.ts`
+- `src/app/App.tsx`
+- `src/app/AppRoutes.tsx`
+- `src/app/useApplicationSession.ts`
+- `src/modules/auth/model/useAuthFlow.ts`
+- `src/modules/auth/api/auth.ts`
 
 흐름:
 
 1. `/auth/callback` 경로 진입
 2. React Router가 `/auth/callback` route를 렌더링
-3. `useAuthFlow()`가 현재 route를 `authCallback`으로 판별하고 `getCurrentUser()` 호출
+3. 앱이 현재 route를 `authCallback`으로 판별해 `isAuthCallback`을 전달하고, `useAuthFlow()`가 `getCurrentUser()` 호출
 4. 사용자 조회 성공 시 `authUser` 갱신
 5. `VITE_PHONE_VERIFICATION_PROMPT_ENABLED=true`이고 본인인증 대상이면 `PhoneVerificationPromptModal` 표시. 현재 기본값은 비활성화
 6. `useNavigate('/', { replace: true })`로 URL을 `/`로 교체하고 home으로 이동
@@ -52,7 +54,7 @@
 
 관련 파일:
 
-- `src/lib/api/auth.ts`
+- `src/modules/auth/api/auth.ts`
 
 API:
 
@@ -75,8 +77,9 @@ GET /api/v1/auth/me
 
 관련 파일:
 
-- `src/features/auth/useAuthFlow.ts`
-- `src/lib/api/auth.ts`
+- `src/app/useApplicationSession.ts`
+- `src/modules/auth/model/useAuthFlow.ts`
+- `src/modules/auth/api/auth.ts`
 
 API:
 
@@ -98,17 +101,20 @@ POST /api/v1/auth/logout
 
 ## 본인인증 유도 모달
 
+`src/app/useApplicationSession.ts`가 로그인 완료 시 인증 사용자를 `{ id, identityVerified }`로 변환해 본인인증 유도에 전달하고, 인증 완료 callback을 사용자 재조회에 연결합니다. auth는 라우트 객체나 identity를 모르고, identity도 `AuthUser`를 참조하지 않습니다. 세션 종료 뒤 도착한 인증 결과는 사용자 재조회나 성공 알림에 반영하지 않습니다. 기존 유도 기능 플래그와 사용자별 노출 정책은 유지합니다.
+
 관련 파일:
 
-- `src/features/auth/useAuthFlow.ts`
-- `src/features/identity/useIdentityVerificationPrompt.ts`
-- `src/features/identity/identityVerificationFlow.ts`
-- `src/features/identity/portone.ts`
-- `src/features/identity/useIdentityVerificationRedirectResult.ts`
-- `src/features/identity/components/PhoneVerificationPromptModal.tsx`
-- `src/pages/identity/IdentityVerificationRedirectPage.tsx`
-- `src/lib/api/auth.ts`
-- `src/lib/api/identity.ts`
+- `src/app/useApplicationSession.ts`
+- `src/modules/auth/model/useAuthFlow.ts`
+- `src/modules/identity/model/useIdentityVerificationPrompt.ts`
+- `src/modules/identity/model/identityVerificationFlow.ts`
+- `src/modules/identity/model/portone.ts`
+- `src/modules/identity/model/useIdentityVerificationRedirectResult.ts`
+- `src/modules/identity/components/PhoneVerificationPromptModal.tsx`
+- `src/modules/identity/pages/IdentityVerificationRedirectPage.tsx`
+- `src/modules/auth/api/auth.ts`
+- `src/modules/identity/api/identity.ts`
 
 노출 조건:
 
@@ -142,16 +148,16 @@ prepare API -> PortOne requestIdentityVerification -> complete API -> /me 재조
 
 관련 파일:
 
-- `src/pages/home/HomePage.tsx`
-- `src/pages/workspace/WorkspacePage.tsx`
-- `src/features/search/useChartAttachment.ts`
-- `src/features/search/useChartSearchFlow.ts`
-- `src/features/search/useChartSearchRealtime.ts`
-- `src/features/workspace/useWorkspaceThreads.ts`
-- `src/features/workspace/useWorkspaceMessages.ts`
-- `src/types.ts`
-- `src/lib/api/chat.ts`
-- `src/lib/api/marketData.ts`
+- `src/modules/home/pages/HomePage.tsx`
+- `src/modules/workspace/pages/WorkspacePage.tsx`
+- `src/modules/search/model/useChartAttachment.ts`
+- `src/modules/workspace/model/useWorkspaceSearchFlow.ts`
+- `src/modules/search/model/useChartSearchRealtime.ts`
+- `src/modules/workspace/model/useWorkspaceThreads.ts`
+- `src/modules/workspace/model/useWorkspaceMessages.ts`
+- `src/shared/types.ts`
+- `src/modules/workspace/api/chat.ts`
+- `src/modules/market/api/marketData.ts`
 
 흐름:
 
@@ -217,10 +223,10 @@ image/jpeg
 
 관련 파일:
 
-- `src/pages/workspace/WorkspacePage.tsx`
-- `src/pages/workspace/WorkspaceSearchResults.tsx`
-- `src/lib/api/chat.ts`
-- `src/lib/api/marketData.ts`
+- `src/modules/workspace/pages/WorkspacePage.tsx`
+- `src/modules/workspace/components/WorkspaceSearchResults.tsx`
+- `src/modules/workspace/api/chat.ts`
+- `src/modules/market/api/marketData.ts`
 
 흐름:
 
@@ -239,12 +245,12 @@ image/jpeg
 
 관련 파일:
 
-- `src/pages/market/MarketChartPage.tsx`
-- `src/pages/market/MarketChartControls.tsx`
-- `src/features/market/useMarketCandles.ts`
-- `src/features/market/marketCandleCache.ts`
-- `src/features/market/components/MarketCandlestickChart.tsx`
-- `src/lib/api/marketData.ts`
+- `src/modules/market/pages/MarketChartPage.tsx`
+- `src/modules/market/pages/MarketChartControls.tsx`
+- `src/modules/market/model/useMarketCandles.ts`
+- `src/modules/market/model/marketCandleCache.ts`
+- `src/modules/market/components/MarketCandlestickChart.tsx`
+- `src/modules/market/api/marketData.ts`
 
 경로:
 
@@ -282,14 +288,14 @@ image/jpeg
 
 관련 파일:
 
-- `src/pages/account/AccountPage.tsx`
-- `src/pages/account/AccountProfileForm.tsx`
-- `src/pages/account/AccountCountryCallingCodeDropdown.tsx`
-- `src/pages/account/accountPhoneNumber.ts`
-- `src/features/account/communityActivity/AccountCommunityActivity.tsx`
-- `src/features/account/communityActivity/useAccountCommunityActivity.ts`
-- `src/lib/api/auth.ts`
-- `src/lib/api/community.ts`
+- `src/modules/account/pages/AccountPage.tsx`
+- `src/modules/account/pages/AccountProfileForm.tsx`
+- `src/modules/account/pages/AccountCountryCallingCodeDropdown.tsx`
+- `src/modules/account/pages/accountPhoneNumber.ts`
+- `src/modules/account/communityActivity/components/AccountCommunityActivity.tsx`
+- `src/modules/account/communityActivity/model/useAccountCommunityActivity.ts`
+- `src/modules/auth/api/auth.ts`
+- `src/modules/community/api/community.ts`
 
 로그아웃 상태:
 
@@ -319,13 +325,13 @@ image/jpeg
 
 관련 파일:
 
-- `src/pages/payment/PricingPage.tsx`
-- `src/pages/payment/PaymentRedirectPage.tsx`
-- `src/features/payment/portone.ts`
-- `src/features/payment/pricingPlans.ts`
-- `src/features/payment/usePaymentRedirectResult.ts`
-- `src/features/payment/usePricingPayment.ts`
-- `src/lib/api/payment.ts`
+- `src/modules/payment/pages/PricingPage.tsx`
+- `src/modules/payment/pages/PaymentRedirectPage.tsx`
+- `src/modules/payment/model/portone.ts`
+- `src/modules/payment/model/pricingPlans.ts`
+- `src/modules/payment/model/usePaymentRedirectResult.ts`
+- `src/modules/payment/model/usePricingPayment.ts`
+- `src/modules/payment/api/payment.ts`
 
 경로:
 
@@ -357,13 +363,13 @@ token_max
 
 관련 파일:
 
-- `src/pages/payment/PricingPage.tsx`
-- `src/pages/payment/PaymentRedirectPage.tsx`
-- `src/features/payment/portone.ts`
-- `src/features/payment/pricingPlans.ts`
-- `src/features/payment/usePaymentRedirectResult.ts`
-- `src/features/payment/usePricingPayment.ts`
-- `src/lib/api/payment.ts`
+- `src/modules/payment/pages/PricingPage.tsx`
+- `src/modules/payment/pages/PaymentRedirectPage.tsx`
+- `src/modules/payment/model/portone.ts`
+- `src/modules/payment/model/pricingPlans.ts`
+- `src/modules/payment/model/usePaymentRedirectResult.ts`
+- `src/modules/payment/model/usePricingPayment.ts`
+- `src/modules/payment/api/payment.ts`
 
 흐름:
 
@@ -389,9 +395,9 @@ plus_x2
 
 관련 파일:
 
-- `src/pages/legal/LegalPage.tsx`
-- `src/components/BusinessFooter.tsx`
-- `src/AppRoutes.tsx`
+- `src/modules/legal/pages/LegalPage.tsx`
+- `src/modules/shell/components/BusinessFooter.tsx`
+- `src/app/AppRoutes.tsx`
 
 경로:
 
@@ -417,8 +423,8 @@ PG 심사와 사용자 접근성을 위해 개별 URL을 유지한다.
 
 관련 파일:
 
-- `src/App.tsx`
-- `src/components/ToastViewport.tsx`
+- `src/app/App.tsx`
+- `src/shared/ui/ToastViewport.tsx`
 
 사용 방식:
 
@@ -432,10 +438,11 @@ PG 심사와 사용자 접근성을 위해 개별 URL을 유지한다.
 관련 파일:
 
 - `index.html`
-- `src/lib/analytics.ts`
-- `src/App.tsx`
-- `src/features/auth/useAuthFlow.ts`
-- `src/features/search/useChartSearchFlow.ts`
+- `src/shared/lib/analytics.ts`
+- `src/app/App.tsx`
+- `src/app/useApplicationSession.ts`
+- `src/modules/auth/model/useAuthFlow.ts`
+- `src/modules/workspace/model/useWorkspaceSearchFlow.ts`
 - `DOCS/ko/ga/ANALYTICS_SETUP_ko.md`
 
 현재 GTM 기반으로 `page_view`, 로그인, 로그아웃, 차트 이미지 선택, 검색 시작/성공/실패, 본인인증 시작 이벤트를 전송한다.

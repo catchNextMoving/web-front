@@ -4,14 +4,14 @@ import {
   connectChartSearchSse,
   type ChartSearchSseChange,
   type ChartSearchState,
-} from '../../src/lib/api/chartSearchStream.ts'
+} from '../../src/modules/search/api/chartSearchStream.ts'
 import {
   isInProgressChartSearchStatus,
   reconcileChartSearchStates,
   reconcileLoadedMessages,
   shouldReloadThreadsForTransitions,
-} from '../../src/features/search/chartSearchRealtimeState.ts'
-import type { ChatMessage } from '../../src/lib/api/chat.ts'
+} from '../../src/modules/workspace/model/chartSearchMessageState.ts'
+import type { ChatMessage } from '../../src/modules/workspace/api/chat.ts'
 
 const originalEventSource = Object.getOwnPropertyDescriptor(globalThis, 'EventSource')
 

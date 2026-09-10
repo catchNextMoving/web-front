@@ -36,12 +36,12 @@
 
 관련 파일:
 
-- `src/lib/api/marketData.ts`
-- `src/pages/market/MarketChartPage.tsx`
-- `src/features/market/components/MarketCandlestickChart.tsx`
-- `src/features/market/components/MarketCandlestickChart.module.css`
-- `src/pages/market/MarketChartPage.module.css`
-- `src/i18n/marketChart.ts`
+- `src/modules/market/api/marketData.ts`
+- `src/modules/market/pages/MarketChartPage.tsx`
+- `src/modules/market/components/MarketCandlestickChart.tsx`
+- `src/modules/market/components/MarketCandlestickChart.module.css`
+- `src/modules/market/pages/MarketChartPage.module.css`
+- `src/modules/market/messages.ts`
 
 구현 완료:
 
