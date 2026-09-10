@@ -3,7 +3,7 @@
 ## 응답 및 상태
 
 `GET /api/v1/auth/me`와 `PATCH /api/v1/auth/me` 응답의 `accountTier`는 `FREE` 또는 `PAID`다.
-`src/lib/api/auth.ts`가 이를 필수 `AuthUser.accountTier`로 정규화하며, 이전 백엔드처럼 필드가 없거나 알 수 없는 값이면 `FREE`로 처리한다. 로그인, 세션 복원, 프로필 수정, 사용자 정보 갱신 모두 동일한 변환을 사용한다.
+`src/modules/auth/api/auth.ts`가 이를 필수 `AuthUser.accountTier`로 정규화하며, 이전 백엔드처럼 필드가 없거나 알 수 없는 값이면 `FREE`로 처리한다. 로그인, 세션 복원, 프로필 수정, 사용자 정보 갱신 모두 동일한 변환을 사용한다.
 
 - 관리자 권한은 기존 `role`로 판단한다. `PAID`는 관리자 권한을 부여하지 않는다.
 - 이용 등급은 서버가 반환한 `accountTier`만 사용한다. 관리자 여부, 토큰 잔액, 구독 상태로 추정하지 않는다.
@@ -12,7 +12,7 @@
 
 ## 구독 변경 이후 갱신
 
-`src/features/payment/subscriptionActions.ts`는 구독 변경 성공 후 사용자 정보 재조회를 기다린다.
+`src/modules/payment/model/subscriptionActions.ts`는 구독 변경 성공 후 사용자 정보 재조회를 기다린다.
 
 | 작업 | 처리 |
 | --- | --- |

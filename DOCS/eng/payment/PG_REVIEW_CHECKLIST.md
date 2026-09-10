@@ -33,7 +33,7 @@ Checklist:
 
 Related file:
 
-- `src/components/BusinessFooter.tsx`
+- `src/modules/shell/components/BusinessFooter.tsx`
 
 The footer should expose:
 
@@ -63,7 +63,7 @@ Path:
 
 Related file:
 
-- `src/pages/legal/LegalPage.tsx`
+- `src/modules/legal/pages/LegalPage.tsx`
 
 Check for:
 

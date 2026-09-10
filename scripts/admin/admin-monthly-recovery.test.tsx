@@ -1,22 +1,22 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
-import { ManualExecutionForm } from '../../src/features/admin/batch/components/AdminBatchManualExecutionForm'
-import { useAdminBatchManualRequests } from '../../src/features/admin/batch/useAdminBatchManualRequests'
-import { useAdminMonthlyRequestExecution } from '../../src/features/admin/batch/useAdminMonthlyRequestExecution'
-import { getPreviousUtcMonth, validateMonthlyDraft, type AdminBatchManualDraft } from '../../src/features/admin/batch/adminBatchManual'
-import { manualRequestStatusDescription } from '../../src/features/admin/batch/adminBatchPresentation'
-import { createTranslator } from '../../src/i18n/messages'
-import { AdminBatchApiError, createAdminBatchMonthlyRequest, parseAdminBatchManualRequest, parseAdminBatchManualRequestPage } from '../../src/lib/api/adminBatch'
-import type { AdminBatchManualRequestSummary } from '../../src/lib/api/adminBatch'
+import { ManualExecutionForm } from '../../src/modules/admin/batch/components/AdminBatchManualExecutionForm'
+import { useAdminBatchManualRequests } from '../../src/modules/admin/batch/model/useAdminBatchManualRequests'
+import { useAdminMonthlyRequestExecution } from '../../src/modules/admin/batch/model/useAdminMonthlyRequestExecution'
+import { getPreviousUtcMonth, validateMonthlyDraft, type AdminBatchManualDraft } from '../../src/modules/admin/batch/model/adminBatchManual'
+import { manualRequestStatusDescription } from '../../src/modules/admin/batch/model/adminBatchPresentation'
+import { createTranslator } from '../../src/app/i18n'
+import { AdminBatchApiError, createAdminBatchMonthlyRequest, parseAdminBatchManualRequest, parseAdminBatchManualRequestPage } from '../../src/modules/admin/batch/api/adminBatch'
+import type { AdminBatchManualRequestSummary } from '../../src/modules/admin/batch/api/adminBatch'
 
 const mocks = vi.hoisted(() => ({
   sessionFetch: vi.fn(), getAdminBatchManualRequests: vi.fn(), getAdminBatchManualRequest: vi.fn(),
   getAdminJobExecutions: vi.fn(), getAdminJobExecution: vi.fn(),
 }))
-vi.mock('../../src/lib/api/client.ts', () => ({ sessionFetch: mocks.sessionFetch }))
-vi.mock('../../src/lib/api/adminBatch.ts', async (original) => ({
-  ...await original<typeof import('../../src/lib/api/adminBatch.ts')>(),
+vi.mock('../../src/shared/api/client.ts', () => ({ sessionFetch: mocks.sessionFetch }))
+vi.mock('../../src/modules/admin/batch/api/adminBatch.ts', async (original) => ({
+  ...await original<typeof import('../../src/modules/admin/batch/api/adminBatch.ts')>(),
   getAdminBatchManualRequests: mocks.getAdminBatchManualRequests,
   getAdminBatchManualRequest: mocks.getAdminBatchManualRequest,
   getAdminJobExecutions: mocks.getAdminJobExecutions,

@@ -12,27 +12,27 @@ import type {
   AdminJobExecutionPage,
   AdminBatchSymbolRunPage,
   AdminSymbolLifecyclePage,
-} from '../../src/lib/api/adminBatch.ts'
+} from '../../src/modules/admin/batch/api/adminBatch.ts'
 import {
   LifecycleSummary,
   LifecycleTable,
-} from '../../src/features/admin/batch/components/AdminBatchLifecycle.tsx'
-import { SymbolRunTable } from '../../src/features/admin/batch/components/AdminBatchRunComponents.tsx'
-import { ManualExecutionForm } from '../../src/features/admin/batch/components/AdminBatchManualExecutionForm.tsx'
-import { AdminBatchManualExecution } from '../../src/features/admin/batch/components/AdminBatchManualExecution.tsx'
-import { AdminBatchHistoricalRecovery } from '../../src/features/admin/batch/components/AdminBatchHistoricalRecovery.tsx'
-import { BatchExecutionList } from '../../src/features/admin/batch/components/AdminBatchExecutions.tsx'
+} from '../../src/modules/admin/batch/components/AdminBatchLifecycle.tsx'
+import { SymbolRunTable } from '../../src/modules/admin/batch/components/AdminBatchRunComponents.tsx'
+import { ManualExecutionForm } from '../../src/modules/admin/batch/components/AdminBatchManualExecutionForm.tsx'
+import { AdminBatchManualExecution } from '../../src/modules/admin/batch/components/AdminBatchManualExecution.tsx'
+import { AdminBatchHistoricalRecovery } from '../../src/modules/admin/batch/components/AdminBatchHistoricalRecovery.tsx'
+import { BatchExecutionList } from '../../src/modules/admin/batch/components/AdminBatchExecutions.tsx'
 import {
   OperationalMetricGrid,
   OperationalMetricSummary,
-} from '../../src/features/admin/batch/components/AdminBatchJobMetrics.tsx'
-import { AdminBatchJobExecutionDetail } from '../../src/features/admin/batch/components/AdminBatchJobExecutionDetail.tsx'
-import { AdminBatchJobExecutionView } from '../../src/features/admin/batch/components/AdminBatchJobExecutionView.tsx'
-import { useAdminBatchExecutions } from '../../src/features/admin/batch/useAdminBatchExecutions.ts'
-import { useAdminBatchJobExecutions } from '../../src/features/admin/batch/useAdminBatchJobExecutions.ts'
-import { useAdminBatchManualRequests } from '../../src/features/admin/batch/useAdminBatchManualRequests.ts'
-import { useAdminHistoricalRecoveryTasks } from '../../src/features/admin/batch/useAdminHistoricalRecoveryTasks.ts'
-import { useAdminBatchRuns } from '../../src/features/admin/batch/useAdminBatchRuns.ts'
+} from '../../src/modules/admin/batch/components/AdminBatchJobMetrics.tsx'
+import { AdminBatchJobExecutionDetail } from '../../src/modules/admin/batch/components/AdminBatchJobExecutionDetail.tsx'
+import { AdminBatchJobExecutionView } from '../../src/modules/admin/batch/components/AdminBatchJobExecutionView.tsx'
+import { useAdminBatchExecutions } from '../../src/modules/admin/batch/model/useAdminBatchExecutions.ts'
+import { useAdminBatchJobExecutions } from '../../src/modules/admin/batch/model/useAdminBatchJobExecutions.ts'
+import { useAdminBatchManualRequests } from '../../src/modules/admin/batch/model/useAdminBatchManualRequests.ts'
+import { useAdminHistoricalRecoveryTasks } from '../../src/modules/admin/batch/model/useAdminHistoricalRecoveryTasks.ts'
+import { useAdminBatchRuns } from '../../src/modules/admin/batch/model/useAdminBatchRuns.ts'
 
 const apiMocks = vi.hoisted(() => ({
   getAdminBatchCurrentExecution: vi.fn(),
@@ -47,8 +47,8 @@ const apiMocks = vi.hoisted(() => ({
   getAdminBatchManualRequests: vi.fn(),
 }))
 
-vi.mock('../../src/lib/api/adminBatch.ts', async (importOriginal) => ({
-  ...await importOriginal<typeof import('../../src/lib/api/adminBatch.ts')>(),
+vi.mock('../../src/modules/admin/batch/api/adminBatch.ts', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../src/modules/admin/batch/api/adminBatch.ts')>(),
   getAdminBatchCurrentExecution: apiMocks.getAdminBatchCurrentExecution,
   getAdminBatchExecutions: apiMocks.getAdminBatchExecutions,
   getAdminBatchRuns: apiMocks.getAdminBatchRuns,
@@ -150,7 +150,7 @@ const manualRequestPage: AdminBatchManualRequestPage = {
   pagination: { page: 1, size: 10, totalElements: 15, totalPages: 2 },
 }
 
-const identityTranslator = ((key: string) => key) as import('../../src/types.ts').Translator
+const identityTranslator = ((key: string) => key) as import('../../src/shared/types.ts').Translator
 const adminFormatters = {
   formatDateTime: (value: string | null | undefined) => value ?? '-',
   formatDetailDateTime: (value: string | null | undefined) => value
@@ -649,7 +649,7 @@ describe('admin batch interactions', () => {
     const targetDayTranslator = ((key: string) => ({
       'adminBatch.targetDayCountUnit': '일',
       'adminBatch.utcTargetDaySummaryLabel': 'UTC 대상일',
-    })[key] ?? key) as import('../../src/types.ts').Translator
+    })[key] ?? key) as import('../../src/shared/types.ts').Translator
 
     function Harness() {
       const jobs = useAdminBatchJobExecutions(true)
@@ -806,7 +806,7 @@ describe('admin batch interactions', () => {
   test('current symbols separate tradable and not-trading categories', async () => {
     const user = userEvent.setup()
     const onCategoryChange = vi.fn()
-    const t = (key: Parameters<import('../../src/types.ts').Translator>[0]) => ({
+    const t = (key: Parameters<import('../../src/shared/types.ts').Translator>[0]) => ({
       'adminBatch.activeSymbols': '거래 가능',
       'adminBatch.allLifecycleStatuses': '전체',
       'adminBatch.notTradingSymbols': '비거래',

@@ -3,7 +3,7 @@ import {
   composePhoneNumber,
   normalizePhoneNumber,
   splitPhoneNumber,
-} from '../../src/pages/account/accountPhoneNumber.ts'
+} from '../../src/modules/account/pages/accountPhoneNumber.ts'
 
 describe('account phone number normalization', () => {
   test('normalizes Korean local mobile numbers to E.164', () => {

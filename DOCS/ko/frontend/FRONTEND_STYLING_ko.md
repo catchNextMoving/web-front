@@ -20,7 +20,7 @@ src/index.css
 - `body`, `button`, `input`, `textarea` 같은 기본 요소 스타일
 
 ```text
-src/App.css
+src/app/App.css
 ```
 
 - 최소 전역 유틸리티
@@ -39,15 +39,15 @@ src/App.css
 페이지:
 
 ```text
-src/pages/home/HomePage.tsx
-src/pages/home/HomePage.module.css
+src/modules/home/pages/HomePage.tsx
+src/modules/home/pages/HomePage.module.css
 ```
 
 컴포넌트:
 
 ```text
-src/components/AppHeader.tsx
-src/components/AppHeader.module.css
+src/modules/shell/components/AppHeader.tsx
+src/modules/shell/components/AppHeader.module.css
 ```
 
 규칙:
@@ -131,8 +131,8 @@ CSS Modules에서는 파일 단위로 scope가 분리되므로 과도한 prefix�
 반복이 많아지면 다음처럼 공통 컴포넌트로 이동한다.
 
 ```text
-src/components/Button.tsx
-src/components/Button.module.css
+src/shared/ui/Button.tsx
+src/shared/ui/Button.module.css
 ```
 
 공통화 기준:

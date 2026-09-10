@@ -4,8 +4,8 @@ import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, expect, test, vi } from 'vitest'
-import { createTranslator } from '../../src/i18n/messages'
-import { HomePage } from '../../src/pages/home/HomePage'
+import { createTranslator } from '../../src/app/i18n'
+import { HomePage } from '../../src/modules/home/pages/HomePage'
 
 afterEach(() => {
   cleanup()

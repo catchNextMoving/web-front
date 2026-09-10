@@ -20,7 +20,7 @@ src/index.css
 - Base element styles for `body`, `button`, `input`, `textarea`, and similar elements
 
 ```text
-src/App.css
+src/app/App.css
 ```
 
 - Minimal global utilities
@@ -39,15 +39,15 @@ src/App.css
 Pages:
 
 ```text
-src/pages/home/HomePage.tsx
-src/pages/home/HomePage.module.css
+src/modules/home/pages/HomePage.tsx
+src/modules/home/pages/HomePage.module.css
 ```
 
 Components:
 
 ```text
-src/components/AppHeader.tsx
-src/components/AppHeader.module.css
+src/modules/shell/components/AppHeader.tsx
+src/modules/shell/components/AppHeader.module.css
 ```
 
 Rules:
@@ -131,8 +131,8 @@ For now, each page/component owns the button styles it needs.
 If repetition grows, move the pattern to a shared component:
 
 ```text
-src/components/Button.tsx
-src/components/Button.module.css
+src/shared/ui/Button.tsx
+src/shared/ui/Button.module.css
 ```
 
 Extract when:

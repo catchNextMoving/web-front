@@ -10,11 +10,11 @@ const sessionMocks = vi.hoisted(() => ({
   notifySessionExpired: vi.fn(),
 }))
 
-vi.mock('../../src/lib/api/client.ts', () => ({
+vi.mock('../../src/shared/api/client.ts', () => ({
   sessionFetch: clientMocks.sessionFetch,
 }))
 
-vi.mock('../../src/lib/api/session.ts', () => ({
+vi.mock('../../src/shared/api/session.ts', () => ({
   notifySessionExpired: sessionMocks.notifySessionExpired,
 }))
 
@@ -23,7 +23,7 @@ import {
   getMyCommunityPosts,
   type CommunityMyCommentActivity,
   type CommunityMyPostActivity,
-} from '../../src/lib/api/community.ts'
+} from '../../src/modules/community/api/community.ts'
 
 beforeEach(() => {
   clientMocks.sessionFetch.mockReset()

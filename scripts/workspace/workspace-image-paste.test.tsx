@@ -3,11 +3,11 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { useChartAttachment, type UploadFileRejectionReason } from '../../src/features/search/useChartAttachment'
-import { defaultSearchPreferences } from '../../src/features/search/searchPreferences'
-import { createTranslator } from '../../src/i18n/messages'
-import { WorkspacePage } from '../../src/pages/workspace/WorkspacePage'
-import { maxImageFileBytes } from '../../src/types'
+import { useChartAttachment, type UploadFileRejectionReason } from '../../src/modules/search/model/useChartAttachment'
+import { defaultSearchPreferences } from '../../src/modules/search/model/searchPreferences'
+import { createTranslator } from '../../src/app/i18n'
+import { WorkspacePage } from '../../src/modules/workspace/pages/WorkspacePage'
+import { maxImageFileBytes } from '../../src/modules/search/model/chartImagePolicy.ts'
 
 const t = createTranslator('ko')
 const createObjectURL = vi.fn()

@@ -4,62 +4,54 @@
 
 ## 전체 구조
 
-프론트엔드는 React + TypeScript + Vite 기반의 SPA다.
+React + TypeScript + Vite SPA이며, 기능 중심 모듈 안에 필요한 내부 계층을 둡니다. 화면·상태·API·문구를 도메인별로 함께 찾을 수 있게 구성합니다.
 
 ```text
-src
-|-- components          여러 도메인이 공유하는 UI 컴포넌트
-|-- config              제품 모드와 기능 플래그 등 런타임 설정
-|-- features            도메인 단위 상태, 흐름, 전용 컴포넌트
-|   |-- admin
-|   |-- auth
-|   |-- community
-|   |-- home
-|   |-- identity
-|   |-- market
-|   |-- payment
-|   `-- search
-|-- i18n                도메인별 사용자 노출 문구 파일
-|-- lib/api             백엔드 API 클라이언트
-|-- pages               라우트 화면과 화면 전용 보조 컴포넌트
-|   |-- account
-|   |-- admin
-|   |-- community
-|   |-- home
-|   |-- identity
-|   |-- legal
-|   |-- market
-|   |-- payment
-|   `-- workspace
-|-- utils               포맷 등 순수 유틸
-|-- AppRoutes.tsx       React Router 라우트 테이블
-|-- routes.ts           Page 타입과 URL 경로 매핑
-|-- App.tsx             앱 조립, 전역 토스트/모달, 최상위 연결
-|-- App.css             최소 전역 유틸리티
-|-- App.module.css      App 전용 스타일
-|-- index.css           리셋, CSS 변수, 전역 기본값
-|-- main.tsx            React 앱 엔트리
-`-- types.ts            앱 공통 타입
+src/
+  app/                     App, AppRoutes, routes, i18n assembly
+  modules/
+    account/               Profile and community activity
+    admin/                 Admin pages and batch/{api,model,components}
+    auth/                  Current user and login/logout flows
+    community/             Boards, posts, comments, rich text
+    home/                  Upload landing and historical stories
+    identity/              Identity verification
+    legal/                 Legal pages
+    market/                Market data, indicators, chart rendering
+    payment/               Pricing, payment, subscription flows
+    search/                Image input, search contracts, realtime transport
+    shell/                 Product header and business footer
+    workspace/             Chat history and search orchestration
+  shared/
+    api/                   HTTP, CSRF, session-expiration signals
+    config/                Runtime configuration
+    i18n/                  Translation contracts and common messages
+    lib/                   Analytics and generic formatting
+    ui/                    Generic toast UI
+    types.ts               Shared navigation/event contracts
+  main.tsx                 React entry point
+  index.css                Global reset and tokens
 
-scripts
-|-- account
-|-- admin
-|-- api
-|-- auth
-|-- common
-|-- community
-|-- market
-|-- search
-`-- workspace           도메인별 계약·UI 테스트
+scripts/{domain}/          Domain contract and UI tests
+scripts/common/            Architecture and generic UI checks
+scripts/api/               HTTP/CSRF checks
 ```
 
-도메인 분류는 코드의 책임을 기준으로 한다. 라우트 화면과 그 화면에서만 쓰는 보조 컴포넌트는 `src/pages/{domain}`에 두고, 여러 화면을 잇는 상태·흐름이나 도메인 전용 재사용 UI는 `src/features/{domain}`에 둔다. `src/components`에는 둘 이상의 도메인에서 실제로 공유하는 UI만 남긴다. 테스트는 대상 코드와 같은 이름의 `scripts/{domain}`에 둔다. API와 i18n은 이미 파일명이 도메인 경계를 드러내므로 파일 수가 충분히 커지기 전까지 불필요한 한 파일짜리 하위 폴더를 만들지 않는다.
+결제는 `modules/payment/pages`, `model`, `api`, `messages.ts`에 모입니다. 큰 도메인은 하위 기능을 둘 수 있고 작은 도메인에는 불필요한 계층을 만들지 않습니다. 특정 제품을 아는 헤더·푸터는 `shell`, 제품에 독립적인 토스트·통신 기반 기능은 `shared`가 소유합니다. 차트를 여러 화면이 사용해도 시장 도메인의 소유권은 유지합니다.
+
+## 의존성 및 공개 경계
+
+- 앱은 공개 진입점으로 모듈을 조립합니다. 모듈은 다른 모듈의 `api.ts`, `model.ts`, `hooks.ts`, `ui.ts`, `messages.ts`만 참조합니다.
+- `AppRoutes.tsx`만 개별 `pages/*Page.tsx`를 직접 가져옵니다. 기존 화면별 lazy import를 유지하고 모든 화면을 묶는 export 파일은 만들지 않습니다.
+- 모듈은 app을 참조하지 않으며 shared는 app·modules를 타입으로도 참조하지 않습니다. 도메인 간 실행 의존성은 순환하지 않습니다. 내부에서는 자기 공개 진입점 대신 구현 파일을 참조합니다.
+- `npm run test:architecture`가 이 경계와 import 경로를 검사하고 GitHub의 `test:ci`에 포함됩니다. 테스트는 대상 내부 구현을 직접 검증할 수 있습니다.
+- 전체 언어별 문구는 `app/i18n.ts`에서 병합합니다. 이 파일이 `shared/i18n/schema.ts`의 `MessageCatalog`에 전체 키 union을 타입으로 등록하므로 shared가 앱을 가져오지 않아도 기존 번역 키 검사를 유지합니다.
 
 ## 앱 엔트리
 
 `src/main.tsx`는 React 앱을 `#root`에 마운트하고 `BrowserRouter`로 앱을 감싼다. 앱 레벨 provider가 추가되면 이 파일 또는 `App.tsx` 위쪽에 배치한다.
 
-현재는 전역 상태 관리 라이브러리를 사용하지 않는다. 인증과 검색처럼 여러 화면을 잇는 흐름은 `src/features/*`의 훅으로 분리하고, `App.tsx`는 앱 조립과 전역 토스트/모달 연결에 집중한다.
+현재는 전역 상태 관리 라이브러리를 사용하지 않는다. 인증과 검색처럼 여러 화면을 잇는 흐름은 `src/modules/*`의 훅으로 분리하고, `App.tsx`는 앱 조립과 전역 토스트/모달 연결에 집중한다.
 
 ## 라우팅
 
@@ -67,10 +59,10 @@ scripts
 
 라우트 정의 위치:
 
-- `src/types.ts`의 `Page`
-- `src/routes.ts`의 `pageFromPath()`
-- `src/routes.ts`의 `pathFromPage()`
-- `src/AppRoutes.tsx`의 `<Routes>` 테이블
+- `src/shared/types.ts`의 `Page`
+- `src/app/routes.ts`의 `pageFromPath()`
+- `src/app/routes.ts`의 `pathFromPage()`
+- `src/app/AppRoutes.tsx`의 `<Routes>` 테이블
 
 현재 주요 경로:
 
@@ -91,7 +83,7 @@ scripts
 /refund-policy         refundPolicy
 ```
 
-새 화면을 추가할 때는 `Page`, `src/routes.ts`, `src/AppRoutes.tsx`를 함께 수정한다. 헤더/푸터/약관 탭 같은 내부 이동은 가능한 한 React Router의 `Link` 또는 `NavLink`를 사용한다.
+새 화면을 추가할 때는 `Page`, `src/app/routes.ts`, `src/app/AppRoutes.tsx`를 함께 수정한다. 헤더/푸터/약관 탭 같은 내부 이동은 가능한 한 React Router의 `Link` 또는 `NavLink`를 사용한다.
 
 ## SPA 서버 설정
 
@@ -112,34 +104,34 @@ try_files $uri $uri/ /index.html;
 현재 주요 상태 위치:
 
 - `App.tsx`: locale, 토스트 메시지, 전역 모달 조립, 라우터/analytics 연결
-- `src/features/auth/useAuthFlow.ts`: 로그인 사용자, 인증 콜백 처리, 로그아웃
-- `src/features/identity/useIdentityVerificationPrompt.ts`: 로그인 직후 본인인증 유도 상태와 인증 실행
-- `src/features/identity/identityVerificationFlow.ts`: 한국 다날 본인인증 prepare, PortOne SDK 실행, complete 처리
-- `src/features/identity/useIdentityVerificationRedirectResult.ts`: `/identity-verification/redirect` 복귀 결과 확인, complete, 사용자 상태 갱신
-- `src/features/search/useChartAttachment.ts`: 업로드 파일 검증, 미리보기 URL, 이미지 첨부 준비 상태
-- `src/features/search/useChartSearchFlow.ts`: 검색 제출 조립, 검색 환경설정, ASSISTANT 메시지 상태 병합
-- `src/features/search/useChartSearchRealtime.ts`: ASSISTANT 검색 SSE 수명주기와 request polling fallback
-- `src/features/workspace/useWorkspaceThreads.ts`: chat thread 목록·선택·삭제·개수 제한·제목 갱신
-- `src/features/workspace/useWorkspaceMessages.ts`: 선택 thread 메시지 조회와 요청 상태
-- `src/features/market/useMarketCandles.ts`: `/charts` 최신 N개 또는 지정 구간 candle 조회, 부족분 기반 과거/미래 lazy loading, 활성 심볼 캐시 조립, stale response 방지
-- `src/features/market/useMarketCandlePreview.ts`: 워크스페이스 검색 결과 미니 차트 candle 조회
-- `src/features/market/marketCandleCache.ts`: 표시 창에서 제거된 캔들의 현재 심볼·타임프레임 전용 메모리 캐시 선택·상한 관리
-- `src/features/payment/usePricingPayment.ts`: `/pricing` 결제 준비, PortOne SDK 호출, confirm/start, 사용자 상태 갱신
-- `src/features/payment/usePaymentRedirectResult.ts`: `/payment/redirect` 복귀 결과 확인, confirm/start, pending 상태 정리
-- `src/features/payment/subscriptionActions.ts`: 구독 시작과 사용자 정보 갱신의 공통 처리. 비활성 해지·플랜 변경 UI를 위한 갱신 함수도 준비
-- `src/pages/account/AccountProfileForm.tsx`: 프로필 폼과 서버 오류 상태
-- `src/features/account/communityActivity`: 마이페이지 커뮤니티 활동 표시와 조회 상태 훅
+- `src/modules/auth/model/useAuthFlow.ts`: 로그인 사용자, 인증 콜백 처리, 로그아웃
+- `src/modules/identity/model/useIdentityVerificationPrompt.ts`: 로그인 직후 본인인증 유도 상태와 인증 실행
+- `src/modules/identity/model/identityVerificationFlow.ts`: 한국 다날 본인인증 prepare, PortOne SDK 실행, complete 처리
+- `src/modules/identity/model/useIdentityVerificationRedirectResult.ts`: `/identity-verification/redirect` 복귀 결과 확인, complete, 사용자 상태 갱신
+- `src/modules/search/model/useChartAttachment.ts`: 업로드 파일 검증, 미리보기 URL, 이미지 첨부 준비 상태
+- `src/modules/workspace/model/useWorkspaceSearchFlow.ts`: 검색 제출 조립, 검색 환경설정, ASSISTANT 메시지 상태 병합
+- `src/modules/search/model/useChartSearchRealtime.ts`: ASSISTANT 검색 SSE 수명주기와 request polling fallback
+- `src/modules/workspace/model/useWorkspaceThreads.ts`: chat thread 목록·선택·삭제·개수 제한·제목 갱신
+- `src/modules/workspace/model/useWorkspaceMessages.ts`: 선택 thread 메시지 조회와 요청 상태
+- `src/modules/market/model/useMarketCandles.ts`: `/charts` 최신 N개 또는 지정 구간 candle 조회, 부족분 기반 과거/미래 lazy loading, 활성 심볼 캐시 조립, stale response 방지
+- `src/modules/market/model/useMarketCandlePreview.ts`: 워크스페이스 검색 결과 미니 차트 candle 조회
+- `src/modules/market/model/marketCandleCache.ts`: 표시 창에서 제거된 캔들의 현재 심볼·타임프레임 전용 메모리 캐시 선택·상한 관리
+- `src/modules/payment/model/usePricingPayment.ts`: `/pricing` 결제 준비, PortOne SDK 호출, confirm/start, 사용자 상태 갱신
+- `src/modules/payment/model/usePaymentRedirectResult.ts`: `/payment/redirect` 복귀 결과 확인, confirm/start, pending 상태 정리
+- `src/modules/payment/model/subscriptionActions.ts`: 구독 시작과 사용자 정보 갱신의 공통 처리. 비활성 해지·플랜 변경 UI를 위한 갱신 함수도 준비
+- `src/modules/account/pages/AccountProfileForm.tsx`: 프로필 폼과 서버 오류 상태
+- `src/modules/account/communityActivity`: 마이페이지 커뮤니티 활동 표시와 조회 상태 훅
 
 규칙:
 
 - 여러 페이지가 함께 사용하는 흐름은 기능 단위 훅 또는 feature 모듈로 분리한다.
 - 특정 화면에서만 쓰는 상태는 해당 page 컴포넌트에 둔다.
 - 백엔드 응답 캐시와 재검증이 필요해지면 React Query 같은 도구 도입을 검토한다.
-- 결제/본인인증처럼 흐름이 길어지는 기능은 `src/features/{feature}`에 훅과 화면 보조 모듈을 둔다.
+- 결제/본인인증처럼 흐름이 길어지는 기능은 `src/modules/{feature}`에 훅과 화면 보조 모듈을 둔다.
 
 ## API 경계
 
-API 호출은 `src/lib/api` 아래 도메인 파일에 둔다.
+API 호출과 요청·응답 타입은 소유 도메인의 `api/`에 둡니다. `shared/api`는 HTTP·CSRF·세션 기반 기능만 담당합니다.
 
 현재 파일:
 
@@ -236,7 +228,7 @@ API 호출은 `src/lib/api` 아래 도메인 파일에 둔다.
 - 환불정책
 - `/terms`, `/privacy`, `/refund-policy` 개별 URL을 같은 화면으로 처리
 
-## 공통 컴포넌트 책임
+## 주요 컴포넌트 책임
 
 - `AppHeader`: 브랜드와 제품 단계 배지, 역할 기반 주요 이동, 로그인/로그아웃, 언어 전환
 - `BusinessFooter`: 사업자 정보, 약관/정책 링크, 고객지원 링크, TradingView 제작자·저작권 고지와 라이선스 원문 링크
@@ -249,40 +241,30 @@ API 호출은 `src/lib/api` 아래 도메인 파일에 둔다.
 
 ## 확장 방향
 
-다음 기능이 커질 때 권장 구조:
+새 기능은 먼저 소유 도메인을 정하고 해당 모듈에 추가합니다. 실제 외부 소비자가 생긴 항목만 공개 진입점에 명시적으로 export합니다. 사용처가 늘었다는 이유로 도메인 코드를 shared로 옮기지 않습니다.
 
-```text
-src/features
-|-- identity
-|   |-- identityVerificationFlow.ts
-|   |-- portone.ts
-|   `-- useIdentityVerificationRedirectResult.ts
-|-- payment
-|   |-- portone.ts
-|   |-- pricingPlans.ts
-|   |-- usePaymentRedirectResult.ts
-|   `-- usePricingPayment.ts
-`-- token
-    |-- tokenApi.ts
-    `-- TokenLedger.tsx
-```
+워크스페이스의 `useWorkspaceSearchFlow`가 스레드·메시지·검색 제출·페이지 활성화·로그아웃을 조립합니다. search의 `useChartSearchRealtime`는 `enabled`를 받아 통신을 관리하며, 요청 polling은 같은 모듈의 `api/chartSearch.ts`를 사용합니다. chat 메시지와 검색 상태의 병합은 workspace의 `chartSearchMessageState.ts`에 있습니다. 앱에서 흐름 훅을 계속 유지하므로 홈 업로드와 작업실 전환 사이의 상태 수명은 바뀌지 않습니다.
 
-현재 feature 폴더에는 계정, 관리자, 인증, 커뮤니티, 홈, 본인인증, 시장 데이터, 결제, 차트 검색, 워크스페이스 도메인이 있다. 결제 화면 자체는 `src/pages/payment`에 있고, 요금제 카탈로그와 결제/구독/redirect 동작은 `src/features/payment`가 담당한다. 본인인증 redirect와 토큰 원장처럼 화면과 상태가 커지는 기능은 같은 경계로 확장한다.
+`WorkspacePage`는 `WorkspaceSearchPreferences`, `WorkspaceThreadList`, `WorkspaceMessageTimeline`을 조립합니다. 커뮤니티 상세의 조회·중복 요청 병합·댓글/반응/삭제는 `useCommunityPostDetail`이 맡고 페이지에는 라우트·포커스·모달·렌더링이 남습니다.
 
-페이지 내부 보조 기능이 커지면 라우트 소유권은 유지하면서 안정된 기능 로직을 `features`로 옮긴다. 현재 워크스페이스 결과 조립은 `src/pages/workspace/WorkspaceSearchResults.tsx`, 미니 차트 조회는 `src/features/market/useMarketCandlePreview.ts`, 시장 차트 컨트롤은 `src/pages/market/MarketChartControls.tsx`, 마이페이지 커뮤니티 활동은 `src/features/account/communityActivity`가 담당한다.
+`src/app/useApplicationSession.ts`가 로그인 완료 시 인증 사용자를 `{ id, identityVerified }`로 변환해 본인인증 유도에 전달하고, 인증 완료 callback을 사용자 재조회에 연결합니다. auth는 라우트 객체나 identity를 모르고, identity도 `AuthUser`를 참조하지 않습니다. 세션 종료 뒤 도착한 인증 결과는 사용자 재조회나 성공 알림에 반영하지 않습니다. 기존 유도 기능 플래그와 사용자별 노출 정책은 유지합니다.
+
+공통 요청 제한시간·호출자 취소·401 세션 만료 알림·오류 본문 해석은 `shared/api/request.ts`에 두고, `ChatApiError`와 `ChartSearchApiError`는 각 도메인이 소유합니다. 검색 상태 갱신 타입은 search의 순수 model 파일에서 제공하고, 작업실 상태 타입과 작업실 전용 실패 문구 해석은 workspace가 소유합니다.
+
+번역 키의 전체 등록은 앱 조립 책임으로 유지합니다. 도메인이 문구를 소유하고 앱이 모으며, shared의 `Translator` 계약은 앱을 import하지 않습니다.
 
 ## 작업 전 체크리스트
 
-- 새 화면이면 `Page`, `src/routes.ts`, `src/AppRoutes.tsx`를 갱신했는가?
-- 새 API면 `src/lib/api`에 타입과 함수를 추가했는가?
+- 새 화면이면 `Page`, `src/app/routes.ts`, `src/app/AppRoutes.tsx`를 갱신했는가?
+- 새 API면 `src/modules/{domain}/api`에 타입과 함수를 추가했는가?
 - 새 스타일이면 `*.module.css`를 컴포넌트 옆에 만들었는가?
 - 사용자 문구가 많아지면 i18n 파일에 추가했는가?
 - 직접 URL 접속이 필요한 화면이면 배포 fallback에서 동작하는가?
 
 ## 관리자 배치 경계
 
-`AdminBinanceBatchPage`는 기존 ADMIN 접근 제어 안에서 일일·월별 배치 화면을 조립한다. `features/admin/batch`의 훅이 요청 이력·실행·복구 task의 서버 상태를 관리하고, 입력 종류·폼·상세 펼침은 로컬 UI 상태로 유지한다. `lib/api/adminBatch.ts`는 일일·월별 생성 API와 공통 조회 API를 분리하며, `adminBatchTypes.ts`와 파서가 기간별 응답을 검증한다. 월별 진행 조회는 사용자 요청 시 시작하고 새로고침으로 갱신하며 자동 polling하지 않는다.
+`AdminBinanceBatchPage`는 기존 ADMIN 접근 제어 안에서 일일·월별 배치 화면을 조립한다. `modules/admin/batch`의 훅이 요청 이력·실행·복구 task의 서버 상태를 관리하고, 입력 종류·폼·상세 펼침은 로컬 UI 상태로 유지한다. `modules/admin/batch/api/adminBatch.ts`는 일일·월별 생성 API와 공통 조회 API를 분리하며, `adminBatchTypes.ts`와 파서가 기간별 응답을 검증한다. 월별 진행 조회는 사용자 요청 시 시작하고 새로고침으로 갱신하며 자동 polling하지 않는다.
 
 ## 홈 랜딩 구성
 
-`HomePage`가 업로드 히어로, `HomeLandingStory`, 사업자 푸터를 조합합니다. `src/features/home`은 소개·과거 사례·최근 차트 비교·업로드 복귀 CTA를 담당합니다. `StoryCaseCarousel`은 과거 사례와 최근 비교 카드의 공통 슬라이드 동작을 관리하며, 문구는 `src/i18n/homeStory.ts`의 한국어·영어 메시지로 분리합니다.
+`HomePage`가 업로드 히어로, `HomeLandingStory`, 사업자 푸터를 조합합니다. `src/modules/home`은 소개·과거 사례·최근 차트 비교·업로드 복귀 CTA를 담당합니다. `StoryCaseCarousel`은 과거 사례와 최근 비교 카드의 공통 슬라이드 동작을 관리하며, 문구는 `src/modules/home/messages/homeStory.ts`의 한국어·영어 메시지로 분리합니다.

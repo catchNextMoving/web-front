@@ -6,8 +6,8 @@ import {
   refreshCsrfCookie,
   SessionApiError,
   sessionFetch,
-} from '../../src/lib/api/client.ts'
-import { logout } from '../../src/lib/api/auth.ts'
+} from '../../src/shared/api/client.ts'
+import { logout } from '../../src/modules/auth/api/auth.ts'
 
 const originalFetch = globalThis.fetch
 const originalDocument = Object.getOwnPropertyDescriptor(globalThis, 'document')

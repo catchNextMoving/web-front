@@ -2,21 +2,21 @@
 
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import type { MarketCandle, MarketCandleResponse, MarketListing } from '../../src/lib/api/marketData.ts'
+import type { MarketCandle, MarketCandleResponse, MarketListing } from '../../src/modules/market/api/marketData.ts'
 
 const apiMocks = vi.hoisted(() => ({
   fetchLatestMarketCandles: vi.fn(),
   fetchMarketCandles: vi.fn(),
 }))
 
-vi.mock('../../src/lib/api/marketData.ts', async (importOriginal) => ({
-  ...await importOriginal<typeof import('../../src/lib/api/marketData.ts')>(),
+vi.mock('../../src/modules/market/api/marketData.ts', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../src/modules/market/api/marketData.ts')>(),
   fetchLatestMarketCandles: apiMocks.fetchLatestMarketCandles,
   fetchMarketCandles: apiMocks.fetchMarketCandles,
 }))
 
-import { useMarketCandles } from '../../src/features/market/useMarketCandles.ts'
-import { updateMarketCandleCache } from '../../src/features/market/marketCandleCache.ts'
+import { useMarketCandles } from '../../src/modules/market/model/useMarketCandles.ts'
+import { updateMarketCandleCache } from '../../src/modules/market/model/marketCandleCache.ts'
 
 afterEach(() => vi.clearAllMocks())
 

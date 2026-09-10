@@ -10,15 +10,15 @@ const sessionMocks = vi.hoisted(() => ({
   notifySessionExpired: vi.fn(),
 }))
 
-vi.mock('../../src/lib/api/client.ts', () => ({
+vi.mock('../../src/shared/api/client.ts', () => ({
   sessionFetch: clientMocks.sessionFetch,
 }))
 
-vi.mock('../../src/lib/api/session.ts', () => ({
+vi.mock('../../src/shared/api/session.ts', () => ({
   notifySessionExpired: sessionMocks.notifySessionExpired,
 }))
 
-import { AuthApiError, getCurrentUser, updateMyProfile } from '../../src/lib/api/auth.ts'
+import { AuthApiError, getCurrentUser, updateMyProfile } from '../../src/modules/auth/api/auth.ts'
 
 beforeEach(() => {
   clientMocks.sessionFetch.mockReset()

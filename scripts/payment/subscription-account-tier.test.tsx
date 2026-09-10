@@ -2,27 +2,27 @@
 import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { createTranslator } from '../../src/i18n/messages'
+import { createTranslator } from '../../src/app/i18n'
 import {
   cancelSubscriptionAndRefresh,
   changeSubscriptionPlanAndRefresh,
   startSubscriptionAndRefresh,
-} from '../../src/features/payment/subscriptionActions'
-import { usePricingPayment } from '../../src/features/payment/usePricingPayment'
-import { usePaymentRedirectResult } from '../../src/features/payment/usePaymentRedirectResult'
-import { getPricingPlans } from '../../src/features/payment/pricingPlans'
-import { PricingPage } from '../../src/pages/payment/PricingPage'
+} from '../../src/modules/payment/model/subscriptionActions'
+import { usePricingPayment } from '../../src/modules/payment/model/usePricingPayment'
+import { usePaymentRedirectResult } from '../../src/modules/payment/model/usePaymentRedirectResult'
+import { getPricingPlans } from '../../src/modules/payment/model/pricingPlans'
+import { PricingPage } from '../../src/modules/payment/pages/PricingPage'
 
 const api = vi.hoisted(() => ({
   startSubscription: vi.fn(), cancelSubscription: vi.fn(), changeSubscriptionPlan: vi.fn(),
   prepareSubscription: vi.fn(),
 }))
 const portone = vi.hoisted(() => ({ requestSubscriptionBillingKey: vi.fn(), clearPendingSubscription: vi.fn() }))
-vi.mock('../../src/lib/api/payment', async (importOriginal) => ({
-  ...await importOriginal<typeof import('../../src/lib/api/payment')>(), ...api,
+vi.mock('../../src/modules/payment/api/payment', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../src/modules/payment/api/payment')>(), ...api,
 }))
-vi.mock('../../src/features/payment/portone', async (importOriginal) => ({
-  ...await importOriginal<typeof import('../../src/features/payment/portone')>(), ...portone,
+vi.mock('../../src/modules/payment/model/portone', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../src/modules/payment/model/portone')>(), ...portone,
 }))
 
 const t = createTranslator('ko')

@@ -19,7 +19,7 @@
 
 다음과 같이 개선했다.
 
-- 공통 SSE 클라이언트를 `src/lib/api/chartSearchStream.ts`로 분리했다.
+- 공통 SSE 클라이언트를 `src/modules/search/api/chartSearchStream.ts`로 분리했다.
 - `EventSource`를 `withCredentials: true`로 생성해 세션 쿠키를 포함했다.
 - 최초 연결과 자동 재연결 뒤 전달되는 `snapshot` 및 실시간 `chart-search` 이벤트를
   `requestId` 기준으로 멱등 조정했다.
@@ -60,7 +60,7 @@
 
 - 상태를 깊은 동등성으로 비교하고 실제 변경이 있을 때만 transition을 생성했다.
 - thread/message 재조회는 실제 상태 전환이 확인된 경우에만 수행했다.
-- 순수 상태 로직을 `src/features/search/chartSearchRealtimeState.ts`로 분리했다.
+- 순수 상태 로직을 `src/modules/workspace/model/chartSearchMessageState.ts`로 분리했다.
 
 개선 효과:
 
