@@ -337,6 +337,9 @@ Responsibilities:
 ### `src/modules/market/components/marketChartLazyLoading.ts`, `src/modules/market/components/marketChartViewport.ts`
 Convert visible logical-range shortage and off-screen buffer into a request count, and restore the logical viewport from candle-time anchors across prepend/trim updates.
 
+### `src/modules/market/components/marketChartUpdates.ts`
+Applies only the latest pending update after mouse/touch interaction and momentum have settled for 120ms, preventing data replacement from changing the Lightweight Charts base index while its drag-start offset is still active. Viewport restoration and tooltip/overlay data use this application time. Additional loading from older rendered data is suppressed while pending. Chart recreation and disposal cancel queued work and detach listeners.
+
 ### `src/modules/market/model/marketCandleCache.ts`
 Retains at most 5,000 candles evicted from the current symbol/timeframe display window. It restores data without an API call only when it can satisfy the complete requested batch, and prefers cached candles nearest to the active display range.
 

@@ -271,6 +271,7 @@ Flow:
 8. `MarketCandlestickChart` renders candles and selected overlay or lower-pane indicators with Lightweight Charts.
 9. Panning near a loaded edge calculates the shortage plus an off-screen buffer, requests at most 1,000 candles once, and merges the result into the chart.
 10. The display window retains at most 5,000 candles; candles evicted from the opposite edge enter a 5,000-candle in-memory cache scoped to the current symbol and timeframe and are preferred on reverse pans.
+    - Data arriving during a drag or touch gesture is applied only after the gesture and momentum have settled for 120ms. The chart preserves the viewport at application time, keeps only the latest pending update, and suppresses additional loading while that update is pending.
 11. Unsupported and delisted symbols remain selectable for historical charts, with warning treatment in the symbol list and price summary.
 
 Monthly `1M` and yearly `1y` candles are selectable when provided by the catalog. Timeframe units use Korean `초·분·시·일·주·월·년` or English `s·m·h·d·w·M·y`, while request codes remain unchanged. Calendar pagination follows UTC month/year boundaries and short histories display the available candles. Results may include forming candles; monthly/yearly intervals are not added to similarity search.

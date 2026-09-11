@@ -18,7 +18,7 @@
     "test:common": "vitest run scripts/common/app-header-mobile.test.tsx scripts/common/application-session.test.tsx",
     "test:market-chart": "npm run test:market-chart:unit && npm run test:market-chart:ui",
     "test:market-chart:unit": "node --experimental-strip-types --test scripts/market/market-chart-presentation.test.ts",
-    "test:market-chart:ui": "vitest run scripts/market/market-chart-ui.test.tsx scripts/market/market-candle-loading.test.tsx scripts/market/market-chart-renderer.test.tsx scripts/common/business-footer.test.tsx",
+    "test:market-chart:ui": "vitest run scripts/market/market-chart-ui.test.tsx scripts/market/market-candle-loading.test.tsx scripts/market/market-chart-renderer.test.tsx scripts/market/market-chart-updates.test.ts scripts/common/business-footer.test.tsx",
     "test:sse": "npm run test:sse:contract && npm run test:sse:ui",
     "test:sse:contract": "node --experimental-strip-types --test scripts/search/chart-search-sse.test.ts",
     "test:sse:ui": "vitest run scripts/workspace/workspace-search-flow.test.tsx scripts/auth/auth-logout-flow.test.tsx scripts/search/chart-search-api.test.ts",
