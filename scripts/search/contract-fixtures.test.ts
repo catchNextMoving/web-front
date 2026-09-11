@@ -12,7 +12,7 @@ import {
 import { getInitialMarketListing } from '../../src/modules/market/model/marketCatalogSelection.ts'
 import { parseMarketCatalog } from '../../src/modules/market/api/marketData.ts'
 
-test('default search preferences send the complete ANY contract', () => {
+test('default search preferences require an exact timeframe and leave other scopes unrestricted', () => {
   assert.deepEqual(createSearchContentJson(defaultSearchPreferences), {
     resultLimit: 20,
     resultOffset: 0,
@@ -22,7 +22,7 @@ test('default search preferences send the complete ANY contract', () => {
       productFormScope: 'ANY',
       searchProfile: 'fixed_window',
       symbolMode: 'ANY_SYMBOL',
-      timeframeMode: 'ANY_TIMEFRAME',
+      timeframeMode: 'EXACT_TIMEFRAME',
     },
   })
 })

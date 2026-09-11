@@ -19,7 +19,7 @@ export const defaultSearchPreferences: SearchPreferences = {
   productFormScope: 'ANY',
   resultLimit: 20,
   symbolMode: 'ANY_SYMBOL',
-  timeframeMode: 'ANY_TIMEFRAME',
+  timeframeMode: 'EXACT_TIMEFRAME',
 }
 
 export function createSearchContentJson(preferences: SearchPreferences) {
