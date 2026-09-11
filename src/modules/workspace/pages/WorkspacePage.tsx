@@ -1,9 +1,9 @@
 import { type ChangeEvent, type ClipboardEvent, type DragEvent } from 'react'
 import { useLayoutEffect, useRef } from 'react'
-import { authRequiredErrorCode } from '../model/workspaceRequestError'
+import { authRequiredErrorCode, searchRateLimitErrorCode } from '../model/workspaceRequestError'
 import type { WorkspaceFlowStatus } from '../model/workspaceFlowTypes'
 import type { WorkspaceTimelineViews } from '../model/workspaceTimelineView'
-import type { SearchPreferences } from '../../search/model'
+import type { ChartSearchStreamFallbackReason, SearchPreferences } from '../../search/model'
 
 import { type ChatMessage, type ChatThread } from '../api/chat'
 import type { Translator } from '../../../shared/types'
@@ -40,7 +40,9 @@ type WorkspacePageProps = {
   onThreadSelect: (thread: ChatThread) => void
   previewUrl: string | null
   prompt: string
+  realtimeFallbackReason?: ChartSearchStreamFallbackReason | null
   searchPreferences: SearchPreferences
+  searchRateLimitRemainingSeconds?: number | null
   selectedThreadId: number | null
   sendErrorMessage: string | null
   sendStatus: WorkspaceFlowStatus
@@ -74,7 +76,9 @@ export function WorkspacePage({
   onThreadSelect,
   previewUrl,
   prompt,
+  realtimeFallbackReason = null,
   searchPreferences,
+  searchRateLimitRemainingSeconds = null,
   selectedThreadId,
   sendErrorMessage,
   sendStatus,
@@ -114,12 +118,23 @@ export function WorkspacePage({
         </WorkspaceSessionSidebar>
 
         <section className={styles.panel} aria-live="polite">
-          {!isCompact ? <div className={styles.header}>
-            <div>
-              <p className="eyebrow">{t('workspace.title')}</p>
-              <h2>{t('workspace.subtitle')}</h2>
-            </div>
-          </div> : null}
+          <div className={styles.panelNotices}>
+            {!isCompact ? <div className={styles.header}>
+              <div>
+                <p className="eyebrow">{t('workspace.title')}</p>
+                <h2>{t('workspace.subtitle')}</h2>
+              </div>
+            </div> : null}
+
+            {realtimeFallbackReason ? (
+              <div className={styles.realtimeFallbackNotice} role="status">
+                <span>{t(realtimeFallbackMessageKey(realtimeFallbackReason))}</span>
+                {realtimeFallbackReason === 'connection-limit-exceeded' ? (
+                  <small>{t('realtime.fallback.connectionLimitHint')}</small>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
 
           <MessageTimeline
             messageListStatus={messageListStatus}
@@ -206,8 +221,17 @@ export function WorkspacePage({
             ) : null}
             {sendStatus === 'error' ? (
               <p className={styles.composerError}>
-                {sendErrorMessage === authRequiredErrorCode ? t('workspace.authRequired') : t('workspace.sendError')}
-                {sendErrorMessage && sendErrorMessage !== authRequiredErrorCode ? (
+                {sendErrorMessage === authRequiredErrorCode
+                  ? t('workspace.authRequired')
+                  : sendErrorMessage === searchRateLimitErrorCode
+                    ? t('workspace.searchRateLimitExceeded')
+                    : t('workspace.sendError')}
+                {sendErrorMessage === searchRateLimitErrorCode && searchRateLimitRemainingSeconds !== null ? (
+                  <small>{t('workspace.searchRateLimitRetryAfter').replace(
+                    '{time}',
+                    formatCountdown(searchRateLimitRemainingSeconds),
+                  )}</small>
+                ) : sendErrorMessage && sendErrorMessage !== authRequiredErrorCode ? (
                   <small>{formatWorkspaceErrorMessage(sendErrorMessage, t)}</small>
                 ) : null}
               </p>
@@ -217,6 +241,25 @@ export function WorkspacePage({
       </section>
     </section>
   )
+}
+
+function realtimeFallbackMessageKey(reason: ChartSearchStreamFallbackReason) {
+  if (reason === 'connection-limit-exceeded') return 'realtime.fallback.connectionLimit' as const
+  if (reason === 'service-unavailable') return 'realtime.fallback.serviceUnavailable' as const
+  return 'realtime.fallback.transportError' as const
+}
+
+function formatCountdown(seconds: number) {
+  const safeSeconds = Math.max(0, Math.ceil(seconds))
+  const hours = Math.floor(safeSeconds / 3600)
+  const minutes = Math.floor((safeSeconds % 3600) / 60)
+  const remainingSeconds = safeSeconds % 60
+
+  if (hours > 0) {
+    return `${hours}:${String(minutes).padStart(2, '0')}:${String(remainingSeconds).padStart(2, '0')}`
+  }
+
+  return `${minutes}:${String(remainingSeconds).padStart(2, '0')}`
 }
 
 function resizePromptTextarea(textarea: HTMLTextAreaElement | null) {

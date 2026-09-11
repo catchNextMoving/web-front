@@ -89,7 +89,7 @@ POST /api/v1/auth/logout
 
 Call order:
 
-1. Synchronously close chart-search EventSource and clear polling intervals.
+1. Synchronously abort chart-search fetch SSE and clear polling intervals.
 2. Call the backend logout API.
 3. Clear authentication state on success.
 4. Keep authentication and reconnect the selected-thread SSE on failure.
@@ -164,14 +164,18 @@ Flow:
 6. `submitMessage()` sends `multipart/form-data` through `POST /api/v1/chat/threads` or `POST /api/v1/chat/threads/{threadId}/messages`.
 7. `contentJson` includes `resultLimit` and `searchPreferences`.
 8. The backend stores the user message, creates an async chart search request, and returns quickly.
-9. The workspace reloads messages and subscribes to `GET /api/v1/chart-search/stream?threadId={threadId}` with a credentialed `EventSource`.
+9. The workspace reloads messages and subscribes to `GET /api/v1/chart-search/stream?threadId={threadId}` through a fetch response stream with `credentials: 'include'`.
 10. Initial and reconnect `snapshot` events replace each request by `requestId`; only live `chart-search` events merge with previous state.
 11. Each state updates the matching assistant message by `assistantMessageId` and applies `assistantContentJson`.
 12. If SSE is unavailable or errors, the workspace falls back to polling `GET /api/v1/chart-search/requests/{requestId}` for PENDING/RUNNING requests.
-13. A valid snapshot disables polling fallback. `server-restarting` and `onerror` keep browser auto-reconnect enabled instead of closing the stream.
+13. A valid snapshot disables polling fallback. HTTP codes distinguish the four-connection cap from Redis failures, and reconnection waits for `Retry-After` and sends `Last-Event-ID`.
 14. During `RUNNING`, if `contentJson.inputPattern` exists, the workspace renders the input-pattern card first.
 15. When the search becomes `SUCCEEDED`, the same assistant message renders both `contentJson.inputPattern` and `contentJson.resultSet`.
 16. First visits and explicit search submissions move to the latest history. Result updates preserve the reading position when viewing older history. Returning from a chart or another session restores each session's position and expanded input-pattern/additional-result sections.
+
+When admission returns `429 ACCOUNT_SEARCH_RATE_LIMIT_EXCEEDED`, the workspace preserves the prompt
+and image and displays a `details.retryAfterSeconds` countdown. It blocks immediate resubmission until
+the countdown ends and does not automatically retry the search request.
 
 Timeline views are stored only in frontend memory. Refreshing the page or logging out resets them, and deleting a session removes its saved view. Loading placeholders do not overwrite saved positions; late image/layout changes restore the visible message and its viewport offset. No backend API change is required.
 

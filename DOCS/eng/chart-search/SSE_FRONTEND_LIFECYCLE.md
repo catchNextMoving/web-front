@@ -13,7 +13,7 @@ connection is explicitly closed.
 Related implementation:
 
 - `src/modules/search/api/chartSearch.ts`: search-request polling API; uses `src/shared/api/request.ts` for timeout, cancellation and 401 handling
-- `src/modules/search/api/chartSearchStream.ts`: EventSource creation, payload validation, snapshot/live state
+- `src/modules/search/api/chartSearchStream.ts`: fetch-based SSE connection/reconnect, HTTP failure classification, payload validation, snapshot/live state
 - `src/modules/workspace/model/chartSearchMessageState.ts`: idempotent reconciliation and regression guards
 - `src/modules/search/model/useChartSearchRealtime.ts`: React transport lifecycle, polling, and cleanup
 - `src/modules/workspace/model/useWorkspaceSearchFlow.ts`: search-state reconciliation with workspace messages
@@ -26,13 +26,13 @@ Related implementation:
 Enter workspace and verify authentication
   -> select thread
   -> finish the thread's initial message load
-  -> create credentialed EventSource
+  -> create a credentialed fetch SSE stream
   -> receive initial snapshot and apply current DB state
   -> receive live chart-search events
   -> update message contentJson and thread list
-  -> on failure, keep EventSource reconnecting and enable polling fallback
+  -> on failure, reconnect after Retry-After and enable polling fallback
   -> receive reconnect snapshot and stop polling
-  -> close before thread change, page teardown, or logout
+  -> abort before thread change, page teardown, or logout
 ```
 
 ## 1. Connection Preconditions
@@ -43,7 +43,7 @@ SSE connects only when all of the following are true:
 - `isAuthenticated=true`
 - `selectedThreadId` exists
 - initial messages for that thread are loaded and `messageListThreadId` matches
-- the browser supports `EventSource`
+- the browser supports fetch response streams and `TextDecoder`
 
 Loading messages first prepares the ASSISTANT messages addressed by SSE `assistantMessageId`. A
 same-thread message refresh preserves the existing SSE connection.
@@ -57,16 +57,22 @@ GET {VITE_API_BASE_URL}/api/v1/chart-search/stream?threadId={threadId}
 Creation:
 
 ```ts
-new EventSource(url, { withCredentials: true })
+fetch(url, {
+  cache: 'no-store',
+  credentials: 'include',
+  headers: { Accept: 'text/event-stream' },
+  signal,
+})
 ```
 
 Session authentication uses cookies. SSE is a read-only GET connection and does not carry the
-`X-XSRF-TOKEN` mutation header. Browser EventSource cannot set arbitrary custom headers, so
-credential cookies and CORS must be configured correctly in both local and production environments.
+`X-XSRF-TOKEN` mutation header. The fetch connection reads the initial HTTP status and JSON error
+body, and sends the latest SSE `id` as `Last-Event-ID` when reconnecting. Local and production CORS
+must allow credential cookies and `Last-Event-ID`.
 
 ## 2. Initial Snapshot
 
-Immediately after initial connection and automatic reconnect, the backend sends current database
+Immediately after initial connection and reconnect, the backend sends current database
 state for the selected thread.
 
 ```text
@@ -147,7 +153,7 @@ attachments and excludes them from history after refresh.
 | `connecting` | waiting for initial/resumed snapshot | disabled |
 | `healthy` | valid snapshot received | disabled |
 | `degraded` | transport error or 10-second snapshot timeout | enabled |
-| `unavailable` | EventSource unsupported | enabled |
+| `unavailable` | fetch response streams unsupported | enabled |
 
 When the stream is degraded/unavailable and a PENDING/RUNNING request is visible, the frontend polls
 every three seconds:
@@ -156,44 +162,57 @@ every three seconds:
 GET /api/v1/chart-search/requests/{requestId}
 ```
 
-Polling is not a permanent replacement for SSE. EventSource automatic reconnect remains active, and
-the polling interval is cleared immediately after a valid snapshot.
+Polling is not a permanent replacement for SSE. The fetch stream reconnects after the server `retry`
+value or the error response's `Retry-After`. A valid snapshot immediately clears both the polling
+interval and the fallback notice.
+
+Initial connection failures are classified by HTTP status and machine code.
+
+| Response | UI guidance | Behavior |
+| --- | --- | --- |
+| `429 ACCOUNT_SSE_CONNECTION_LIMIT_EXCEEDED` | live-connection limit plus close-another-tab hint | switch to polling and reconnect after `Retry-After` |
+| `503 SSE_CONNECTION_REGISTRY_UNAVAILABLE`, `SSE_CONNECTION_UNAVAILABLE` | temporary live-connection service failure | switch to polling and reconnect after `Retry-After` |
+| network/payload failure or snapshot timeout | unstable live connection | switch to polling and reconnect at a bounded interval |
+
+The client therefore does not guess whether the four-connection cap or a Redis registry failure
+caused an opaque `onerror`.
 
 ## 6. Blue-Green Recovery
 
 ```text
 Browser --SSE--> Blue
   -> Blue emits server-restarting or closes the connection
-  -> frontend does not call source.close()
-  -> EventSource automatic reconnect remains enabled
+  -> frontend keeps the connection lifecycle active
+  -> preserve the latest SSE id and wait to reconnect
   -> stream becomes degraded and active requests begin polling
   -> traffic switches to Green
-  -> Browser --SSE--> Green automatically reconnects
+  -> Browser --SSE--> Green reconnects with Last-Event-ID
   -> Green emits current DB snapshot
   -> frontend applies snapshot and becomes healthy
   -> polling stops
 ```
 
-`server-restarting` and temporary `onerror` events are not explicit cleanup conditions. Calling
-`close()` there would permanently stop browser automatic reconnect.
+`server-restarting` and temporary read failures are not explicit cleanup conditions. The current
+request may end, but the same lifecycle waits and reconnects while using the server event id to
+transfer subscription ownership.
 
 The backend must persist request and ASSISTANT-message state before SSE publication so another
 instance can recover the same state through snapshot and polling.
 
 ## 7. Explicit Cleanup Conditions
 
-| Situation | EventSource | Polling |
+| Situation | fetch SSE stream | Polling |
 | --- | --- | --- |
 | same-thread message refresh | preserved | follows current stream health |
-| `server-restarting` or temporary `onerror` | preserved and reconnecting | enabled if needed |
-| select another thread | close old, create new | stop old interval |
-| start new analysis or delete selected thread | close | stop |
-| leave workspace or unmount component | close | stop |
-| authentication loss or session expiration | close during effect cleanup | stop |
-| user logout | synchronously close before API request | stop before API request |
+| `server-restarting` or temporary read failure | wait and reconnect in the same lifecycle | enabled if needed |
+| select another thread | abort old, create new | stop old interval |
+| start new analysis or delete selected thread | abort | stop |
+| leave workspace or unmount component | abort | stop |
+| authentication loss or session expiration | abort during effect cleanup | stop |
+| user logout | synchronously abort before API request | stop before API request |
 
 Normal effect cleanup clears timeouts and calls `disconnect()`, which ultimately invokes
-`EventSource.close()`.
+`AbortController.abort()`.
 
 ## 8. Logout Ordering
 
@@ -203,7 +222,7 @@ emitter for that user. The frontend therefore closes realtime work before sendin
 ```text
 Click logout
   -> suspendRealtimeForLogout()
-     -> EventSource.close()
+     -> abort fetch SSE
      -> clear polling interval
   -> POST /api/v1/auth/logout
   -> success: clear authUser
@@ -214,7 +233,8 @@ Click logout
 The `beforeRequest` callback executes synchronously before `logout()`. Therefore, even a slow backend
 request starts only after the previous emitter has been closed. Network failure is an ordinary
 operational error, so failure keeps the authenticated UI and recreates the realtime connection once.
-No additional retry loop or complex backoff is introduced.
+The logout flow adds no separate retry loop or complex backoff; the recreated SSE lifecycle keeps its
+normal bounded reconnect policy.
 
 If the backend later closes every user emitter during logout, the frontend's proactive close remains
 an idempotent cleanup operation.
@@ -223,9 +243,9 @@ an idempotent cleanup operation.
 
 Frontend:
 
-- create EventSource with credential cookies
+- create a fetch SSE stream with credential cookies
 - reconcile snapshot/live/polling state and render it
-- preserve browser reconnect on temporary failures
+- classify HTTP 429/503 and reconnect with `Retry-After`/`Last-Event-ID`
 - close connections and intervals on lifecycle changes and before logout
 
 Backend:

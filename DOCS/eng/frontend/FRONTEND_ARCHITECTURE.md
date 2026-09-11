@@ -105,8 +105,8 @@ Current state ownership:
 - `src/modules/auth/model/useAuthFlow.ts`: authenticated user, auth callback handling, and logout
 - `src/modules/identity/model/useIdentityVerificationPrompt.ts`: post-login identity prompt state and verification execution
 - `src/modules/search/model/useChartAttachment.ts`: upload validation, preview URL, image attachment readiness
-- `src/modules/workspace/model/useWorkspaceSearchFlow.ts`: search submission orchestration, search preferences, and reconciliation with assistant messages
-- `src/modules/search/model/useChartSearchRealtime.ts`: assistant search SSE lifecycle and request polling fallback
+- `src/modules/workspace/model/useWorkspaceSearchFlow.ts`: search submission orchestration, preferences, 429 cooldown/input preservation, and assistant-message reconciliation
+- `src/modules/search/model/useChartSearchRealtime.ts`: fetch SSE lifecycle, distinct 429/503 connection failures, and request polling fallback
 - `src/modules/workspace/model/useWorkspaceThreads.ts`: chat thread list, selection, deletion, limits, and title updates
 - `src/modules/workspace/model/useWorkspaceMessages.ts`: selected-thread message loading and request state
 - `src/modules/market/model/useMarketCandles.ts`: `/charts` latest-N or exact-range candle loading, shortage-based older/newer lazy loading, active-series cache composition, stale response protection

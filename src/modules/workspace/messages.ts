@@ -36,6 +36,8 @@ export type WorkspaceMessageKey =
   | 'workspace.send'
   | 'workspace.sending'
   | 'workspace.sendError'
+  | 'workspace.searchRateLimitExceeded'
+  | 'workspace.searchRateLimitRetryAfter'
   | 'workspace.authRequired'
   | 'workspace.csrfUnavailable'
   | 'workspace.filePreparing'
@@ -162,6 +164,8 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.send': '보내기',
     'workspace.sending': '전송 중',
     'workspace.sendError': '전송에 실패했습니다. 입력 내용과 이미지는 유지되니 다시 시도하세요.',
+    'workspace.searchRateLimitExceeded': '최근 검색 요청 한도를 초과했습니다. 입력한 문구와 이미지는 그대로 유지됩니다.',
+    'workspace.searchRateLimitRetryAfter': '{time} 후 다시 시도할 수 있습니다.',
     'workspace.authRequired': '로그인이 만료되었습니다. 다시 로그인해 주세요.',
     'workspace.csrfUnavailable': '보안 요청 정보를 준비하지 못했습니다. 페이지를 새로고침한 뒤 다시 시도하세요.',
     'workspace.filePreparing': '첨부 준비 중',
@@ -287,6 +291,8 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.send': 'Send',
     'workspace.sending': 'Sending',
     'workspace.sendError': 'Send failed. Your text and image are still here so you can retry.',
+    'workspace.searchRateLimitExceeded': 'You have reached the recent search request limit. Your text and image have been kept.',
+    'workspace.searchRateLimitRetryAfter': 'You can try again in {time}.',
     'workspace.authRequired': 'Your session has expired. Please sign in again.',
     'workspace.csrfUnavailable': 'Could not prepare the secure request. Refresh the page and try again.',
     'workspace.filePreparing': 'Preparing attachment',

@@ -8,6 +8,8 @@ import { useWorkspaceMessages } from './useWorkspaceMessages'
 import { useWorkspaceThreads } from './useWorkspaceThreads'
 import {
   formatWorkspaceRequestError,
+  getSearchRateLimitRetryAfterSeconds,
+  searchRateLimitErrorCode,
 } from './workspaceRequestError'
 import type { WorkspaceFlowStatus } from './workspaceFlowTypes'
 import type { WorkspaceTimelineViews } from './workspaceTimelineView'
@@ -55,11 +57,20 @@ export function useWorkspaceSearchFlow({
 }: UseWorkspaceSearchFlowOptions) {
   const [sendStatus, setSendStatus] = useState<WorkspaceFlowStatus>('idle')
   const [sendErrorMessage, setSendErrorMessage] = useState<string | null>(null)
+  const [searchRateLimitRetryAt, setSearchRateLimitRetryAt] = useState<number | null>(null)
+  const [retryClock, setRetryClock] = useState(() => Date.now())
   const [searchPrompt, setSearchPrompt] = useState('')
   const [searchPreferences, setSearchPreferences] = useState<SearchPreferences>(defaultSearchPreferences)
   const [timelineViews] = useState<WorkspaceTimelineViews>(() => new Map())
   useEffect(() => {
-    if (!isAuthenticated) timelineViews.clear()
+    if (!isAuthenticated) {
+      timelineViews.clear()
+      const timeoutId = window.setTimeout(() => {
+        setSearchRateLimitRetryAt(null)
+        setSendErrorMessage((message) => message === searchRateLimitErrorCode ? null : message)
+      }, 0)
+      return () => window.clearTimeout(timeoutId)
+    }
   }, [isAuthenticated, timelineViews])
   const messagesRef = useRef<ChatMessage[]>([])
   const searchStatesRef = useRef(new Map<number, ChartSearchState>())
@@ -105,10 +116,34 @@ export function useWorkspaceSearchFlow({
   )
   const isResponsePending = sendStatus === 'loading' || hasInProgressAssistantMessage(messages)
 
+  const searchRateLimitRemainingSeconds = searchRateLimitRetryAt === null
+    ? null
+    : Math.max(0, Math.ceil((searchRateLimitRetryAt - retryClock) / 1000))
+  const isSearchRateLimited = searchRateLimitRemainingSeconds !== null
+    && searchRateLimitRemainingSeconds > 0
   const canSubmit =
     Boolean(selectedFile) &&
     !isFileAttaching &&
-    !isResponsePending
+    !isResponsePending &&
+    !isSearchRateLimited
+
+  useEffect(() => {
+    if (searchRateLimitRetryAt === null) return
+
+    const updateClock = () => {
+      const now = Date.now()
+      setRetryClock(now)
+      if (now < searchRateLimitRetryAt) return
+
+      setSearchRateLimitRetryAt(null)
+      setSendErrorMessage((message) => message === searchRateLimitErrorCode ? null : message)
+      setSendStatus((status) => status === 'error' ? 'idle' : status)
+    }
+
+    updateClock()
+    const intervalId = window.setInterval(updateClock, 1000)
+    return () => window.clearInterval(intervalId)
+  }, [searchRateLimitRetryAt])
 
   useEffect(() => {
     const previousPage = previousPageRef.current
@@ -187,6 +222,7 @@ export function useWorkspaceSearchFlow({
   const {
     resetRealtime,
     resumeRealtimeAfterLogoutFailure,
+    streamFallbackReason,
     suspendRealtimeForLogout,
   } = useChartSearchRealtime({
     applyStates: applyChartSearchStates,
@@ -270,6 +306,18 @@ export function useWorkspaceSearchFlow({
       clearFile()
       setSendStatus('success')
     } catch (error) {
+      const retryAfterSeconds = getSearchRateLimitRetryAfterSeconds(error)
+      if (retryAfterSeconds !== null) {
+        setRetryClock(Date.now())
+        setSearchRateLimitRetryAt(Date.now() + retryAfterSeconds * 1000)
+        setSendErrorMessage(searchRateLimitErrorCode)
+        setSendStatus('error')
+        pushAnalyticsEvent('chart_search_failure', {
+          reason: 'account_rate_limit_exceeded',
+        })
+        return
+      }
+
       if (isThreadLimitError(error)) {
         onThreadLimitExceeded()
         setSendStatus('idle')
@@ -330,7 +378,7 @@ export function useWorkspaceSearchFlow({
   }
 
   return {
-    canSearch: Boolean(selectedFile) && !isFileAttaching && !isResponsePending,
+    canSearch: Boolean(selectedFile) && !isFileAttaching && !isResponsePending && !isSearchRateLimited,
     canSubmit,
     clearFile,
     deletingThreadIds,
@@ -353,11 +401,13 @@ export function useWorkspaceSearchFlow({
     resumeRealtimeAfterLogoutFailure,
     searchPreferences,
     searchPrompt,
+    searchRateLimitRemainingSeconds,
     selectedFile,
     selectedThread,
     selectedThreadId,
     sendStatus,
     sendErrorMessage,
+    streamFallbackReason,
     setSearchPreferences,
     setSearchPrompt,
     suspendRealtimeForLogout,

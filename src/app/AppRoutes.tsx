@@ -3,7 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import styles from './App.module.css'
 import { AppHeader } from '../modules/shell/ui'
 import type { WorkspaceFlowStatus, WorkspaceTimelineViews } from '../modules/workspace/model'
-import type { SearchPreferences } from '../modules/search/model'
+import type { ChartSearchStreamFallbackReason, SearchPreferences } from '../modules/search/model'
 import type { Locale } from './i18n'
 import type { AuthUser, UpdateMyProfileInput } from '../modules/auth/api'
 import type { ChatMessage, ChatThread } from '../modules/workspace/api'
@@ -106,7 +106,9 @@ type WorkspaceRouteProps = {
   onThreadSelect: (thread: ChatThread) => void
   previewUrl: string | null
   prompt: string
+  realtimeFallbackReason: ChartSearchStreamFallbackReason | null
   searchPreferences: SearchPreferences
+  searchRateLimitRemainingSeconds: number | null
   selectedThreadId: number | null
   sendErrorMessage: string | null
   sendStatus: WorkspaceFlowStatus
@@ -190,7 +192,9 @@ export function AppRoutes({
       onThreadSelect={workspace.onThreadSelect}
       prompt={workspace.prompt}
       previewUrl={workspace.previewUrl}
+      realtimeFallbackReason={workspace.realtimeFallbackReason}
       selectedThreadId={workspace.selectedThreadId}
+      searchRateLimitRemainingSeconds={workspace.searchRateLimitRemainingSeconds}
       sendErrorMessage={workspace.sendErrorMessage}
       sendStatus={workspace.sendStatus}
       searchPreferences={workspace.searchPreferences}
