@@ -89,17 +89,24 @@ Either way, do not change the frontend contract. The frontend should still know 
 
 SSE payloads should be full current-state snapshots, not deltas. If an event is missed, the next event or polling response should be enough to restore the UI.
 
-Both production and cross-origin local connections require the session cookie, so create
-`EventSource` with `withCredentials: true`. The initial event order is `connected`, then `snapshot`.
+Both production and cross-origin local connections require the session cookie, so create the fetch
+SSE connection with `credentials: 'include'`. The initial event order is `connected`, then `snapshot`.
 The snapshot contains up to 50 latest database states for the selected thread. Replace each request
 completely by `requestId` for snapshots, and merge only live events with the previous request state.
 Then update assistant messages by `assistantMessageId`.
 
-Do not call `EventSource.close()` on deployment `server-restarting` events or `onerror`. Keep the
-browser's automatic reconnect behavior and apply the reconnect snapshot as the durable database
-state. Use polling fallback for PENDING/RUNNING requests while the stream is unavailable, and disable the
+Do not terminate the connection lifecycle on deployment `server-restarting` events or temporary read
+failures. Reconnect after the server `retry` value or HTTP `Retry-After`, send the latest event id as
+`Last-Event-ID`, and apply the reconnect snapshot as durable database state. Read initial JSON errors
+so `429 ACCOUNT_SSE_CONNECTION_LIMIT_EXCEEDED` and Redis-related `503` responses produce distinct
+guidance. Use polling fallback for PENDING/RUNNING requests while the stream is unavailable, and disable the
 fallback after a valid snapshot arrives. Close explicitly only on component unmount, thread change,
 or immediately before the backend logout request.
+
+When search admission returns `429 ACCOUNT_SEARCH_RATE_LIMIT_EXCEEDED` with
+`details.retryAfterSeconds`, the frontend preserves the prompt and image. It displays the remaining
+seconds, blocks both the button and submit handler until expiry, and never automatically resubmits the
+search.
 
 Event name:
 

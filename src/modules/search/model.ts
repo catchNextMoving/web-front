@@ -21,4 +21,8 @@ export {
 } from './model/chartSearchPresentation.ts'
 export { type ChartSearchResult, readResultSet } from './model/chartSearchResponse.ts'
 export { readString, readStringList } from './model/searchResponseParsing.ts'
-export type { ChartSearchUpdateSource, ChartSearchUpdate } from './model/chartSearchRealtimeTypes.ts'
+export type {
+  ChartSearchStreamFallbackReason,
+  ChartSearchUpdateSource,
+  ChartSearchUpdate,
+} from './model/chartSearchRealtimeTypes.ts'

@@ -13,6 +13,10 @@ export type ChartSearchMessageKey =
   | 'upload.errorFileTooLarge'
   | 'search.cta'
   | 'search.loading'
+  | 'realtime.fallback.connectionLimit'
+  | 'realtime.fallback.connectionLimitHint'
+  | 'realtime.fallback.serviceUnavailable'
+  | 'realtime.fallback.transportError'
   | 'state.errorTitle'
   | 'state.errorDescription'
   | 'summary.pattern'
@@ -41,6 +45,10 @@ export const chartSearchMessages: LocalizedMessages<ChartSearchMessageKey> = {
     'upload.errorFileTooLarge': '8MB 이하의 이미지를 업로드해 주세요.',
     'search.cta': '유사 패턴 검색',
     'search.loading': '차트 패턴 분석 중',
+    'realtime.fallback.connectionLimit': '실시간 연결이 제한되어 상태 조회 방식으로 전환되었습니다.',
+    'realtime.fallback.connectionLimitHint': '다른 탭의 분석 화면을 닫으면 실시간 연결을 다시 사용할 수 있습니다.',
+    'realtime.fallback.serviceUnavailable': '실시간 연결 서비스에 일시적인 문제가 있어 상태 조회 방식으로 전환되었습니다.',
+    'realtime.fallback.transportError': '실시간 연결이 불안정하여 상태 조회 방식으로 전환되었습니다.',
     'state.errorTitle': '검색을 완료하지 못했습니다',
     'state.errorDescription': '파일 형식이나 용량을 확인한 뒤 다시 시도하세요.',
     'summary.pattern': '감지 패턴',
@@ -68,6 +76,10 @@ export const chartSearchMessages: LocalizedMessages<ChartSearchMessageKey> = {
     'upload.errorFileTooLarge': 'Upload an image up to 8MB.',
     'search.cta': 'Search similar patterns',
     'search.loading': 'Analyzing chart pattern',
+    'realtime.fallback.connectionLimit': 'The live connection limit was reached, so updates switched to status polling.',
+    'realtime.fallback.connectionLimitHint': 'Close an analysis view in another tab to make a live connection available again.',
+    'realtime.fallback.serviceUnavailable': 'The live connection service is temporarily unavailable, so updates switched to status polling.',
+    'realtime.fallback.transportError': 'The live connection is unstable, so updates switched to status polling.',
     'state.errorTitle': 'Search could not be completed',
     'state.errorDescription': 'Check the file type or size, then try again.',
     'summary.pattern': 'Detected pattern',

@@ -162,7 +162,8 @@ PortOne 다날 본인인증 redirect 복귀 결과 확인 흐름을 담당한다
 선택 thread의 실시간 전송 수명주기를 담당한다.
 
 주요 역할:
-- credentialed SSE 구독과 최초/재연결 `snapshot`, 실시간 `chart-search` 이벤트 처리
+- credentialed fetch SSE 구독과 최초/재연결 `snapshot`, 실시간 `chart-search` 이벤트 처리
+- 최초 연결의 429/503 machine code 구분, `Retry-After` 대기, `Last-Event-ID` 연결 인계
 - SSE를 사용할 수 없거나 연결이 저하되면 PENDING/RUNNING 검색 request polling fallback
 - 로그아웃 전후 실시간 연결 종료와 재개
 

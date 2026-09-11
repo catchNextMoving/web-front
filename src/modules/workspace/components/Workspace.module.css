@@ -1269,6 +1269,27 @@
   padding: 16px max(32px, calc((100vw - 270px - 940px) / 2)) 22px;
 }
 
+.panelNotices {
+  display: grid;
+}
+
+.realtimeFallbackNotice {
+  background: rgba(47, 135, 255, 0.1);
+  border: 1px solid rgba(47, 135, 255, 0.28);
+  border-radius: 8px;
+  color: #dbeafe;
+  display: grid;
+  font-size: 13px;
+  gap: 4px;
+  margin: 0 max(32px, calc((100vw - 270px - 940px) / 2));
+  padding: 10px 12px;
+}
+
+.realtimeFallbackNotice small {
+  color: #93c5fd;
+  font-size: 12px;
+}
+
 .preferencePanel {
   background: #000000;
   border: 1px solid #25252a;
@@ -1857,7 +1878,7 @@
   }
 
   .panel {
-    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr) auto;
     height: auto;
     min-height: 0;
     min-width: 0;
@@ -1995,6 +2016,10 @@
   .composer {
     gap: 8px;
     padding: 8px 12px max(12px, env(safe-area-inset-bottom));
+  }
+
+  .realtimeFallbackNotice {
+    margin: 0 12px;
   }
 
   .preferencePanel {

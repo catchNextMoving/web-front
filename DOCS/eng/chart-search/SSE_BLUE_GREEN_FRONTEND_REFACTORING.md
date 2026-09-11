@@ -192,6 +192,20 @@ The remaining operational E2E check is to keep a search running on the blue inst
 to green, and verify that automatic reconnect plus snapshot restores the same request. This depends
 on deployment infrastructure and is not replaceable by frontend unit/integration tests.
 
+## Connection-limit Follow-up
+
+After adding the per-account SSE cap and Redis connection registry, native `EventSource.onerror`
+could not distinguish `429 ACCOUNT_SSE_CONNECTION_LIMIT_EXCEEDED` from Redis-related `503`
+responses. The current implementation parses SSE through a credentialed fetch response stream. It
+reads the initial HTTP status and JSON machine code, renders distinct localized guidance, and keeps
+the existing polling recovery for active requests. Reconnection follows the server `retry` value or
+`Retry-After` and sends the latest SSE `id` as `Last-Event-ID`, preserving Blue/Green subscription
+handoff.
+
+Search-admission `429 ACCOUNT_SEARCH_RATE_LIMIT_EXCEEDED` is handled separately. The UI blocks both
+button and handler resubmission during the `details.retryAfterSeconds` countdown, preserves the prompt
+and image, and does not automatically retry the search.
+
 ## Logout Lifecycle Hardening
 
 Previously, EventSource closed through React effect cleanup only after the backend logout request

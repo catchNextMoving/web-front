@@ -89,17 +89,24 @@ Main Server
 
 SSE payload는 delta가 아니라 현재 상태 전체 스냅샷이어야 한다. 이벤트 하나를 놓쳐도 다음 이벤트나 polling 응답만으로 화면을 복구할 수 있어야 한다.
 
-운영과 로컬의 다른 origin 연결 모두 세션 쿠키가 필요하므로 `EventSource`는
-`withCredentials: true`로 생성한다. 연결 직후 이벤트 순서는 `connected`, `snapshot`이며,
+운영과 로컬의 다른 origin 연결 모두 세션 쿠키가 필요하므로 fetch SSE 연결은
+`credentials: 'include'`로 생성한다. 연결 직후 이벤트 순서는 `connected`, `snapshot`이며,
 `snapshot`에는 선택한 thread의 최신 DB 상태가 최대 50개 포함된다. 프론트는 snapshot의
 각 request를 `requestId` 기준으로 전체 교체하고, 실시간 이벤트만 같은 request의 이전 상태와
 부분 병합한다. 이후 `assistantMessageId`로 ASSISTANT 메시지를 갱신한다.
 
-배포 종료의 `server-restarting` 이벤트나 `onerror`에서는 `EventSource.close()`를 호출하지
-않는다. 브라우저 자동 재연결을 유지하고 재연결 후 snapshot을 최종 DB 상태로 반영한다.
+배포 종료의 `server-restarting` 이벤트나 일시적 읽기 오류에서는 연결 수명주기를 종료하지
+않는다. 서버 `retry` 또는 HTTP `Retry-After` 뒤 마지막 이벤트 ID를 `Last-Event-ID`로 전달해
+재연결하고, 재연결 후 snapshot을 최종 DB 상태로 반영한다. 최초 연결의 JSON 오류를 읽어
+`429 ACCOUNT_SSE_CONNECTION_LIMIT_EXCEEDED`와 Redis 관련 `503`을 서로 다른 안내로 표시한다.
 연결 오류 동안에는 PENDING/RUNNING 요청의 polling fallback을 사용하며 정상 snapshot을 받으면
 fallback을 해제한다. 명시적인 close는 컴포넌트 unmount, thread 변경, 또는 백엔드 로그아웃
 요청 직전에 수행한다.
+
+검색 접수 API가 `429 ACCOUNT_SEARCH_RATE_LIMIT_EXCEEDED`와
+`details.retryAfterSeconds`를 반환하면 프론트는 입력 문구와 이미지를 유지한다. 남은 시간을
+초 단위로 표시하고 만료 전에는 버튼과 submit handler 모두에서 재전송을 막으며, 자동으로
+검색을 다시 제출하지 않는다.
 
 이벤트 이름:
 

@@ -130,7 +130,8 @@ Responsibilities:
 Owns the selected thread's realtime transport lifecycle.
 
 Responsibilities:
-- Subscribe to credentialed SSE and handle initial/reconnect `snapshot` plus live `chart-search` events
+- Subscribe through credentialed fetch SSE and handle initial/reconnect `snapshot` plus live `chart-search` events
+- Classify initial 429/503 machine codes, wait for `Retry-After`, and hand off with `Last-Event-ID`
 - Fall back to request polling for PENDING/RUNNING searches when SSE is unavailable or degraded
 - Stop and resume realtime transports around logout
 

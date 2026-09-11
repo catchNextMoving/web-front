@@ -13,20 +13,21 @@ import {
 } from '../../src/modules/workspace/model/chartSearchMessageState.ts'
 import type { ChatMessage } from '../../src/modules/workspace/api/chat.ts'
 
-const originalEventSource = Object.getOwnPropertyDescriptor(globalThis, 'EventSource')
+const originalFetch = globalThis.fetch
+const streams: ControlledSseStream[] = []
 
 afterEach(() => {
-  FakeEventSource.instances.length = 0
-
-  if (originalEventSource) {
-    Object.defineProperty(globalThis, 'EventSource', originalEventSource)
-  } else {
-    Reflect.deleteProperty(globalThis, 'EventSource')
-  }
+  globalThis.fetch = originalFetch
+  streams.splice(0).forEach((stream) => stream.close())
 })
 
-test('SSE snapshot and live events merge idempotently by requestId', () => {
-  installFakeEventSource()
+test('fetch SSE snapshot and live events merge idempotently by requestId', async () => {
+  const stream = controlledSseStream()
+  let request: { init?: RequestInit, url: string } | null = null
+  globalThis.fetch = async (input, init) => {
+    request = { init, url: String(input) }
+    return stream.response
+  }
   const changes: Array<{
     change: ChartSearchSseChange
     requests: ChartSearchState[]
@@ -37,15 +38,15 @@ test('SSE snapshot and live events merge idempotently by requestId', () => {
     10,
     (requests, change) => changes.push({ change, requests }),
   )
-  const source = FakeEventSource.instances[0]
-  assert.ok(source)
+  await waitFor(() => request !== null)
   assert.equal(
-    source.url,
+    request?.url,
     'https://api.example.com/api/v1/chart-search/stream?threadId=10',
   )
-  assert.deepEqual(source.options, { withCredentials: true })
+  assert.equal(request?.init?.credentials, 'include')
+  assert.equal(new Headers(request?.init?.headers).get('accept'), 'text/event-stream')
 
-  source.emit('snapshot', JSON.stringify({
+  stream.emit('snapshot', {
     threadId: 10,
     serverTime: 1770000012,
     requests: [{
@@ -62,8 +63,8 @@ test('SSE snapshot and live events merge idempotently by requestId', () => {
       createdAt: 1770000000,
       completedAt: null,
     }],
-  }))
-  source.emit('chart-search', JSON.stringify({
+  })
+  stream.emit('chart-search', {
     requestId: 100,
     threadId: 10,
     userMessageId: 101,
@@ -72,9 +73,9 @@ test('SSE snapshot and live events merge idempotently by requestId', () => {
     stage: 'COMPLETED',
     assistantContentJson: { requestId: 100, status: 'SUCCEEDED' },
     completedAt: 1770000012,
-  }))
+  })
 
-  assert.equal(changes.length, 2)
+  await waitFor(() => changes.length === 2)
   assert.deepEqual(changes[0]?.change, {
     changedRequestIds: [100],
     source: 'snapshot',
@@ -85,7 +86,7 @@ test('SSE snapshot and live events merge idempotently by requestId', () => {
   assert.equal(changes[1]?.requests[0]?.searchMode, 'IMAGE_ONLY')
   assert.equal(changes[1]?.requests[0]?.completedAt, 1770000012)
 
-  source.emit('snapshot', JSON.stringify({
+  stream.emit('snapshot', {
     threadId: 10,
     serverTime: 1770000020,
     requests: [
@@ -106,9 +107,9 @@ test('SSE snapshot and live events merge idempotently by requestId', () => {
         assistantContentJson: { requestId: 200, status: 'RUNNING' },
       },
     ],
-  }))
+  })
 
-  assert.equal(changes.length, 3)
+  await waitFor(() => changes.length === 3)
   assert.equal(changes[2]?.requests.length, 2)
   assert.equal(changes[2]?.requests[0]?.status, 'FAILED')
   assert.equal(changes[2]?.requests[0]?.createdAt, undefined)
@@ -117,75 +118,90 @@ test('SSE snapshot and live events merge idempotently by requestId', () => {
   assert.deepEqual(changes[2]?.change.changedRequestIds, [100, 200])
 
   disconnect()
-  assert.equal(source.closeCount, 1)
+  assert.equal(request?.init?.signal?.aborted, true)
 })
 
-test('restart and transport errors keep EventSource open for automatic reconnect', () => {
-  installFakeEventSource()
-  let errorCount = 0
-  let fallbackEnabled = false
+test('a reconnect reuses the server event id through Last-Event-ID', async () => {
+  const reconnectedStream = controlledSseStream()
+  const requestHeaders: Headers[] = []
+  let requestCount = 0
+  globalThis.fetch = async (_input, init) => {
+    requestHeaders.push(new Headers(init?.headers))
+    requestCount += 1
+    if (requestCount === 1) {
+      return sseResponse([
+        'retry: 0',
+        'event: connected',
+        'id: sse:connection-one',
+        'data: {"threadId":10}',
+        '',
+      ].join('\n'))
+    }
+    return reconnectedStream.response
+  }
+
   const disconnect = connectChartSearchSse(
     '',
     10,
     () => {},
-    {
-      onError: () => {
-        errorCount += 1
-        fallbackEnabled = true
-      },
-      onSnapshot: () => {
-        fallbackEnabled = false
-      },
-    },
   )
-  const source = FakeEventSource.instances[0]
-  assert.ok(source)
-
-  source.emit('server-restarting', JSON.stringify({ retryAfterMillis: 3000 }))
-  source.fail()
-
-  assert.equal(errorCount, 1)
-  assert.equal(fallbackEnabled, true)
-  assert.equal(source.closeCount, 0)
-
-  source.emit('snapshot', JSON.stringify({
-    threadId: 10,
-    serverTime: 1770000020,
-    requests: [],
-  }))
-  assert.equal(fallbackEnabled, false)
-  assert.equal(source.closeCount, 0)
+  await waitFor(() => requestHeaders.length === 2)
+  assert.equal(requestHeaders[0]?.get('last-event-id'), null)
+  assert.equal(requestHeaders[1]?.get('last-event-id'), 'sse:connection-one')
 
   disconnect()
-  assert.equal(source.closeCount, 1)
 })
 
-test('invalid or cross-thread stream payloads trigger fallback without changing state', () => {
-  installFakeEventSource()
+test('429 connection caps and 503 registry failures are reported separately', async () => {
+  const cases = [
+    [429, 'ACCOUNT_SSE_CONNECTION_LIMIT_EXCEEDED', 'connection-limit-exceeded'],
+    [503, 'SSE_CONNECTION_REGISTRY_UNAVAILABLE', 'service-unavailable'],
+  ] as const
+
+  for (const [status, code, reason] of cases) {
+    const failures: Array<{ code: string | null, reason: string, retryAfterSeconds: number | null }> = []
+    globalThis.fetch = async () => Response.json(
+      { code, message: 'Unavailable', details: { retryAfterSeconds: 45 } },
+      { status, headers: { 'Retry-After': '45' } },
+    )
+    const disconnect = connectChartSearchSse('', 10, () => {}, {
+      onError: (failure) => failures.push(failure),
+    })
+
+    await waitFor(() => failures.length === 1)
+    assert.deepEqual(failures[0], { code, reason, retryAfterSeconds: 45 })
+    disconnect()
+  }
+})
+
+test('invalid or cross-thread stream payloads trigger fallback without changing state', async () => {
+  const stream = controlledSseStream()
+  globalThis.fetch = async () => stream.response
   let errorCount = 0
   let changeCount = 0
   const disconnect = connectChartSearchSse(
     '',
     10,
     () => { changeCount += 1 },
-    { onError: () => { errorCount += 1 } },
+    { onError: (failure) => {
+      assert.equal(failure.reason, 'transport-error')
+      errorCount += 1
+    } },
   )
-  const source = FakeEventSource.instances[0]
-  assert.ok(source)
 
-  source.emit('snapshot', '{invalid json')
-  source.emit('chart-search', JSON.stringify({
+  stream.emitRaw('event: snapshot\ndata: {invalid json\n\n')
+  stream.emit('chart-search', {
     requestId: 100,
     threadId: 11,
     assistantMessageId: 102,
     status: 'RUNNING',
     stage: 'SEARCHING',
     assistantContentJson: {},
-  }))
+  })
 
+  await waitFor(() => errorCount === 2)
   assert.equal(errorCount, 2)
   assert.equal(changeCount, 0)
-  assert.equal(source.closeCount, 0)
 
   disconnect()
 })
@@ -377,52 +393,54 @@ test('an unrelated SSE update does not overwrite newer REST state for another re
   assert.equal(messages[0]?.contentJson?.status, 'SUCCEEDED')
 })
 
-function installFakeEventSource() {
-  Object.defineProperty(globalThis, 'EventSource', {
-    configurable: true,
-    value: FakeEventSource,
-  })
-}
+class ControlledSseStream {
+  readonly response: Response
+  private controller: ReadableStreamDefaultController<Uint8Array> | null = null
+  private readonly encoder = new TextEncoder()
 
-class FakeEventSource {
-  static instances: FakeEventSource[] = []
-
-  readonly listeners = new Map<string, Set<EventListenerOrEventListenerObject>>()
-  readonly options: EventSourceInit | undefined
-  readonly url: string
-  closeCount = 0
-  onerror: ((event: Event) => void) | null = null
-
-  constructor(url: string | URL, options?: EventSourceInit) {
-    this.url = String(url)
-    this.options = options
-    FakeEventSource.instances.push(this)
+  constructor() {
+    this.response = new Response(new ReadableStream<Uint8Array>({
+      start: (controller) => {
+        this.controller = controller
+      },
+    }), { headers: { 'content-type': 'text/event-stream' } })
   }
 
-  addEventListener(type: string, listener: EventListenerOrEventListenerObject) {
-    const listeners = this.listeners.get(type) ?? new Set()
-    listeners.add(listener)
-    this.listeners.set(type, listeners)
+  emit(event: string, data: unknown, id = 'sse:test-connection') {
+    this.emitRaw(`event: ${event}\nid: ${id}\ndata: ${JSON.stringify(data)}\n\n`)
+  }
+
+  emitRaw(value: string) {
+    this.controller?.enqueue(this.encoder.encode(value))
   }
 
   close() {
-    this.closeCount += 1
-  }
-
-  emit(type: string, data: string) {
-    const event = { data, type } as MessageEvent<string>
-    for (const listener of this.listeners.get(type) ?? []) {
-      if (typeof listener === 'function') {
-        listener(event)
-      } else {
-        listener.handleEvent(event)
-      }
+    try {
+      this.controller?.close()
+    } catch {
+      // A test may close the same stream after the reader has already ended.
     }
+    this.controller = null
+  }
+}
+
+function controlledSseStream() {
+  const stream = new ControlledSseStream()
+  streams.push(stream)
+  return stream
+}
+
+function sseResponse(body: string) {
+  return new Response(body, { headers: { 'content-type': 'text/event-stream' } })
+}
+
+async function waitFor(predicate: () => boolean) {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    if (predicate()) return
+    await new Promise((resolve) => setTimeout(resolve, 0))
   }
 
-  fail() {
-    this.onerror?.({ type: 'error' } as Event)
-  }
+  assert.fail('Timed out waiting for asynchronous SSE work')
 }
 
 function assistantMessage(status: string): ChatMessage {

@@ -3,7 +3,7 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { DragEvent } from 'react'
-import type { ChatMessage, ChatThread } from '../../src/modules/workspace/api/chat.ts'
+import { ChatApiError, type ChatMessage, type ChatThread } from '../../src/modules/workspace/api/chat.ts'
 import type {
   ChartSearchSseChange,
   ChartSearchSseOptions,
@@ -55,7 +55,6 @@ const threadTwo = createThread(2)
 
 beforeEach(() => {
   connections.length = 0
-  vi.stubGlobal('EventSource', class {})
   for (const mock of Object.values(apiMocks)) {
     mock.mockReset()
   }
@@ -89,7 +88,7 @@ afterEach(() => {
 })
 
 describe('chart search SSE lifecycle', () => {
-  test('reloading messages for the selected thread preserves its EventSource connection', async () => {
+  test('reloading messages for the selected thread preserves its SSE connection', async () => {
     const { result } = renderChartSearchFlow()
 
     await selectThread(result, threadOne)
@@ -103,7 +102,7 @@ describe('chart search SSE lifecycle', () => {
     expect(connections[0]?.disconnect).not.toHaveBeenCalled()
   })
 
-  test('changing threads closes the previous EventSource before opening the next one', async () => {
+  test('changing threads closes the previous SSE connection before opening the next one', async () => {
     const { result } = renderChartSearchFlow()
 
     await selectThread(result, threadOne)
@@ -114,7 +113,7 @@ describe('chart search SSE lifecycle', () => {
     expect(connections[1]?.disconnect).not.toHaveBeenCalled()
   })
 
-  test('logout preparation closes the active EventSource and failure recovery reconnects it', async () => {
+  test('logout preparation closes the active SSE connection and failure recovery reconnects it', async () => {
     const { result } = renderChartSearchFlow()
 
     await selectThread(result, threadOne)
@@ -141,17 +140,39 @@ describe('chart search SSE lifecycle', () => {
     const connection = connections[0]!
 
     vi.useFakeTimers()
-    act(() => connection.options.onError?.())
+    act(() => connection.options.onError?.(transportFailure()))
     await act(async () => vi.advanceTimersByTimeAsync(0))
     expect(apiMocks.fetchChartSearchRequest).toHaveBeenCalledWith(100)
+    expect(result.current.streamFallbackReason).toBe('transport-error')
 
     act(() => connection.options.onSnapshot?.())
+    expect(result.current.streamFallbackReason).toBeNull()
     const pollCountAfterSnapshot = apiMocks.fetchChartSearchRequest.mock.calls.length
     await act(async () => vi.advanceTimersByTimeAsync(3000))
 
     expect(apiMocks.fetchChartSearchRequest).toHaveBeenCalledTimes(pollCountAfterSnapshot)
     expect(connections).toHaveLength(1)
     expect(connection.disconnect).not.toHaveBeenCalled()
+  })
+
+  test('connection caps and registry outages remain distinguishable while polling', async () => {
+    const { result } = renderChartSearchFlow()
+    await selectThread(result, threadOne)
+    const connection = connections[0]!
+
+    act(() => connection.options.onError?.({
+      code: 'ACCOUNT_SSE_CONNECTION_LIMIT_EXCEEDED',
+      reason: 'connection-limit-exceeded',
+      retryAfterSeconds: 45,
+    }))
+    expect(result.current.streamFallbackReason).toBe('connection-limit-exceeded')
+
+    act(() => connection.options.onError?.({
+      code: 'SSE_CONNECTION_REGISTRY_UNAVAILABLE',
+      reason: 'service-unavailable',
+      retryAfterSeconds: 3,
+    }))
+    expect(result.current.streamFallbackReason).toBe('service-unavailable')
   })
 
   test('polling starts when the initial snapshot does not arrive within the recovery timeout', async () => {
@@ -216,6 +237,49 @@ describe('chart search SSE lifecycle', () => {
   })
 })
 
+describe('search admission rate limit', () => {
+  test('keeps the prompt and image, blocks immediate resubmission, and counts down Retry-After', async () => {
+    vi.stubGlobal('URL', class extends URL {
+      static createObjectURL = vi.fn(() => 'blob:rate-limited-chart')
+      static revokeObjectURL = vi.fn()
+    })
+    vi.stubGlobal('Image', class {
+      onload: (() => void) | null = null
+      set src(_value: string) { this.onload?.() }
+    })
+    const { result } = renderChartSearchFlow()
+    await selectThread(result, threadOne)
+    const file = new File(['chart'], 'rate-limit.png', { type: 'image/png' })
+    await attachImage(result, file)
+    act(() => result.current.setSearchPrompt('이 문구를 유지해 주세요'))
+    apiMocks.createChatMessage.mockRejectedValue(new ChatApiError({
+      code: 'ACCOUNT_SEARCH_RATE_LIMIT_EXCEEDED',
+      details: { maxRequests: 20, retryAfterSeconds: 2, windowSeconds: 3600 },
+      message: 'Search request limit exceeded.',
+      status: 429,
+    }))
+    vi.useFakeTimers()
+
+    act(() => result.current.handleComposerSubmit())
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+
+    expect(result.current.sendErrorMessage).toBe('ACCOUNT_SEARCH_RATE_LIMIT_EXCEEDED')
+    expect(result.current.searchRateLimitRemainingSeconds).toBe(2)
+    expect(result.current.canSubmit).toBe(false)
+    expect(result.current.searchPrompt).toBe('이 문구를 유지해 주세요')
+    expect(result.current.selectedFile).toBe(file)
+    act(() => result.current.handleComposerSubmit())
+    expect(apiMocks.createChatMessage).toHaveBeenCalledTimes(1)
+
+    await act(async () => vi.advanceTimersByTimeAsync(1000))
+    expect(result.current.searchRateLimitRemainingSeconds).toBe(1)
+    await act(async () => vi.advanceTimersByTimeAsync(1000))
+    expect(result.current.searchRateLimitRemainingSeconds).toBeNull()
+    expect(result.current.sendErrorMessage).toBeNull()
+    expect(result.current.canSubmit).toBe(true)
+  })
+})
+
 describe('chat thread title updates', () => {
   test('replaces the matching sidebar thread with the PATCH response', async () => {
     const updatedThread = {
@@ -254,11 +318,11 @@ describe('chart image replacement', () => {
 
       if (source === 'polling') {
         apiMocks.fetchChartSearchRequest.mockResolvedValue(state)
-        act(() => connection.options.onError?.())
+        act(() => connection.options.onError?.(transportFailure()))
         await act(async () => vi.advanceTimersByTimeAsync(0))
       } else {
         act(() => connection.onChanged([state], { changedRequestIds: [100], source }))
-        act(() => connection.options.onError?.())
+        act(() => connection.options.onError?.(transportFailure()))
       }
 
       expect(result.current.isResponsePending).toBe(false)
@@ -307,7 +371,7 @@ describe('chart image replacement', () => {
     expect(result.current.isResponsePending).toBe(false)
     expect(result.current.messages[0]?.attachments).toEqual([])
     vi.useFakeTimers()
-    act(() => connections[0]!.options.onError?.())
+    act(() => connections[0]!.options.onError?.(transportFailure()))
     await act(async () => vi.advanceTimersByTimeAsync(12000))
     expect(apiMocks.fetchChartSearchRequest).not.toHaveBeenCalled()
     expect(apiMocks.createChatMessage).not.toHaveBeenCalled()
@@ -490,4 +554,12 @@ function deferred<T>() {
   })
 
   return { promise, resolve }
+}
+
+function transportFailure() {
+  return {
+    code: null,
+    reason: 'transport-error' as const,
+    retryAfterSeconds: 3,
+  }
 }

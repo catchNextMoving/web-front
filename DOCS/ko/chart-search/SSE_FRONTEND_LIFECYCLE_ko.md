@@ -12,7 +12,7 @@
 관련 구현:
 
 - `src/modules/search/api/chartSearch.ts`: 검색 요청 polling API; 공통 제한시간·취소·401 처리는 `src/shared/api/request.ts` 사용
-- `src/modules/search/api/chartSearchStream.ts`: EventSource 생성, payload 검증, snapshot/live 상태 보관
+- `src/modules/search/api/chartSearchStream.ts`: fetch 기반 SSE 연결·재연결, HTTP 오류 분류, payload 검증, snapshot/live 상태 보관
 - `src/modules/workspace/model/chartSearchMessageState.ts`: 멱등 병합과 상태 퇴행 방지
 - `src/modules/search/model/useChartSearchRealtime.ts`: React 전송 수명주기, polling, 연결 종료
 - `src/modules/workspace/model/useWorkspaceSearchFlow.ts`: 검색 상태와 워크스페이스 메시지 병합
@@ -25,13 +25,13 @@
 워크스페이스 진입 및 인증 확인
   -> thread 선택
   -> 해당 thread의 최초 메시지 조회 완료
-  -> credentialed EventSource 생성
+  -> credential 쿠키를 포함한 fetch SSE 스트림 생성
   -> 최초 snapshot 수신 및 DB 최신 상태 반영
   -> chart-search 실시간 이벤트 수신
   -> 메시지 contentJson 및 thread 목록 갱신
-  -> 오류 시 EventSource 자동 재연결 유지 + polling fallback
+  -> 오류 시 Retry-After 기반 스트림 재연결 + polling fallback
   -> 재연결 snapshot 수신 후 polling 종료
-  -> thread 변경, 화면 종료 또는 로그아웃 전에 source.close()
+  -> thread 변경, 화면 종료 또는 로그아웃 전에 AbortController로 연결 종료
 ```
 
 ## 1. 연결 생성 조건
@@ -42,7 +42,7 @@
 - `isAuthenticated=true`
 - `selectedThreadId`가 존재
 - 선택 thread의 최초 메시지 조회가 끝나 `messageListThreadId`와 일치
-- 브라우저가 `EventSource`를 지원
+- 브라우저가 `fetch` 응답 스트림과 `TextDecoder`를 지원
 
 메시지를 먼저 조회하는 이유는 SSE의 `assistantMessageId`가 가리키는 ASSISTANT 메시지를
 화면에 준비하기 위해서다. 같은 thread의 메시지를 다시 조회하는 동안에는 기존 SSE 연결을
@@ -57,16 +57,22 @@ GET {VITE_API_BASE_URL}/api/v1/chart-search/stream?threadId={threadId}
 생성 옵션:
 
 ```ts
-new EventSource(url, { withCredentials: true })
+fetch(url, {
+  cache: 'no-store',
+  credentials: 'include',
+  headers: { Accept: 'text/event-stream' },
+  signal,
+})
 ```
 
 세션 인증은 쿠키로 처리한다. SSE는 상태를 변경하지 않는 GET 연결이므로
-`X-XSRF-TOKEN` 헤더 대상이 아니다. 브라우저 EventSource는 사용자 정의 헤더를 직접
-설정하지 않으므로 운영/로컬 CORS와 credential 쿠키 설정이 맞아야 한다.
+`X-XSRF-TOKEN` 헤더 대상이 아니다. fetch 연결은 최초 HTTP 상태와 JSON 오류 본문을 읽고,
+재연결에는 마지막 SSE `id`를 `Last-Event-ID` 헤더로 전달한다. 운영/로컬 CORS는 credential
+쿠키와 `Last-Event-ID`를 허용해야 한다.
 
 ## 2. 최초 snapshot
 
-백엔드는 최초 연결과 자동 재연결 직후 선택 thread의 DB 최신 상태를 `snapshot`으로 보낸다.
+백엔드는 최초 연결과 재연결 직후 선택 thread의 DB 최신 상태를 `snapshot`으로 보낸다.
 
 ```text
 event: snapshot
@@ -144,7 +150,7 @@ SUCCEEDED, FAILED, CANCELLED, NEEDS_INPUT
 | `connecting` | 최초 또는 재개 연결의 snapshot 대기 | 비활성 |
 | `healthy` | 유효한 snapshot 수신 | 비활성 |
 | `degraded` | 연결 오류 또는 10초 snapshot timeout | 활성 |
-| `unavailable` | EventSource 미지원 | 활성 |
+| `unavailable` | fetch 응답 스트림 미지원 | 활성 |
 
 `degraded` 또는 `unavailable`이면서 화면에 PENDING/RUNNING request가 있을 때 3초마다 다음
 endpoint를 조회한다.
@@ -153,44 +159,55 @@ endpoint를 조회한다.
 GET /api/v1/chart-search/requests/{requestId}
 ```
 
-polling은 EventSource를 대체해 영구 전환하는 수단이 아니다. EventSource 자동 재연결은 계속
-유지하며 유효한 snapshot을 받으면 polling interval을 즉시 정리한다.
+polling은 SSE를 영구 대체하는 수단이 아니다. fetch 스트림은 서버가 보낸 `retry` 또는 오류
+응답의 `Retry-After` 이후 다시 연결하며, 유효한 snapshot을 받으면 polling interval과 화면의
+fallback 안내를 즉시 정리한다.
+
+최초 연결 오류는 HTTP 상태와 machine code로 구분한다.
+
+| 응답 | 화면 안내 | 동작 |
+| --- | --- | --- |
+| `429 ACCOUNT_SSE_CONNECTION_LIMIT_EXCEEDED` | 실시간 연결 제한 및 다른 탭 종료 안내 | polling으로 전환하고 `Retry-After` 뒤 재연결 |
+| `503 SSE_CONNECTION_REGISTRY_UNAVAILABLE`, `SSE_CONNECTION_UNAVAILABLE` | 실시간 연결 서비스 일시 장애 안내 | polling으로 전환하고 `Retry-After` 뒤 재연결 |
+| 네트워크·payload 오류 또는 snapshot timeout | 실시간 연결 불안정 안내 | polling으로 전환하고 제한된 간격으로 재연결 |
+
+따라서 계정당 4개 연결 초과와 Redis 연결 레지스트리 장애를 같은 `onerror`로 추측하지 않는다.
 
 ## 6. 블루그린 배포 중 복구
 
 ```text
 브라우저 --SSE--> Blue
   -> Blue가 server-restarting 발행 또는 연결 종료
-  -> 프론트는 source.close()를 호출하지 않음
-  -> EventSource 자동 재연결 유지
+  -> 프론트는 활성 수명주기를 종료하지 않음
+  -> 마지막 SSE id를 보존하고 재연결 대기
   -> 연결 상태 degraded, 진행 request polling 시작
   -> 트래픽이 Green으로 전환
-  -> 브라우저 --SSE--> Green 자동 재연결
+  -> 브라우저 --SSE--> Green 재연결, Last-Event-ID 전달
   -> Green이 DB 최신 snapshot 발행
   -> 프론트가 snapshot 반영, 상태 healthy
   -> polling 종료
 ```
 
-`server-restarting`과 `onerror`는 명시적 종료 사유가 아니다. 이때 `close()`하면 브라우저 자동
-재연결이 영구 중단되므로 연결을 열어 둔다.
+`server-restarting`과 일시적 읽기 오류는 명시적 종료 사유가 아니다. 현재 요청은 끝나더라도
+같은 연결 수명주기 안에서 대기 후 재연결하고, 서버 이벤트 ID로 기존 구독 소유권을 인계한다.
 
 백엔드는 SSE 발행 전에 request와 ASSISTANT 메시지 상태를 DB에 저장해야 한다. 그래야 다른
 인스턴스가 동일 상태를 snapshot과 polling endpoint로 복구할 수 있다.
 
 ## 7. 명시적 종료 조건
 
-| 상황 | EventSource | Polling |
+| 상황 | fetch SSE 스트림 | Polling |
 | --- | --- | --- |
 | 같은 thread 메시지 재조회 | 유지 | 현재 연결 상태에 따라 유지 |
-| `server-restarting`, 일시적 `onerror` | 유지 및 자동 재연결 | 필요 시 활성 |
-| 다른 thread 선택 | 기존 연결 close, 새 연결 생성 | 기존 interval 종료 |
-| 새 분석 시작, 선택 thread 삭제 | close | 종료 |
-| workspace 이탈, 컴포넌트 unmount | close | 종료 |
-| 인증 상실 또는 세션 만료 | effect cleanup에서 close | 종료 |
-| 사용자 로그아웃 | API 요청 전에 동기적으로 close | API 요청 전에 종료 |
+| `server-restarting`, 일시적 읽기 오류 | 같은 수명주기에서 대기 후 재연결 | 필요 시 활성 |
+| 다른 thread 선택 | 기존 AbortController 취소, 새 연결 생성 | 기존 interval 종료 |
+| 새 분석 시작, 선택 thread 삭제 | 취소 | 종료 |
+| workspace 이탈, 컴포넌트 unmount | 취소 | 종료 |
+| 인증 상실 또는 세션 만료 | effect cleanup에서 취소 | 종료 |
+| 사용자 로그아웃 | API 요청 전에 동기적으로 취소 | API 요청 전에 종료 |
 
 일반 effect cleanup은 timeout을 정리한 뒤 `disconnect()`를 호출하며, 최종적으로
-`EventSource.close()`가 실행된다.
+`AbortController.abort()`가 실행된다.
 
 ## 8. 로그아웃 순서
 
@@ -200,7 +217,7 @@ polling은 EventSource를 대체해 영구 전환하는 수단이 아니다. Eve
 ```text
 로그아웃 클릭
   -> suspendRealtimeForLogout()
-     -> EventSource.close()
+     -> fetch SSE AbortController.abort()
      -> polling interval clear
   -> POST /api/v1/auth/logout
   -> 성공: authUser 제거
@@ -211,7 +228,8 @@ polling은 EventSource를 대체해 영구 전환하는 수단이 아니다. Eve
 `beforeRequest` callback은 `logout()` 호출보다 먼저 동기적으로 실행된다. 따라서 백엔드 요청이
 느리더라도 기존 emitter를 먼저 종료한다. 네트워크 실패는 일반적인 운영 오류이므로 실패 시
 로그인 상태를 유지하면서 실시간 연결을 한 번 다시 생성한다. 추가 재시도 정책이나 복잡한
-backoff는 두지 않는다.
+backoff를 로그아웃 흐름에 별도로 두지 않는다. 생성된 SSE 수명주기 내부의 제한된 재연결 정책은
+그대로 적용된다.
 
 백엔드가 향후 로그아웃 시 사용자별 SSE emitter를 모두 닫더라도 프론트 선제 종료는 중복
 안전한 정리 동작으로 유지할 수 있다.
@@ -220,9 +238,9 @@ backoff는 두지 않는다.
 
 프론트:
 
-- credential 쿠키를 포함한 EventSource 생성
+- credential 쿠키를 포함한 fetch SSE 스트림 생성
 - snapshot/live/polling 상태 조정과 화면 반영
-- 자동 재연결을 방해하지 않음
+- HTTP 429/503 구분과 `Retry-After`/`Last-Event-ID` 기반 재연결
 - lifecycle 변경과 로그아웃 전 연결/interval 정리
 
 백엔드:

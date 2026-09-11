@@ -109,8 +109,8 @@ try_files $uri $uri/ /index.html;
 - `src/modules/identity/model/identityVerificationFlow.ts`: 한국 다날 본인인증 prepare, PortOne SDK 실행, complete 처리
 - `src/modules/identity/model/useIdentityVerificationRedirectResult.ts`: `/identity-verification/redirect` 복귀 결과 확인, complete, 사용자 상태 갱신
 - `src/modules/search/model/useChartAttachment.ts`: 업로드 파일 검증, 미리보기 URL, 이미지 첨부 준비 상태
-- `src/modules/workspace/model/useWorkspaceSearchFlow.ts`: 검색 제출 조립, 검색 환경설정, ASSISTANT 메시지 상태 병합
-- `src/modules/search/model/useChartSearchRealtime.ts`: ASSISTANT 검색 SSE 수명주기와 request polling fallback
+- `src/modules/workspace/model/useWorkspaceSearchFlow.ts`: 검색 제출 조립, 검색 환경설정, 429 대기시간·입력 보존, ASSISTANT 메시지 상태 병합
+- `src/modules/search/model/useChartSearchRealtime.ts`: fetch SSE 수명주기, 429/503 연결 오류 구분과 request polling fallback
 - `src/modules/workspace/model/useWorkspaceThreads.ts`: chat thread 목록·선택·삭제·개수 제한·제목 갱신
 - `src/modules/workspace/model/useWorkspaceMessages.ts`: 선택 thread 메시지 조회와 요청 상태
 - `src/modules/market/model/useMarketCandles.ts`: `/charts` 최신 N개 또는 지정 구간 candle 조회, 부족분 기반 과거/미래 lazy loading, 활성 심볼 캐시 조립, stale response 방지

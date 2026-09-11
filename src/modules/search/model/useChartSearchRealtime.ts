@@ -1,4 +1,4 @@
-import type { ChartSearchUpdate } from './chartSearchRealtimeTypes'
+import type { ChartSearchStreamFallbackReason, ChartSearchUpdate } from './chartSearchRealtimeTypes'
 import { fetchChartSearchRequest } from '../api/chartSearch'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { connectChartSearchSse, type ChartSearchState } from '../api/chartSearchStream'
@@ -27,6 +27,7 @@ export function useChartSearchRealtime({
   selectedThreadId,
 }: ChartSearchRealtimeOptions) {
   const [streamStatus, setStreamStatus] = useState<ChartSearchStreamStatus>('connecting')
+  const [streamFallbackReason, setStreamFallbackReason] = useState<ChartSearchStreamFallbackReason | null>(null)
   const [lifecycleVersion, setLifecycleVersion] = useState(0)
   const disconnectRef = useRef<(() => void) | null>(null)
   const pollingStopRef = useRef<(() => void) | null>(null)
@@ -47,6 +48,7 @@ export function useChartSearchRealtime({
 
   const resetRealtime = useCallback(() => {
     setStreamStatus('connecting')
+    setStreamFallbackReason(null)
   }, [])
 
   useEffect(() => {
@@ -59,15 +61,21 @@ export function useChartSearchRealtime({
       return
     }
 
-    if (typeof EventSource === 'undefined') {
-      const timeoutId = window.setTimeout(() => setStreamStatus('unavailable'), 0)
+    if (typeof fetch === 'undefined' || typeof TextDecoder === 'undefined') {
+      const timeoutId = window.setTimeout(() => {
+        setStreamStatus('unavailable')
+        setStreamFallbackReason('transport-error')
+      }, 0)
       return () => window.clearTimeout(timeoutId)
     }
 
     onBeforeConnect()
     const connectingTimeoutId = window.setTimeout(() => setStreamStatus('connecting'), 0)
     const recoveryTimeoutId = window.setTimeout(
-      () => setStreamStatus('degraded'),
+      () => {
+        setStreamStatus('degraded')
+        setStreamFallbackReason('transport-error')
+      },
       chartSearchStreamRecoveryTimeoutMs,
     )
     const disconnectSource = connectChartSearchSse(
@@ -75,15 +83,17 @@ export function useChartSearchRealtime({
       selectedThreadId,
       applyStates,
       {
-        onError: () => {
+        onError: (failure) => {
           window.clearTimeout(connectingTimeoutId)
           window.clearTimeout(recoveryTimeoutId)
           setStreamStatus('degraded')
+          setStreamFallbackReason(failure.reason)
         },
         onSnapshot: () => {
           window.clearTimeout(connectingTimeoutId)
           window.clearTimeout(recoveryTimeoutId)
           setStreamStatus('healthy')
+          setStreamFallbackReason(null)
         },
       },
     )
@@ -170,6 +180,7 @@ export function useChartSearchRealtime({
   return {
     resetRealtime,
     resumeRealtimeAfterLogoutFailure,
+    streamFallbackReason,
     suspendRealtimeForLogout,
   }
 }
