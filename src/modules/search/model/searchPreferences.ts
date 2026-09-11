@@ -14,7 +14,7 @@ export type SearchPreferences = {
 }
 
 export const defaultSearchPreferences: SearchPreferences = {
-  assetScope: 'ANY_ASSET_CLASS',
+  assetScope: 'SAME_ASSET_CLASS',
   instrumentTypeScope: 'ANY',
   productFormScope: 'ANY',
   resultLimit: 20,

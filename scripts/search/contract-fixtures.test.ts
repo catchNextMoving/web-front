@@ -12,12 +12,12 @@ import {
 import { getInitialMarketListing } from '../../src/modules/market/model/marketCatalogSelection.ts'
 import { parseMarketCatalog } from '../../src/modules/market/api/marketData.ts'
 
-test('default search preferences require an exact timeframe and leave other scopes unrestricted', () => {
+test('default search preferences require an exact timeframe and the same asset class', () => {
   assert.deepEqual(createSearchContentJson(defaultSearchPreferences), {
     resultLimit: 20,
     resultOffset: 0,
     searchPreferences: {
-      assetScope: 'ANY_ASSET_CLASS',
+      assetScope: 'SAME_ASSET_CLASS',
       instrumentTypeScope: 'ANY',
       productFormScope: 'ANY',
       searchProfile: 'fixed_window',
