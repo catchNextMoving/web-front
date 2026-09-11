@@ -171,7 +171,9 @@ Flow:
 13. A valid snapshot disables polling fallback. `server-restarting` and `onerror` keep browser auto-reconnect enabled instead of closing the stream.
 14. During `RUNNING`, if `contentJson.inputPattern` exists, the workspace renders the input-pattern card first.
 15. When the search becomes `SUCCEEDED`, the same assistant message renders both `contentJson.inputPattern` and `contentJson.resultSet`.
-16. The workspace message timeline stays pinned to the latest message when new messages or search states arrive.
+16. First visits and explicit search submissions move to the latest history. Result updates preserve the reading position when viewing older history. Returning from a chart or another session restores each session's position and expanded input-pattern/additional-result sections.
+
+Timeline views are stored only in frontend memory. Refreshing the page or logging out resets them, and deleting a session removes its saved view. Loading placeholders do not overwrite saved positions; late image/layout changes restore the visible message and its viewport offset. No backend API change is required.
 
 The recommended chart-search progress contract between frontend, main server, and search server lives in `DOCS/eng/chart-search/PROGRESSIVE_CHART_SEARCH_CONTRACT.md`. It is a baseline proposal; server implementers should review it critically and propose structurally better alternatives when appropriate.
 

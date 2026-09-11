@@ -2,6 +2,7 @@ import { type ChangeEvent, type ClipboardEvent, type DragEvent } from 'react'
 import { useLayoutEffect, useRef } from 'react'
 import { authRequiredErrorCode } from '../model/workspaceRequestError'
 import type { WorkspaceFlowStatus } from '../model/workspaceFlowTypes'
+import type { WorkspaceTimelineViews } from '../model/workspaceTimelineView'
 import type { SearchPreferences } from '../../search/model'
 
 import { type ChatMessage, type ChatThread } from '../api/chat'
@@ -17,6 +18,7 @@ import { MessageTimeline } from '../components/WorkspaceMessageTimeline'
 import { formatWorkspaceErrorMessage } from '../model/workspacePresentation'
 
 type WorkspacePageProps = {
+  timelineViews?: WorkspaceTimelineViews
   canSubmit: boolean
   deletingThreadIds: number[]
   file: File | null
@@ -50,6 +52,7 @@ type WorkspacePageProps = {
 }
 
 export function WorkspacePage({
+  timelineViews,
   canSubmit,
   deletingThreadIds,
   file,
@@ -124,6 +127,8 @@ export function WorkspacePage({
             messages={messages}
             selectedThreadId={selectedThreadId}
             isSearchPending={isResponsePending}
+            isSubmitting={sendStatus === 'loading'}
+            timelineViews={timelineViews}
             t={t}
           />
 

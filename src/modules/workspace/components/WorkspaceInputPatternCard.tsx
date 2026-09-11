@@ -43,7 +43,7 @@ export function InputPatternCard({ pattern, t }: { pattern: ChartInputPattern; t
   ]
 
   return (
-    <details className={styles.inputPatternCard} open>
+    <details className={styles.inputPatternCard} data-timeline-detail="input-pattern" open>
       <summary className={styles.inputPatternHeader}>
         <span className={styles.inputPatternTitle}>
           <span aria-hidden="true" className={styles.inputPatternIcon} />
