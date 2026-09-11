@@ -176,7 +176,9 @@ prepare API -> PortOne requestIdentityVerification -> complete API -> /me 재조
 13. 정상 snapshot을 받으면 polling fallback을 해제하며, `server-restarting`과 `onerror`에서는 연결을 닫지 않고 브라우저 자동 재연결 유지
 14. `RUNNING` 중에도 `contentJson.inputPattern`이 있으면 검색에 사용된 입력 패턴 카드를 먼저 렌더링
 15. 검색이 `SUCCEEDED`가 되면 같은 ASSISTANT 메시지의 `contentJson.inputPattern`과 `contentJson.resultSet`을 함께 렌더링
-16. 워크스페이스 메시지 타임라인은 새 메시지와 검색 상태 갱신 시 최신 메시지 위치로 스크롤 유지
+16. 처음 연 세션과 명시적 검색 전송은 최신 이력으로 이동한다. 과거 이력을 읽는 중에는 결과 갱신으로 맨 아래에 이동하지 않으며, 차트에서 뒤로 가거나 다른 세션에서 돌아오면 세션별로 보던 이력 위치와 입력 패턴·추가 결과의 펼침 상태를 복원한다.
+
+이력 위치는 프론트 메모리에만 저장한다. 페이지 새로고침·로그아웃 시 초기화하고 세션 삭제 시 해당 기록을 제거한다. 로딩 화면은 저장 위치를 덮어쓰지 않으며 이미지 로딩 등으로 높이가 달라지면 보던 메시지와 화면 내 offset을 기준으로 복원한다. 백엔드 API 변경은 없다.
 
 차트 검색 진행 상태와 메인 서버/검색 서버 간 권장 계약은 `DOCS/ko/chart-search/PROGRESSIVE_CHART_SEARCH_CONTRACT_ko.md`를 기준으로 본다. 단, 해당 문서는 구현 기준안이며 서버 구현자는 더 나은 구조가 있으면 비판적으로 검토하고 대안을 제시할 수 있다.
 

@@ -290,6 +290,8 @@
   flex-direction: column;
   gap: 16px;
   overflow-y: auto;
+  /* The timeline restores its own message anchor after navigation and resizing. */
+  overflow-anchor: none;
   padding: 32px max(24px, calc((100vw - 270px - 1080px) / 2));
   scrollbar-color: #3f3f46 transparent;
   scrollbar-width: thin;

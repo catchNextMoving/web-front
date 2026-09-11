@@ -210,7 +210,8 @@ Responsibilities:
 - Opens user-message image attachments only by mouse click, not Enter/Space, in a viewport-sized preview that preserves the original aspect ratio
 - Closes the image preview by close button, backdrop click, or `Escape`, with keyboard focus restored after closing
 - Resolves the enlarged preview by attachment ID from the current message, closing it when an image replacement response removes the attachment
-- Keeps the message timeline pinned to the latest message when new messages or search states arrive
+- `useWorkspaceTimelineScroll` saves each session's message anchor, viewport offset, and expanded sections, restoring them on return from a chart or another session. First visits, explicit submissions, and existing bottom-following views track the latest history; reading older history preserves the position.
+- `useWorkspaceSearchFlow` owns the UI memory store across route changes. Session deletion and logout clear the applicable views; page refresh does not retain them. Loading placeholders do not overwrite saved positions, and image loads/resizes restore the anchor.
 - Delegates assistant result rendering to `WorkspaceSearchResults`
 
 Responsive composition:

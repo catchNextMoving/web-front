@@ -179,6 +179,7 @@ function App() {
           threadListErrorMessage: chartSearch.threadListErrorMessage,
           threadListStatus: chartSearch.threadListStatus,
           threads: chartSearch.threads,
+          timelineViews: chartSearch.timelineViews,
         }}
       />
     </main>

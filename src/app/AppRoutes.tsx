@@ -2,7 +2,7 @@ import { lazy, Suspense, type ChangeEvent, type ClipboardEvent, type DragEvent }
 import { Navigate, Route, Routes } from 'react-router-dom'
 import styles from './App.module.css'
 import { AppHeader } from '../modules/shell/ui'
-import type { WorkspaceFlowStatus } from '../modules/workspace/model'
+import type { WorkspaceFlowStatus, WorkspaceTimelineViews } from '../modules/workspace/model'
 import type { SearchPreferences } from '../modules/search/model'
 import type { Locale } from './i18n'
 import type { AuthUser, UpdateMyProfileInput } from '../modules/auth/api'
@@ -85,6 +85,7 @@ type HomeSearchRouteProps = {
 }
 
 type WorkspaceRouteProps = {
+  timelineViews?: WorkspaceTimelineViews
   canSubmit: boolean
   deletingThreadIds: number[]
   file: File | null
@@ -198,6 +199,7 @@ export function AppRoutes({
       threadListStatus={workspace.threadListStatus}
       threadListErrorMessage={workspace.threadListErrorMessage}
       threads={workspace.threads}
+      timelineViews={workspace.timelineViews}
     />
   )
   const protectedWorkspacePage = chrome.user ? workspacePage : (

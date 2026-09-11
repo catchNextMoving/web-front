@@ -10,6 +10,7 @@ import {
   formatWorkspaceRequestError,
 } from './workspaceRequestError'
 import type { WorkspaceFlowStatus } from './workspaceFlowTypes'
+import type { WorkspaceTimelineViews } from './workspaceTimelineView'
 import {
   fileSizeBucket,
   useChartAttachment,
@@ -56,6 +57,10 @@ export function useWorkspaceSearchFlow({
   const [sendErrorMessage, setSendErrorMessage] = useState<string | null>(null)
   const [searchPrompt, setSearchPrompt] = useState('')
   const [searchPreferences, setSearchPreferences] = useState<SearchPreferences>(defaultSearchPreferences)
+  const [timelineViews] = useState<WorkspaceTimelineViews>(() => new Map())
+  useEffect(() => {
+    if (!isAuthenticated) timelineViews.clear()
+  }, [isAuthenticated, timelineViews])
   const messagesRef = useRef<ChatMessage[]>([])
   const searchStatesRef = useRef(new Map<number, ChartSearchState>())
   const previousPageRef = useRef<Page>(page)
@@ -304,6 +309,7 @@ export function useWorkspaceSearchFlow({
 
   async function handleThreadDelete(thread: ChatThread) {
     const result = await deleteThread(thread)
+    if (result.deleted) timelineViews.delete(thread.id)
     if (result.deleted && result.wasSelected) {
       searchStatesRef.current.clear()
       resetRealtime()
@@ -358,6 +364,7 @@ export function useWorkspaceSearchFlow({
     threadListStatus,
     threadListErrorMessage,
     threads,
+    timelineViews,
   }
 }
 

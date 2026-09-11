@@ -146,7 +146,7 @@ function SearchResultRenderer({
         ))}
       </div>
       {listResults.length > 0 ? (
-        <details className={styles.resultDetails}>
+        <details className={styles.resultDetails} data-timeline-detail="results">
           <summary>{t('workspace.results.more')}</summary>
           <div className={styles.textResultList}>
             {listResults.map((result) => (

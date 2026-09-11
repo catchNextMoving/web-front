@@ -11,10 +11,14 @@ import styles from './Workspace.module.css'
 import { InputPatternCard } from './WorkspaceInputPatternCard'
 import { AssistantSearchContent } from './WorkspaceSearchResults'
 
+import { useWorkspaceTimelineScroll } from '../model/useWorkspaceTimelineScroll'
+import type { WorkspaceTimelineViews } from '../model/workspaceTimelineView'
 import { useCompactWorkspace } from '../model/useCompactWorkspace'
 import { formatTimestamp, formatWorkspaceErrorMessage } from '../model/workspacePresentation'
 
 export function MessageTimeline({
+  isSubmitting = false,
+  timelineViews,
   isSearchPending,
   messageListStatus,
   messageListErrorMessage,
@@ -22,6 +26,8 @@ export function MessageTimeline({
   selectedThreadId,
   t,
 }: {
+  isSubmitting?: boolean
+  timelineViews?: WorkspaceTimelineViews
   isSearchPending: boolean
   messageListStatus: WorkspaceFlowStatus
   messageListErrorMessage: string | null
@@ -31,6 +37,7 @@ export function MessageTimeline({
 }) {
   const isCompact = useCompactWorkspace()
   const streamRef = useRef<HTMLDivElement>(null)
+  const [localViews] = useState<WorkspaceTimelineViews>(() => new Map())
   const latestMessageKey = messages.map((message) => {
     const status = typeof message.contentJson?.status === 'string' ? message.contentJson.status : ''
     const requestId = typeof message.contentJson?.requestId === 'number' ? message.contentJson.requestId : ''
@@ -47,18 +54,15 @@ export function MessageTimeline({
     && readInputPattern(pendingAssistantMessage.contentJson),
   )
 
-  useEffect(() => {
-    const stream = streamRef.current
-    if (!stream) {
-      return
-    }
-
-    const frameId = window.requestAnimationFrame(() => {
-      stream.scrollTop = isCompact && messages.length === 0 && !isSearchPending ? 0 : stream.scrollHeight
-    })
-
-    return () => window.cancelAnimationFrame(frameId)
-  }, [isCompact, isSearchPending, latestMessageKey, messageListStatus, messages.length, selectedThreadId])
+  useWorkspaceTimelineScroll({
+    isSubmitting,
+    startAtTop: isCompact && messages.length === 0 && !isSearchPending,
+    layoutKey: `${isCompact}:${isSearchPending}:${latestMessageKey}`,
+    status: messageListStatus,
+    streamRef,
+    threadId: selectedThreadId,
+    views: timelineViews ?? localViews,
+  })
 
   if (selectedThreadId && messageListStatus === 'loading') {
     return (
@@ -96,7 +100,7 @@ export function MessageTimeline({
       {messages.map((message, index) => {
         if (message.role === 'USER') {
           return (
-            <div className={styles.messageRail} key={message.id}>
+            <div className={styles.messageRail} key={message.id} data-timeline-item={`${message.id}:message`}>
               <MessageArticle message={message} t={t} />
             </div>
           )
@@ -112,7 +116,7 @@ export function MessageTimeline({
               <SearchPendingIndicator hasInputPattern={hasPendingInputPattern} t={t} />
             ) : null}
             {message.contentJson ? (
-              <InputPatternMessage contentJson={message.contentJson} t={t} />
+              <InputPatternMessage messageId={message.id} contentJson={message.contentJson} t={t} />
             ) : null}
             {isAssistantPending ? null : <MessageArticle message={message} t={t} />}
             {!isAssistantPending && isLastMessageInTurn ? (
@@ -163,7 +167,7 @@ function MessageArticle({
   const hasStructuredSearchContent = typeof message.contentJson?.status === 'string'
 
   return (
-    <article className={`${styles.message} ${styles.assistantMessage}`}>
+    <article className={`${styles.message} ${styles.assistantMessage}`} data-timeline-item={`${message.id}:message`}>
       <span>{t('workspace.assistantResult')}</span>
       {message.content && !hasStructuredSearchContent ? <p>{message.content}</p> : null}
       {message.contentJson ? (
@@ -326,9 +330,11 @@ function ImagePreviewDialog({
 }
 
 function InputPatternMessage({
+  messageId,
   contentJson,
   t,
 }: {
+  messageId: number
   contentJson: Record<string, unknown>
   t: Translator
 }) {
@@ -339,7 +345,7 @@ function InputPatternMessage({
   }
 
   return (
-    <article className={`${styles.message} ${styles.inputPatternMessage}`}>
+    <article className={`${styles.message} ${styles.inputPatternMessage}`} data-timeline-item={`${messageId}:input`}>
       <InputPatternCard pattern={inputPattern} t={t} />
     </article>
   )
