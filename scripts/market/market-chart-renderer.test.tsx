@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, render, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 const chartMocks = vi.hoisted(() => {
@@ -114,6 +114,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -229,6 +230,57 @@ describe('market chart renderer lifecycle', () => {
     }))
   })
 
+  test.each(['append', 'prepend'] as const)('%s during a drag waits and anchors to the release viewport', (direction) => {
+    vi.useFakeTimers()
+    const initialCandles = createCandles(100, 101)
+    const onLoadMoreAfter = vi.fn()
+    const onLoadMoreBefore = vi.fn()
+    const props = { onLoadMoreAfter, onLoadMoreBefore }
+    const { container, rerender } = render(chart(initialCandles, createTranslator('ko'), props))
+    const chartApi = chartMocks.state.chart!
+    const priceSeries = chartMocks.state.series[0]
+    const chartContainer = container.firstElementChild!.firstElementChild!
+    chartApi.timeScale().setVisibleLogicalRange({ from: 20, to: 60 })
+    fireEvent.mouseDown(chartContainer, { button: 0 })
+
+    const nextCandles = direction === 'append' ? createCandles(280, 101) : createCandles(200, 1)
+    rerender(chart(nextCandles, createTranslator('ko'), props))
+    expect(priceSeries.setData).toHaveBeenCalledOnce()
+
+    // The user continues moving while the response is waiting to be applied.
+    chartApi.timeScale().setVisibleLogicalRange({ from: 35, to: 75 })
+    priceSeries.barsInLogicalRange.mockReturnValue({ barsAfter: 0, barsBefore: 0 })
+    act(() => chartApi.emitVisibleRange())
+    expect(onLoadMoreAfter).not.toHaveBeenCalled()
+    expect(onLoadMoreBefore).not.toHaveBeenCalled()
+    act(() => vi.advanceTimersByTime(500))
+    expect(priceSeries.setData).toHaveBeenCalledOnce()
+
+    // Release outside the chart must still flush the pending update.
+    fireEvent.mouseUp(document, { button: 0 })
+    act(() => vi.advanceTimersByTime(120))
+    expect(priceSeries.setData).toHaveBeenCalledTimes(2)
+    expect(chartApi.timeScale().getVisibleLogicalRange()).toEqual(direction === 'append'
+      ? { from: 35, to: 75 }
+      : { from: 135, to: 175 })
+  })
+
+  test('keeps only the latest pending batch and discards it when the chart is reset', () => {
+    vi.useFakeTimers()
+    const { container, rerender } = renderChart(createCandles(100), createTranslator('ko'))
+    const oldSeries = chartMocks.state.series[0]
+    fireEvent.mouseDown(container.firstElementChild!.firstElementChild!, { button: 0 })
+    rerender(chart(createCandles(200), createTranslator('ko')))
+    rerender(chart(createCandles(300), createTranslator('ko')))
+    expect(oldSeries.setData).toHaveBeenCalledOnce()
+
+    rerender(chart(createCandles(10, 1000), createTranslator('ko'), { resetKey: 'another-symbol' }))
+    fireEvent.mouseUp(document, { button: 0 })
+    act(() => vi.advanceTimersByTime(500))
+    expect(oldSeries.setData).toHaveBeenCalledOnce()
+    expect(chartMocks.state.series.at(-1)?.setData).toHaveBeenCalledOnce()
+  })
+
   test('series replacement events do not trigger lazy loading callbacks', async () => {
     const onLoadMoreAfter = vi.fn()
     const onLoadMoreBefore = vi.fn()
@@ -312,6 +364,7 @@ function chart(
   t: ReturnType<typeof createTranslator>,
   options: {
     activeIndicators?: MarketIndicatorId[]
+    resetKey?: string
     onLoadMoreAfter?: (minimumCandleCount?: number) => void
     onLoadMoreBefore?: (minimumCandleCount?: number) => void
   } = {},
@@ -329,7 +382,7 @@ function chart(
       movingAverageLines={defaultMarketMovingAverageLines}
       onLoadMoreAfter={options.onLoadMoreAfter}
       onLoadMoreBefore={options.onLoadMoreBefore}
-      resetKey="renderer-test"
+      resetKey={options.resetKey ?? 'renderer-test'}
       t={t}
       volumeUnit="BTC"
     />

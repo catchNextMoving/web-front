@@ -62,6 +62,7 @@ import {
   type MarketChartLoadDirection,
 } from './marketChartLazyLoading'
 import { getRestoredVisibleLogicalRange } from './marketChartViewport'
+import { deferMarketChartUpdatesUntilIdle } from './marketChartUpdates'
 import styles from './MarketCandlestickChart.module.css'
 
 type MarketCandlestickChartProps = {
@@ -133,6 +134,7 @@ export function MarketCandlestickChart({
   const onLoadMoreAfterRef = useRef(onLoadMoreAfter)
   const onLoadMoreBeforeRef = useRef(onLoadMoreBefore)
   const previousCandlesRef = useRef<MarketCandle[]>([])
+  const chartUpdatesRef = useRef<ReturnType<typeof deferMarketChartUpdatesUntilIdle> | null>(null)
   const preservedVisibleTimeRangeRef = useRef<PreservedVisibleTimeRange | null>(null)
   const isApplyingChartUpdateRef = useRef(false)
   const chartUpdateGenerationRef = useRef(0)
@@ -207,18 +209,6 @@ export function MarketCandlestickChart({
       }
     })
   }, [])
-
-  useEffect(() => {
-    latestCandlesRef.current = candles
-    candlesByTimeRef.current = new Map(candles.map((candle) => [candle.time, candle]))
-    setTooltipCandle((current) => {
-      if (!current) {
-        return null
-      }
-
-      return candlesByTimeRef.current.get(current.time) ?? null
-    })
-  }, [candles])
 
   const applyTooltipPosition = useCallback(() => {
     const element = tooltipElementRef.current
@@ -335,11 +325,6 @@ export function MarketCandlestickChart({
   }, [updateHighlightOverlay])
 
   useEffect(() => {
-    updateBollingerOverlayRef.current = updateBollingerOverlay
-    updateBollingerOverlay()
-  }, [updateBollingerOverlay])
-
-  useEffect(() => {
     const container = containerRef.current
 
     if (!container) {
@@ -389,6 +374,8 @@ export function MarketCandlestickChart({
     })
 
     const unbindGestures = bindMarketChartGestures(chart)
+    const chartUpdates = deferMarketChartUpdatesUntilIdle(container)
+    chartUpdatesRef.current = chartUpdates
     const series = createMarketChartSeries({
       chart,
       priceFormat: priceFormatRef.current,
@@ -421,6 +408,9 @@ export function MarketCandlestickChart({
       range: LogicalRange,
       preferredDirection: MarketChartLoadDirection | null,
     ) => {
+      // The loader may already have newer candles than the rendered series.
+      // Do not request another batch against the old viewport in that interval.
+      if (chartUpdates.hasPendingUpdate()) return
       const barsInfo = series.candleSeries.barsInLogicalRange(range)
 
       if (!barsInfo) {
@@ -450,6 +440,7 @@ export function MarketCandlestickChart({
         return
       }
 
+      chartUpdates.visibleRangeChanged()
       if (isApplyingChartUpdateRef.current) {
         return
       }
@@ -534,6 +525,8 @@ export function MarketCandlestickChart({
       chart.unsubscribeCrosshairMove(handleCrosshairMove)
       if (overlayAnimationFrame !== null) window.cancelAnimationFrame(overlayAnimationFrame)
       if (tooltipAnimationFrame !== null) window.cancelAnimationFrame(tooltipAnimationFrame)
+      chartUpdates.dispose()
+      chartUpdatesRef.current = null
       unbindGestures()
       chart.remove()
       chartRef.current = null
@@ -564,65 +557,72 @@ export function MarketCandlestickChart({
       return
     }
 
-    const chart = chartRef.current
-    const series = seriesRef.current
-    const visibleRange = chart.timeScale().getVisibleLogicalRange()
-    const visibleTimeRange = chart.timeScale().getVisibleRange()
-    const restoredVisibleRange = getRestoredVisibleLogicalRange(
-      previousCandlesRef.current,
-      candles,
-      visibleRange,
-    )
-    const generation = beginChartUpdate()
+    chartUpdatesRef.current?.schedule(() => {
+      if (!chartRef.current || !seriesRef.current) return
+      const chart = chartRef.current
+      const series = seriesRef.current
+      const visibleRange = chart.timeScale().getVisibleLogicalRange()
+      const visibleTimeRange = chart.timeScale().getVisibleRange()
+      const restoredVisibleRange = getRestoredVisibleLogicalRange(
+        previousCandlesRef.current,
+        candles,
+        visibleRange,
+      )
+      const generation = beginChartUpdate()
+      latestCandlesRef.current = candles
+      candlesByTimeRef.current = new Map(candles.map((candle) => [candle.time, candle]))
+      setTooltipCandle((current) => current ? candlesByTimeRef.current.get(current.time) ?? null : null)
+      updateBollingerOverlayRef.current = updateBollingerOverlay
 
-    applyMarketChartSeriesData({
-      appearanceSettings: indicatorAppearanceSettings,
-      candleData,
-      candles,
-      indicatorData,
-      movingAverageLines,
-      priceFormat,
-      series,
-      volumeData,
-      volumePriceFormat,
-    })
-
-    const highlightKey = getHighlightRangeKey(highlightRange)
-    const highlightIndexes = getHighlightCandleIndexes(candles, highlightRange)
-
-    if (
-      highlightKey &&
-      highlightIndexes &&
-      focusedHighlightKeyRef.current !== highlightKey
-    ) {
-      const highlightLength = highlightIndexes.endIndex - highlightIndexes.startIndex + 1
-      const padding = Math.max(8, Math.ceil(highlightLength * 0.35))
-
-      chart.timeScale().setVisibleLogicalRange({
-        from: Math.max(0, highlightIndexes.startIndex - padding) as Logical,
-        to: Math.min(candleData.length - 1, highlightIndexes.endIndex + padding) as Logical,
+      applyMarketChartSeriesData({
+        appearanceSettings: indicatorAppearanceSettings,
+        candleData,
+        candles,
+        indicatorData,
+        movingAverageLines,
+        priceFormat,
+        series,
+        volumeData,
+        volumePriceFormat,
       })
-      focusedHighlightKeyRef.current = highlightKey
-      hasInitialRangeRef.current = true
-    } else if (!hasInitialRangeRef.current && candleData.length > 0) {
-      const preservedVisibleTimeRange = preservedVisibleTimeRangeRef.current
-      if (preservedVisibleTimeRange?.resetKey === resetKey) {
-        chart.timeScale().setVisibleRange(preservedVisibleTimeRange.range)
-      } else {
-        chart.timeScale().fitContent()
-      }
-      preservedVisibleTimeRangeRef.current = null
-      hasInitialRangeRef.current = true
-    } else if (restoredVisibleRange) {
-      chart.timeScale().setVisibleLogicalRange(restoredVisibleRange)
-    } else if (visibleTimeRange) {
-      chart.timeScale().setVisibleRange(visibleTimeRange)
-    }
 
-    previousCandlesRef.current = candles
-    finishChartUpdate(generation)
-    window.requestAnimationFrame(updateHighlightOverlay)
-    window.requestAnimationFrame(updateBollingerOverlay)
+      const highlightKey = getHighlightRangeKey(highlightRange)
+      const highlightIndexes = getHighlightCandleIndexes(candles, highlightRange)
+
+      if (
+        highlightKey &&
+        highlightIndexes &&
+        focusedHighlightKeyRef.current !== highlightKey
+      ) {
+        const highlightLength = highlightIndexes.endIndex - highlightIndexes.startIndex + 1
+        const padding = Math.max(8, Math.ceil(highlightLength * 0.35))
+
+        chart.timeScale().setVisibleLogicalRange({
+          from: Math.max(0, highlightIndexes.startIndex - padding) as Logical,
+          to: Math.min(candleData.length - 1, highlightIndexes.endIndex + padding) as Logical,
+        })
+        focusedHighlightKeyRef.current = highlightKey
+        hasInitialRangeRef.current = true
+      } else if (!hasInitialRangeRef.current && candleData.length > 0) {
+        const preservedVisibleTimeRange = preservedVisibleTimeRangeRef.current
+        if (preservedVisibleTimeRange?.resetKey === resetKey) {
+          chart.timeScale().setVisibleRange(preservedVisibleTimeRange.range)
+        } else {
+          chart.timeScale().fitContent()
+        }
+        preservedVisibleTimeRangeRef.current = null
+        hasInitialRangeRef.current = true
+      } else if (restoredVisibleRange) {
+        chart.timeScale().setVisibleLogicalRange(restoredVisibleRange)
+      } else if (visibleTimeRange) {
+        chart.timeScale().setVisibleRange(visibleTimeRange)
+      }
+
+      previousCandlesRef.current = candles
+      finishChartUpdate(generation)
+      window.requestAnimationFrame(updateHighlightOverlay)
+      window.requestAnimationFrame(updateBollingerOverlay)
+    })
   }, [
     activeIndicators,
     beginChartUpdate,

@@ -428,6 +428,9 @@ PortOne 다날 본인인증 모바일/redirect 복귀 화면이다.
 ### `src/modules/market/components/marketChartLazyLoading.ts`, `src/modules/market/components/marketChartViewport.ts`
 visible logical range의 실제 부족분·화면 밖 버퍼를 요청 개수로 변환하고, 캔들 prepend/trimming 전후의 시간 anchor로 viewport logical range를 복원한다.
 
+### `src/modules/market/components/marketChartUpdates.ts`
+드래그·터치 중 데이터 교체로 Lightweight Charts의 기준 인덱스와 드래그 시작 offset이 어긋나지 않도록 조작 및 관성 이동이 120ms 동안 멈춘 뒤 최신 대기 작업만 반영한다. viewport와 tooltip·overlay 데이터도 이 반영 시점에 맞추며, 대기 중에는 이전 표시 데이터를 기준으로 추가 조회하지 않는다. 차트 재생성·종료 시 대기 작업과 이벤트 구독을 정리한다.
+
 ### `src/modules/market/model/marketCandleCache.ts`
 현재 심볼·타임프레임의 표시 창에서 제거된 캔들을 최대 5,000개까지 메모리에 보관한다. 요청 수량 전체를 캐시로 충족할 수 있을 때만 API 없이 복원하며 활성 표시 범위에 가까운 캔들을 우선 유지한다.
 
