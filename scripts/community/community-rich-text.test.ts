@@ -5,7 +5,7 @@ import {
   getCommunityDocumentAttachmentIds,
   toCommunityDocument,
   validateCommunityDocument,
-} from '../../src/features/community/communityRichText.ts'
+} from '../../src/modules/community/model/communityRichText.ts'
 
 test('editor JSON is reduced to the backend schema allowlist', () => {
   const document = toCommunityDocument({

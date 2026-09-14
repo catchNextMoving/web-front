@@ -3,21 +3,21 @@
 import { cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { MarketIndicatorSettingsDialog } from '../../src/features/market/components/MarketIndicatorSettingsDialog.tsx'
-import { MarketChartMetrics } from '../../src/features/market/components/MarketChartMetrics.tsx'
+import { MarketIndicatorSettingsDialog } from '../../src/modules/market/components/MarketIndicatorSettingsDialog.tsx'
+import { MarketChartMetrics } from '../../src/modules/market/components/MarketChartMetrics.tsx'
 import {
   cloneMarketIndicatorAppearanceSettings,
   defaultMarketIndicatorAppearanceSettings,
-} from '../../src/features/market/marketIndicatorAppearance.ts'
-import { defaultMarketIndicatorSettings } from '../../src/features/market/marketIndicatorSettings.ts'
-import { defaultMarketMovingAverageLines } from '../../src/features/market/marketMovingAverageSettings.ts'
-import { quickMarketIndicatorIds, toggleMarketIndicator } from '../../src/features/market/marketIndicatorRegistry.ts'
-import { useMarketIndicatorCalculationInputs } from '../../src/features/market/useMarketIndicatorCalculationInputs.ts'
-import { createTranslator } from '../../src/i18n/messages.ts'
-import type { MarketListing } from '../../src/lib/api/marketData.ts'
-import { createTimeframeGroups } from '../../src/features/market/marketTimeframes.ts'
-import { MarketChartControls, MarketTimeframeControls } from '../../src/pages/market/MarketChartControls.tsx'
-import { MarketMobileTimeframeControls } from '../../src/pages/market/MarketMobileTimeframeControls.tsx'
+} from '../../src/modules/market/model/marketIndicatorAppearance.ts'
+import { defaultMarketIndicatorSettings } from '../../src/modules/market/model/marketIndicatorSettings.ts'
+import { defaultMarketMovingAverageLines } from '../../src/modules/market/model/marketMovingAverageSettings.ts'
+import { quickMarketIndicatorIds, toggleMarketIndicator } from '../../src/modules/market/model/marketIndicatorRegistry.ts'
+import { useMarketIndicatorCalculationInputs } from '../../src/modules/market/model/useMarketIndicatorCalculationInputs.ts'
+import { createTranslator } from '../../src/app/i18n.ts'
+import type { MarketListing } from '../../src/modules/market/api/marketData.ts'
+import { createTimeframeGroups } from '../../src/modules/market/model/marketTimeframes.ts'
+import { MarketChartControls, MarketTimeframeControls } from '../../src/modules/market/pages/MarketChartControls.tsx'
+import { MarketMobileTimeframeControls } from '../../src/modules/market/pages/MarketMobileTimeframeControls.tsx'
 
 const t = createTranslator('ko')
 

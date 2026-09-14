@@ -89,17 +89,24 @@ Main Server
 
 SSE payload는 delta가 아니라 현재 상태 전체 스냅샷이어야 한다. 이벤트 하나를 놓쳐도 다음 이벤트나 polling 응답만으로 화면을 복구할 수 있어야 한다.
 
-운영과 로컬의 다른 origin 연결 모두 세션 쿠키가 필요하므로 `EventSource`는
-`withCredentials: true`로 생성한다. 연결 직후 이벤트 순서는 `connected`, `snapshot`이며,
+운영과 로컬의 다른 origin 연결 모두 세션 쿠키가 필요하므로 fetch SSE 연결은
+`credentials: 'include'`로 생성한다. 연결 직후 이벤트 순서는 `connected`, `snapshot`이며,
 `snapshot`에는 선택한 thread의 최신 DB 상태가 최대 50개 포함된다. 프론트는 snapshot의
 각 request를 `requestId` 기준으로 전체 교체하고, 실시간 이벤트만 같은 request의 이전 상태와
 부분 병합한다. 이후 `assistantMessageId`로 ASSISTANT 메시지를 갱신한다.
 
-배포 종료의 `server-restarting` 이벤트나 `onerror`에서는 `EventSource.close()`를 호출하지
-않는다. 브라우저 자동 재연결을 유지하고 재연결 후 snapshot을 최종 DB 상태로 반영한다.
+배포 종료의 `server-restarting` 이벤트나 일시적 읽기 오류에서는 연결 수명주기를 종료하지
+않는다. 서버 `retry` 또는 HTTP `Retry-After` 뒤 마지막 이벤트 ID를 `Last-Event-ID`로 전달해
+재연결하고, 재연결 후 snapshot을 최종 DB 상태로 반영한다. 최초 연결의 JSON 오류를 읽어
+`429 ACCOUNT_SSE_CONNECTION_LIMIT_EXCEEDED`와 Redis 관련 `503`을 서로 다른 안내로 표시한다.
 연결 오류 동안에는 PENDING/RUNNING 요청의 polling fallback을 사용하며 정상 snapshot을 받으면
 fallback을 해제한다. 명시적인 close는 컴포넌트 unmount, thread 변경, 또는 백엔드 로그아웃
 요청 직전에 수행한다.
+
+검색 접수 API가 `429 ACCOUNT_SEARCH_RATE_LIMIT_EXCEEDED`와
+`details.retryAfterSeconds`를 반환하면 프론트는 입력 문구와 이미지를 유지한다. 남은 시간을
+초 단위로 표시하고 만료 전에는 버튼과 submit handler 모두에서 재전송을 막으며, 자동으로
+검색을 다시 제출하지 않는다.
 
 이벤트 이름:
 
@@ -316,6 +323,7 @@ SSE 이벤트 발행 전에 DB를 먼저 갱신한다. 그래야 SSE 수신 실�
 
 `FAILED`에서 지원하는 `errorCode`는 다음과 같다.
 
+- `SEARCH_CAPACITY_EXCEEDED`
 - `SEARCH_ENGINE_UNAVAILABLE`
 - `SEARCH_ENGINE_TIMEOUT`
 - `IMAGE_ANALYSIS_FAILED`
@@ -326,6 +334,12 @@ SSE 이벤트 발행 전에 DB를 먼저 갱신한다. 그래야 SSE 수신 실�
 `errorMessage`는 `assistantContentJson`에 포함하지 않는다. 프론트는 입력 패턴 카드를 유지하고
 `errorCode`를 현재 언어의 i18n 문구로 변환한다. 코드가 없거나 알 수 없는 값이면
 `UNKNOWN_SEARCH_ERROR` 문구를 사용하며, 백엔드의 `message`는 실패 안내 문구로 표시하지 않는다.
+
+`SEARCH_CAPACITY_EXCEEDED`는 검색 실행기 worker와 대기열이 모두 찬 경우다. 요청은 이미 생성된
+뒤 `FAILED`로 종결되므로 SSE `chart-search`, polling 응답, 재연결 snapshot의
+`assistantContentJson.errorCode` 어느 경로로 도착해도 "현재 검색 요청이 많습니다. 잠시 후 다시
+시도해 주세요."를 표시한다. 백엔드 진단 `message`/`errorMessage`는 노출하지 않고, 작성 중인
+프롬프트와 새로 선택한 이미지를 유지하며 검색을 자동 재제출하거나 즉시 재시도하지 않는다.
 
 ## 필드 이름 정책
 
@@ -352,6 +366,7 @@ SSE 이벤트 발행 전에 DB를 먼저 갱신한다. 그래야 SSE 수신 실�
 - `RUNNING` 중 `inputPattern`이 있으면 입력 패턴 카드를 먼저 렌더링한다.
 - `FAILED`, `NOT_FOUND`에도 `inputPattern`이 있으면 카드를 유지한다.
 - `FAILED`는 `assistantContentJson.errorCode`를 한·영 i18n 문구로 변환하고 백엔드 문장을 직접 노출하지 않는다.
+- `SEARCH_CAPACITY_EXCEEDED`는 live SSE, polling, 재연결 snapshot에서 동일한 혼잡 안내를 표시하고 자동 재제출하지 않는다.
 - `SUCCEEDED`에는 `inputPattern`과 `resultSet`을 함께 렌더링한다.
 - 알려진 `inputPattern.extractionMethod`가 있으면 입력 패턴 카드 제목에 추출 방식 배지를 표시한다.
 - `extractionMethod`가 없거나 `null`이거나 알 수 없는 값이면 배지를 생략한다.

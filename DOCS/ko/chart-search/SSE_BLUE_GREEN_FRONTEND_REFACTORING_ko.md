@@ -19,7 +19,7 @@
 
 다음과 같이 개선했다.
 
-- 공통 SSE 클라이언트를 `src/lib/api/chartSearchStream.ts`로 분리했다.
+- 공통 SSE 클라이언트를 `src/modules/search/api/chartSearchStream.ts`로 분리했다.
 - `EventSource`를 `withCredentials: true`로 생성해 세션 쿠키를 포함했다.
 - 최초 연결과 자동 재연결 뒤 전달되는 `snapshot` 및 실시간 `chart-search` 이벤트를
   `requestId` 기준으로 멱등 조정했다.
@@ -60,7 +60,7 @@
 
 - 상태를 깊은 동등성으로 비교하고 실제 변경이 있을 때만 transition을 생성했다.
 - thread/message 재조회는 실제 상태 전환이 확인된 경우에만 수행했다.
-- 순수 상태 로직을 `src/features/search/chartSearchRealtimeState.ts`로 분리했다.
+- 순수 상태 로직을 `src/modules/workspace/model/chartSearchMessageState.ts`로 분리했다.
 
 개선 효과:
 
@@ -190,6 +190,19 @@ snapshot을 spread 병합하고 있었다. 새 snapshot에서 빠진 과거 `err
 실제 운영 검증에서는 블루 인스턴스에 연결된 검색을 진행한 상태로 그린 인스턴스로 트래픽을
 전환하고, 자동 재연결 뒤 snapshot으로 같은 request가 복구되는지 확인해야 한다. 이는 배포
 인프라가 포함되는 E2E 항목이며 프론트 단위·통합 테스트의 대체 대상은 아니다.
+
+## 연결 제한 후속 대응
+
+계정당 SSE 연결 한도와 Redis 연결 레지스트리가 추가된 뒤에는 native `EventSource.onerror`만으로
+`429 ACCOUNT_SSE_CONNECTION_LIMIT_EXCEEDED`와 Redis 관련 `503`을 구분할 수 없었다.
+현재 구현은 credential 쿠키를 포함한 fetch 응답 스트림으로 SSE를 파싱한다. 최초 HTTP 상태와
+JSON machine code를 읽어 서로 다른 한·영 안내를 표시하고, 진행 요청은 기존 polling으로
+복구한다. 재연결은 서버 `retry` 또는 `Retry-After`를 따르며 마지막 SSE `id`를
+`Last-Event-ID`로 보내 기존 Blue/Green 구독 인계 계약을 유지한다.
+
+검색 접수의 `429 ACCOUNT_SEARCH_RATE_LIMIT_EXCEEDED`는 별도 제출 오류로 처리한다.
+`details.retryAfterSeconds` 카운트다운 동안 버튼과 handler 재전송을 막고 입력 문구와 이미지를
+유지하며 자동 검색 재시도는 하지 않는다.
 
 ## 로그아웃 생명주기 보강
 

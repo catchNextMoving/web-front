@@ -33,7 +33,7 @@ PortOne 기반 결제 계약 및 PG 심사에서 자주 확인하는 항목을 �
 
 관련 파일:
 
-- `src/components/BusinessFooter.tsx`
+- `src/modules/shell/components/BusinessFooter.tsx`
 
 현재 푸터에 노출해야 하는 항목:
 
@@ -63,7 +63,7 @@ PortOne 기반 결제 계약 및 PG 심사에서 자주 확인하는 항목을 �
 
 관련 파일:
 
-- `src/pages/legal/LegalPage.tsx`
+- `src/modules/legal/pages/LegalPage.tsx`
 
 확인 항목:
 

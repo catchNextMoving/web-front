@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, render, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 const chartMocks = vi.hoisted(() => {
@@ -92,16 +92,16 @@ vi.mock('lightweight-charts', () => ({
   createChart: chartMocks.createChart,
 }))
 
-import { MarketCandlestickChart } from '../../src/features/market/components/MarketCandlestickChart.tsx'
+import { MarketCandlestickChart } from '../../src/modules/market/components/MarketCandlestickChart.tsx'
 import {
   cloneMarketIndicatorAppearanceSettings,
   defaultMarketIndicatorAppearanceSettings,
-} from '../../src/features/market/marketIndicatorAppearance.ts'
-import { defaultMarketIndicatorSettings } from '../../src/features/market/marketIndicatorSettings.ts'
-import type { MarketIndicatorId } from '../../src/features/market/marketIndicatorDefinitions.ts'
-import { defaultMarketMovingAverageLines } from '../../src/features/market/marketMovingAverageSettings.ts'
-import { createTranslator } from '../../src/i18n/messages.ts'
-import type { MarketCandle } from '../../src/lib/api/marketData.ts'
+} from '../../src/modules/market/model/marketIndicatorAppearance.ts'
+import { defaultMarketIndicatorSettings } from '../../src/modules/market/model/marketIndicatorSettings.ts'
+import type { MarketIndicatorId } from '../../src/modules/market/model/marketIndicatorDefinitions.ts'
+import { defaultMarketMovingAverageLines } from '../../src/modules/market/model/marketMovingAverageSettings.ts'
+import { createTranslator } from '../../src/app/i18n.ts'
+import type { MarketCandle } from '../../src/modules/market/api/marketData.ts'
 
 beforeEach(() => {
   chartMocks.reset()
@@ -114,12 +114,13 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
 describe('market chart renderer lifecycle', () => {
-  test('mobile gestures release vertical page scrolling and restore desktop behavior without resetting the chart', () => {
+  test('mobile gestures keep price-axis scaling while releasing page scrolling and restore desktop behavior without resetting the chart', () => {
     let onMediaChange = () => {}
     const media = {
       matches: true,
@@ -131,7 +132,10 @@ describe('market chart renderer lifecycle', () => {
     const chartApi = chartMocks.state.chart!
     expect(chartApi.applyOptions).toHaveBeenLastCalledWith({
       handleScroll: { horzTouchDrag: true, vertTouchDrag: false },
-      handleScale: { axisPressedMouseMove: false, pinch: true },
+      handleScale: {
+        axisPressedMouseMove: { price: true, time: false },
+        pinch: true,
+      },
       layout: { panes: { enableResize: false } },
     })
     chartApi.timeScale().setVisibleLogicalRange({ from: 10, to: 20 })
@@ -141,7 +145,10 @@ describe('market chart renderer lifecycle', () => {
     })
     expect(chartApi.applyOptions).toHaveBeenLastCalledWith({
       handleScroll: { horzTouchDrag: true, vertTouchDrag: true },
-      handleScale: { axisPressedMouseMove: true, pinch: true },
+      handleScale: {
+        axisPressedMouseMove: { price: true, time: true },
+        pinch: true,
+      },
       layout: { panes: { enableResize: true } },
     })
     expect(chartMocks.createChart).toHaveBeenCalledOnce()
@@ -229,6 +236,57 @@ describe('market chart renderer lifecycle', () => {
     }))
   })
 
+  test.each(['append', 'prepend'] as const)('%s during a drag waits and anchors to the release viewport', (direction) => {
+    vi.useFakeTimers()
+    const initialCandles = createCandles(100, 101)
+    const onLoadMoreAfter = vi.fn()
+    const onLoadMoreBefore = vi.fn()
+    const props = { onLoadMoreAfter, onLoadMoreBefore }
+    const { container, rerender } = render(chart(initialCandles, createTranslator('ko'), props))
+    const chartApi = chartMocks.state.chart!
+    const priceSeries = chartMocks.state.series[0]
+    const chartContainer = container.firstElementChild!.firstElementChild!
+    chartApi.timeScale().setVisibleLogicalRange({ from: 20, to: 60 })
+    fireEvent.mouseDown(chartContainer, { button: 0 })
+
+    const nextCandles = direction === 'append' ? createCandles(280, 101) : createCandles(200, 1)
+    rerender(chart(nextCandles, createTranslator('ko'), props))
+    expect(priceSeries.setData).toHaveBeenCalledOnce()
+
+    // The user continues moving while the response is waiting to be applied.
+    chartApi.timeScale().setVisibleLogicalRange({ from: 35, to: 75 })
+    priceSeries.barsInLogicalRange.mockReturnValue({ barsAfter: 0, barsBefore: 0 })
+    act(() => chartApi.emitVisibleRange())
+    expect(onLoadMoreAfter).not.toHaveBeenCalled()
+    expect(onLoadMoreBefore).not.toHaveBeenCalled()
+    act(() => vi.advanceTimersByTime(500))
+    expect(priceSeries.setData).toHaveBeenCalledOnce()
+
+    // Release outside the chart must still flush the pending update.
+    fireEvent.mouseUp(document, { button: 0 })
+    act(() => vi.advanceTimersByTime(120))
+    expect(priceSeries.setData).toHaveBeenCalledTimes(2)
+    expect(chartApi.timeScale().getVisibleLogicalRange()).toEqual(direction === 'append'
+      ? { from: 35, to: 75 }
+      : { from: 135, to: 175 })
+  })
+
+  test('keeps only the latest pending batch and discards it when the chart is reset', () => {
+    vi.useFakeTimers()
+    const { container, rerender } = renderChart(createCandles(100), createTranslator('ko'))
+    const oldSeries = chartMocks.state.series[0]
+    fireEvent.mouseDown(container.firstElementChild!.firstElementChild!, { button: 0 })
+    rerender(chart(createCandles(200), createTranslator('ko')))
+    rerender(chart(createCandles(300), createTranslator('ko')))
+    expect(oldSeries.setData).toHaveBeenCalledOnce()
+
+    rerender(chart(createCandles(10, 1000), createTranslator('ko'), { resetKey: 'another-symbol' }))
+    fireEvent.mouseUp(document, { button: 0 })
+    act(() => vi.advanceTimersByTime(500))
+    expect(oldSeries.setData).toHaveBeenCalledOnce()
+    expect(chartMocks.state.series.at(-1)?.setData).toHaveBeenCalledOnce()
+  })
+
   test('series replacement events do not trigger lazy loading callbacks', async () => {
     const onLoadMoreAfter = vi.fn()
     const onLoadMoreBefore = vi.fn()
@@ -312,6 +370,7 @@ function chart(
   t: ReturnType<typeof createTranslator>,
   options: {
     activeIndicators?: MarketIndicatorId[]
+    resetKey?: string
     onLoadMoreAfter?: (minimumCandleCount?: number) => void
     onLoadMoreBefore?: (minimumCandleCount?: number) => void
   } = {},
@@ -329,7 +388,7 @@ function chart(
       movingAverageLines={defaultMarketMovingAverageLines}
       onLoadMoreAfter={options.onLoadMoreAfter}
       onLoadMoreBefore={options.onLoadMoreBefore}
-      resetKey="renderer-test"
+      resetKey={options.resetKey ?? 'renderer-test'}
       t={t}
       volumeUnit="BTC"
     />

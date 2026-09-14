@@ -19,7 +19,7 @@ effects were also mixed in one React hook.
 
 The implementation was improved as follows:
 
-- Extracted the SSE client into `src/lib/api/chartSearchStream.ts`.
+- Extracted the SSE client into `src/modules/search/api/chartSearchStream.ts`.
 - Created `EventSource` with `withCredentials: true` for session cookies.
 - Reconciled initial/reconnect `snapshot` and live `chart-search` events idempotently by `requestId`.
 - Kept EventSource open on `server-restarting` and `onerror` so browser reconnect remained active.
@@ -60,7 +60,7 @@ Solution:
 - Used deep equality and produced transitions only for real state changes.
 - Triggered message/thread reloads only from meaningful transitions.
 - Extracted pure reconciliation logic into
-  `src/features/search/chartSearchRealtimeState.ts`.
+  `src/modules/workspace/model/chartSearchMessageState.ts`.
 
 Maintenance improvement:
 
@@ -191,6 +191,20 @@ They were renamed to `inProgress` so the code vocabulary matches the state model
 The remaining operational E2E check is to keep a search running on the blue instance, switch traffic
 to green, and verify that automatic reconnect plus snapshot restores the same request. This depends
 on deployment infrastructure and is not replaceable by frontend unit/integration tests.
+
+## Connection-limit Follow-up
+
+After adding the per-account SSE cap and Redis connection registry, native `EventSource.onerror`
+could not distinguish `429 ACCOUNT_SSE_CONNECTION_LIMIT_EXCEEDED` from Redis-related `503`
+responses. The current implementation parses SSE through a credentialed fetch response stream. It
+reads the initial HTTP status and JSON machine code, renders distinct localized guidance, and keeps
+the existing polling recovery for active requests. Reconnection follows the server `retry` value or
+`Retry-After` and sends the latest SSE `id` as `Last-Event-ID`, preserving Blue/Green subscription
+handoff.
+
+Search-admission `429 ACCOUNT_SEARCH_RATE_LIMIT_EXCEEDED` is handled separately. The UI blocks both
+button and handler resubmission during the `details.retryAfterSeconds` countdown, preserves the prompt
+and image, and does not automatically retry the search.
 
 ## Logout Lifecycle Hardening
 

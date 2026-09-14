@@ -2,27 +2,27 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   chartTargetPath,
-} from '../../src/features/search/chartSearchPresentation.ts'
-import { readInputPattern } from '../../src/features/search/chartInputPattern.ts'
-import { readResultSet } from '../../src/features/search/chartSearchResponse.ts'
+} from '../../src/modules/search/model/chartSearchPresentation.ts'
+import { readInputPattern } from '../../src/modules/search/model/chartInputPattern.ts'
+import { readResultSet } from '../../src/modules/search/model/chartSearchResponse.ts'
 import {
   createSearchContentJson,
   defaultSearchPreferences,
-} from '../../src/features/search/searchPreferences.ts'
-import { getInitialMarketListing } from '../../src/features/market/marketCatalogSelection.ts'
-import { parseMarketCatalog } from '../../src/lib/api/marketData.ts'
+} from '../../src/modules/search/model/searchPreferences.ts'
+import { getInitialMarketListing } from '../../src/modules/market/model/marketCatalogSelection.ts'
+import { parseMarketCatalog } from '../../src/modules/market/api/marketData.ts'
 
-test('default search preferences send the complete ANY contract', () => {
+test('default search preferences require an exact timeframe and the same asset class', () => {
   assert.deepEqual(createSearchContentJson(defaultSearchPreferences), {
     resultLimit: 20,
     resultOffset: 0,
     searchPreferences: {
-      assetScope: 'ANY_ASSET_CLASS',
+      assetScope: 'SAME_ASSET_CLASS',
       instrumentTypeScope: 'ANY',
       productFormScope: 'ANY',
       searchProfile: 'fixed_window',
       symbolMode: 'ANY_SYMBOL',
-      timeframeMode: 'ANY_TIMEFRAME',
+      timeframeMode: 'EXACT_TIMEFRAME',
     },
   })
 })

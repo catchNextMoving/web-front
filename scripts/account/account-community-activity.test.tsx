@@ -10,14 +10,14 @@ const communityMocks = vi.hoisted(() => ({
   getMyCommunityPosts: vi.fn(),
 }))
 
-vi.mock('../../src/lib/api/community.ts', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../src/lib/api/community.ts')>()),
+vi.mock('../../src/modules/community/api/community.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/modules/community/api/community.ts')>()),
   getMyCommunityComments: communityMocks.getMyCommunityComments,
   getMyCommunityPosts: communityMocks.getMyCommunityPosts,
 }))
 
-import { createTranslator } from '../../src/i18n/messages.ts'
-import { AccountCommunityActivity } from '../../src/features/account/communityActivity/AccountCommunityActivity.tsx'
+import { createTranslator } from '../../src/app/i18n.ts'
+import { AccountCommunityActivity } from '../../src/modules/account/communityActivity/components/AccountCommunityActivity.tsx'
 
 const t = createTranslator('ko')
 

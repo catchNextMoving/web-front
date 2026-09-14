@@ -145,7 +145,7 @@ Feature 지표는 한 줄에 표시하며, `totalProcessedRowCount`가 없으면
 - 실행이 아직 없거나 실행 조회가 실패해도 해당 월의 현재 task 조회를 제공한다. `FAILED`, `SOURCE_INCOMPLETE`, 시장·심볼 필터와 단계별 실패 상세를 재사용한다.
 - 실행 당시 결과는 `steps[].metrics`, 복구 집계는 **대상 월 전체의 현재 상태**다. 선택 요청 심볼만의 집계로 표시하지 않는다.
 - 자동 polling은 없다. 상단 새로고침 및 진행 영역의 새로고침으로 상태를 갱신한다. 완료 단계 보존 및 동일 범위 재요청 시 재개 안내를 제공한다.
-- 한국어·영어 메시지는 `src/i18n/adminMonthly.ts`에 정의한다.
+- 한국어·영어 메시지는 `src/modules/admin/messages/adminMonthly.ts`에 정의한다.
 
 기준 계약: `backend/weasel/DOCS/ko/batch/monthly-recovery-frontend-integration_ko.md`.
 
@@ -166,7 +166,12 @@ Feature 지표는 한 줄에 표시하며, `totalProcessedRowCount`가 없으면
 `statusGroup=UNFINISHED`를 보낸다. `UNFINISHED`는 `COMPLETED`가 아닌 모든 상태다.
 
 심볼 작업 행을 선택하면 같은 행 바로 아래에 상세를 펼친다. 상세에는 단계별 시작·완료 시각,
-파일 확인·적재 상태, 실패 단계와 오류 메시지를 표시한다.
+파일 확인·적재 상태, 실패 단계와 오류 메시지를 표시한다. `GENERATING_FEATURES`는
+`벡터 생성·저장`으로 표시하고 기존 단계 전체 시간과 함께 timeline의
+`featurePreparationDurationMs`(준비: 조회·계산), `featureQueueDurationMs`(저장 대기),
+`featureWriteDurationMs`(저장·커밋)를 표시한다. 세 필드의 null 또는 누락은 측정값 없음으로,
+0은 유효한 측정값으로 취급한다. 저장·커밋 시간은 묶음 트랜잭션이 공유하는 시간이므로
+여러 종목의 값을 합산하지 않는다.
 
 날짜별 심볼 변경은 다음 이벤트만 다룬다.
 
@@ -213,34 +218,34 @@ Feature 지표는 한 줄에 표시하며, `totalProcessedRowCount`가 없으면
 
 ## 프론트 모듈 경계
 
-- `src/pages/admin/AdminBinanceBatchPage.tsx`: 페이지 조합, 포매터, 접근 제어 화면
-- `src/lib/api/adminBatch.ts`: 외부 import를 유지하는 API 클라이언트와 배럴
-- `src/lib/api/adminBatchTypes.ts`: 실행, 대상일 run, 심볼 run, 생명주기 계약 타입
-- `src/lib/api/adminBatchParsers.ts`: 백엔드 응답의 런타임 검증과 변환
-- `src/lib/api/adminBatchJobTypes.ts`: 모든 Job과 월별 복구 계약 타입
-- `src/lib/api/adminBatchJobParsers.ts`: 공통 Job·step·복구 응답 런타임 검증
-- `src/lib/api/adminBatchResponseReaders.ts`: 배치 응답 파서가 공유하는 원시 타입·페이지 검증기
-- `src/features/admin/batch/useAdminBatchJobExecutions.ts`: 공통 현재 실행, 이력과 선택 상세
-- `src/features/admin/batch/useAdminHistoricalRecoveryTasks.ts`: 월별 복구 task 필터, 목록과 선택 상세
-- `src/features/admin/batch/useAdminBatchExecutions.ts`: 현재 실행과 실제 실행 이력
-- `src/features/admin/batch/useAdminBatchRuns.ts`: 대상일 run 목록과 선택 상세
-- `src/features/admin/batch/useAdminBatchSymbolRuns.ts`: 선택 run의 심볼 목록과 심볼 상세
-- `src/features/admin/batch/useAdminLifecycleEvents.ts`: 대상일별 또는 전체 심볼 변경 이벤트
-- `src/features/admin/batch/useAdminBatchTargetDay.ts`: run·심볼·변경 이벤트 컨트롤러를 충돌 없이 묶는 대상일 조합
-- `src/features/admin/batch/useAdminBatchManualRequests.ts`: 일일·월별 수동 요청 생성, 공통 이력과 선택 상세
-- `src/features/admin/batch/useAdminMonthlyRequestExecution.ts`: 요청 ID로 월별 실행 이력을 찾아 최신 실행 상세 조회
-- `src/features/admin/batch/components/AdminBatchMonthlyRequestProgress.tsx`: 연결된 실행과 월 전체 복구 task 조회 조합
-- `src/features/admin/batch/adminBatchManual.ts`: 입력 정규화, 생성 봉 계산과 검증
-- `src/features/admin/batch/useAdminSymbolLifecycle.ts`: 최신 심볼 상태
-- `src/features/admin/batch/useAdminBatchDashboard.ts`: 도메인별 컨트롤러 네임스페이스와 공통 새로고침 조합
-- `src/features/admin/batch/components/AdminBatchJobExecutionView.tsx`: 현재 Job과 실행 이력 조합
-- `src/features/admin/batch/components/AdminBatchJobExecutionDetail.tsx`: 공통 step 및 일일 Job 상세
-- `src/features/admin/batch/components/AdminBatchHistoricalRecovery.tsx`: 월별 복구 요약, 필터, task 상세
-- `src/features/admin/batch/components/AdminBatchJobMetrics.tsx`: Job 상세의 공통 지표 표현
-- `src/features/admin/batch/components`: 나머지 영역별 표시 컴포넌트
-- `src/features/admin/batch/AdminBatchDashboard.module.css`: 페이지 셸, 공통 패널, 대상일 작업 스타일
-- `src/features/admin/batch/components/*.module.css`: 실행, 내비게이션, 현재 심볼 등 컴포넌트 전용 스타일
-- `src/i18n/adminBatch.ts`, `src/i18n/adminMonthly.ts`: 한국어·영어 배치 운영 및 월별 요청 문구
+- `src/modules/admin/pages/AdminBinanceBatchPage.tsx`: 페이지 조합, 포매터, 접근 제어 화면
+- `src/modules/admin/batch/api/adminBatch.ts`: 외부 import를 유지하는 API 클라이언트와 배럴
+- `src/modules/admin/batch/api/adminBatchTypes.ts`: 실행, 대상일 run, 심볼 run, 생명주기 계약 타입
+- `src/modules/admin/batch/api/adminBatchParsers.ts`: 백엔드 응답의 런타임 검증과 변환
+- `src/modules/admin/batch/api/adminBatchJobTypes.ts`: 모든 Job과 월별 복구 계약 타입
+- `src/modules/admin/batch/api/adminBatchJobParsers.ts`: 공통 Job·step·복구 응답 런타임 검증
+- `src/modules/admin/batch/api/adminBatchResponseReaders.ts`: 배치 응답 파서가 공유하는 원시 타입·페이지 검증기
+- `src/modules/admin/batch/model/useAdminBatchJobExecutions.ts`: 공통 현재 실행, 이력과 선택 상세
+- `src/modules/admin/batch/model/useAdminHistoricalRecoveryTasks.ts`: 월별 복구 task 필터, 목록과 선택 상세
+- `src/modules/admin/batch/model/useAdminBatchExecutions.ts`: 현재 실행과 실제 실행 이력
+- `src/modules/admin/batch/model/useAdminBatchRuns.ts`: 대상일 run 목록과 선택 상세
+- `src/modules/admin/batch/model/useAdminBatchSymbolRuns.ts`: 선택 run의 심볼 목록과 심볼 상세
+- `src/modules/admin/batch/model/useAdminLifecycleEvents.ts`: 대상일별 또는 전체 심볼 변경 이벤트
+- `src/modules/admin/batch/model/useAdminBatchTargetDay.ts`: run·심볼·변경 이벤트 컨트롤러를 충돌 없이 묶는 대상일 조합
+- `src/modules/admin/batch/model/useAdminBatchManualRequests.ts`: 일일·월별 수동 요청 생성, 공통 이력과 선택 상세
+- `src/modules/admin/batch/model/useAdminMonthlyRequestExecution.ts`: 요청 ID로 월별 실행 이력을 찾아 최신 실행 상세 조회
+- `src/modules/admin/batch/components/AdminBatchMonthlyRequestProgress.tsx`: 연결된 실행과 월 전체 복구 task 조회 조합
+- `src/modules/admin/batch/model/adminBatchManual.ts`: 입력 정규화, 생성 봉 계산과 검증
+- `src/modules/admin/batch/model/useAdminSymbolLifecycle.ts`: 최신 심볼 상태
+- `src/modules/admin/batch/model/useAdminBatchDashboard.ts`: 도메인별 컨트롤러 네임스페이스와 공통 새로고침 조합
+- `src/modules/admin/batch/components/AdminBatchJobExecutionView.tsx`: 현재 Job과 실행 이력 조합
+- `src/modules/admin/batch/components/AdminBatchJobExecutionDetail.tsx`: 공통 step 및 일일 Job 상세
+- `src/modules/admin/batch/components/AdminBatchHistoricalRecovery.tsx`: 월별 복구 요약, 필터, task 상세
+- `src/modules/admin/batch/components/AdminBatchJobMetrics.tsx`: Job 상세의 공통 지표 표현
+- `src/modules/admin/batch/components`: 나머지 영역별 표시 컴포넌트
+- `src/modules/admin/batch/components/AdminBatchDashboard.module.css`: 페이지 셸, 공통 패널, 대상일 작업 스타일
+- `src/modules/admin/batch/components/*.module.css`: 실행, 내비게이션, 현재 심볼 등 컴포넌트 전용 스타일
+- `src/modules/admin/messages/adminBatch.ts`, `src/modules/admin/messages/adminMonthly.ts`: 한국어·영어 배치 운영 및 월별 요청 문구
 
 페이지 컴포넌트에서 직접 API를 호출하거나, 실제 실행과 대상일 run의 상태를 하나의 서버 상태로
 합치지 않는다.

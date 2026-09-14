@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
-import { HistoricalCaseCarousel } from '../../src/features/home/HistoricalCaseCarousel'
-import { RecentCaseCarousel } from '../../src/features/home/RecentCaseCarousel'
-import { StoryCaseCarousel } from '../../src/features/home/StoryCaseCarousel'
-import { createTranslator } from '../../src/i18n/messages'
+import { HistoricalCaseCarousel } from '../../src/modules/home/components/HistoricalCaseCarousel'
+import { RecentCaseCarousel } from '../../src/modules/home/components/RecentCaseCarousel'
+import { StoryCaseCarousel } from '../../src/modules/home/components/StoryCaseCarousel'
+import { createTranslator } from '../../src/app/i18n'
 
 const t = createTranslator('ko')
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals() })

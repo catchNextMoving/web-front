@@ -3,8 +3,8 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, test } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
-import { BusinessFooter } from '../../src/components/BusinessFooter.tsx'
-import { createTranslator } from '../../src/i18n/messages.ts'
+import { BusinessFooter } from '../../src/modules/shell/components/BusinessFooter.tsx'
+import { createTranslator } from '../../src/app/i18n.ts'
 
 afterEach(() => cleanup())
 

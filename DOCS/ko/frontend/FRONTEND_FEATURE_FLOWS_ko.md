@@ -6,10 +6,11 @@
 
 관련 파일:
 
-- `src/App.tsx`
-- `src/components/AppHeader.tsx`
-- `src/features/auth/useAuthFlow.ts`
-- `src/lib/api/auth.ts`
+- `src/app/App.tsx`
+- `src/modules/shell/components/AppHeader.tsx`
+- `src/app/useApplicationSession.ts`
+- `src/modules/auth/model/useAuthFlow.ts`
+- `src/modules/auth/api/auth.ts`
 
 흐름:
 
@@ -29,16 +30,17 @@
 
 관련 파일:
 
-- `src/App.tsx`
-- `src/AppRoutes.tsx`
-- `src/features/auth/useAuthFlow.ts`
-- `src/lib/api/auth.ts`
+- `src/app/App.tsx`
+- `src/app/AppRoutes.tsx`
+- `src/app/useApplicationSession.ts`
+- `src/modules/auth/model/useAuthFlow.ts`
+- `src/modules/auth/api/auth.ts`
 
 흐름:
 
 1. `/auth/callback` 경로 진입
 2. React Router가 `/auth/callback` route를 렌더링
-3. `useAuthFlow()`가 현재 route를 `authCallback`으로 판별하고 `getCurrentUser()` 호출
+3. 앱이 현재 route를 `authCallback`으로 판별해 `isAuthCallback`을 전달하고, `useAuthFlow()`가 `getCurrentUser()` 호출
 4. 사용자 조회 성공 시 `authUser` 갱신
 5. `VITE_PHONE_VERIFICATION_PROMPT_ENABLED=true`이고 본인인증 대상이면 `PhoneVerificationPromptModal` 표시. 현재 기본값은 비활성화
 6. `useNavigate('/', { replace: true })`로 URL을 `/`로 교체하고 home으로 이동
@@ -52,7 +54,7 @@
 
 관련 파일:
 
-- `src/lib/api/auth.ts`
+- `src/modules/auth/api/auth.ts`
 
 API:
 
@@ -75,8 +77,9 @@ GET /api/v1/auth/me
 
 관련 파일:
 
-- `src/features/auth/useAuthFlow.ts`
-- `src/lib/api/auth.ts`
+- `src/app/useApplicationSession.ts`
+- `src/modules/auth/model/useAuthFlow.ts`
+- `src/modules/auth/api/auth.ts`
 
 API:
 
@@ -86,7 +89,7 @@ POST /api/v1/auth/logout
 
 호출 순서:
 
-1. 차트 검색 EventSource를 동기적으로 닫고 polling interval 정리
+1. 차트 검색 fetch SSE를 AbortController로 동기 종료하고 polling interval 정리
 2. 백엔드 로그아웃 API 호출
 3. 성공하면 인증 상태 정리
 4. 실패하면 로그인 상태를 유지하고 선택 thread의 SSE 재연결
@@ -98,17 +101,20 @@ POST /api/v1/auth/logout
 
 ## 본인인증 유도 모달
 
+`src/app/useApplicationSession.ts`가 로그인 완료 시 인증 사용자를 `{ id, identityVerified }`로 변환해 본인인증 유도에 전달하고, 인증 완료 callback을 사용자 재조회에 연결합니다. auth는 라우트 객체나 identity를 모르고, identity도 `AuthUser`를 참조하지 않습니다. 세션 종료 뒤 도착한 인증 결과는 사용자 재조회나 성공 알림에 반영하지 않습니다. 기존 유도 기능 플래그와 사용자별 노출 정책은 유지합니다.
+
 관련 파일:
 
-- `src/features/auth/useAuthFlow.ts`
-- `src/features/identity/useIdentityVerificationPrompt.ts`
-- `src/features/identity/identityVerificationFlow.ts`
-- `src/features/identity/portone.ts`
-- `src/features/identity/useIdentityVerificationRedirectResult.ts`
-- `src/features/identity/components/PhoneVerificationPromptModal.tsx`
-- `src/pages/identity/IdentityVerificationRedirectPage.tsx`
-- `src/lib/api/auth.ts`
-- `src/lib/api/identity.ts`
+- `src/app/useApplicationSession.ts`
+- `src/modules/auth/model/useAuthFlow.ts`
+- `src/modules/identity/model/useIdentityVerificationPrompt.ts`
+- `src/modules/identity/model/identityVerificationFlow.ts`
+- `src/modules/identity/model/portone.ts`
+- `src/modules/identity/model/useIdentityVerificationRedirectResult.ts`
+- `src/modules/identity/components/PhoneVerificationPromptModal.tsx`
+- `src/modules/identity/pages/IdentityVerificationRedirectPage.tsx`
+- `src/modules/auth/api/auth.ts`
+- `src/modules/identity/api/identity.ts`
 
 노출 조건:
 
@@ -142,16 +148,16 @@ prepare API -> PortOne requestIdentityVerification -> complete API -> /me 재조
 
 관련 파일:
 
-- `src/pages/home/HomePage.tsx`
-- `src/pages/workspace/WorkspacePage.tsx`
-- `src/features/search/useChartAttachment.ts`
-- `src/features/search/useChartSearchFlow.ts`
-- `src/features/search/useChartSearchRealtime.ts`
-- `src/features/workspace/useWorkspaceThreads.ts`
-- `src/features/workspace/useWorkspaceMessages.ts`
-- `src/types.ts`
-- `src/lib/api/chat.ts`
-- `src/lib/api/marketData.ts`
+- `src/modules/home/pages/HomePage.tsx`
+- `src/modules/workspace/pages/WorkspacePage.tsx`
+- `src/modules/search/model/useChartAttachment.ts`
+- `src/modules/workspace/model/useWorkspaceSearchFlow.ts`
+- `src/modules/search/model/useChartSearchRealtime.ts`
+- `src/modules/workspace/model/useWorkspaceThreads.ts`
+- `src/modules/workspace/model/useWorkspaceMessages.ts`
+- `src/shared/types.ts`
+- `src/modules/workspace/api/chat.ts`
+- `src/modules/market/api/marketData.ts`
 
 흐름:
 
@@ -163,14 +169,20 @@ prepare API -> PortOne requestIdentityVerification -> complete API -> /me 재조
 6. `submitMessage()`가 `POST /api/v1/chat/threads` 또는 `POST /api/v1/chat/threads/{threadId}/messages`로 `multipart/form-data` 전송
 7. `contentJson`에는 `resultLimit`과 `searchPreferences`를 담음
 8. 백엔드는 USER 메시지 저장, 비동기 차트 검색 요청 생성 후 빠르게 응답
-9. 워크스페이스는 메시지를 다시 조회하고 `GET /api/v1/chart-search/stream?threadId={threadId}`를 `withCredentials: true`인 `EventSource`로 구독
-10. 최초 연결과 자동 재연결의 `snapshot`은 `requestId` 기준으로 전체 교체하고, `chart-search` 실시간 이벤트만 이전 상태와 부분 병합
+9. 워크스페이스는 메시지를 다시 조회하고 `GET /api/v1/chart-search/stream?threadId={threadId}`를 `credentials: 'include'`인 fetch 응답 스트림으로 구독
+10. 최초 연결과 재연결의 `snapshot`은 `requestId` 기준으로 전체 교체하고, `chart-search` 실시간 이벤트만 이전 상태와 부분 병합
 11. 각 상태의 `assistantMessageId`로 기존 ASSISTANT 메시지를 찾아 `assistantContentJson`을 반영
 12. SSE를 사용할 수 없거나 연결 에러가 나면 PENDING/RUNNING 요청에 대해 `GET /api/v1/chart-search/requests/{requestId}` polling fallback 사용
-13. 정상 snapshot을 받으면 polling fallback을 해제하며, `server-restarting`과 `onerror`에서는 연결을 닫지 않고 브라우저 자동 재연결 유지
+13. 정상 snapshot을 받으면 polling fallback을 해제한다. 연결 오류는 HTTP code로 4개 연결 초과와 Redis 장애를 구분해 안내하고, `Retry-After` 뒤 `Last-Event-ID`로 재연결한다.
 14. `RUNNING` 중에도 `contentJson.inputPattern`이 있으면 검색에 사용된 입력 패턴 카드를 먼저 렌더링
 15. 검색이 `SUCCEEDED`가 되면 같은 ASSISTANT 메시지의 `contentJson.inputPattern`과 `contentJson.resultSet`을 함께 렌더링
-16. 워크스페이스 메시지 타임라인은 새 메시지와 검색 상태 갱신 시 최신 메시지 위치로 스크롤 유지
+16. 처음 연 세션과 명시적 검색 전송은 최신 이력으로 이동한다. 과거 이력을 읽는 중에는 결과 갱신으로 맨 아래에 이동하지 않으며, 차트에서 뒤로 가거나 다른 세션에서 돌아오면 세션별로 보던 이력 위치와 입력 패턴·추가 결과의 펼침 상태를 복원한다.
+
+검색 접수가 `429 ACCOUNT_SEARCH_RATE_LIMIT_EXCEEDED`로 거절되면 문구와 이미지를 유지하고
+`details.retryAfterSeconds` 카운트다운을 표시한다. 남은 시간이 끝날 때까지 즉시 재전송을 막고
+검색 요청을 자동 재시도하지 않는다.
+
+이력 위치는 프론트 메모리에만 저장한다. 페이지 새로고침·로그아웃 시 초기화하고 세션 삭제 시 해당 기록을 제거한다. 로딩 화면은 저장 위치를 덮어쓰지 않으며 이미지 로딩 등으로 높이가 달라지면 보던 메시지와 화면 내 offset을 기준으로 복원한다. 백엔드 API 변경은 없다.
 
 차트 검색 진행 상태와 메인 서버/검색 서버 간 권장 계약은 `DOCS/ko/chart-search/PROGRESSIVE_CHART_SEARCH_CONTRACT_ko.md`를 기준으로 본다. 단, 해당 문서는 구현 기준안이며 서버 구현자는 더 나은 구조가 있으면 비판적으로 검토하고 대안을 제시할 수 있다.
 
@@ -217,10 +229,10 @@ image/jpeg
 
 관련 파일:
 
-- `src/pages/workspace/WorkspacePage.tsx`
-- `src/pages/workspace/WorkspaceSearchResults.tsx`
-- `src/lib/api/chat.ts`
-- `src/lib/api/marketData.ts`
+- `src/modules/workspace/pages/WorkspacePage.tsx`
+- `src/modules/workspace/components/WorkspaceSearchResults.tsx`
+- `src/modules/workspace/api/chat.ts`
+- `src/modules/market/api/marketData.ts`
 
 흐름:
 
@@ -239,12 +251,12 @@ image/jpeg
 
 관련 파일:
 
-- `src/pages/market/MarketChartPage.tsx`
-- `src/pages/market/MarketChartControls.tsx`
-- `src/features/market/useMarketCandles.ts`
-- `src/features/market/marketCandleCache.ts`
-- `src/features/market/components/MarketCandlestickChart.tsx`
-- `src/lib/api/marketData.ts`
+- `src/modules/market/pages/MarketChartPage.tsx`
+- `src/modules/market/pages/MarketChartControls.tsx`
+- `src/modules/market/model/useMarketCandles.ts`
+- `src/modules/market/model/marketCandleCache.ts`
+- `src/modules/market/components/MarketCandlestickChart.tsx`
+- `src/modules/market/api/marketData.ts`
 
 경로:
 
@@ -268,7 +280,9 @@ image/jpeg
 6. 사용자는 이후에도 자산군, 거래소, 상품 유형, 심볼, 타임프레임을 직접 변경 가능
 7. 정확한 구간 query가 없는 일반 진입은 `fetchLatestMarketCandles()`로 선택된 `listingId`, `timeframe`의 실제 최신 OHLCV 캔들을 조회 개수만큼 조회
 8. Lightweight Charts로 캔들 및 선택한 오버레이·하단 패널 지표 표시
+   - 모바일·터치 장치에서도 우측 가격축을 위아래로 드래그해 세로 배율을 조절할 수 있다. 차트 본문의 세로 드래그는 페이지 스크롤에 양보하고 시간축 드래그와 패널 크기 조절은 비활성화하며, 핀치 확대·축소는 유지한다.
 9. 차트를 과거/미래 끝에 가깝게 이동하면 visible logical range의 부족분과 화면 밖 버퍼를 계산해 최대 1,000개를 한 번 조회하고 기존 candle 목록에 병합
+   - 드래그·터치 중 도착한 데이터는 조작과 관성 이동이 120ms 동안 멈춘 후 차트에 반영한다. 응답 도착 시점이 아닌 반영 시점의 화면 위치를 보존하고, 반영 대기 중 추가 조회를 억제한다.
 10. 표시 창은 최대 5,000개를 유지하고 반대쪽에서 밀려난 캔들은 현재 심볼·타임프레임 전용 5,000개 메모리 캐시에 저장해 역방향 이동에서 우선 복원
 11. 거래 미지원·상장폐지 심볼도 과거 차트 조회를 위해 선택할 수 있고 심볼 목록과 가격 요약 영역에는 경고 스타일 표시
 
@@ -282,14 +296,14 @@ image/jpeg
 
 관련 파일:
 
-- `src/pages/account/AccountPage.tsx`
-- `src/pages/account/AccountProfileForm.tsx`
-- `src/pages/account/AccountCountryCallingCodeDropdown.tsx`
-- `src/pages/account/accountPhoneNumber.ts`
-- `src/features/account/communityActivity/AccountCommunityActivity.tsx`
-- `src/features/account/communityActivity/useAccountCommunityActivity.ts`
-- `src/lib/api/auth.ts`
-- `src/lib/api/community.ts`
+- `src/modules/account/pages/AccountPage.tsx`
+- `src/modules/account/pages/AccountProfileForm.tsx`
+- `src/modules/account/pages/AccountCountryCallingCodeDropdown.tsx`
+- `src/modules/account/pages/accountPhoneNumber.ts`
+- `src/modules/account/communityActivity/components/AccountCommunityActivity.tsx`
+- `src/modules/account/communityActivity/model/useAccountCommunityActivity.ts`
+- `src/modules/auth/api/auth.ts`
+- `src/modules/community/api/community.ts`
 
 로그아웃 상태:
 
@@ -319,13 +333,13 @@ image/jpeg
 
 관련 파일:
 
-- `src/pages/payment/PricingPage.tsx`
-- `src/pages/payment/PaymentRedirectPage.tsx`
-- `src/features/payment/portone.ts`
-- `src/features/payment/pricingPlans.ts`
-- `src/features/payment/usePaymentRedirectResult.ts`
-- `src/features/payment/usePricingPayment.ts`
-- `src/lib/api/payment.ts`
+- `src/modules/payment/pages/PricingPage.tsx`
+- `src/modules/payment/pages/PaymentRedirectPage.tsx`
+- `src/modules/payment/model/portone.ts`
+- `src/modules/payment/model/pricingPlans.ts`
+- `src/modules/payment/model/usePaymentRedirectResult.ts`
+- `src/modules/payment/model/usePricingPayment.ts`
+- `src/modules/payment/api/payment.ts`
 
 경로:
 
@@ -357,13 +371,13 @@ token_max
 
 관련 파일:
 
-- `src/pages/payment/PricingPage.tsx`
-- `src/pages/payment/PaymentRedirectPage.tsx`
-- `src/features/payment/portone.ts`
-- `src/features/payment/pricingPlans.ts`
-- `src/features/payment/usePaymentRedirectResult.ts`
-- `src/features/payment/usePricingPayment.ts`
-- `src/lib/api/payment.ts`
+- `src/modules/payment/pages/PricingPage.tsx`
+- `src/modules/payment/pages/PaymentRedirectPage.tsx`
+- `src/modules/payment/model/portone.ts`
+- `src/modules/payment/model/pricingPlans.ts`
+- `src/modules/payment/model/usePaymentRedirectResult.ts`
+- `src/modules/payment/model/usePricingPayment.ts`
+- `src/modules/payment/api/payment.ts`
 
 흐름:
 
@@ -389,9 +403,9 @@ plus_x2
 
 관련 파일:
 
-- `src/pages/legal/LegalPage.tsx`
-- `src/components/BusinessFooter.tsx`
-- `src/AppRoutes.tsx`
+- `src/modules/legal/pages/LegalPage.tsx`
+- `src/modules/shell/components/BusinessFooter.tsx`
+- `src/app/AppRoutes.tsx`
 
 경로:
 
@@ -417,8 +431,8 @@ PG 심사와 사용자 접근성을 위해 개별 URL을 유지한다.
 
 관련 파일:
 
-- `src/App.tsx`
-- `src/components/ToastViewport.tsx`
+- `src/app/App.tsx`
+- `src/shared/ui/ToastViewport.tsx`
 
 사용 방식:
 
@@ -432,10 +446,11 @@ PG 심사와 사용자 접근성을 위해 개별 URL을 유지한다.
 관련 파일:
 
 - `index.html`
-- `src/lib/analytics.ts`
-- `src/App.tsx`
-- `src/features/auth/useAuthFlow.ts`
-- `src/features/search/useChartSearchFlow.ts`
+- `src/shared/lib/analytics.ts`
+- `src/app/App.tsx`
+- `src/app/useApplicationSession.ts`
+- `src/modules/auth/model/useAuthFlow.ts`
+- `src/modules/workspace/model/useWorkspaceSearchFlow.ts`
 - `DOCS/ko/ga/ANALYTICS_SETUP_ko.md`
 
 현재 GTM 기반으로 `page_view`, 로그인, 로그아웃, 차트 이미지 선택, 검색 시작/성공/실패, 본인인증 시작 이벤트를 전송한다.

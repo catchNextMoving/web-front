@@ -9,19 +9,19 @@
 ### 구현됨
 
 - `@portone/browser-sdk` 의존성이 `package.json`에 추가되어 있다.
-- `src/lib/api/identity.ts`가 추가되어 한국 본인인증 prepare/complete API를 호출한다.
-- `src/features/identity/portone.ts`가 추가되어 PortOne V2 본인인증 SDK 호출과 redirect pending 상태를 관리한다.
-- `src/features/identity/identityVerificationFlow.ts`가 본인인증 prepare, SDK 실행, complete 흐름을 담당한다.
-- `src/features/identity/useIdentityVerificationRedirectResult.ts`가 `/identity-verification/redirect` 복귀 처리를 담당한다.
+- `src/modules/identity/api/identity.ts`가 추가되어 한국 본인인증 prepare/complete API를 호출한다.
+- `src/modules/identity/model/portone.ts`가 추가되어 PortOne V2 본인인증 SDK 호출과 redirect pending 상태를 관리한다.
+- `src/modules/identity/model/identityVerificationFlow.ts`가 본인인증 prepare, SDK 실행, complete 흐름을 담당한다.
+- `src/modules/identity/model/useIdentityVerificationRedirectResult.ts`가 `/identity-verification/redirect` 복귀 처리를 담당한다.
 - `/identity-verification/redirect` 라우트와 `IdentityVerificationRedirectPage`가 추가되어 모바일/redirect 본인인증 복귀를 처리한다.
-- `src/features/identity/useIdentityVerificationPrompt.ts`의 본인인증 시작 동작은 PortOne 본인인증 prepare/SDK/complete 흐름을 사용한다.
+- `src/modules/identity/model/useIdentityVerificationPrompt.ts`의 본인인증 시작 동작은 PortOne 본인인증 prepare/SDK/complete 흐름을 사용한다.
 - 본인인증 완료 후 `/api/v1/auth/me`를 다시 조회해 `identityVerified`, `tokenBalance`를 갱신한다.
-- `src/lib/api/payment.ts`가 추가되어 단건 결제, 구독, 환불/해지 API를 호출한다.
-- `src/features/payment/portone.ts`가 추가되어 PortOne V2 SDK 호출을 감싼다.
-- `src/features/payment/usePricingPayment.ts`가 `/pricing`의 결제 시작 흐름을 담당한다.
-- `src/features/payment/usePaymentRedirectResult.ts`가 `/payment/redirect` 복귀 처리를 담당한다.
-- `src/features/payment/pricingPlans.ts`가 요금제/상품 카탈로그를 i18n 기반으로 제공한다.
-- `src/i18n/payment.ts`가 결제 관련 사용자 노출 문구를 한국어/영어로 관리한다.
+- `src/modules/payment/api/payment.ts`가 추가되어 단건 결제, 구독, 환불/해지 API를 호출한다.
+- `src/modules/payment/model/portone.ts`가 추가되어 PortOne V2 SDK 호출을 감싼다.
+- `src/modules/payment/model/usePricingPayment.ts`가 `/pricing`의 결제 시작 흐름을 담당한다.
+- `src/modules/payment/model/usePaymentRedirectResult.ts`가 `/payment/redirect` 복귀 처리를 담당한다.
+- `src/modules/payment/model/pricingPlans.ts`가 요금제/상품 카탈로그를 i18n 기반으로 제공한다.
+- `src/modules/payment/messages.ts`가 결제 관련 사용자 노출 문구를 한국어/영어로 관리한다.
 - `/pricing`에서 단건 토큰 결제와 월정액 구독 시작을 실행한다.
 - 단건 상품 선택 후 결제 직전 확인 모달에서 토큰 유효기간, 환불 기준, 즉시 지급 안내 동의를 받는다.
 - `/payment/redirect` 라우트와 `PaymentRedirectPage`가 추가되어 모바일/redirect 결제 복귀를 처리한다.
@@ -246,33 +246,33 @@ type SubscriptionChangePlanRequest = {
 ## 현재 파일 위치
 
 ```text
-src/lib/api/identity.ts
-src/lib/api/payment.ts
-src/features/identity/identityVerificationFlow.ts
-src/features/identity/portone.ts
-src/features/identity/useIdentityVerificationRedirectResult.ts
-src/features/payment/portone.ts
-src/features/payment/pricingPlans.ts
-src/features/payment/usePaymentRedirectResult.ts
-src/features/payment/usePricingPayment.ts
-src/i18n/identity.ts
-src/i18n/payment.ts
-src/pages/identity/IdentityVerificationRedirectPage.tsx
-src/pages/identity/IdentityVerificationRedirectPage.module.css
-src/pages/payment/PricingPage.tsx
-src/pages/account/AccountPage.tsx
-src/pages/payment/PaymentRedirectPage.tsx
-src/pages/payment/PaymentRedirectPage.module.css
-src/AppRoutes.tsx
-src/routes.ts
-src/types.ts
+src/modules/identity/api/identity.ts
+src/modules/payment/api/payment.ts
+src/modules/identity/model/identityVerificationFlow.ts
+src/modules/identity/model/portone.ts
+src/modules/identity/model/useIdentityVerificationRedirectResult.ts
+src/modules/payment/model/portone.ts
+src/modules/payment/model/pricingPlans.ts
+src/modules/payment/model/usePaymentRedirectResult.ts
+src/modules/payment/model/usePricingPayment.ts
+src/modules/identity/messages.ts
+src/modules/payment/messages.ts
+src/modules/identity/pages/IdentityVerificationRedirectPage.tsx
+src/modules/identity/pages/IdentityVerificationRedirectPage.module.css
+src/modules/payment/pages/PricingPage.tsx
+src/modules/account/pages/AccountPage.tsx
+src/modules/payment/pages/PaymentRedirectPage.tsx
+src/modules/payment/pages/PaymentRedirectPage.module.css
+src/app/AppRoutes.tsx
+src/app/routes.ts
+src/shared/types.ts
 ```
 
 ## 남은 구현 체크리스트
 
 ### 1. 토큰 원장 연결
 
-- `src/lib/api/credit.ts` 또는 `src/lib/api/token.ts` 추가
+- `src/modules/{domain}/api/credit.ts` 또는 `src/modules/{domain}/api/token.ts` 추가
 - `GET /api/v1/token-ledger` 조회
 - 마이페이지에서 결제 내역과 토큰 원장을 분리 표시
 - 환불 후 토큰 회수 내역을 원장 기준으로 표시

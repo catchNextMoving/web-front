@@ -369,15 +369,15 @@ DELETE /api/v1/community/comments/{commentId}/reaction
 
 ## 11. 프론트 모듈 경계
 
-- `src/lib/api/community.ts`: 요청, 응답 타입, API 호출, 오류 정규화
-- `src/pages/community/CommunityBoardPage.tsx`: 목록 Summary 렌더링과 페이지네이션
-- `src/pages/community/CommunityPostPage.tsx`: 상세, 조회 수, 게시글 반응과 소유자 동작
-- `src/pages/community/CommunityWritePage.tsx`: 생성·수정, 문서 검증, 첨부 생명주기
-- `src/features/community/CommunityCommentThread.tsx`: 2단계 댓글, 수정·삭제·반응
-- `src/features/community/CommunityRichTextEditor.tsx`: schema 기반 편집기
-- `src/features/community/CommunityRichTextRenderer.tsx`: 안전한 상세 본문 렌더링
-- `src/features/community/communityRichText.ts`: allowlist 정규화와 클라이언트 검증
-- `src/i18n/community.ts`: 사용자 UI 한국어·영어 메시지
+- `src/modules/community/api/community.ts`: 요청, 응답 타입, API 호출, 오류 정규화
+- `src/modules/community/pages/CommunityBoardPage.tsx`: 목록 Summary 렌더링과 페이지네이션
+- `src/modules/community/pages/CommunityPostPage.tsx`: 상세, 조회 수, 게시글 반응과 소유자 동작
+- `src/modules/community/pages/CommunityWritePage.tsx`: 생성·수정, 문서 검증, 첨부 생명주기
+- `src/modules/community/components/CommunityCommentThread.tsx`: 2단계 댓글, 수정·삭제·반응
+- `src/modules/community/components/CommunityRichTextEditor.tsx`: schema 기반 편집기
+- `src/modules/community/components/CommunityRichTextRenderer.tsx`: 안전한 상세 본문 렌더링
+- `src/modules/community/model/communityRichText.ts`: allowlist 정규화와 클라이언트 검증
+- `src/modules/community/messages.ts`: 사용자 UI 한국어·영어 메시지
 
 사용자 작성 콘텐츠 자체는 i18n 메시지로 처리하거나 자동 번역하지 않는다.
 

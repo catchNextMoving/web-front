@@ -5,13 +5,13 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 
-vi.mock('../../src/features/account/communityActivity/AccountCommunityActivity.tsx', () => ({
+vi.mock('../../src/modules/account/communityActivity/components/AccountCommunityActivity.tsx', () => ({
   AccountCommunityActivity: () => null,
 }))
 
-import { createTranslator } from '../../src/i18n/messages.ts'
-import { AuthApiError, type AuthUser } from '../../src/lib/api/auth.ts'
-import { AccountPage } from '../../src/pages/account/AccountPage.tsx'
+import { createTranslator } from '../../src/app/i18n.ts'
+import { AuthApiError, type AuthUser } from '../../src/modules/auth/api/auth.ts'
+import { AccountPage } from '../../src/modules/account/pages/AccountPage.tsx'
 
 const t = createTranslator('ko')
 const baseUser: AuthUser = {

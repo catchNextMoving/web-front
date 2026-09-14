@@ -6,10 +6,11 @@ This document describes the current frontend user flows and the code locations i
 
 Related files:
 
-- `src/App.tsx`
-- `src/components/AppHeader.tsx`
-- `src/features/auth/useAuthFlow.ts`
-- `src/lib/api/auth.ts`
+- `src/app/App.tsx`
+- `src/modules/shell/components/AppHeader.tsx`
+- `src/app/useApplicationSession.ts`
+- `src/modules/auth/model/useAuthFlow.ts`
+- `src/modules/auth/api/auth.ts`
 
 Flow:
 
@@ -29,16 +30,17 @@ Current login URL:
 
 Related files:
 
-- `src/App.tsx`
-- `src/AppRoutes.tsx`
-- `src/features/auth/useAuthFlow.ts`
-- `src/lib/api/auth.ts`
+- `src/app/App.tsx`
+- `src/app/AppRoutes.tsx`
+- `src/app/useApplicationSession.ts`
+- `src/modules/auth/model/useAuthFlow.ts`
+- `src/modules/auth/api/auth.ts`
 
 Flow:
 
 1. User lands on `/auth/callback`.
 2. React Router renders the `/auth/callback` route.
-3. `useAuthFlow()` resolves the current page as `authCallback` and calls `getCurrentUser()`.
+3. App resolves the current page as `authCallback`, supplies `isAuthCallback`, and `useAuthFlow()` calls `getCurrentUser()`.
 4. On success, `authUser` is updated.
 5. If `VITE_PHONE_VERIFICATION_PROMPT_ENABLED=true` and the user is eligible, `PhoneVerificationPromptModal` is shown. The current default is disabled.
 6. `useNavigate('/', { replace: true })` replaces the URL with `/` and returns to home.
@@ -52,7 +54,7 @@ On failure:
 
 Related file:
 
-- `src/lib/api/auth.ts`
+- `src/modules/auth/api/auth.ts`
 
 API:
 
@@ -75,8 +77,9 @@ Fields commonly used by screens:
 
 Related files:
 
-- `src/features/auth/useAuthFlow.ts`
-- `src/lib/api/auth.ts`
+- `src/app/useApplicationSession.ts`
+- `src/modules/auth/model/useAuthFlow.ts`
+- `src/modules/auth/api/auth.ts`
 
 API:
 
@@ -86,7 +89,7 @@ POST /api/v1/auth/logout
 
 Call order:
 
-1. Synchronously close chart-search EventSource and clear polling intervals.
+1. Synchronously abort chart-search fetch SSE and clear polling intervals.
 2. Call the backend logout API.
 3. Clear authentication state on success.
 4. Keep authentication and reconnect the selected-thread SSE on failure.
@@ -98,12 +101,15 @@ On success:
 
 ## Identity Verification Prompt
 
+`src/app/useApplicationSession.ts` maps the authenticated user to `{ id, identityVerified }` after login and connects verification completion to a user refresh. Auth does not know route objects or identity, and identity does not reference `AuthUser`. Verification results arriving after session loss do not trigger a user refresh or success notification. The existing prompt feature flag and per-user display policy are preserved.
+
 Related files:
 
-- `src/features/auth/useAuthFlow.ts`
-- `src/features/identity/useIdentityVerificationPrompt.ts`
-- `src/features/identity/components/PhoneVerificationPromptModal.tsx`
-- `src/lib/api/auth.ts`
+- `src/app/useApplicationSession.ts`
+- `src/modules/auth/model/useAuthFlow.ts`
+- `src/modules/identity/model/useIdentityVerificationPrompt.ts`
+- `src/modules/identity/components/PhoneVerificationPromptModal.tsx`
+- `src/modules/auth/api/auth.ts`
 
 Display conditions:
 
@@ -118,34 +124,35 @@ localStorage key:
 catchnexttrading:phone-verification-prompt-seen:{userId}
 ```
 
-Current start API:
+Current verification APIs:
 
 ```text
-POST /api/v1/auth/phone-verification/start
+POST /api/v1/identity-verifications/kr/portone/prepare
+POST /api/v1/identity-verifications/kr/portone/complete
 ```
 
-Future PortOne flow:
+Current Danal/PortOne flow:
 
 ```text
-prepare API -> PortOne SDK -> complete API -> refetch /me
+prepare API -> PortOne requestIdentityVerification -> complete API -> refetch /me
 ```
 
-See `DOCS/ko/payment/PORTONE_INTEGRATION_TODO_ko.md` for the detailed implementation checklist.
+On mobile/redirect return, `/identity-verification/redirect` completes verification using the pending or query `identityVerificationId`. See `DOCS/ko/payment/PORTONE_INTEGRATION_TODO_ko.md` for the implementation checklist.
 
 ## Chart Upload and Search
 
 Related files:
 
-- `src/pages/home/HomePage.tsx`
-- `src/pages/workspace/WorkspacePage.tsx`
-- `src/features/search/useChartAttachment.ts`
-- `src/features/search/useChartSearchFlow.ts`
-- `src/features/search/useChartSearchRealtime.ts`
-- `src/features/workspace/useWorkspaceThreads.ts`
-- `src/features/workspace/useWorkspaceMessages.ts`
-- `src/types.ts`
-- `src/lib/api/chat.ts`
-- `src/lib/api/marketData.ts`
+- `src/modules/home/pages/HomePage.tsx`
+- `src/modules/workspace/pages/WorkspacePage.tsx`
+- `src/modules/search/model/useChartAttachment.ts`
+- `src/modules/workspace/model/useWorkspaceSearchFlow.ts`
+- `src/modules/search/model/useChartSearchRealtime.ts`
+- `src/modules/workspace/model/useWorkspaceThreads.ts`
+- `src/modules/workspace/model/useWorkspaceMessages.ts`
+- `src/shared/types.ts`
+- `src/modules/workspace/api/chat.ts`
+- `src/modules/market/api/marketData.ts`
 
 Flow:
 
@@ -157,14 +164,20 @@ Flow:
 6. `submitMessage()` sends `multipart/form-data` through `POST /api/v1/chat/threads` or `POST /api/v1/chat/threads/{threadId}/messages`.
 7. `contentJson` includes `resultLimit` and `searchPreferences`.
 8. The backend stores the user message, creates an async chart search request, and returns quickly.
-9. The workspace reloads messages and subscribes to `GET /api/v1/chart-search/stream?threadId={threadId}` with a credentialed `EventSource`.
+9. The workspace reloads messages and subscribes to `GET /api/v1/chart-search/stream?threadId={threadId}` through a fetch response stream with `credentials: 'include'`.
 10. Initial and reconnect `snapshot` events replace each request by `requestId`; only live `chart-search` events merge with previous state.
 11. Each state updates the matching assistant message by `assistantMessageId` and applies `assistantContentJson`.
 12. If SSE is unavailable or errors, the workspace falls back to polling `GET /api/v1/chart-search/requests/{requestId}` for PENDING/RUNNING requests.
-13. A valid snapshot disables polling fallback. `server-restarting` and `onerror` keep browser auto-reconnect enabled instead of closing the stream.
+13. A valid snapshot disables polling fallback. HTTP codes distinguish the four-connection cap from Redis failures, and reconnection waits for `Retry-After` and sends `Last-Event-ID`.
 14. During `RUNNING`, if `contentJson.inputPattern` exists, the workspace renders the input-pattern card first.
 15. When the search becomes `SUCCEEDED`, the same assistant message renders both `contentJson.inputPattern` and `contentJson.resultSet`.
-16. The workspace message timeline stays pinned to the latest message when new messages or search states arrive.
+16. First visits and explicit search submissions move to the latest history. Result updates preserve the reading position when viewing older history. Returning from a chart or another session restores each session's position and expanded input-pattern/additional-result sections.
+
+When admission returns `429 ACCOUNT_SEARCH_RATE_LIMIT_EXCEEDED`, the workspace preserves the prompt
+and image and displays a `details.retryAfterSeconds` countdown. It blocks immediate resubmission until
+the countdown ends and does not automatically retry the search request.
+
+Timeline views are stored only in frontend memory. Refreshing the page or logging out resets them, and deleting a session removes its saved view. Loading placeholders do not overwrite saved positions; late image/layout changes restore the visible message and its viewport offset. No backend API change is required.
 
 The recommended chart-search progress contract between frontend, main server, and search server lives in `DOCS/eng/chart-search/PROGRESSIVE_CHART_SEARCH_CONTRACT.md`. It is a baseline proposal; server implementers should review it critically and propose structurally better alternatives when appropriate.
 
@@ -211,10 +224,10 @@ See [Account Tier](ACCOUNT_TIER.md) for response compatibility, tier display, an
 
 Related files:
 
-- `src/pages/workspace/WorkspacePage.tsx`
-- `src/pages/workspace/WorkspaceSearchResults.tsx`
-- `src/lib/api/chat.ts`
-- `src/lib/api/marketData.ts`
+- `src/modules/workspace/pages/WorkspacePage.tsx`
+- `src/modules/workspace/components/WorkspaceSearchResults.tsx`
+- `src/modules/workspace/api/chat.ts`
+- `src/modules/market/api/marketData.ts`
 
 Flow:
 
@@ -233,12 +246,12 @@ Flow:
 
 Related files:
 
-- `src/pages/market/MarketChartPage.tsx`
-- `src/pages/market/MarketChartControls.tsx`
-- `src/features/market/useMarketCandles.ts`
-- `src/features/market/marketCandleCache.ts`
-- `src/features/market/components/MarketCandlestickChart.tsx`
-- `src/lib/api/marketData.ts`
+- `src/modules/market/pages/MarketChartPage.tsx`
+- `src/modules/market/pages/MarketChartControls.tsx`
+- `src/modules/market/model/useMarketCandles.ts`
+- `src/modules/market/model/marketCandleCache.ts`
+- `src/modules/market/components/MarketCandlestickChart.tsx`
+- `src/modules/market/api/marketData.ts`
 
 Path:
 
@@ -262,8 +275,10 @@ Flow:
 6. User can still choose asset class, exchange, instrument type, symbol, and timeframe manually.
 7. Without an exact-range query, normal entry uses `fetchLatestMarketCandles()` to load the requested number of latest available OHLCV candles for the selected `listingId` and `timeframe`.
 8. `MarketCandlestickChart` renders candles and selected overlay or lower-pane indicators with Lightweight Charts.
+   - On mobile and coarse-pointer devices, dragging the right price axis vertically remains available for price-scale adjustment. Vertical chart-body drag stays reserved for page scrolling, time-axis drag and pane resizing remain disabled, and pinch zoom stays enabled.
 9. Panning near a loaded edge calculates the shortage plus an off-screen buffer, requests at most 1,000 candles once, and merges the result into the chart.
 10. The display window retains at most 5,000 candles; candles evicted from the opposite edge enter a 5,000-candle in-memory cache scoped to the current symbol and timeframe and are preferred on reverse pans.
+    - Data arriving during a drag or touch gesture is applied only after the gesture and momentum have settled for 120ms. The chart preserves the viewport at application time, keeps only the latest pending update, and suppresses additional loading while that update is pending.
 11. Unsupported and delisted symbols remain selectable for historical charts, with warning treatment in the symbol list and price summary.
 
 Monthly `1M` and yearly `1y` candles are selectable when provided by the catalog. Timeframe units use Korean `초·분·시·일·주·월·년` or English `s·m·h·d·w·M·y`, while request codes remain unchanged. Calendar pagination follows UTC month/year boundaries and short histories display the available candles. Results may include forming candles; monthly/yearly intervals are not added to similarity search.
@@ -276,14 +291,14 @@ The detailed backend contract and remaining TODOs live in `DOCS/ko/market-data/M
 
 Related files:
 
-- `src/pages/account/AccountPage.tsx`
-- `src/pages/account/AccountProfileForm.tsx`
-- `src/pages/account/AccountCountryCallingCodeDropdown.tsx`
-- `src/pages/account/accountPhoneNumber.ts`
-- `src/features/account/communityActivity/AccountCommunityActivity.tsx`
-- `src/features/account/communityActivity/useAccountCommunityActivity.ts`
-- `src/lib/api/auth.ts`
-- `src/lib/api/community.ts`
+- `src/modules/account/pages/AccountPage.tsx`
+- `src/modules/account/pages/AccountProfileForm.tsx`
+- `src/modules/account/pages/AccountCountryCallingCodeDropdown.tsx`
+- `src/modules/account/pages/accountPhoneNumber.ts`
+- `src/modules/account/communityActivity/components/AccountCommunityActivity.tsx`
+- `src/modules/account/communityActivity/model/useAccountCommunityActivity.ts`
+- `src/modules/auth/api/auth.ts`
+- `src/modules/community/api/community.ts`
 
 Logged-out state:
 
@@ -306,9 +321,9 @@ Profile updates send only changed fields to `PATCH /api/v1/auth/me`, then replac
 
 Related files:
 
-- `src/pages/legal/LegalPage.tsx`
-- `src/components/BusinessFooter.tsx`
-- `src/AppRoutes.tsx`
+- `src/modules/legal/pages/LegalPage.tsx`
+- `src/modules/shell/components/BusinessFooter.tsx`
+- `src/app/AppRoutes.tsx`
 
 Paths:
 
@@ -334,8 +349,8 @@ The privacy officer contact uses `support@catchnexttrading.com`, matching footer
 
 Related files:
 
-- `src/App.tsx`
-- `src/components/ToastViewport.tsx`
+- `src/app/App.tsx`
+- `src/shared/ui/ToastViewport.tsx`
 
 Usage:
 
@@ -349,10 +364,11 @@ Usage:
 Related files:
 
 - `index.html`
-- `src/lib/analytics.ts`
-- `src/App.tsx`
-- `src/features/auth/useAuthFlow.ts`
-- `src/features/search/useChartSearchFlow.ts`
+- `src/shared/lib/analytics.ts`
+- `src/app/App.tsx`
+- `src/app/useApplicationSession.ts`
+- `src/modules/auth/model/useAuthFlow.ts`
+- `src/modules/workspace/model/useWorkspaceSearchFlow.ts`
 - `DOCS/eng/ga/ANALYTICS_SETUP.md`
 - `DOCS/ko/ga/ANALYTICS_SETUP_ko.md`
 

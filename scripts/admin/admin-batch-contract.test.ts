@@ -26,7 +26,7 @@ import {
   parseAdminSymbolLifecycleEventSummary,
   parseAdminSymbolLifecyclePage,
   parseAdminSymbolLifecycleSummary,
-} from '../../src/lib/api/adminBatch.ts'
+} from '../../src/modules/admin/batch/api/adminBatch.ts'
 import {
   durationBetween,
   EXECUTION_PAGE_SIZE,
@@ -40,7 +40,7 @@ import {
   SYMBOL_RUN_PAGE_SIZE,
   sourceFileStatuses,
   statusTone,
-} from '../../src/features/admin/batch/adminBatchPresentation.ts'
+} from '../../src/modules/admin/batch/model/adminBatchPresentation.ts'
 import {
   createInitialLifecycleFilters,
   getAdminBatchViewRequestPolicy,
@@ -52,13 +52,14 @@ import {
   lifecycleFilterReducer,
   shiftIsoDate,
   toggleExpandedExecution,
-} from '../../src/features/admin/batch/adminBatchState.ts'
+} from '../../src/modules/admin/batch/model/adminBatchState.ts'
 import {
   getGeneratedIntervals,
   getYesterdayInUtc,
   normalizeManualSymbols,
   validateManualDraft,
-} from '../../src/features/admin/batch/adminBatchManual.ts'
+} from '../../src/modules/admin/batch/model/adminBatchManual.ts'
+import { adminBatchMessages } from '../../src/modules/admin/messages/adminBatch.ts'
 
 test('Seoul defaults use the KST calendar day and its previous day', () => {
   const beforeKstMidnight = new Date('2026-08-15T14:59:00Z')
@@ -82,7 +83,7 @@ test('UTC target-day summaries distinguish one day from a sorted multi-day range
   const labels = ((key: string) => ({
     'adminBatch.utcTargetDaySummaryLabel': 'UTC 대상일',
     'adminBatch.targetDayCountUnit': '일',
-  })[key] ?? key) as import('../../src/types.ts').Translator
+  })[key] ?? key) as import('../../src/shared/types.ts').Translator
 
   assert.equal(formatUtcTargetDaySummary(['2026-08-27'], labels), 'UTC 대상일 2026-08-27')
   assert.equal(
@@ -317,6 +318,29 @@ test('symbol run parsers still require symbol-level pipeline fields', () => {
     }),
     /Invalid ingestionStartedAt/,
   )
+  assert.throws(
+    () => parseAdminBatchSymbolRunDetail({
+      symbolRun,
+      timeline: {
+        ingestionStartedAt: null,
+        ingestionCompletedAt: null,
+        aggregationStartedAt: null,
+        aggregationCompletedAt: null,
+        featureStartedAt: null,
+        featureCompletedAt: null,
+        featurePreparationDurationMs: '1000',
+      },
+      expectedFiles: [],
+    }),
+    /Invalid featurePreparationDurationMs/,
+  )
+})
+
+test('vector generation status and measurement fallback have Korean and English labels', () => {
+  assert.equal(adminBatchMessages.ko['adminBatch.featureGeneration'], '벡터 생성·저장')
+  assert.equal(adminBatchMessages.en['adminBatch.featureGeneration'], 'Vector generation & storage')
+  assert.equal(adminBatchMessages.ko['adminBatch.measurementUnavailable'], '측정값 없음')
+  assert.equal(adminBatchMessages.en['adminBatch.measurementUnavailable'], 'No measurement')
 })
 
 test('execution parser keeps execution stages and target statuses separate from run statuses', () => {
@@ -420,6 +444,9 @@ test('symbol run page and detail parsers validate nested file data', () => {
       aggregationCompletedAt: null,
       featureStartedAt: null,
       featureCompletedAt: null,
+      featurePreparationDurationMs: 12_500,
+      featureQueueDurationMs: 0,
+      featureWriteDurationMs: null,
     },
     expectedFiles: [{
       id: 100,
@@ -449,7 +476,26 @@ test('symbol run page and detail parsers validate nested file data', () => {
   assert.equal(detail.expectedFiles[0]?.dataFile?.deduplicatedRowCount, 4)
   assert.equal(detail.expectedFiles[0]?.dataFile?.ingestionWarningMessage, '4 duplicate rows were collapsed.')
   assert.equal(detail.expectedFiles[1]?.checkErrorMessage, 'Binance responded with HTTP 503.')
+  assert.equal(detail.timeline.featurePreparationDurationMs, 12_500)
+  assert.equal(detail.timeline.featureQueueDurationMs, 0)
+  assert.equal(detail.timeline.featureWriteDurationMs, null)
   assert.ok(sourceFileStatuses.includes('CHECK_ERROR'))
+
+  const detailWithoutFeatureTimings = parseAdminBatchSymbolRunDetail({
+    symbolRun,
+    timeline: {
+      ingestionStartedAt: null,
+      ingestionCompletedAt: null,
+      aggregationStartedAt: null,
+      aggregationCompletedAt: null,
+      featureStartedAt: null,
+      featureCompletedAt: null,
+    },
+    expectedFiles: [],
+  })
+  assert.equal(detailWithoutFeatureTimings.timeline.featurePreparationDurationMs, null)
+  assert.equal(detailWithoutFeatureTimings.timeline.featureQueueDurationMs, null)
+  assert.equal(detailWithoutFeatureTimings.timeline.featureWriteDurationMs, null)
 })
 
 test('lifecycle summary and page parsers validate categories and counts', () => {

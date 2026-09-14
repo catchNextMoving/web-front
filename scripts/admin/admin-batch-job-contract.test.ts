@@ -10,7 +10,7 @@ import {
   parseAdminHistoricalRecoveryTaskPage,
   parseAdminJobExecutionDetail,
   parseAdminJobExecutionPage,
-} from '../../src/lib/api/adminBatch.ts'
+} from '../../src/modules/admin/batch/api/adminBatch.ts'
 
 test('common Job parsers preserve warning status, nullable times, steps, and current executions', () => {
   const page = parseAdminJobExecutionPage({

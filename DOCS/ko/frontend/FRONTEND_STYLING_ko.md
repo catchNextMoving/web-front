@@ -20,7 +20,7 @@ src/index.css
 - `body`, `button`, `input`, `textarea` 같은 기본 요소 스타일
 
 ```text
-src/App.css
+src/app/App.css
 ```
 
 - 최소 전역 유틸리티
@@ -39,15 +39,15 @@ src/App.css
 페이지:
 
 ```text
-src/pages/home/HomePage.tsx
-src/pages/home/HomePage.module.css
+src/modules/home/pages/HomePage.tsx
+src/modules/home/pages/HomePage.module.css
 ```
 
 컴포넌트:
 
 ```text
-src/components/AppHeader.tsx
-src/components/AppHeader.module.css
+src/modules/shell/components/AppHeader.tsx
+src/modules/shell/components/AppHeader.module.css
 ```
 
 규칙:
@@ -131,8 +131,8 @@ CSS Modules에서는 파일 단위로 scope가 분리되므로 과도한 prefix�
 반복이 많아지면 다음처럼 공통 컴포넌트로 이동한다.
 
 ```text
-src/components/Button.tsx
-src/components/Button.module.css
+src/shared/ui/Button.tsx
+src/shared/ui/Button.module.css
 ```
 
 공통화 기준:
@@ -158,9 +158,9 @@ src/components/Button.module.css
 
 - 작업실은 기존 단일 열 전환 기준인 980px 이하에서 브랜드·분석 세션 아이콘·새 분석 버튼을 한 줄에 배치하고, 별도 제목 행을 생략해 메시지 영역을 확보한다. 현재 세션은 목록의 선택 표시로 확인한다. 980px 초과에서는 기존 왼쪽 사이드바와 제목 행을 유지한다.
 - `WorkspaceSessionSidebar`가 반응형 세션 목록의 표시와 닫기·포커스 복원을 담당한다. 모바일 목록은 모달 패널로 열리며, 기존 세션 선택·새 분석·이름 변경·삭제 콜백을 공유한다. 이름 변경 중 Escape는 이름 변경 창만 닫는다.
-- `useCompactWorkspace`의 화면 폭 조건과 `WorkspacePage.module.css`의 980px 조건은 함께 유지한다. 화면 높이는 `100dvh`로 확보하고 메시지 영역만 남은 공간 안에서 스크롤한다.
+- `useCompactWorkspace`의 화면 폭 조건과 `Workspace.module.css`의 980px 조건은 함께 유지한다. 화면 높이는 `100dvh`로 확보하고 메시지 영역만 남은 공간 안에서 스크롤한다.
 - 좁은 화면의 검색 환경설정은 입력창 안의 원형 톱니 버튼으로 제공하며, 설정은 입력창 너비의 높이가 제한된 패널로 위쪽에 펼친다. 외부 누르기 또는 Escape로 닫을 수 있다. 아이콘 버튼에는 접근 가능한 이름을 제공한다. 검색 옵션 안내는 접어 제공하며, 검색 조건과 지원 범위 정책은 변경하지 않는다.
-- 좁은 화면에서 새 분석의 빈 메시지 영역은 안내의 시작 부분을 보여주고, 메시지가 있는 세션의 기존 최신 메시지 이동 동작은 유지한다.
+- 좁은 화면에서 새 분석의 빈 메시지 영역은 안내의 시작 부분을 보여준다. 이력이 있는 세션으로 돌아오면 저장한 위치와 펼침 상태를 복원하며, 최초 방문 또는 명시적 검색 전송 시 최신 이력으로 이동한다. 메시지 영역은 `overflow-anchor: none`으로 브라우저 보정과 타임라인의 위치 복원이 중복되지 않게 한다.
 - 좁은 화면의 세션 패널 너비는 화면의 80%이며 검색 설정 톱니 버튼은 29px이다. 상위 최대 4개 결과 차트는 다음 카드 일부가 보이는 가로 스크롤 목록으로 제공하고, 나머지 결과는 기존 접이식 목록을 유지한다.
 - 좁은 화면의 사용자 메시지는 요청 표시를 위에 두고, 그 아래 왼쪽에 첨부 사진, 오른쪽에 파일명·요청 내용·날짜를 배치한다. 사진 미리보기는 117×98px이며 누르면 기존 확대 보기로 확인할 수 있다. 긴 파일명은 줄바꿈하고, 사진 없는 요청은 전체 너비를 사용한다. 데스크톱의 사진 크기와 결과 그리드는 유지한다.
 - 680px 이하의 입력 패턴 카드는 그래프 높이를 110px로 줄이고 심볼·봉 단위, 자산군·상품 유형을 각각 좌우로 배치한다. 신뢰도는 마지막 전체 너비 행에 표시하며, 상단 배지에 점 개수가 표시될 때만 하단 중복 항목을 숨긴다. 긴 값은 줄바꿈하여 유지한다.

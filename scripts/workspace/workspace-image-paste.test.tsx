@@ -3,11 +3,12 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { useChartAttachment, type UploadFileRejectionReason } from '../../src/features/search/useChartAttachment'
-import { defaultSearchPreferences } from '../../src/features/search/searchPreferences'
-import { createTranslator } from '../../src/i18n/messages'
-import { WorkspacePage } from '../../src/pages/workspace/WorkspacePage'
-import { maxImageFileBytes } from '../../src/types'
+import { useChartAttachment, type UploadFileRejectionReason } from '../../src/modules/search/model/useChartAttachment'
+import { defaultSearchPreferences } from '../../src/modules/search/model/searchPreferences'
+import { createTranslator } from '../../src/app/i18n'
+import { WorkspacePage } from '../../src/modules/workspace/pages/WorkspacePage'
+import { maxImageFileBytes } from '../../src/modules/search/model/chartImagePolicy.ts'
+import type { ChartSearchStreamFallbackReason } from '../../src/modules/search/model/chartSearchRealtimeTypes.ts'
 
 const t = createTranslator('ko')
 const createObjectURL = vi.fn()
@@ -35,7 +36,17 @@ beforeEach(() => {
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
-function WorkspaceHarness() {
+function WorkspaceHarness({
+  realtimeFallbackReason = null,
+  searchRateLimitRemainingSeconds = null,
+  sendErrorMessage = null,
+  sendStatus = 'idle',
+}: {
+  realtimeFallbackReason?: ChartSearchStreamFallbackReason | null
+  searchRateLimitRemainingSeconds?: number | null
+  sendErrorMessage?: string | null
+  sendStatus?: 'error' | 'idle'
+} = {}) {
   const attachment = useChartAttachment({ onFileRejected: (reason: UploadFileRejectionReason) => onRejected(reason) })
   const [prompt, setPrompt] = useState('')
   return <WorkspacePage
@@ -47,11 +58,31 @@ function WorkspaceHarness() {
     onNavigateHome={vi.fn()} onNewAnalysis={attachment.clearFile} onPromptChange={setPrompt}
     onSubmit={() => onSubmit(attachment.selectedFile, prompt)} onThreadDelete={vi.fn()}
     onThreadRename={vi.fn()} onThreadSelect={vi.fn()} previewUrl={attachment.previewUrl} prompt={prompt}
-    searchPreferences={defaultSearchPreferences} selectedThreadId={null} sendErrorMessage={null}
-    sendStatus="idle" setSearchPreferences={vi.fn()} t={t} threadListStatus="success"
+    realtimeFallbackReason={realtimeFallbackReason} searchPreferences={defaultSearchPreferences}
+    searchRateLimitRemainingSeconds={searchRateLimitRemainingSeconds} selectedThreadId={null}
+    sendErrorMessage={sendErrorMessage} sendStatus={sendStatus}
+    setSearchPreferences={vi.fn()} t={t} threadListStatus="success"
     threadListErrorMessage={null} threads={[]}
   />
 }
+
+test('renders a localized search cooldown and distinct live-connection fallback guidance', () => {
+  const { rerender } = render(<WorkspaceHarness
+    realtimeFallbackReason="connection-limit-exceeded"
+    searchRateLimitRemainingSeconds={65}
+    sendErrorMessage="ACCOUNT_SEARCH_RATE_LIMIT_EXCEEDED"
+    sendStatus="error"
+  />)
+
+  expect(screen.getByText(t('workspace.searchRateLimitExceeded'))).not.toBeNull()
+  expect(screen.getByText('1:05 후 다시 시도할 수 있습니다.')).not.toBeNull()
+  expect(screen.getByText(t('realtime.fallback.connectionLimit'))).not.toBeNull()
+  expect(screen.getByText(t('realtime.fallback.connectionLimitHint'))).not.toBeNull()
+
+  rerender(<WorkspaceHarness realtimeFallbackReason="service-unavailable" />)
+  expect(screen.getByText(t('realtime.fallback.serviceUnavailable'))).not.toBeNull()
+  expect(screen.queryByText(t('realtime.fallback.connectionLimitHint'))).toBeNull()
+})
 
 function imageFile(name = 'screenshot.png', type = 'image/png') {
   return new File(['clipboard image'], name, { type })

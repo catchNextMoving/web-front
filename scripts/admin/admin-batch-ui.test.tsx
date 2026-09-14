@@ -8,31 +8,35 @@ import type {
   AdminBatchExecutionPage,
   AdminBatchManualRequestPage,
   AdminBatchManualRequestSummary,
+  AdminBatchSymbolRunDetail,
   AdminJobExecutionDetail,
   AdminJobExecutionPage,
   AdminBatchSymbolRunPage,
   AdminSymbolLifecyclePage,
-} from '../../src/lib/api/adminBatch.ts'
+} from '../../src/modules/admin/batch/api/adminBatch.ts'
 import {
   LifecycleSummary,
   LifecycleTable,
-} from '../../src/features/admin/batch/components/AdminBatchLifecycle.tsx'
-import { SymbolRunTable } from '../../src/features/admin/batch/components/AdminBatchRunComponents.tsx'
-import { ManualExecutionForm } from '../../src/features/admin/batch/components/AdminBatchManualExecutionForm.tsx'
-import { AdminBatchManualExecution } from '../../src/features/admin/batch/components/AdminBatchManualExecution.tsx'
-import { AdminBatchHistoricalRecovery } from '../../src/features/admin/batch/components/AdminBatchHistoricalRecovery.tsx'
-import { BatchExecutionList } from '../../src/features/admin/batch/components/AdminBatchExecutions.tsx'
+} from '../../src/modules/admin/batch/components/AdminBatchLifecycle.tsx'
+import {
+  SymbolRunDetail,
+  SymbolRunTable,
+} from '../../src/modules/admin/batch/components/AdminBatchRunComponents.tsx'
+import { ManualExecutionForm } from '../../src/modules/admin/batch/components/AdminBatchManualExecutionForm.tsx'
+import { AdminBatchManualExecution } from '../../src/modules/admin/batch/components/AdminBatchManualExecution.tsx'
+import { AdminBatchHistoricalRecovery } from '../../src/modules/admin/batch/components/AdminBatchHistoricalRecovery.tsx'
+import { BatchExecutionList } from '../../src/modules/admin/batch/components/AdminBatchExecutions.tsx'
 import {
   OperationalMetricGrid,
   OperationalMetricSummary,
-} from '../../src/features/admin/batch/components/AdminBatchJobMetrics.tsx'
-import { AdminBatchJobExecutionDetail } from '../../src/features/admin/batch/components/AdminBatchJobExecutionDetail.tsx'
-import { AdminBatchJobExecutionView } from '../../src/features/admin/batch/components/AdminBatchJobExecutionView.tsx'
-import { useAdminBatchExecutions } from '../../src/features/admin/batch/useAdminBatchExecutions.ts'
-import { useAdminBatchJobExecutions } from '../../src/features/admin/batch/useAdminBatchJobExecutions.ts'
-import { useAdminBatchManualRequests } from '../../src/features/admin/batch/useAdminBatchManualRequests.ts'
-import { useAdminHistoricalRecoveryTasks } from '../../src/features/admin/batch/useAdminHistoricalRecoveryTasks.ts'
-import { useAdminBatchRuns } from '../../src/features/admin/batch/useAdminBatchRuns.ts'
+} from '../../src/modules/admin/batch/components/AdminBatchJobMetrics.tsx'
+import { AdminBatchJobExecutionDetail } from '../../src/modules/admin/batch/components/AdminBatchJobExecutionDetail.tsx'
+import { AdminBatchJobExecutionView } from '../../src/modules/admin/batch/components/AdminBatchJobExecutionView.tsx'
+import { useAdminBatchExecutions } from '../../src/modules/admin/batch/model/useAdminBatchExecutions.ts'
+import { useAdminBatchJobExecutions } from '../../src/modules/admin/batch/model/useAdminBatchJobExecutions.ts'
+import { useAdminBatchManualRequests } from '../../src/modules/admin/batch/model/useAdminBatchManualRequests.ts'
+import { useAdminHistoricalRecoveryTasks } from '../../src/modules/admin/batch/model/useAdminHistoricalRecoveryTasks.ts'
+import { useAdminBatchRuns } from '../../src/modules/admin/batch/model/useAdminBatchRuns.ts'
 
 const apiMocks = vi.hoisted(() => ({
   getAdminBatchCurrentExecution: vi.fn(),
@@ -47,8 +51,8 @@ const apiMocks = vi.hoisted(() => ({
   getAdminBatchManualRequests: vi.fn(),
 }))
 
-vi.mock('../../src/lib/api/adminBatch.ts', async (importOriginal) => ({
-  ...await importOriginal<typeof import('../../src/lib/api/adminBatch.ts')>(),
+vi.mock('../../src/modules/admin/batch/api/adminBatch.ts', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../src/modules/admin/batch/api/adminBatch.ts')>(),
   getAdminBatchCurrentExecution: apiMocks.getAdminBatchCurrentExecution,
   getAdminBatchExecutions: apiMocks.getAdminBatchExecutions,
   getAdminBatchRuns: apiMocks.getAdminBatchRuns,
@@ -150,7 +154,7 @@ const manualRequestPage: AdminBatchManualRequestPage = {
   pagination: { page: 1, size: 10, totalElements: 15, totalPages: 2 },
 }
 
-const identityTranslator = ((key: string) => key) as import('../../src/types.ts').Translator
+const identityTranslator = ((key: string) => key) as import('../../src/shared/types.ts').Translator
 const adminFormatters = {
   formatDateTime: (value: string | null | undefined) => value ?? '-',
   formatDetailDateTime: (value: string | null | undefined) => value
@@ -649,7 +653,7 @@ describe('admin batch interactions', () => {
     const targetDayTranslator = ((key: string) => ({
       'adminBatch.targetDayCountUnit': '일',
       'adminBatch.utcTargetDaySummaryLabel': 'UTC 대상일',
-    })[key] ?? key) as import('../../src/types.ts').Translator
+    })[key] ?? key) as import('../../src/shared/types.ts').Translator
 
     function Harness() {
       const jobs = useAdminBatchJobExecutions(true)
@@ -803,10 +807,88 @@ describe('admin batch interactions', () => {
     expect(screen.queryByText('선택 심볼 상세')).toBeNull()
   })
 
+  test('symbol detail localizes vector generation and preserves nullable feature timings including zero', () => {
+    const detail = {
+      symbolRun: {
+        exchange: 'BINANCE',
+        marketType: 'SPOT',
+        symbol: 'BTCUSDT',
+        status: 'GENERATING_FEATURES',
+        failureStage: null,
+        errorMessage: null,
+        sourceCheckAttemptCount: 1,
+        pipelineAttemptCount: 1,
+        consecutivePipelineFailureCount: 0,
+        pipelineFailureLimit: 3,
+        retryExhaustedAt: null,
+        sourceCandleRowCount: 100,
+        aggregatedRowCount: 200,
+        generatedFeatureCount: 300,
+        skippedFeatureCount: 10,
+        totalProcessedRowCount: 600,
+      } as AdminBatchSymbolRunDetail['symbolRun'],
+      timeline: {
+        ingestionStartedAt: null,
+        ingestionCompletedAt: null,
+        aggregationStartedAt: null,
+        aggregationCompletedAt: null,
+        featureStartedAt: '2026-08-20T01:00:00.000Z',
+        featureCompletedAt: '2026-08-20T01:00:06.000Z',
+        featurePreparationDurationMs: 0,
+        featureQueueDurationMs: null,
+        featureWriteDurationMs: 2_500,
+      },
+      expectedFiles: [],
+    } satisfies AdminBatchSymbolRunDetail
+    const koLabels: Record<string, string> = {
+      'adminBatch.duration': '소요시간',
+      'adminBatch.featureGeneration': '벡터 생성·저장',
+      'adminBatch.featurePreparationDuration': '준비(조회·계산)',
+      'adminBatch.featureQueueDuration': '저장 대기',
+      'adminBatch.featureWriteDuration': '저장·커밋',
+      'adminBatch.featureWriteDurationNotice': '저장·커밋 시간은 묶음 트랜잭션의 공유 시간이므로 종목별로 합산할 수 없습니다.',
+      'adminBatch.measurementUnavailable': '측정값 없음',
+    }
+    const enLabels: Record<string, string> = {
+      'adminBatch.duration': 'Duration',
+      'adminBatch.featureGeneration': 'Vector generation & storage',
+      'adminBatch.featurePreparationDuration': 'Preparation (read & compute)',
+      'adminBatch.featureQueueDuration': 'Write queue',
+      'adminBatch.featureWriteDuration': 'Write & commit',
+      'adminBatch.featureWriteDurationNotice': 'Write & commit time is shared across a grouped transaction and must not be summed across symbols.',
+      'adminBatch.measurementUnavailable': 'No measurement',
+    }
+    const view = (labels: Record<string, string>) => (
+      <SymbolRunDetail
+        detail={detail}
+        formatDateTime={(value) => value ?? '측정값 없음'}
+        formatDuration={(value) => value == null ? '-' : `${value}ms`}
+        formatNumber={(value) => String(value ?? '-')}
+        t={((key: string) => labels[key] ?? key) as import('../../src/shared/types.ts').Translator}
+      />
+    )
+
+    const { rerender } = render(view(koLabels))
+
+    expect(screen.getAllByText('벡터 생성·저장')).toHaveLength(2)
+    expect(screen.getByText('소요시간: 6000ms')).not.toBeNull()
+    expect(screen.getByText('준비(조회·계산): 0ms')).not.toBeNull()
+    expect(screen.getByText('저장 대기: 측정값 없음')).not.toBeNull()
+    expect(screen.getByText('저장·커밋: 2500ms')).not.toBeNull()
+    expect(screen.getByText(koLabels['adminBatch.featureWriteDurationNotice']!)).not.toBeNull()
+
+    rerender(view(enLabels))
+    expect(screen.getAllByText('Vector generation & storage')).toHaveLength(2)
+    expect(screen.getByText('Preparation (read & compute): 0ms')).not.toBeNull()
+    expect(screen.getByText('Write queue: No measurement')).not.toBeNull()
+    expect(screen.getByText('Write & commit: 2500ms')).not.toBeNull()
+    expect(screen.getByText(enLabels['adminBatch.featureWriteDurationNotice']!)).not.toBeNull()
+  })
+
   test('current symbols separate tradable and not-trading categories', async () => {
     const user = userEvent.setup()
     const onCategoryChange = vi.fn()
-    const t = (key: Parameters<import('../../src/types.ts').Translator>[0]) => ({
+    const t = (key: Parameters<import('../../src/shared/types.ts').Translator>[0]) => ({
       'adminBatch.activeSymbols': '거래 가능',
       'adminBatch.allLifecycleStatuses': '전체',
       'adminBatch.notTradingSymbols': '비거래',
