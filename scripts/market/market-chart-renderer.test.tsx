@@ -120,7 +120,7 @@ afterEach(() => {
 })
 
 describe('market chart renderer lifecycle', () => {
-  test('mobile gestures release vertical page scrolling and restore desktop behavior without resetting the chart', () => {
+  test('mobile gestures keep price-axis scaling while releasing page scrolling and restore desktop behavior without resetting the chart', () => {
     let onMediaChange = () => {}
     const media = {
       matches: true,
@@ -132,7 +132,10 @@ describe('market chart renderer lifecycle', () => {
     const chartApi = chartMocks.state.chart!
     expect(chartApi.applyOptions).toHaveBeenLastCalledWith({
       handleScroll: { horzTouchDrag: true, vertTouchDrag: false },
-      handleScale: { axisPressedMouseMove: false, pinch: true },
+      handleScale: {
+        axisPressedMouseMove: { price: true, time: false },
+        pinch: true,
+      },
       layout: { panes: { enableResize: false } },
     })
     chartApi.timeScale().setVisibleLogicalRange({ from: 10, to: 20 })
@@ -142,7 +145,10 @@ describe('market chart renderer lifecycle', () => {
     })
     expect(chartApi.applyOptions).toHaveBeenLastCalledWith({
       handleScroll: { horzTouchDrag: true, vertTouchDrag: true },
-      handleScale: { axisPressedMouseMove: true, pinch: true },
+      handleScale: {
+        axisPressedMouseMove: { price: true, time: true },
+        pinch: true,
+      },
       layout: { panes: { enableResize: true } },
     })
     expect(chartMocks.createChart).toHaveBeenCalledOnce()

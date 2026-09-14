@@ -7,10 +7,14 @@ export function bindMarketChartGestures(chart: Pick<IChartApi, 'applyOptions'>) 
   if (!media) return () => {}
 
   const update = () => {
+    const isTouchLayout = media.matches
     chart.applyOptions({
-      handleScroll: { horzTouchDrag: true, vertTouchDrag: !media.matches },
-      handleScale: { axisPressedMouseMove: !media.matches, pinch: true },
-      layout: { panes: { enableResize: !media.matches } },
+      handleScroll: { horzTouchDrag: true, vertTouchDrag: !isTouchLayout },
+      handleScale: {
+        axisPressedMouseMove: { price: true, time: !isTouchLayout },
+        pinch: true,
+      },
+      layout: { panes: { enableResize: !isTouchLayout } },
     })
   }
   update()
