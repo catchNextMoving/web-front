@@ -143,6 +143,12 @@ SUCCEEDED, FAILED, CANCELLED, NEEDS_INPUT
 재첨부 안내를 표시한다. 새 이미지는 기존 업로드 흐름으로 전송하며 thread의 SSE 연결은 유지한다.
 서버는 거절된 첨부 조회에 404를 반환하고 새로고침 후 이력에서도 첨부를 제외한다.
 
+검색 실행기 worker와 대기열이 모두 찬 요청은 `FAILED` + `SEARCH_CAPACITY_EXCEEDED`로 종결된다.
+이 코드는 live `chart-search`, polling, 재연결 snapshot 모두 공통 메시지 병합·렌더링 경로에서
+한·영 혼잡 안내로 변환한다. 백엔드 진단 문구를 노출하거나 작성 중인 프롬프트·새 선택 이미지를
+지우지 않으며, 자동 재제출이나 즉시 재시도를 수행하지 않는다. 알 수 없는 코드는 계속
+`UNKNOWN_SEARCH_ERROR` 안내로 처리한다.
+
 ## 5. 연결 상태와 polling fallback
 
 | 상태 | 의미 | Polling |
@@ -254,6 +260,6 @@ backoff를 로그아웃 흐름에 별도로 두지 않는다. 생성된 SSE 수�
 ## 10. 검증
 
 - `scripts/search/chart-search-sse.test.ts`: credential URL, snapshot/live, payload 검증, 재연결 유지
-- `scripts/workspace/workspace-search-flow.test.tsx`: thread 변경, polling, timeout, 로그아웃 suspend/resume
+- `scripts/workspace/workspace-search-flow.test.tsx`: thread 변경, polling, timeout, 검색 실행 용량 실패의 live/snapshot/polling 동일 처리, 로그아웃 suspend/resume
 - `scripts/auth/auth-logout-flow.test.tsx`: realtime close가 로그아웃 API보다 먼저 실행되는 순서와 실패 복구
 - 실제 배포 E2E: 진행 중 검색을 Blue에서 시작하고 Green 전환 후 snapshot 복구 확인

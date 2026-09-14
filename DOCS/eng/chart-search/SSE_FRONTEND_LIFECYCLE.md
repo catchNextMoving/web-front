@@ -146,6 +146,12 @@ Remove IMAGE attachments and any open enlarged preview for the USER message iden
 the existing upload flow while keeping the thread SSE connection. The server returns 404 for rejected
 attachments and excludes them from history after refresh.
 
+A request rejected because both search executor workers and the queue are full terminates as
+`FAILED` + `SEARCH_CAPACITY_EXCEEDED`. Live `chart-search`, polling, and reconnect snapshots all pass
+the code through the same message reconciliation and localized rendering path. The frontend does not
+expose backend diagnostics, clear a draft prompt or newly selected image, automatically resubmit, or
+retry immediately. Unrecognized codes continue to use the `UNKNOWN_SEARCH_ERROR` guidance.
+
 ## 5. Stream Health and Polling Fallback
 
 | Status | Meaning | Polling |
@@ -259,6 +265,6 @@ Backend:
 ## 10. Verification
 
 - `scripts/search/chart-search-sse.test.ts`: credential URL, snapshots/live events, validation, reconnect
-- `scripts/workspace/workspace-search-flow.test.tsx`: thread changes, polling, timeout, logout suspend/resume
+- `scripts/workspace/workspace-search-flow.test.tsx`: thread changes, polling, timeout, identical live/snapshot/polling capacity-failure handling, logout suspend/resume
 - `scripts/auth/auth-logout-flow.test.tsx`: close-before-logout ordering and failure recovery
 - Deployment E2E: start a search on Blue, switch traffic to Green, verify snapshot recovery

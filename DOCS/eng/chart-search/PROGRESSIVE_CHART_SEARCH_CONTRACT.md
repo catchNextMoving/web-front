@@ -323,6 +323,7 @@ Search can fail after the input pattern is ready. In that case, include `inputPa
 
 Supported `FAILED` error codes are:
 
+- `SEARCH_CAPACITY_EXCEEDED`
 - `SEARCH_ENGINE_UNAVAILABLE`
 - `SEARCH_ENGINE_TIMEOUT`
 - `IMAGE_ANALYSIS_FAILED`
@@ -333,6 +334,13 @@ Supported `FAILED` error codes are:
 `assistantContentJson` does not include `errorMessage`. The frontend keeps the input-pattern card
 and maps `errorCode` to copy in the active locale. Missing or unrecognized codes use the
 `UNKNOWN_SEARCH_ERROR` copy, and backend `message` is not rendered as the failure description.
+
+`SEARCH_CAPACITY_EXCEEDED` means both the search executor workers and queue were full. Because the
+request has already been created and then terminates as `FAILED`, show "Search traffic is currently
+high. Please try again shortly." whether `assistantContentJson.errorCode` arrives through a live SSE
+`chart-search` event, polling, or a reconnect snapshot. Do not expose backend diagnostic
+`message`/`errorMessage`, clear a draft prompt or newly selected image, automatically resubmit the
+search, or retry it immediately.
 
 ## Field Naming Policy
 
@@ -359,6 +367,7 @@ For transition compatibility, the frontend can read some aliases such as `extrac
 - Renders `inputPattern` during `RUNNING` when available.
 - Keeps `inputPattern` visible for `FAILED` and `NOT_FOUND` when available.
 - Maps `FAILED` `assistantContentJson.errorCode` values to Korean/English i18n copy without exposing backend-authored messages.
+- Shows the same `SEARCH_CAPACITY_EXCEEDED` traffic guidance for live SSE, polling, and reconnect snapshots without automatic resubmission.
 - Renders `inputPattern` and `resultSet` together for `SUCCEEDED`.
 - Shows an extraction-method badge in the input-pattern card title when `inputPattern.extractionMethod` is recognized.
 - Omits the badge when `extractionMethod` is missing, `null`, or unknown.

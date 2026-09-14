@@ -176,6 +176,11 @@ describe('Grafana dashboard configuration', () => {
 describe('workspace search failure localization', () => {
   test.each([
     {
+      code: 'SEARCH_CAPACITY_EXCEEDED',
+      en: 'Search traffic is currently high. Please try again shortly.',
+      ko: '현재 검색 요청이 많습니다. 잠시 후 다시 시도해 주세요.',
+    },
+    {
       code: 'SEARCH_ENGINE_UNAVAILABLE',
       en: 'Unable to connect to the search engine. Please try again in a moment.',
       ko: '검색 엔진 서버에 연결할 수 없습니다. 잠시 후 다시 시도하세요.',
@@ -206,13 +211,21 @@ describe('workspace search failure localization', () => {
       ko: '검색 중 알 수 없는 오류가 발생했습니다. 잠시 후 다시 시도하세요.',
     },
   ])('$code uses locale-specific copy', ({ code, en, ko }) => {
+    const contentJson = {
+      errorCode: code,
+      errorMessage: 'private backend error details',
+      message: 'private backend diagnostics',
+      status: 'FAILED',
+    }
     const view = render(
-      <AssistantSearchContent contentJson={{ errorCode: code, status: 'FAILED' }} t={createTranslator('ko')} />,
+      <AssistantSearchContent contentJson={contentJson} t={createTranslator('ko')} />,
     )
     expect(screen.getByText(ko)).not.toBeNull()
+    expect(screen.queryByText('private backend error details')).toBeNull()
+    expect(screen.queryByText('private backend diagnostics')).toBeNull()
 
     view.rerender(
-      <AssistantSearchContent contentJson={{ errorCode: code, status: 'FAILED' }} t={createTranslator('en')} />,
+      <AssistantSearchContent contentJson={contentJson} t={createTranslator('en')} />,
     )
     expect(screen.queryByText(ko)).toBeNull()
     expect(screen.getByText(en)).not.toBeNull()

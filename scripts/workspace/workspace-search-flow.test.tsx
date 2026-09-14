@@ -280,6 +280,59 @@ describe('search admission rate limit', () => {
   })
 })
 
+describe('search execution capacity failure', () => {
+  test.each(['chart-search', 'snapshot', 'polling'] as const)(
+    '%s preserves the next draft and terminates without automatic resubmission', async (source) => {
+      vi.stubGlobal('URL', class extends URL {
+        static createObjectURL = vi.fn(() => 'blob:next-chart')
+        static revokeObjectURL = vi.fn()
+      })
+      vi.stubGlobal('Image', class {
+        onload: (() => void) | null = null
+        set src(_value: string) { this.onload?.() }
+      })
+      const submittedUser = createImageMessage(99)
+      apiMocks.fetchChatMessages.mockResolvedValue({
+        messages: [submittedUser, createAssistantMessage(1, 100, 'RUNNING')],
+        nextBeforeMessageId: null,
+        threadId: 1,
+      })
+      const { result } = renderChartSearchFlow()
+      await selectThread(result, threadOne)
+      const nextFile = new File(['next chart'], 'next.png', { type: 'image/png' })
+      await attachImage(result, nextFile)
+      act(() => result.current.setSearchPrompt('다음 검색에 사용할 프롬프트'))
+      const connection = connections[0]!
+      const failedState = capacityFailureState()
+      vi.useFakeTimers()
+
+      if (source === 'polling') {
+        apiMocks.fetchChartSearchRequest.mockResolvedValue(failedState)
+        act(() => connection.options.onError?.(transportFailure()))
+        await act(async () => vi.advanceTimersByTimeAsync(0))
+      } else {
+        act(() => connection.onChanged([failedState], { changedRequestIds: [100], source }))
+        if (source === 'snapshot') act(() => connection.options.onSnapshot?.())
+      }
+
+      expect(result.current.isResponsePending).toBe(false)
+      expect(result.current.messages.find(({ id }) => id === 100)?.contentJson).toEqual(
+        failedState.assistantContentJson,
+      )
+      expect(result.current.messages.find(({ id }) => id === 99)).toEqual(submittedUser)
+      expect(result.current.searchPrompt).toBe('다음 검색에 사용할 프롬프트')
+      expect(result.current.selectedFile).toBe(nextFile)
+      expect(apiMocks.createChatMessage).not.toHaveBeenCalled()
+      expect(apiMocks.createChatThread).not.toHaveBeenCalled()
+
+      const pollCount = apiMocks.fetchChartSearchRequest.mock.calls.length
+      act(() => connection.options.onError?.(transportFailure()))
+      await act(async () => vi.advanceTimersByTimeAsync(12000))
+      expect(apiMocks.fetchChartSearchRequest).toHaveBeenCalledTimes(pollCount)
+    },
+  )
+})
+
 describe('chat thread title updates', () => {
   test('replaces the matching sidebar thread with the PATCH response', async () => {
     const updatedThread = {
@@ -463,6 +516,21 @@ function replacementState(): ChartSearchState {
     assistantContentJson: {
       requestId: 100, status: 'NEEDS_INPUT', stage: 'ANALYZING_IMAGE',
       errorCode: 'IMAGE_REPLACEMENT_REQUIRED', missingFields: ['image'], inputPattern: null, resultSet: null,
+    },
+  }
+}
+
+function capacityFailureState(): ChartSearchState {
+  return {
+    ...createSearchState(1, 100, 'FAILED'),
+    completedAt: 2,
+    errorCode: 'SEARCH_CAPACITY_EXCEEDED',
+    stage: 'FAILED',
+    assistantContentJson: {
+      errorCode: 'SEARCH_CAPACITY_EXCEEDED',
+      message: 'executor diagnostics must stay private',
+      requestId: 100,
+      status: 'FAILED',
     },
   }
 }
