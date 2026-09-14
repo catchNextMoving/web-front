@@ -284,6 +284,9 @@ export type AdminBatchStageTimeline = {
   aggregationCompletedAt: string | null
   featureStartedAt: string | null
   featureCompletedAt: string | null
+  featurePreparationDurationMs: number | null
+  featureQueueDurationMs: number | null
+  featureWriteDurationMs: number | null
 }
 
 export type AdminBatchDataFile = {

@@ -166,7 +166,12 @@ Feature 지표는 한 줄에 표시하며, `totalProcessedRowCount`가 없으면
 `statusGroup=UNFINISHED`를 보낸다. `UNFINISHED`는 `COMPLETED`가 아닌 모든 상태다.
 
 심볼 작업 행을 선택하면 같은 행 바로 아래에 상세를 펼친다. 상세에는 단계별 시작·완료 시각,
-파일 확인·적재 상태, 실패 단계와 오류 메시지를 표시한다.
+파일 확인·적재 상태, 실패 단계와 오류 메시지를 표시한다. `GENERATING_FEATURES`는
+`벡터 생성·저장`으로 표시하고 기존 단계 전체 시간과 함께 timeline의
+`featurePreparationDurationMs`(준비: 조회·계산), `featureQueueDurationMs`(저장 대기),
+`featureWriteDurationMs`(저장·커밋)를 표시한다. 세 필드의 null 또는 누락은 측정값 없음으로,
+0은 유효한 측정값으로 취급한다. 저장·커밋 시간은 묶음 트랜잭션이 공유하는 시간이므로
+여러 종목의 값을 합산하지 않는다.
 
 날짜별 심볼 변경은 다음 이벤트만 다룬다.
 

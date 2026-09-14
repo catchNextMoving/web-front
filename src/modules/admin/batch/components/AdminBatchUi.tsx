@@ -3,7 +3,7 @@ import type { AdminBatchRemoteState } from '../model/adminBatchRemoteState'
 import type { AdminBatchPagination } from '../api/adminBatch'
 import type { Translator } from '../../../../shared/types'
 import styles from './AdminBatchDashboard.module.css'
-import { statusDescription, statusTone } from '../model/adminBatchPresentation'
+import { statusDescription, statusLabel, statusTone } from '../model/adminBatchPresentation'
 
 export function PanelHeader({ description, title }: { description?: string; title: string }) {
   return (
@@ -106,7 +106,7 @@ export function StatusBadge({
       className={`${styles.statusBadge} ${styles[statusTone(status)]}`}
       title={description ?? statusDescription(status, t)}
     >
-      {status}
+      {statusLabel(status, t)}
     </span>
   )
 }

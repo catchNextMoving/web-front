@@ -8,6 +8,7 @@ import type {
   AdminBatchExecutionPage,
   AdminBatchManualRequestPage,
   AdminBatchManualRequestSummary,
+  AdminBatchSymbolRunDetail,
   AdminJobExecutionDetail,
   AdminJobExecutionPage,
   AdminBatchSymbolRunPage,
@@ -17,7 +18,10 @@ import {
   LifecycleSummary,
   LifecycleTable,
 } from '../../src/modules/admin/batch/components/AdminBatchLifecycle.tsx'
-import { SymbolRunTable } from '../../src/modules/admin/batch/components/AdminBatchRunComponents.tsx'
+import {
+  SymbolRunDetail,
+  SymbolRunTable,
+} from '../../src/modules/admin/batch/components/AdminBatchRunComponents.tsx'
 import { ManualExecutionForm } from '../../src/modules/admin/batch/components/AdminBatchManualExecutionForm.tsx'
 import { AdminBatchManualExecution } from '../../src/modules/admin/batch/components/AdminBatchManualExecution.tsx'
 import { AdminBatchHistoricalRecovery } from '../../src/modules/admin/batch/components/AdminBatchHistoricalRecovery.tsx'
@@ -801,6 +805,84 @@ describe('admin batch interactions', () => {
 
     await user.click(symbolButton)
     expect(screen.queryByText('선택 심볼 상세')).toBeNull()
+  })
+
+  test('symbol detail localizes vector generation and preserves nullable feature timings including zero', () => {
+    const detail = {
+      symbolRun: {
+        exchange: 'BINANCE',
+        marketType: 'SPOT',
+        symbol: 'BTCUSDT',
+        status: 'GENERATING_FEATURES',
+        failureStage: null,
+        errorMessage: null,
+        sourceCheckAttemptCount: 1,
+        pipelineAttemptCount: 1,
+        consecutivePipelineFailureCount: 0,
+        pipelineFailureLimit: 3,
+        retryExhaustedAt: null,
+        sourceCandleRowCount: 100,
+        aggregatedRowCount: 200,
+        generatedFeatureCount: 300,
+        skippedFeatureCount: 10,
+        totalProcessedRowCount: 600,
+      } as AdminBatchSymbolRunDetail['symbolRun'],
+      timeline: {
+        ingestionStartedAt: null,
+        ingestionCompletedAt: null,
+        aggregationStartedAt: null,
+        aggregationCompletedAt: null,
+        featureStartedAt: '2026-08-20T01:00:00.000Z',
+        featureCompletedAt: '2026-08-20T01:00:06.000Z',
+        featurePreparationDurationMs: 0,
+        featureQueueDurationMs: null,
+        featureWriteDurationMs: 2_500,
+      },
+      expectedFiles: [],
+    } satisfies AdminBatchSymbolRunDetail
+    const koLabels: Record<string, string> = {
+      'adminBatch.duration': '소요시간',
+      'adminBatch.featureGeneration': '벡터 생성·저장',
+      'adminBatch.featurePreparationDuration': '준비(조회·계산)',
+      'adminBatch.featureQueueDuration': '저장 대기',
+      'adminBatch.featureWriteDuration': '저장·커밋',
+      'adminBatch.featureWriteDurationNotice': '저장·커밋 시간은 묶음 트랜잭션의 공유 시간이므로 종목별로 합산할 수 없습니다.',
+      'adminBatch.measurementUnavailable': '측정값 없음',
+    }
+    const enLabels: Record<string, string> = {
+      'adminBatch.duration': 'Duration',
+      'adminBatch.featureGeneration': 'Vector generation & storage',
+      'adminBatch.featurePreparationDuration': 'Preparation (read & compute)',
+      'adminBatch.featureQueueDuration': 'Write queue',
+      'adminBatch.featureWriteDuration': 'Write & commit',
+      'adminBatch.featureWriteDurationNotice': 'Write & commit time is shared across a grouped transaction and must not be summed across symbols.',
+      'adminBatch.measurementUnavailable': 'No measurement',
+    }
+    const view = (labels: Record<string, string>) => (
+      <SymbolRunDetail
+        detail={detail}
+        formatDateTime={(value) => value ?? '측정값 없음'}
+        formatDuration={(value) => value == null ? '-' : `${value}ms`}
+        formatNumber={(value) => String(value ?? '-')}
+        t={((key: string) => labels[key] ?? key) as import('../../src/shared/types.ts').Translator}
+      />
+    )
+
+    const { rerender } = render(view(koLabels))
+
+    expect(screen.getAllByText('벡터 생성·저장')).toHaveLength(2)
+    expect(screen.getByText('소요시간: 6000ms')).not.toBeNull()
+    expect(screen.getByText('준비(조회·계산): 0ms')).not.toBeNull()
+    expect(screen.getByText('저장 대기: 측정값 없음')).not.toBeNull()
+    expect(screen.getByText('저장·커밋: 2500ms')).not.toBeNull()
+    expect(screen.getByText(koLabels['adminBatch.featureWriteDurationNotice']!)).not.toBeNull()
+
+    rerender(view(enLabels))
+    expect(screen.getAllByText('Vector generation & storage')).toHaveLength(2)
+    expect(screen.getByText('Preparation (read & compute): 0ms')).not.toBeNull()
+    expect(screen.getByText('Write queue: No measurement')).not.toBeNull()
+    expect(screen.getByText('Write & commit: 2500ms')).not.toBeNull()
+    expect(screen.getByText(enLabels['adminBatch.featureWriteDurationNotice']!)).not.toBeNull()
   })
 
   test('current symbols separate tradable and not-trading categories', async () => {
