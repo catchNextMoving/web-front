@@ -120,6 +120,7 @@ export type WorkspaceMessageKey =
   | 'workspace.results.empty'
   | 'workspace.results.emptyDescription'
   | 'workspace.results.failed'
+  | 'workspace.results.error.searchCapacityExceeded'
   | 'workspace.results.error.searchEngineUnavailable'
   | 'workspace.results.error.searchEngineTimeout'
   | 'workspace.results.error.imageAnalysisFailed'
@@ -248,6 +249,7 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.results.empty': '검색 결과가 없습니다.',
     'workspace.results.emptyDescription': '검색 범위를 넓히거나 다른 차트 이미지로 다시 시도하세요.',
     'workspace.results.failed': '검색에 실패했습니다.',
+    'workspace.results.error.searchCapacityExceeded': '현재 검색 요청이 많습니다. 잠시 후 다시 시도해 주세요.',
     'workspace.results.error.searchEngineUnavailable': '검색 엔진 서버에 연결할 수 없습니다. 잠시 후 다시 시도하세요.',
     'workspace.results.error.searchEngineTimeout': '검색 엔진의 응답 시간이 초과되었습니다. 잠시 후 다시 시도하세요.',
     'workspace.results.error.imageAnalysisFailed': '차트 이미지를 분석하지 못했습니다. 이미지가 선명한지 확인한 뒤 다시 시도하세요.',
@@ -375,6 +377,7 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.results.empty': 'No search results.',
     'workspace.results.emptyDescription': 'Try a wider scope or another chart image.',
     'workspace.results.failed': 'Search failed.',
+    'workspace.results.error.searchCapacityExceeded': 'Search traffic is currently high. Please try again shortly.',
     'workspace.results.error.searchEngineUnavailable': 'Unable to connect to the search engine. Please try again in a moment.',
     'workspace.results.error.searchEngineTimeout': 'The search engine took too long to respond. Please try again in a moment.',
     'workspace.results.error.imageAnalysisFailed': "We couldn't analyze the chart image. Check that the image is clear and try again.",

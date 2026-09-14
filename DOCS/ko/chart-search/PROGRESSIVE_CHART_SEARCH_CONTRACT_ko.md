@@ -323,6 +323,7 @@ SSE 이벤트 발행 전에 DB를 먼저 갱신한다. 그래야 SSE 수신 실�
 
 `FAILED`에서 지원하는 `errorCode`는 다음과 같다.
 
+- `SEARCH_CAPACITY_EXCEEDED`
 - `SEARCH_ENGINE_UNAVAILABLE`
 - `SEARCH_ENGINE_TIMEOUT`
 - `IMAGE_ANALYSIS_FAILED`
@@ -333,6 +334,12 @@ SSE 이벤트 발행 전에 DB를 먼저 갱신한다. 그래야 SSE 수신 실�
 `errorMessage`는 `assistantContentJson`에 포함하지 않는다. 프론트는 입력 패턴 카드를 유지하고
 `errorCode`를 현재 언어의 i18n 문구로 변환한다. 코드가 없거나 알 수 없는 값이면
 `UNKNOWN_SEARCH_ERROR` 문구를 사용하며, 백엔드의 `message`는 실패 안내 문구로 표시하지 않는다.
+
+`SEARCH_CAPACITY_EXCEEDED`는 검색 실행기 worker와 대기열이 모두 찬 경우다. 요청은 이미 생성된
+뒤 `FAILED`로 종결되므로 SSE `chart-search`, polling 응답, 재연결 snapshot의
+`assistantContentJson.errorCode` 어느 경로로 도착해도 "현재 검색 요청이 많습니다. 잠시 후 다시
+시도해 주세요."를 표시한다. 백엔드 진단 `message`/`errorMessage`는 노출하지 않고, 작성 중인
+프롬프트와 새로 선택한 이미지를 유지하며 검색을 자동 재제출하거나 즉시 재시도하지 않는다.
 
 ## 필드 이름 정책
 
@@ -359,6 +366,7 @@ SSE 이벤트 발행 전에 DB를 먼저 갱신한다. 그래야 SSE 수신 실�
 - `RUNNING` 중 `inputPattern`이 있으면 입력 패턴 카드를 먼저 렌더링한다.
 - `FAILED`, `NOT_FOUND`에도 `inputPattern`이 있으면 카드를 유지한다.
 - `FAILED`는 `assistantContentJson.errorCode`를 한·영 i18n 문구로 변환하고 백엔드 문장을 직접 노출하지 않는다.
+- `SEARCH_CAPACITY_EXCEEDED`는 live SSE, polling, 재연결 snapshot에서 동일한 혼잡 안내를 표시하고 자동 재제출하지 않는다.
 - `SUCCEEDED`에는 `inputPattern`과 `resultSet`을 함께 렌더링한다.
 - 알려진 `inputPattern.extractionMethod`가 있으면 입력 패턴 카드 제목에 추출 방식 배지를 표시한다.
 - `extractionMethod`가 없거나 `null`이거나 알 수 없는 값이면 배지를 생략한다.

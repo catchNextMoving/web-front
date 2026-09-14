@@ -4,6 +4,7 @@ const chartSearchErrorMessageKeys = {
   IMAGE_ANALYSIS_FAILED: 'workspace.results.error.imageAnalysisFailed',
   INVALID_REQUEST: 'workspace.results.error.invalidRequest',
   PATTERN_EXTRACTION_FAILED: 'workspace.results.error.patternExtractionFailed',
+  SEARCH_CAPACITY_EXCEEDED: 'workspace.results.error.searchCapacityExceeded',
   SEARCH_ENGINE_TIMEOUT: 'workspace.results.error.searchEngineTimeout',
   SEARCH_ENGINE_UNAVAILABLE: 'workspace.results.error.searchEngineUnavailable',
   UNKNOWN_SEARCH_ERROR: 'workspace.results.error.unknownSearchError',
