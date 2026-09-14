@@ -59,6 +59,7 @@ import {
   normalizeManualSymbols,
   validateManualDraft,
 } from '../../src/modules/admin/batch/model/adminBatchManual.ts'
+import { adminBatchMessages } from '../../src/modules/admin/messages/adminBatch.ts'
 
 test('Seoul defaults use the KST calendar day and its previous day', () => {
   const beforeKstMidnight = new Date('2026-08-15T14:59:00Z')
@@ -317,6 +318,29 @@ test('symbol run parsers still require symbol-level pipeline fields', () => {
     }),
     /Invalid ingestionStartedAt/,
   )
+  assert.throws(
+    () => parseAdminBatchSymbolRunDetail({
+      symbolRun,
+      timeline: {
+        ingestionStartedAt: null,
+        ingestionCompletedAt: null,
+        aggregationStartedAt: null,
+        aggregationCompletedAt: null,
+        featureStartedAt: null,
+        featureCompletedAt: null,
+        featurePreparationDurationMs: '1000',
+      },
+      expectedFiles: [],
+    }),
+    /Invalid featurePreparationDurationMs/,
+  )
+})
+
+test('vector generation status and measurement fallback have Korean and English labels', () => {
+  assert.equal(adminBatchMessages.ko['adminBatch.featureGeneration'], '벡터 생성·저장')
+  assert.equal(adminBatchMessages.en['adminBatch.featureGeneration'], 'Vector generation & storage')
+  assert.equal(adminBatchMessages.ko['adminBatch.measurementUnavailable'], '측정값 없음')
+  assert.equal(adminBatchMessages.en['adminBatch.measurementUnavailable'], 'No measurement')
 })
 
 test('execution parser keeps execution stages and target statuses separate from run statuses', () => {
@@ -420,6 +444,9 @@ test('symbol run page and detail parsers validate nested file data', () => {
       aggregationCompletedAt: null,
       featureStartedAt: null,
       featureCompletedAt: null,
+      featurePreparationDurationMs: 12_500,
+      featureQueueDurationMs: 0,
+      featureWriteDurationMs: null,
     },
     expectedFiles: [{
       id: 100,
@@ -449,7 +476,26 @@ test('symbol run page and detail parsers validate nested file data', () => {
   assert.equal(detail.expectedFiles[0]?.dataFile?.deduplicatedRowCount, 4)
   assert.equal(detail.expectedFiles[0]?.dataFile?.ingestionWarningMessage, '4 duplicate rows were collapsed.')
   assert.equal(detail.expectedFiles[1]?.checkErrorMessage, 'Binance responded with HTTP 503.')
+  assert.equal(detail.timeline.featurePreparationDurationMs, 12_500)
+  assert.equal(detail.timeline.featureQueueDurationMs, 0)
+  assert.equal(detail.timeline.featureWriteDurationMs, null)
   assert.ok(sourceFileStatuses.includes('CHECK_ERROR'))
+
+  const detailWithoutFeatureTimings = parseAdminBatchSymbolRunDetail({
+    symbolRun,
+    timeline: {
+      ingestionStartedAt: null,
+      ingestionCompletedAt: null,
+      aggregationStartedAt: null,
+      aggregationCompletedAt: null,
+      featureStartedAt: null,
+      featureCompletedAt: null,
+    },
+    expectedFiles: [],
+  })
+  assert.equal(detailWithoutFeatureTimings.timeline.featurePreparationDurationMs, null)
+  assert.equal(detailWithoutFeatureTimings.timeline.featureQueueDurationMs, null)
+  assert.equal(detailWithoutFeatureTimings.timeline.featureWriteDurationMs, null)
 })
 
 test('lifecycle summary and page parsers validate categories and counts', () => {

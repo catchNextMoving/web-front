@@ -677,6 +677,8 @@ catalog parser는 `defaultListingId`, `tradingSupported`, listing 상세 `status
 
 수동 실행 탭은 기존 일일 실행과 월별 누락분 복구를 제공한다. 월별 입력은 이전 UTC 월·전체 시장·개별 심볼을 기본값으로 하며, 기준봉은 서버 정책에 고정한다. 공통 요청 타입은 `periodType`으로 일일 `targetDay`와 월별 `targetMonth`를 구분한다. 월별 요청 상세에서는 요청 ID에 연결된 최신 실행과 대상 월 전체의 현재 task 상태를 확인한다. POST 중 중복 제출을 막고 결과가 불확실하면 이력을 먼저 확인하도록 안내한다.
 
+일일 심볼 상세는 `timeline`의 기존 단계 전체 시간과 함께 Feature 준비·저장 대기·저장 및 커밋 시간을 표시한다. 선택 세부 시간이 null이거나 누락되면 `측정값 없음`으로 정규화하고 0은 유효한 측정값으로 보존한다. 묶음 트랜잭션이 공유하는 저장 및 커밋 시간은 종목별 합계로 계산하지 않는다. `GENERATING_FEATURES`의 사용자 표시명은 `벡터 생성·저장`이다.
+
 화면 문구는 `src/modules/admin/messages/admin.ts`, `adminBatch.ts`, `adminMonthly.ts`, 표시 스타일은 기존 배치 CSS Modules에서 관리한다. 운영 계약과 상태 의미는 [배치 대시보드 문서](../admin/binance-batch-dashboard_ko.md)를 따른다.
 
 ## 홈 랜딩 사례와 정적 차트

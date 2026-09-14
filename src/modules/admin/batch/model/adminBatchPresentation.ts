@@ -129,6 +129,12 @@ export function statusDescription(status: string, t: Translator) {
     : status
 }
 
+export function statusLabel(status: string, t: Translator) {
+  return status === 'GENERATING_FEATURES'
+    ? t('adminBatch.featureGeneration')
+    : status
+}
+
 export function lifecycleLabel(category: AdminSymbolLifecycleCategory, t: Translator) {
   const keys = {
     ACTIVE: 'adminBatch.activeSymbols',

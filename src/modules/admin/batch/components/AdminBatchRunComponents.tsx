@@ -189,11 +189,33 @@ export function SymbolRunDetail({
   formatNumber: NumberFormatter
   t: Translator
 }) {
-  const timelineStages = [
-    [t('adminBatch.ingestion'), detail.timeline.ingestionStartedAt, detail.timeline.ingestionCompletedAt],
-    [t('adminBatch.aggregation'), detail.timeline.aggregationStartedAt, detail.timeline.aggregationCompletedAt],
-    [t('adminBatch.featureGeneration'), detail.timeline.featureStartedAt, detail.timeline.featureCompletedAt],
-  ] as const
+  const timelineStages: Array<{
+    completedAt: string | null
+    durationDetails?: Array<readonly [string, number | null]>
+    label: string
+    startedAt: string | null
+  }> = [
+    {
+      completedAt: detail.timeline.ingestionCompletedAt,
+      label: t('adminBatch.ingestion'),
+      startedAt: detail.timeline.ingestionStartedAt,
+    },
+    {
+      completedAt: detail.timeline.aggregationCompletedAt,
+      label: t('adminBatch.aggregation'),
+      startedAt: detail.timeline.aggregationStartedAt,
+    },
+    {
+      completedAt: detail.timeline.featureCompletedAt,
+      durationDetails: [
+        [t('adminBatch.featurePreparationDuration'), detail.timeline.featurePreparationDurationMs],
+        [t('adminBatch.featureQueueDuration'), detail.timeline.featureQueueDurationMs],
+        [t('adminBatch.featureWriteDuration'), detail.timeline.featureWriteDurationMs],
+      ],
+      label: t('adminBatch.featureGeneration'),
+      startedAt: detail.timeline.featureStartedAt,
+    },
+  ]
 
   return (
     <div className={styles.detailContent}>
@@ -242,12 +264,20 @@ export function SymbolRunDetail({
       <section>
         <h3>{t('adminBatch.timeline')}</h3>
         <ol className={styles.timeline}>
-          {timelineStages.map(([label, startedAt, completedAt]) => (
-            <li key={label}>
-              <strong>{label}</strong>
-              <span>{t('adminBatch.duration')}: {formatDuration(durationBetween(startedAt, completedAt))}</span>
-              <span>{t('adminBatch.startedAt')}: {formatDateTime(startedAt)}</span>
-              <span>{t('adminBatch.completedAt')}: {formatDateTime(completedAt)}</span>
+          {timelineStages.map((stage) => (
+            <li key={stage.label}>
+              <strong>{stage.label}</strong>
+              <span>{t('adminBatch.duration')}: {formatDuration(durationBetween(stage.startedAt, stage.completedAt))}</span>
+              {stage.durationDetails?.map(([label, duration]) => (
+                <span key={label}>
+                  {label}: {duration === null
+                    ? t('adminBatch.measurementUnavailable')
+                    : formatDuration(duration)}
+                </span>
+              ))}
+              {stage.durationDetails ? <span>{t('adminBatch.featureWriteDurationNotice')}</span> : null}
+              <span>{t('adminBatch.startedAt')}: {formatDateTime(stage.startedAt)}</span>
+              <span>{t('adminBatch.completedAt')}: {formatDateTime(stage.completedAt)}</span>
             </li>
           ))}
         </ol>

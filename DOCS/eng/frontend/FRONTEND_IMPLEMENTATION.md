@@ -531,6 +531,8 @@ Current styling approach:
 
 The manual execution tab supports daily batches and monthly gap recovery. Monthly defaults are the previous UTC month, both markets, and explicit symbols; source intervals follow a fixed server policy. Shared request types distinguish daily `targetDay` from monthly `targetMonth` using `periodType`. Monthly request details connect to the latest execution with the same request ID and the current tasks for the entire month. Submissions are guarded against duplicate in-flight requests; uncertain outcomes direct the operator to check history first.
 
+Daily symbol details retain each stage's total duration and add Feature preparation, write-queue, and write-and-commit timings from `timeline`. Missing or null optional timings are normalized to `No measurement`, while zero remains a measured value. Write-and-commit time shared by a grouped transaction is never summed across symbols. The user-facing label for `GENERATING_FEATURES` is `Vector generation & storage`.
+
 Copy lives in `src/modules/admin/messages/admin.ts`, `adminBatch.ts`, and `adminMonthly.ts`; styling uses the existing batch CSS Modules. The [batch dashboard guide (Korean)](../../ko/admin/binance-batch-dashboard_ko.md) documents the operational contract and state meanings.
 
 ## Home landing cases and static charts

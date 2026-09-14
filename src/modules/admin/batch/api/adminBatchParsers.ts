@@ -56,6 +56,7 @@ import {
   parseAdminBatchPagination as parsePagination,
   readArray,
   readNumber,
+  readNullableNumber,
   readRecord,
   readStringArray,
 } from './adminBatchResponseReaders.ts'
@@ -126,10 +127,18 @@ export function parseAdminBatchSymbolRunDetail(value: unknown): AdminBatchSymbol
     'featureStartedAt',
     'featureCompletedAt',
   ])
+  const readOptionalDuration = (key: string) => timeline[key] === undefined
+    ? null
+    : readNullableNumber(timeline[key], key)
 
   return {
     symbolRun: parseSymbolRunSummary(record.symbolRun),
-    timeline: timeline as AdminBatchStageTimeline,
+    timeline: {
+      ...timeline,
+      featurePreparationDurationMs: readOptionalDuration('featurePreparationDurationMs'),
+      featureQueueDurationMs: readOptionalDuration('featureQueueDurationMs'),
+      featureWriteDurationMs: readOptionalDuration('featureWriteDurationMs'),
+    } as AdminBatchStageTimeline,
     expectedFiles: readArray(record.expectedFiles, 'expected files').map(parseExpectedFile),
   }
 }
