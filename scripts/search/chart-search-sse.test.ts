@@ -152,6 +152,36 @@ test('a reconnect reuses the server event id through Last-Event-ID', async () =>
   disconnect()
 })
 
+test('SSE preserves structured clarification codes, warnings, and legacy fields', async () => {
+  const stream = controlledSseStream()
+  globalThis.fetch = async () => stream.response
+  const changes: ChartSearchState[][] = []
+  const disconnect = connectChartSearchSse('', 10, (requests) => changes.push(requests))
+  const assistantContentJson = {
+    requestId: 100,
+    status: 'NEEDS_INPUT',
+    errorCode: 'SEARCH_NEEDS_INPUT',
+    warnings: [{ code: 'missing_chart_metadata' }],
+    missingFields: ['symbol', 'interval'],
+    inputPattern: {},
+    resultSet: null,
+  }
+
+  stream.emit('chart-search', {
+    requestId: 100,
+    threadId: 10,
+    userMessageId: 101,
+    assistantMessageId: 102,
+    status: 'NEEDS_INPUT',
+    stage: 'COMPLETED',
+    assistantContentJson,
+  })
+
+  await waitFor(() => changes.length === 1)
+  assert.deepEqual(changes[0]?.[0]?.assistantContentJson, assistantContentJson)
+  disconnect()
+})
+
 test('429 connection caps and 503 registry failures are reported separately', async () => {
   const cases = [
     [429, 'ACCOUNT_SSE_CONNECTION_LIMIT_EXCEEDED', 'connection-limit-exceeded'],

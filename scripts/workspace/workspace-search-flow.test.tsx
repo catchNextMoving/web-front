@@ -498,6 +498,38 @@ describe('chart image replacement', () => {
   })
 })
 
+describe('chart search clarification', () => {
+  test.each(['chart-search', 'snapshot', 'polling'] as const)(
+    '%s keeps the structured clarification payload and the submitted image', async (source) => {
+      const submittedUser = createImageMessage(99)
+      apiMocks.fetchChatMessages.mockResolvedValue({
+        messages: [submittedUser, createAssistantMessage(1, 100, 'RUNNING')],
+        nextBeforeMessageId: null,
+      })
+      const { result } = renderChartSearchFlow()
+      await selectThread(result, threadOne)
+      const connection = connections[0]!
+      const state = clarificationState()
+      vi.useFakeTimers()
+
+      if (source === 'polling') {
+        apiMocks.fetchChartSearchRequest.mockResolvedValue(state)
+        act(() => connection.options.onError?.(transportFailure()))
+        await act(async () => vi.advanceTimersByTimeAsync(0))
+      } else {
+        act(() => connection.onChanged([state], { changedRequestIds: [100], source }))
+        if (source === 'snapshot') act(() => connection.options.onSnapshot?.())
+      }
+
+      expect(result.current.isResponsePending).toBe(false)
+      expect(result.current.messages.find(({ id }) => id === 100)?.contentJson).toEqual(
+        state.assistantContentJson,
+      )
+      expect(result.current.messages.find(({ id }) => id === 99)).toEqual(submittedUser)
+    },
+  )
+})
+
 function createImageMessage(id: number): ChatMessage {
   return {
     ...createAssistantMessage(1, id, ''), role: 'USER', contentJson: null,
@@ -516,6 +548,24 @@ function replacementState(): ChartSearchState {
     assistantContentJson: {
       requestId: 100, status: 'NEEDS_INPUT', stage: 'ANALYZING_IMAGE',
       errorCode: 'IMAGE_REPLACEMENT_REQUIRED', missingFields: ['image'], inputPattern: null, resultSet: null,
+    },
+  }
+}
+
+function clarificationState(): ChartSearchState {
+  return {
+    ...createSearchState(1, 100, 'NEEDS_INPUT'),
+    userMessageId: 99,
+    stage: 'COMPLETED',
+    completedAt: 2,
+    assistantContentJson: {
+      requestId: 100,
+      status: 'NEEDS_INPUT',
+      errorCode: 'SEARCH_NEEDS_INPUT',
+      warnings: [{ code: 'missing_chart_metadata' }],
+      missingFields: ['symbol', 'interval'],
+      inputPattern: {},
+      resultSet: null,
     },
   }
 }

@@ -216,7 +216,9 @@ Upload size limit:
 8MB
 ```
 
-`NEEDS_INPUT` + `IMAGE_REPLACEMENT_REQUIRED` ends search loading and request polling even during image analysis, and displays Korean/English replacement guidance. Live, polling, and reconnect responses identify the rejected USER image by `userMessageId`; remove it and close any open enlarged preview. The local upload preview is released after successful submission. The server also excludes the attachment from refreshed history, and known rejection states are reapplied to delayed history responses. Users submit a new image through the existing upload flow to start a new search. Ordinary `SEARCH_NEEDS_INPUT` and `FAILED` presentation and attachment retention remain unchanged.
+Ordinary `NEEDS_INPUT` uses `SEARCH_NEEDS_INPUT` and the `missing_chart_metadata` warning, rendering the six standard `missingFields` as localized field labels. SSE, polling/reconnect snapshots, and chat history share the same `contentJson` rendering path. The input boundary normalizes legacy camelCase, `interval`, and date-range aliases; unknown fields and server `message`/`errorMessage`/warning copy are never rendered.
+
+`NEEDS_INPUT` + `IMAGE_REPLACEMENT_REQUIRED` ends search loading and request polling even during image analysis without requiring server-authored copy, and displays Korean/English replacement guidance. Live, polling, and reconnect responses identify the rejected USER image by `userMessageId`; remove it and close any open enlarged preview. The local upload preview is released after successful submission. The server also excludes the attachment from refreshed history, and known rejection states are reapplied to delayed history responses. Users submit a new image through the existing upload flow to start a new search. Ordinary `SEARCH_NEEDS_INPUT` preserves the original image.
 
 See [Account Tier](ACCOUNT_TIER.md) for response compatibility, tier display, and user refresh after subscription changes. Tier is never included in search requests.
 
@@ -235,9 +237,10 @@ Flow:
 2. `ASSISTANT` messages are rendered as backend search responses.
 3. `RUNNING` assistant messages keep one loading indicator with stage-specific copy immediately after the user request, switch the copy to similarity search when `inputPattern` becomes ready, and render the card below without a duplicate loading card.
 4. SSE `chart-search` events replace the matching assistant message `contentJson` with `assistantContentJson`.
-5. `FAILED` assistant messages map `errorCode` to the active locale, while both `FAILED` and `NOT_FOUND` keep the input-pattern card visible when available.
-6. `SUCCEEDED` assistant messages read the input pattern and results from `message.contentJson.inputPattern` and `message.contentJson.resultSet`.
-7. The frontend shows up to 4 valid results as small chart cards.
+5. `NEEDS_INPUT` assistant messages render localized guidance from structured codes and normalized `missingFields` only.
+6. `FAILED` assistant messages map `errorCode` to the active locale, while both `FAILED` and `NOT_FOUND` keep the input-pattern card visible when available.
+7. `SUCCEEDED` assistant messages read the input pattern and results from `message.contentJson.inputPattern` and `message.contentJson.resultSet`.
+8. The frontend shows up to 4 valid results as small chart cards.
 8. Remaining results are shown in a collapsible text list.
 9. A thin divider marks each completed assistant response as the end of a question-answer turn.
 10. Clicking a card or text result navigates to `/charts` with the result `chartTarget` query params.

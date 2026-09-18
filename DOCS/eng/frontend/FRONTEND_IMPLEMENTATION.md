@@ -222,7 +222,7 @@ Responsive composition:
 - See the responsive workspace section in `FRONTEND_STYLING.md` for layout and breakpoint details.
 
 ### `src/modules/workspace/components/WorkspaceSearchResults.tsx`
-Uses `chartSearchImageReplacement.ts` to identify `NEEDS_INPUT` + `IMAGE_REPLACEMENT_REQUIRED` and render Korean/English replacement guidance instead of server-authored copy. `chartSearchMessageState.ts` removes the associated USER image attachments and preserves rejection across delayed history responses. Ordinary additional-input and failure handling remain unchanged.
+`chartSearchNeedsInput.ts` identifies `SEARCH_NEEDS_INPUT`, `missing_chart_metadata`, and image-replacement codes while normalizing legacy `missingFields` aliases to six standard codes. `workspaceNeedsInputPresentation.ts` maps the normalized codes to Korean/English field labels and guidance. Server `message`, `errorMessage`, warning copy, and unknown raw fields are never rendered. `chartSearchMessageState.ts` removes the associated USER image for replacement responses and preserves rejection across delayed history responses.
 
 Renders assistant search results inside the workspace.
 
@@ -230,6 +230,8 @@ Responsibilities:
 - Composes assistant search rendering by status
 - Reads `contentJson.inputPattern` and `contentJson.resultSet` through parsers in `src/modules/search/model/chartSearchResponse.ts`
 - Shows `WorkspaceInputPatternCard` for `RUNNING`, `FAILED`, `NOT_FOUND`, and `SUCCEEDED` states when `inputPattern` exists
+- Renders ordinary `NEEDS_INPUT` from structured codes and normalized missing fields as localized guidance and a field list, falling back to general guidance for historical data without fields
+- Renders localized replacement guidance for `IMAGE_REPLACEMENT_REQUIRED` even when server copy is absent
 - Maps `FAILED` `errorCode` values to Korean/English i18n copy through `workspaceSearchErrorPresentation.ts` without rendering backend-authored messages
 - Shows up to 4 valid results as small chart cards through `WorkspaceSearchResultCard`
 - Shows remaining results as a collapsible list

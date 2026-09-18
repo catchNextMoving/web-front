@@ -293,7 +293,7 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 - 세부 배치와 전환 기준은 `FRONTEND_STYLING_ko.md`의 작업실 반응형 배치를 따른다.
 
 ### `src/modules/workspace/components/WorkspaceSearchResults.tsx`
-`chartSearchImageReplacement.ts`로 `NEEDS_INPUT` + `IMAGE_REPLACEMENT_REQUIRED`를 식별하고 서버 문구 대신 한·영 재첨부 안내를 표시한다. `chartSearchMessageState.ts`는 해당 USER 이미지 첨부를 제거하고 늦은 이력 응답에도 거절 상태를 유지한다. 일반 추가 정보 요청과 실패 처리는 기존대로 유지한다.
+`chartSearchNeedsInput.ts`가 `SEARCH_NEEDS_INPUT`·`missing_chart_metadata`와 이미지 교체 코드를 판별하고, 레거시 `missingFields` alias를 여섯 표준 코드로 정규화한다. `workspaceNeedsInputPresentation.ts`는 표준 코드를 한·영 필드명과 안내로 변환한다. 서버 `message`, `errorMessage`, warning 문구와 알 수 없는 필드 원문은 표시하지 않는다. `chartSearchMessageState.ts`는 이미지 교체 시 해당 USER 이미지 첨부를 제거하고 늦은 이력 응답에도 거절 상태를 유지한다.
 
 워크스페이스의 ASSISTANT 검색 결과 렌더링을 담당한다.
 
@@ -301,6 +301,8 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 - ASSISTANT 검색 상태별 렌더링 조립
 - `src/modules/search/model/chartSearchResponse.ts`의 파서로 `contentJson.inputPattern`과 `contentJson.resultSet` 조회
 - `RUNNING`, `FAILED`, `NOT_FOUND`, `SUCCEEDED` 상태에서 `inputPattern`이 있으면 `WorkspaceInputPatternCard` 표시
+- 일반 `NEEDS_INPUT`의 구조화된 코드와 표준화된 누락 필드를 한·영 안내 및 목록으로 표시하고, 과거 데이터에 필드가 없으면 일반 안내로 대체
+- `IMAGE_REPLACEMENT_REQUIRED`는 서버 문구가 없어도 한·영 재첨부 안내로 표시
 - `FAILED`의 `errorCode`를 `workspaceSearchErrorPresentation.ts`에서 한·영 i18n 문구로 변환하고 백엔드 문장은 직접 표시하지 않음
 - 유효한 검색 결과 중 최대 4개를 `WorkspaceSearchResultCard`의 작은 차트 카드로 표시
 - 나머지 결과를 접히는 목록으로 표시

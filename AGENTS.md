@@ -85,7 +85,6 @@ Service identity: "Historical Market Chart Similarity Search"
 - When the user explicitly requests a PR, inspect every document related to all changes accumulated on the branch, not only the latest request. Before committing, update any stale contract, implementation, operational, and language-counterpart documents so they match the final code.
 - The PR delivery flow is: documentation sync audit and update -> review the diff -> commit -> push -> open a PR -> report the PR and GitHub check status -> stop. Local full-suite runs are not a PR creation prerequisite. Do not block PR creation or mark it as Draft solely because local automated or manual validation was not performed. Report actual CI failures and known limitations without presenting unperformed checks as passed.
 - Use Conventional Commits for commits and provide the change rationale and any known limitations in the PR description. Do not add a verification or test-results section to PR descriptions.
-- The agent must never merge a PR. PR review, approval, and merge are performed exclusively by the user.
 - Do not delete a PR branch after the user merges it unless the user explicitly requests branch cleanup.
 - If branch creation, push, PR creation, or checks are blocked by permissions, remote configuration, or external failures, do not bypass the workflow. Report the blocker and the next safe action.
 - Direct changes to the default branch are allowed only when the user explicitly requests an exception.
