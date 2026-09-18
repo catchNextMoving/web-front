@@ -140,6 +140,12 @@ SUCCEEDED, FAILED, CANCELLED, NEEDS_INPUT
 
 React updates and dependent REST reloads run only for real transitions.
 
+Ordinary clarification is identified by `NEEDS_INPUT` + `SEARCH_NEEDS_INPUT` + the
+`missing_chart_metadata` warning. Live SSE, polling, reconnect snapshots, and chat history render the
+same structured `contentJson` path, mapping only standard `missingFields` to active-locale labels.
+Legacy aliases are normalized at the input boundary; server-authored copy and unknown fields are not
+exposed.
+
 Image replacement ends loading and polling for that request even with `stage=ANALYZING_IMAGE`.
 Remove IMAGE attachments and any open enlarged preview for the USER message identified by
 `userMessageId`, and render localized Korean/English replacement guidance. Send a new image through

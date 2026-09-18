@@ -221,7 +221,9 @@ image/jpeg
 8MB
 ```
 
-`NEEDS_INPUT` + `IMAGE_REPLACEMENT_REQUIRED`가 오면 이미지 분석 단계여도 검색 대기와 해당 요청의 폴링을 종료하고 한·영 재첨부 안내를 표시한다. 실시간·폴링·재접속 응답의 `userMessageId`로 거절된 이미지와 열린 확대 미리보기를 제거한다. 업로드용 로컬 미리보기는 전송 성공 시 해제된다. 서버가 새로고침 후 이력에서도 첨부를 제외하며, 알려진 거절 상태는 늦은 이력 응답에도 다시 적용한다. 사용자는 새 이미지를 기존 업로드 흐름으로 전송해 새 검색을 시작한다. 일반 `SEARCH_NEEDS_INPUT`과 `FAILED`의 안내와 첨부 보존 처리는 유지한다.
+일반 `NEEDS_INPUT`은 `SEARCH_NEEDS_INPUT`과 `missing_chart_metadata` warning을 기준으로 판별하고, 여섯 표준 `missingFields`를 현재 언어의 필드명 목록으로 표시한다. SSE, polling·재접속 snapshot, 대화 이력은 같은 `contentJson` 렌더링 경로를 사용한다. 레거시 camelCase·`interval`·날짜 범위 alias는 입력 경계에서 표준 코드로 정규화하며, 알 수 없는 필드와 서버 `message`/`errorMessage`/warning 문구는 표시하지 않는다.
+
+`NEEDS_INPUT` + `IMAGE_REPLACEMENT_REQUIRED`가 오면 서버 문구가 없어도 이미지 분석 단계의 검색 대기와 해당 요청의 폴링을 종료하고 한·영 재첨부 안내를 표시한다. 실시간·폴링·재접속 응답의 `userMessageId`로 거절된 이미지와 열린 확대 미리보기를 제거한다. 업로드용 로컬 미리보기는 전송 성공 시 해제된다. 서버가 새로고침 후 이력에서도 첨부를 제외하며, 알려진 거절 상태는 늦은 이력 응답에도 다시 적용한다. 사용자는 새 이미지를 기존 업로드 흐름으로 전송해 새 검색을 시작한다. 일반 `SEARCH_NEEDS_INPUT`은 원래 이미지를 유지한다.
 
 계정 이용 등급의 응답 호환, 표시, 구독 변경 후 사용자 정보 갱신은 [계정 이용 등급](ACCOUNT_TIER_ko.md)을 따른다. 등급은 검색 요청에 포함하지 않는다.
 
@@ -240,9 +242,10 @@ image/jpeg
 2. `ASSISTANT` 메시지는 백엔드 검색 응답으로 렌더링
 3. `RUNNING` ASSISTANT 메시지는 사용자 요청 바로 다음에 단일 로딩 표시와 단계별 문구를 유지하며, `inputPattern`이 준비되면 문구를 유사 구간 검색 상태로 바꾸고 중복 로딩 카드 없이 그 아래에 입력 패턴 카드를 표시
 4. SSE `chart-search` 이벤트는 기존 ASSISTANT 메시지의 `contentJson`을 `assistantContentJson`으로 교체
-5. `FAILED` ASSISTANT 메시지는 `errorCode`를 현재 언어의 i18n 문구로 변환하고, `NOT_FOUND`와 함께 `inputPattern`이 있으면 카드를 유지
-6. `SUCCEEDED` ASSISTANT 메시지는 `message.contentJson.inputPattern`과 `message.contentJson.resultSet`에서 입력 패턴과 결과를 조회
-7. 프론트는 유효한 결과 중 최대 4개를 작은 차트 카드로 표시
+5. `NEEDS_INPUT` ASSISTANT 메시지는 구조화된 코드와 표준화된 `missingFields`만 사용해 한·영 안내를 표시
+6. `FAILED` ASSISTANT 메시지는 `errorCode`를 현재 언어의 i18n 문구로 변환하고, `NOT_FOUND`와 함께 `inputPattern`이 있으면 카드를 유지
+7. `SUCCEEDED` ASSISTANT 메시지는 `message.contentJson.inputPattern`과 `message.contentJson.resultSet`에서 입력 패턴과 결과를 조회
+8. 프론트는 유효한 결과 중 최대 4개를 작은 차트 카드로 표시
 8. 나머지 결과는 접히는 텍스트 목록으로 표시
 9. ASSISTANT 응답이 완료되면 얇은 구분선을 표시해 질문-응답 단위를 구분
 10. 카드 또는 텍스트 결과 클릭 시 result `chartTarget` query params로 `/charts` 이동

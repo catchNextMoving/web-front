@@ -117,6 +117,12 @@ export type WorkspaceMessageKey =
   | 'workspace.results.imageReplacement'
   | 'workspace.results.imageReplacementDescription'
   | 'workspace.results.missingFields'
+  | 'workspace.results.missingField.symbol'
+  | 'workspace.results.missingField.timeframe'
+  | 'workspace.results.missingField.assetClass'
+  | 'workspace.results.missingField.instrumentType'
+  | 'workspace.results.missingField.productForm'
+  | 'workspace.results.missingField.image'
   | 'workspace.results.empty'
   | 'workspace.results.emptyDescription'
   | 'workspace.results.failed'
@@ -242,10 +248,16 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.results.countSuffix': '개',
     'workspace.results.more': '5위 이후 결과 보기',
     'workspace.results.needsInput': '추가 정보가 필요합니다.',
-    'workspace.results.needsInputDescription': '심볼, 봉 단위, 기간 정보를 보완한 뒤 다시 검색하세요.',
+    'workspace.results.needsInputDescription': '검색에 필요한 차트 정보를 보완한 뒤 다시 검색하세요.',
     'workspace.results.imageReplacement': '다른 차트 이미지를 첨부해 주세요',
     'workspace.results.imageReplacementDescription': '차트정보를 인식할 수 없습니다. 다른 이미지를 첨부해 주세요.',
     'workspace.results.missingFields': '필요한 항목',
+    'workspace.results.missingField.symbol': '종목(심볼)',
+    'workspace.results.missingField.timeframe': '봉 단위',
+    'workspace.results.missingField.assetClass': '자산군',
+    'workspace.results.missingField.instrumentType': '상품 유형',
+    'workspace.results.missingField.productForm': '현물/파생상품 구분',
+    'workspace.results.missingField.image': '차트 이미지',
     'workspace.results.empty': '검색 결과가 없습니다.',
     'workspace.results.emptyDescription': '검색 범위를 넓히거나 다른 차트 이미지로 다시 시도하세요.',
     'workspace.results.failed': '검색에 실패했습니다.',
@@ -370,10 +382,16 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.results.countSuffix': 'results',
     'workspace.results.more': 'Show results after rank 4',
     'workspace.results.needsInput': 'More information is needed.',
-    'workspace.results.needsInputDescription': 'Add the symbol, timeframe, or date range and search again.',
+    'workspace.results.needsInputDescription': 'Add the required chart details and search again.',
     'workspace.results.imageReplacement': 'Attach another chart image',
     'workspace.results.imageReplacementDescription': "We couldn't recognize chart information. Please attach another image.",
     'workspace.results.missingFields': 'Required fields',
+    'workspace.results.missingField.symbol': 'Symbol',
+    'workspace.results.missingField.timeframe': 'Timeframe',
+    'workspace.results.missingField.assetClass': 'Asset class',
+    'workspace.results.missingField.instrumentType': 'Instrument type',
+    'workspace.results.missingField.productForm': 'Cash/derivative form',
+    'workspace.results.missingField.image': 'Chart image',
     'workspace.results.empty': 'No search results.',
     'workspace.results.emptyDescription': 'Try a wider scope or another chart image.',
     'workspace.results.failed': 'Search failed.',

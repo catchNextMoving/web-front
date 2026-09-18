@@ -297,9 +297,31 @@ Persist before publishing SSE. Then message loading and polling can restore the 
 - After `SUCCEEDED`, `FAILED`, `CANCELLED`, or `NEEDS_INPUT`, treat the request as terminal and ignore delayed PENDING/RUNNING updates.
 - Callback and queue consumers should assume duplicate messages are possible.
 
+## Additional Input Requests
+
+Ordinary metadata clarification uses the following structure across every transport and persistence path.
+
+```json
+{
+  "status": "NEEDS_INPUT",
+  "message": null,
+  "errorCode": "SEARCH_NEEDS_INPUT",
+  "warnings": [{ "code": "missing_chart_metadata" }],
+  "missingFields": ["symbol", "timeframe"],
+  "inputPattern": {},
+  "resultSet": null
+}
+```
+
+- Allowed `missingFields` values are `symbol`, `timeframe`, `asset_class`, `instrument_type`, `product_form`, and `image`. The frontend maps them to localized labels for symbol, timeframe, asset class, instrument type, cash/derivative form, and chart image.
+- SSE `assistantContentJson`, polling/reconnect snapshot `assistantContentJson`, and chat-history `contentJson` use the same structure and converge on one rendering path.
+- Never use `message`, `errorMessage`, or `warnings[].message` as user-facing copy. Historical responses with English server copy but no `missingFields` still render general guidance in the active locale.
+- For mixed deployments and historical data, the frontend input boundary normalizes `interval -> timeframe`, `assetClass -> asset_class`, `instrumentType -> instrument_type`, `productForm -> product_form`, and `date_range`/`dateRange -> image`.
+- Unknown fields are not exposed. Omit their list and fall back to general clarification guidance. Do not parse user-facing text to infer state or fields.
+
 ## Chart Image Replacement
 
-- Check both `status=NEEDS_INPUT` and `errorCode=IMAGE_REPLACEMENT_REQUIRED` in SSE/status `assistantContentJson` and history `contentJson`. `missingFields=["image"]`; `inputPattern` and `resultSet` are null.
+- Check `status=NEEDS_INPUT`, `errorCode=IMAGE_REPLACEMENT_REQUIRED`, and `warnings=[{"code":"image_replacement_required"}]` in SSE/status `assistantContentJson` and history `contentJson`. `message` is null, `missingFields=["image"]`, and `inputPattern` and `resultSet` are null.
 - The request is terminal even with `stage=ANALYZING_IMAGE`. Stop loading and request polling without automatically retrying the same image. Keep the thread SSE connection available for subsequent searches.
 - Render the i18n copy `차트정보를 인식할 수 없습니다. 다른 이미지를 첨부해 주세요.` in Korean and `We couldn't recognize chart information. Please attach another image.` in English. Do not expose server-authored copy or raw `missingFields`.
 - Use `userMessageId` from live updates, polling, and reconnect snapshots to remove IMAGE attachments from that USER message and close any open enlarged preview. The existing successful submission flow releases the local upload preview. Preserve other messages' images and any newly selected image.
