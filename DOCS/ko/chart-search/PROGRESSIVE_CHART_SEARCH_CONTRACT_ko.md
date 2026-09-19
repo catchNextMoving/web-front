@@ -23,6 +23,15 @@
 - `SUCCEEDED` 상태에서 `resultSet`이 있으면 입력 패턴 카드와 유사 구간 결과를 함께 표시한다.
 - SSE 실패 시 `GET /api/v1/chart-search/requests/{requestId}` polling fallback으로 동일 스냅샷을 조회한다.
 
+#### ADMIN 검색 엔진 버전 선택
+
+- `/api/v1/auth/me`의 `role`이 `admin`인 사용자에게만 검색 엔진 버전 선택 UI를 노출한다. 역할 비교는 대소문자 차이를 허용하되, 일반 사용자에게는 UI를 노출하지 않는다.
+- ADMIN은 검색 전에 `GET /api/v1/chart-search/engine-versions`를 호출한다. 응답은 `defaultVersion`과 `versions: [{ version, displayName, selectable }]`를 제공하며, 프론트는 엔진 ID를 하드코딩하지 않고 서버 catalog를 렌더링한다.
+- 서버가 반환한 기본 버전을 우선 선택한다. 기본 버전이 선택 불가이면 첫 번째 선택 가능한 버전을 사용하며, 선택 가능한 버전이 없거나 조회가 실패하면 검색 전송을 막고 재조회 동작을 제공한다.
+- 어떤 엔진이든 `selectable=false`이면 비활성 선택지와 한·영 안내로 표시한다.
+- ADMIN 검색 요청에만 `contentJson.searchPreferences.searchEngineVersion`을 포함한다. 일반 사용자의 요청에는 이 필드를 기본값까지 포함해 절대로 보내지 않는다.
+- `CHAT_SEARCH_ENGINE_VERSION_FORBIDDEN`, `CHAT_SEARCH_ENGINE_VERSION_UNAVAILABLE`은 백엔드 문장을 표시하지 않고 안정된 오류 코드를 한·영 문구로 변환한다. 실패한 요청은 자동 재전송하지 않으며 작성 중인 prompt와 첨부 이미지를 보존한다.
+
 ### Main Server
 
 - 인증, 토큰/과금, chat thread/message 저장, chart search request 상태 저장을 담당한다.

@@ -23,6 +23,15 @@ This is a baseline proposal, not an unquestionable rule. Main-server and search-
 - Shows both `inputPattern` and `resultSet` when status is `SUCCEEDED`.
 - Uses `GET /api/v1/chart-search/requests/{requestId}` polling fallback when SSE fails.
 
+#### ADMIN search engine version selection
+
+- Shows the search engine version control only when `/api/v1/auth/me` returns the `admin` role. Role comparison may be case-insensitive, but regular users never receive the control.
+- Before an ADMIN search, calls `GET /api/v1/chart-search/engine-versions`. The response provides `defaultVersion` and `versions: [{ version, displayName, selectable }]`; the frontend renders the server catalog without hard-coded engine ids.
+- Selects the server-declared default first. If that version is not selectable, it uses the first selectable version. When no version is selectable or loading fails, submission stays blocked and the UI offers a reload action.
+- Renders any entry with `selectable=false` as a disabled option with localized Korean and English guidance.
+- Includes `contentJson.searchPreferences.searchEngineVersion` only for ADMIN requests. Regular-user requests omit the field entirely, including any default value.
+- Maps `CHAT_SEARCH_ENGINE_VERSION_FORBIDDEN` and `CHAT_SEARCH_ENGINE_VERSION_UNAVAILABLE` from stable codes to localized copy instead of exposing backend-authored text. It does not resubmit automatically and preserves the current prompt and attached image.
+
 ### Main Server
 
 - Owns auth, token/billing policy, chat persistence, search request state, and SSE publication.

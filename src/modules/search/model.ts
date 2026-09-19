@@ -9,6 +9,11 @@ export {
 export {
   createSearchContentJson,
   defaultSearchPreferences,
+  type SearchEngineVersion,
+  type SearchEngineVersionCatalog,
+  type SearchEngineVersionControl,
+  type SearchEngineVersionLoadStatus,
+  type SearchEngineVersionOption,
   type SearchPreferences,
 } from './model/searchPreferences.ts'
 export {

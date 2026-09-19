@@ -16,6 +16,7 @@ const apiMocks = vi.hoisted(() => ({
   createChatThread: vi.fn(),
   deleteChatThread: vi.fn(),
   fetchChartSearchRequest: vi.fn(),
+  fetchSearchEngineVersions: vi.fn(),
   fetchChatMessages: vi.fn(),
   fetchChatThreads: vi.fn(),
   updateChatThreadTitle: vi.fn(),
@@ -35,7 +36,11 @@ vi.mock('../../src/modules/workspace/api/chat.ts', async (importOriginal) => ({
   updateChatThreadTitle: apiMocks.updateChatThreadTitle,
 }))
 
-vi.mock('../../src/modules/search/api/chartSearch', () => ({ fetchChartSearchRequest: apiMocks.fetchChartSearchRequest }))
+vi.mock('../../src/modules/search/api/chartSearch', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../src/modules/search/api/chartSearch')>(),
+  fetchChartSearchRequest: apiMocks.fetchChartSearchRequest,
+  fetchSearchEngineVersions: apiMocks.fetchSearchEngineVersions,
+}))
 
 vi.mock('../../src/modules/search/api/chartSearchStream.ts', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../src/modules/search/api/chartSearchStream.ts')>(),
@@ -79,6 +84,13 @@ beforeEach(() => {
     nextBeforeMessageId: null,
     threadId,
   }))
+  apiMocks.fetchSearchEngineVersions.mockResolvedValue({
+    defaultVersion: 'v1',
+    versions: [
+      { version: 'v1', displayName: 'Search V1', selectable: true },
+      { version: 'v2', displayName: 'Search V2', selectable: true },
+    ],
+  })
 })
 
 afterEach(() => {
@@ -277,6 +289,82 @@ describe('search admission rate limit', () => {
     expect(result.current.searchRateLimitRemainingSeconds).toBeNull()
     expect(result.current.sendErrorMessage).toBeNull()
     expect(result.current.canSubmit).toBe(true)
+  })
+})
+
+describe('admin search engine version', () => {
+  test('loads the admin catalog and sends the selected version', async () => {
+    stubImageAttachment('blob:admin-chart')
+    const { result } = renderChartSearchFlow({ isAdmin: true })
+    await waitFor(() => expect(result.current.searchEngineVersionStatus).toBe('success'))
+    expect(result.current.searchEngineVersion).toBe('v1')
+    expect(apiMocks.fetchSearchEngineVersions).toHaveBeenCalledTimes(1)
+
+    await selectThread(result, threadOne)
+    const file = new File(['chart'], 'admin.png', { type: 'image/png' })
+    await attachImage(result, file)
+    act(() => result.current.setSearchEngineVersion('v2'))
+    apiMocks.createChatMessage.mockResolvedValue({})
+    act(() => result.current.handleComposerSubmit())
+
+    await waitFor(() => expect(apiMocks.createChatMessage).toHaveBeenCalledTimes(1))
+    expect(apiMocks.createChatMessage.mock.calls[0]?.[1].contentJson).toMatchObject({
+      searchPreferences: { searchEngineVersion: 'v2' },
+    })
+  })
+
+  test('keeps unavailable v2 disabled and falls back to the selectable default', async () => {
+    apiMocks.fetchSearchEngineVersions.mockResolvedValue({
+      defaultVersion: 'v1',
+      versions: [
+        { version: 'v1', displayName: 'Search V1', selectable: true },
+        { version: 'v2', displayName: 'Search V2', selectable: false },
+      ],
+    })
+    const { result } = renderChartSearchFlow({ isAdmin: true })
+    await waitFor(() => expect(result.current.searchEngineVersionStatus).toBe('success'))
+
+    act(() => result.current.setSearchEngineVersion('v2'))
+    expect(result.current.searchEngineVersion).toBe('v1')
+  })
+
+  test('never loads or serializes an engine version for a regular user', async () => {
+    stubImageAttachment('blob:user-chart')
+    const { result } = renderChartSearchFlow()
+    await selectThread(result, threadOne)
+    await attachImage(result, new File(['chart'], 'user.png', { type: 'image/png' }))
+    apiMocks.createChatMessage.mockResolvedValue({})
+    act(() => result.current.handleComposerSubmit())
+
+    await waitFor(() => expect(apiMocks.createChatMessage).toHaveBeenCalledTimes(1))
+    expect(apiMocks.fetchSearchEngineVersions).not.toHaveBeenCalled()
+    const contentJson = apiMocks.createChatMessage.mock.calls[0]?.[1].contentJson
+    expect(contentJson.searchPreferences).not.toHaveProperty('searchEngineVersion')
+  })
+
+  test.each([
+    'CHAT_SEARCH_ENGINE_VERSION_FORBIDDEN',
+    'CHAT_SEARCH_ENGINE_VERSION_UNAVAILABLE',
+  ])('%s preserves the draft and image with a stable error code', async (code) => {
+    stubImageAttachment(`blob:${code}`)
+    const { result } = renderChartSearchFlow({ isAdmin: true })
+    await waitFor(() => expect(result.current.searchEngineVersionStatus).toBe('success'))
+    await selectThread(result, threadOne)
+    const file = new File(['chart'], 'retry.png', { type: 'image/png' })
+    await attachImage(result, file)
+    act(() => result.current.setSearchPrompt('초안과 이미지를 유지해 주세요'))
+    apiMocks.createChatMessage.mockRejectedValue(new ChatApiError({
+      code,
+      message: 'backend diagnostics',
+      status: code.endsWith('FORBIDDEN') ? 403 : 409,
+    }))
+
+    act(() => result.current.handleComposerSubmit())
+    await waitFor(() => expect(result.current.sendStatus).toBe('error'))
+
+    expect(result.current.sendErrorMessage).toBe(code)
+    expect(result.current.searchPrompt).toBe('초안과 이미지를 유지해 주세요')
+    expect(result.current.selectedFile).toBe(file)
   })
 })
 
@@ -591,8 +679,9 @@ async function attachImage(result: ReturnType<typeof renderChartSearchFlow>['res
   } as unknown as DragEvent<HTMLElement>))
 }
 
-function renderChartSearchFlow() {
+function renderChartSearchFlow({ isAdmin = false }: { isAdmin?: boolean } = {}) {
   return renderHook(() => useWorkspaceSearchFlow({
+    isAdmin,
     isAuthenticated: true,
     onFileRejected: vi.fn(),
     onNavigateWorkspace: vi.fn(),
@@ -600,6 +689,17 @@ function renderChartSearchFlow() {
     onThreadLimitExceeded: vi.fn(),
     page: 'workspace',
   }))
+}
+
+function stubImageAttachment(previewUrl: string) {
+  vi.stubGlobal('URL', class extends URL {
+    static createObjectURL = vi.fn(() => previewUrl)
+    static revokeObjectURL = vi.fn()
+  })
+  vi.stubGlobal('Image', class {
+    onload: (() => void) | null = null
+    set src(_value: string) { this.onload?.() }
+  })
 }
 
 async function selectThread(

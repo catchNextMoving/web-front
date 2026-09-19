@@ -1,5 +1,10 @@
 import type { Translator } from '../../../shared/types'
-import { authRequiredErrorCode, csrfUnavailableErrorCode } from './workspaceRequestError'
+import {
+  authRequiredErrorCode,
+  csrfUnavailableErrorCode,
+  searchEngineVersionForbiddenErrorCode,
+  searchEngineVersionUnavailableErrorCode,
+} from './workspaceRequestError'
 
 export function formatTimestamp(timestamp: number) {
   return new Intl.DateTimeFormat(undefined, {
@@ -17,6 +22,14 @@ export function formatWorkspaceErrorMessage(message: string, t: Translator) {
 
   if (message === csrfUnavailableErrorCode) {
     return t('workspace.csrfUnavailable')
+  }
+
+  if (message === searchEngineVersionForbiddenErrorCode) {
+    return t('workspace.searchEngineVersionForbidden')
+  }
+
+  if (message === searchEngineVersionUnavailableErrorCode) {
+    return t('workspace.searchEngineVersionUnavailable')
   }
 
   return message
