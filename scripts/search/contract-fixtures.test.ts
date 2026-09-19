@@ -37,6 +37,14 @@ test('same cash or derivative selection maps to productFormScope only', () => {
   assert.equal(contentJson.searchPreferences.instrumentTypeScope, 'ANY')
 })
 
+test('only an explicitly selected admin engine version is serialized', () => {
+  const regularUserContent = createSearchContentJson(defaultSearchPreferences)
+  const adminContent = createSearchContentJson(defaultSearchPreferences, 'v2')
+
+  assert.equal('searchEngineVersion' in regularUserContent.searchPreferences, false)
+  assert.equal(adminContent.searchPreferences.searchEngineVersion, 'v2')
+})
+
 test('external stock sourceChart parses with nullable query metadata', () => {
   const pattern = readInputPattern({
     inputPattern: {

@@ -3,6 +3,28 @@ export type SymbolMode = 'ANY_SYMBOL' | 'SAME_SYMBOL_ONLY'
 export type AssetScope = 'ANY_ASSET_CLASS' | 'SAME_ASSET_CLASS'
 export type InstrumentTypeScope = 'ANY' | 'SAME_INSTRUMENT_TYPE'
 export type ProductFormScope = 'ANY' | 'SAME_PRODUCT_FORM'
+export type SearchEngineVersion = string
+
+export type SearchEngineVersionOption = {
+  displayName: string
+  selectable: boolean
+  version: SearchEngineVersion
+}
+
+export type SearchEngineVersionCatalog = {
+  defaultVersion: SearchEngineVersion
+  versions: SearchEngineVersionOption[]
+}
+
+export type SearchEngineVersionLoadStatus = 'idle' | 'loading' | 'success' | 'error'
+
+export type SearchEngineVersionControl = {
+  catalog: SearchEngineVersionCatalog | null
+  onReload: () => void
+  onSelect: (version: SearchEngineVersion) => void
+  selectedVersion: SearchEngineVersion | null
+  status: SearchEngineVersionLoadStatus
+}
 
 export type SearchPreferences = {
   assetScope: AssetScope
@@ -22,7 +44,10 @@ export const defaultSearchPreferences: SearchPreferences = {
   timeframeMode: 'EXACT_TIMEFRAME',
 }
 
-export function createSearchContentJson(preferences: SearchPreferences) {
+export function createSearchContentJson(
+  preferences: SearchPreferences,
+  searchEngineVersion?: SearchEngineVersion,
+) {
   const {
     assetScope,
     instrumentTypeScope,
@@ -40,6 +65,7 @@ export function createSearchContentJson(preferences: SearchPreferences) {
       instrumentTypeScope,
       productFormScope,
       searchProfile: 'fixed_window',
+      ...(searchEngineVersion ? { searchEngineVersion } : {}),
       symbolMode,
       timeframeMode,
     },

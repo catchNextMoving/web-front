@@ -4,6 +4,8 @@ import { SessionApiError } from '../../../shared/api/client'
 export const authRequiredErrorCode = 'AUTH_REQUIRED'
 export const csrfUnavailableErrorCode = 'CSRF_UNAVAILABLE'
 export const searchRateLimitErrorCode = 'ACCOUNT_SEARCH_RATE_LIMIT_EXCEEDED'
+export const searchEngineVersionForbiddenErrorCode = 'CHAT_SEARCH_ENGINE_VERSION_FORBIDDEN'
+export const searchEngineVersionUnavailableErrorCode = 'CHAT_SEARCH_ENGINE_VERSION_UNAVAILABLE'
 
 const maximumRetryAfterSeconds = 24 * 60 * 60
 
@@ -27,6 +29,16 @@ export function formatWorkspaceRequestError(error: unknown) {
 
   if (error instanceof SessionApiError) {
     return csrfUnavailableErrorCode
+  }
+
+  if (
+    error instanceof ChatApiError
+    && (
+      error.code === searchEngineVersionForbiddenErrorCode
+      || error.code === searchEngineVersionUnavailableErrorCode
+    )
+  ) {
+    return error.code
   }
 
   if (error instanceof ChatApiError) {

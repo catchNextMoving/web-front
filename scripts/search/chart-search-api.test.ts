@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from 'vitest'
-import { ChartSearchApiError, fetchChartSearchRequest } from '../../src/modules/search/api/chartSearch'
+import {
+  ChartSearchApiError,
+  fetchChartSearchRequest,
+  fetchSearchEngineVersions,
+} from '../../src/modules/search/api/chartSearch'
 import { ChatApiError, fetchChatThreads } from '../../src/modules/workspace/api/chat'
 import { fetchSessionWithTimeout } from '../../src/shared/api/request'
 import { listenSessionExpired } from '../../src/shared/api/session'
@@ -14,6 +18,40 @@ test('search owns the request endpoint and preserves normalized search state', a
   mocks.sessionFetch.mockResolvedValue(Response.json(state))
   expect(await fetchChartSearchRequest(42)).toMatchObject(state)
   expect(String(mocks.sessionFetch.mock.calls[0][0])).toMatch(/\/api\/v1\/chart-search\/requests\/42$/)
+})
+
+test('search owns and validates the admin engine-version endpoint', async () => {
+  mocks.sessionFetch.mockResolvedValue(Response.json({
+    defaultVersion: 'v1',
+    versions: [
+      { version: 'v1', displayName: 'Search V1', selectable: true },
+      { version: 'v2', displayName: 'Search V2', selectable: false },
+      { version: 'future', displayName: 'Future engine', selectable: true },
+    ],
+  }))
+
+  await expect(fetchSearchEngineVersions()).resolves.toEqual({
+    defaultVersion: 'v1',
+    versions: [
+      { version: 'v1', displayName: 'Search V1', selectable: true },
+      { version: 'v2', displayName: 'Search V2', selectable: false },
+      { version: 'future', displayName: 'Future engine', selectable: true },
+    ],
+  })
+  expect(String(mocks.sessionFetch.mock.calls[0][0])).toMatch(/\/api\/v1\/chart-search\/engine-versions$/)
+})
+
+test('engine-version endpoint rejects a response without its declared default', async () => {
+  mocks.sessionFetch.mockResolvedValue(Response.json({
+    defaultVersion: 'v1',
+    versions: [{ version: 'v2', displayName: 'Search V2', selectable: true }],
+  }))
+
+  await expect(fetchSearchEngineVersions()).rejects.toMatchObject({
+    name: 'ChartSearchApiError',
+    status: 200,
+    message: 'Invalid search engine version response',
+  })
 })
 
 test('unauthorized search responses notify session expiry and preserve server error details', async () => {

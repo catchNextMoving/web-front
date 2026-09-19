@@ -5,3 +5,4 @@ export {
   useChartAttachment,
   type UploadFileRejectionReason,
 } from './model/useChartAttachment.ts'
+export { useSearchEngineVersions } from './model/useSearchEngineVersions.ts'

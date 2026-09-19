@@ -40,6 +40,8 @@ export type WorkspaceMessageKey =
   | 'workspace.searchRateLimitRetryAfter'
   | 'workspace.authRequired'
   | 'workspace.csrfUnavailable'
+  | 'workspace.searchEngineVersionForbidden'
+  | 'workspace.searchEngineVersionUnavailable'
   | 'workspace.filePreparing'
   | 'workspace.removeAttachment'
   | 'workspace.imagePreview.alt'
@@ -97,6 +99,13 @@ export type WorkspaceMessageKey =
   | 'workspace.preferences.productForm.same.summary'
   | 'workspace.preferences.productForm.any.summary'
   | 'workspace.preferences.any'
+  | 'workspace.preferences.engineVersion'
+  | 'workspace.preferences.engineVersion.description'
+  | 'workspace.preferences.engineVersion.loading'
+  | 'workspace.preferences.engineVersion.loadError'
+  | 'workspace.preferences.engineVersion.retry'
+  | 'workspace.preferences.engineVersion.selectedSummary'
+  | 'workspace.preferences.engineVersion.unavailableSummary'
   | 'workspace.inputPattern.title'
   | 'workspace.inputPattern.details'
   | 'workspace.inputPattern.pointCount'
@@ -175,6 +184,8 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.searchRateLimitRetryAfter': '{time} 후 다시 시도할 수 있습니다.',
     'workspace.authRequired': '로그인이 만료되었습니다. 다시 로그인해 주세요.',
     'workspace.csrfUnavailable': '보안 요청 정보를 준비하지 못했습니다. 페이지를 새로고침한 뒤 다시 시도하세요.',
+    'workspace.searchEngineVersionForbidden': '이 계정에서는 선택한 검색 엔진 버전을 사용할 수 없습니다. 페이지를 새로고침해 권한을 확인해 주세요.',
+    'workspace.searchEngineVersionUnavailable': '선택한 검색 엔진 버전을 현재 사용할 수 없습니다. 다른 버전을 선택한 뒤 다시 시도해 주세요.',
     'workspace.filePreparing': '첨부 준비 중',
     'workspace.removeAttachment': '첨부 이미지 제거',
     'workspace.imagePreview.alt': '사용자 요청에 첨부된 차트 이미지',
@@ -232,6 +243,13 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.preferences.productForm.same.summary': '현물 또는 파생상품 형태가 같은 차트만 검색합니다.',
     'workspace.preferences.productForm.any.summary': '현물과 파생상품을 모두 비교합니다.',
     'workspace.preferences.any': '상관 없음',
+    'workspace.preferences.engineVersion': '검색 엔진 버전',
+    'workspace.preferences.engineVersion.description': '관리자 검색에 사용할 검색 엔진 버전을 선택합니다.',
+    'workspace.preferences.engineVersion.loading': '사용 가능한 검색 엔진 버전을 확인하고 있습니다.',
+    'workspace.preferences.engineVersion.loadError': '검색 엔진 버전을 불러오지 못했습니다.',
+    'workspace.preferences.engineVersion.retry': '다시 불러오기',
+    'workspace.preferences.engineVersion.selectedSummary': '이 엔진으로 검색합니다.',
+    'workspace.preferences.engineVersion.unavailableSummary': '현재 선택할 수 없습니다.',
     'workspace.inputPattern.title': '검색에 사용된 입력 패턴',
     'workspace.inputPattern.details': '자세히 보기',
     'workspace.inputPattern.pointCount': '점 개수',
@@ -309,6 +327,8 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.searchRateLimitRetryAfter': 'You can try again in {time}.',
     'workspace.authRequired': 'Your session has expired. Please sign in again.',
     'workspace.csrfUnavailable': 'Could not prepare the secure request. Refresh the page and try again.',
+    'workspace.searchEngineVersionForbidden': 'This account cannot use the selected search engine version. Refresh the page to check your access.',
+    'workspace.searchEngineVersionUnavailable': 'The selected search engine version is currently unavailable. Choose another version and try again.',
     'workspace.filePreparing': 'Preparing attachment',
     'workspace.removeAttachment': 'Remove attached image',
     'workspace.imagePreview.alt': 'Chart image attached to the user request',
@@ -366,6 +386,13 @@ export const workspaceMessages: LocalizedMessages<WorkspaceMessageKey> = {
     'workspace.preferences.productForm.same.summary': 'Searches only the same cash or derivative form.',
     'workspace.preferences.productForm.any.summary': 'Compares cash instruments and derivatives.',
     'workspace.preferences.any': 'Any',
+    'workspace.preferences.engineVersion': 'Search engine version',
+    'workspace.preferences.engineVersion.description': 'Selects the search engine version used for administrator searches.',
+    'workspace.preferences.engineVersion.loading': 'Checking available search engine versions.',
+    'workspace.preferences.engineVersion.loadError': 'Could not load search engine versions.',
+    'workspace.preferences.engineVersion.retry': 'Try again',
+    'workspace.preferences.engineVersion.selectedSummary': 'Uses this engine for the search.',
+    'workspace.preferences.engineVersion.unavailableSummary': 'This engine is currently unavailable.',
     'workspace.inputPattern.title': 'Input pattern used for search',
     'workspace.inputPattern.details': 'Details',
     'workspace.inputPattern.pointCount': 'Points',
