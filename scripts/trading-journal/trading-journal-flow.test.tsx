@@ -46,6 +46,8 @@ test('overview keeps server episode filters and independent ledger cursor naviga
     fromEpochMs: Date.parse('2026-09-01T00:00:00Z'), toEpochMs: Date.parse('2026-10-01T00:00:00Z'), limit: 10,
     symbol: 'BTCUSDT', positionSide: 'BOTH', outcome: 'PROFIT',
   }), expect.any(AbortSignal))
+  expect(screen.getByText('61,000')).toBeTruthy()
+  expect(screen.getByText('61,100')).toBeTruthy()
   await visitor.click(screen.getByRole('button', { name: '다음' }))
   await waitFor(() => expect(api.getEpisodes).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: 'opaque-next' }), expect.any(AbortSignal)))
   await visitor.click(screen.getByRole('button', { name: '원장 이벤트' }))
@@ -79,11 +81,19 @@ test('detail offers confirmed event timeframes and saves a 4,000-character memo 
   expect(await screen.findByText('저장되었습니다.')).toBeTruthy()
 })
 
+test('detail treats a nullable backend memo as an empty editable note', async () => {
+  api.getEpisode.mockResolvedValue({ ...episode, averageEntryPrice: null, averageExitPrice: null, note: null, events: [] })
+  render(<MemoryRouter initialEntries={['/trading-journal/4102']}><Routes><Route path="/trading-journal/:episodeId" element={<TradingJournalDetailPage {...chrome} />} /></Routes></MemoryRouter>)
+  const note = await screen.findByRole('textbox', { name: '포지션 메모' })
+  expect((note as HTMLTextAreaElement).value).toBe('')
+  expect(screen.getByText('0/4,000 · 최대 4,000자')).toBeTruthy()
+})
+
 const episode = {
   id: '4102', symbol: 'BTCUSDT', positionSide: 'BOTH', direction: 'LONG', status: 'CLOSED',
   openedAt: '2026-09-18T02:15:41.382Z', closedAt: '2026-09-18T03:15:41.382Z', entryQuantity: 0.1, exitQuantity: 0.1,
-  averageEntryPrice: null, averageExitPrice: null, realizedPnl: 100, fee: 4, funding: -1, netPnl: 95, pnlAsset: 'USDT',
-  commissionByAsset: { USDT: '4' }, financialsComplete: true, fundingAllocationStatus: 'ALLOCATED', result: 'PROFIT', fillCount: null, notePreview: null,
+  averageEntryPrice: 61_000, averageExitPrice: 61_100, realizedPnl: 100, fee: 4, funding: -1, netPnl: 95, pnlAsset: 'USDT',
+  commissionByAsset: { USDT: '4' }, financialsComplete: true, fundingAllocationStatus: 'ALLOCATED', result: 'PROFIT', fillCount: 4, notePreview: null,
 } as const
 const summary = {
   from: '2026-09-01T00:00:00Z', to: '2026-10-01T00:00:00Z', realizedPnl: 100, fee: 4, funding: -1, deposits: 500, withdrawals: 250, netChange: 345,

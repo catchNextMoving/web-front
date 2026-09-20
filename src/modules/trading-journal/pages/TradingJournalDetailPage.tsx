@@ -94,7 +94,8 @@ function PositionNote({ detail, noteStatus, onSave, t }: {
   onSave: (note: string) => Promise<boolean>
   t: Translator
 }) {
-  const [note, setNote] = useState(detail.note)
+  const persistedNote = detail.note ?? ''
+  const [note, setNote] = useState(persistedNote)
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
     void onSave(note)
@@ -107,7 +108,7 @@ function PositionNote({ detail, noteStatus, onSave, t }: {
         <div><span>{note.length}/4,000 · {t('journal.note.limit')}</span><div aria-live="polite" className={styles.noteFeedback} data-error={noteStatus === 'error'}>
           {noteStatus === 'success' ? t('journal.note.saved') : noteStatus === 'error' ? t('journal.note.error') : ''}
         </div></div>
-        <button className={styles.primaryButton} disabled={noteStatus === 'saving' || note === detail.note} type="submit">
+        <button className={styles.primaryButton} disabled={noteStatus === 'saving' || note === persistedNote} type="submit">
           {t(noteStatus === 'saving' ? 'journal.note.saving' : 'journal.note.save')}
         </button>
       </div>

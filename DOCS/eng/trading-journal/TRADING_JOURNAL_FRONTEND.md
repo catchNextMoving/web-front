@@ -56,7 +56,8 @@ When `GET /connection` returns `activeSyncId`, the frontend immediately fetches 
 Wire types match `TradingJournalResponses`, while the view adapter normalizes names:
 
 - `commission → fee`, `fundingFee → funding`, `outcome → result`
-- list DTOs have no average prices, so cards render `—`
+- nullable detail `memo` values normalize to an empty editable string
+- list `averageEntryPrice`, `averageExitPrice`, and `fillCount` values render directly on cards
 - details compute weighted entry/exit averages from allocated quantity and fill price
 - chart records become view arrays
 - candle `openTimeEpochSeconds` remains epoch seconds
@@ -79,4 +80,4 @@ npm.cmd run lint
 npm.cmd run build
 ```
 
-API tests cover position filter-hash inputs, independent ledger cursor/filter queries, adapter behavior, exact marker timestamps, and the `PATCH /memo` 204 response. Flow tests cover both URL cursor flows, active-sync restoration and window states, detail timeframes, and the 4,000-character memo flow.
+API tests cover position filter-hash inputs, independent ledger cursor/filter queries, nullable memo normalization, adapter behavior, exact marker timestamps, and the `PATCH /memo` 204 response. Flow tests cover both URL cursor flows, active-sync restoration and window states, detail timeframes, empty memos, and the 4,000-character memo flow.

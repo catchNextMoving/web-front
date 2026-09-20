@@ -255,7 +255,7 @@ function EpisodeCard({ episode, locale, t }: { episode: JournalEpisode; locale: 
     </dl>
     <dl className={styles.episodeNumbers}>
       <div><dt>{t('journal.episodes.realizedPnl')}</dt><dd>{formatSigned(episode.realizedPnl, locale)}</dd></div><div><dt>{t('journal.episodes.fee')}</dt><dd>{formatSigned(-Math.abs(episode.fee), locale)}</dd></div>
-      <div><dt>{t('journal.episodes.funding')}</dt><dd>{formatSigned(episode.funding, locale)}</dd></div><div><dt>{t('journal.episodes.fills')}</dt><dd>{episode.fillCount ?? '—'}</dd></div>
+      <div><dt>{t('journal.episodes.funding')}</dt><dd>{formatSigned(episode.funding, locale)}</dd></div><div><dt>{t('journal.episodes.fills')}</dt><dd>{episode.fillCount}</dd></div>
     </dl>
     <div className={styles.episodeAction}><span>{t('journal.episodes.netPnl')}</span><strong className={episode.netPnl > 0 ? styles.positive : episode.netPnl < 0 ? styles.negative : undefined}>{formatSigned(episode.netPnl, locale)} {episode.pnlAsset}</strong><Link to={`/trading-journal/${episode.id}`}>{t('journal.episodes.detail')} →</Link></div>
     {episode.notePreview ? <p className={styles.notePreview}>{episode.notePreview}</p> : null}

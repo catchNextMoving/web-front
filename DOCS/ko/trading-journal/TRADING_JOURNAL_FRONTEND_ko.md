@@ -56,7 +56,8 @@
 `TradingJournalResponses`를 그대로 wire 타입으로 정의하고 화면 모델에서만 이름을 정규화한다.
 
 - `commission → fee`, `fundingFee → funding`, `outcome → result`
-- list DTO에 없는 평균 진입/종료가는 `null`로 두며 `—`로 표시
+- 상세 응답의 nullable `memo`는 편집 모델에서 빈 문자열로 정규화
+- 목록 DTO의 `averageEntryPrice`, `averageExitPrice`, `fillCount`를 카드에 그대로 표시
 - 상세에서는 `allocatedQuantity × fill.price` 가중 평균으로 평균 진입/종료가 계산
 - `charts` record를 화면용 배열로 변환
 - candle `openTimeEpochSeconds`는 그대로 사용
@@ -85,4 +86,4 @@ npm.cmd run lint
 npm.cmd run build
 ```
 
-API 테스트는 포지션 필터 hash 입력, 독립 ledger cursor/필터, response adapter, 정확한 marker timestamp, `PATCH /memo` 204를 검증한다. flow 테스트는 두 목록의 URL cursor 이동, active sync 복원과 window 상태, 상세 timeframe, 4,000자 메모 흐름을 검증한다.
+API 테스트는 포지션 필터 hash 입력, 독립 ledger cursor/필터, nullable memo 정규화, response adapter, 정확한 marker timestamp, `PATCH /memo` 204를 검증한다. flow 테스트는 두 목록의 URL cursor 이동, active sync 복원과 window 상태, 상세 timeframe, 빈 메모와 4,000자 메모 흐름을 검증한다.

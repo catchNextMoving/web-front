@@ -71,7 +71,7 @@ export type JournalEpisode = {
   financialsComplete: boolean
   fundingAllocationStatus: string
   result: JournalResult
-  fillCount: number | null
+  fillCount: number
   notePreview: string | null
 }
 
@@ -196,9 +196,10 @@ export type TradingJournalClient = {
 type WireEpisode = {
   id: number; symbol: string; positionSide: string; direction: JournalPositionSide; status: string
   openedAt: string; closedAt: string | null; entryQuantity: number; exitQuantity: number
+  averageEntryPrice: number | null; averageExitPrice: number | null; fillCount: number
   realizedPnl: number; commission: number; fundingFee: number; netPnl: number; pnlAsset: string
   commissionByAsset: Record<string, string>; financialsComplete: boolean
-  fundingAllocationStatus: string; outcome: JournalResult; memo: string
+  fundingAllocationStatus: string; outcome: JournalResult; memo: string | null
 }
 type WireCandle = {
   openTimeEpochSeconds: number; closeTimeEpochSeconds: number; open: number; high: number
@@ -289,11 +290,12 @@ export function adaptEpisode(episode: WireEpisode): JournalEpisode {
     id: String(episode.id), symbol: episode.symbol, positionSide: episode.positionSide,
     direction: episode.direction, status: episode.status, openedAt: episode.openedAt,
     closedAt: episode.closedAt, entryQuantity: episode.entryQuantity, exitQuantity: episode.exitQuantity,
-    averageEntryPrice: null, averageExitPrice: null, realizedPnl: episode.realizedPnl,
+    averageEntryPrice: episode.averageEntryPrice, averageExitPrice: episode.averageExitPrice,
+    realizedPnl: episode.realizedPnl,
     fee: episode.commission, funding: episode.fundingFee, netPnl: episode.netPnl,
     pnlAsset: episode.pnlAsset, commissionByAsset: episode.commissionByAsset,
     financialsComplete: episode.financialsComplete, fundingAllocationStatus: episode.fundingAllocationStatus,
-    result: episode.outcome, fillCount: null, notePreview: episode.memo || null,
+    result: episode.outcome, fillCount: episode.fillCount, notePreview: episode.memo || null,
   }
 }
 
@@ -323,7 +325,7 @@ export function adaptEpisodeDetail(response: WireEpisodeDetail): JournalEpisodeD
   const exits = events.filter((event) => event.type === 'PARTIAL_EXIT' || event.type === 'FINAL_EXIT')
   return {
     ...base, averageEntryPrice: weightedAverage(entries), averageExitPrice: weightedAverage(exits),
-    fillCount: events.length, note: response.episode.memo, events,
+    fillCount: events.length, note: response.episode.memo ?? '', events,
   }
 }
 
