@@ -389,6 +389,12 @@ For the detailed event specification, policy, setup status, and TODO list, see `
 - If it introduces a new API, add it to the API contract document.
 - If the user-facing flow affects policy, payment, or identity verification, keep it aligned with the PG review document.
 
+## Binance USDⓈ-M Trading Journal
+
+An authenticated user opens `/trading-journal` to review the read-only API connection and three-year initial sync. `activeSyncId` restores a running job after refresh, while the six server-provided TRADE/INCOME windows expose completed counts, states, attempts, and public errors. Position period/symbol/side/outcome filters and the opaque cursor trail remain in the URL. The detail route shows five timeframes for the initial entry/final exit, only 5m for scale-ins/partial exits, exact fill timestamps and prices, and memo save states. The ledger view uses its own URL cursor trail and event-type filter to browse individual events, and explicitly states that Futures wallet transfers are not on-chain activity.
+
+See the [trading journal frontend contract](../trading-journal/TRADING_JOURNAL_FRONTEND.md) for the confirmed API and fixture workflow.
+
 ## Admin Monthly Gap Recovery
 
 1. An ADMIN user opens `/admin` → Binance batch operations → Manual execution → Monthly gap recovery.

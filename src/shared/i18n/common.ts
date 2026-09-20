@@ -21,6 +21,7 @@ export type CommonMessageKey =
   | 'nav.marketChart'
   | 'nav.analysis'
   | 'nav.community'
+  | 'nav.tradingJournal'
   | 'nav.account'
 
 export const commonMessages: LocalizedMessages<CommonMessageKey> = {
@@ -45,6 +46,7 @@ export const commonMessages: LocalizedMessages<CommonMessageKey> = {
     'nav.marketChart': '차트',
     'nav.analysis': '작업실',
     'nav.community': '커뮤니티',
+    'nav.tradingJournal': '거래일지',
     'nav.account': '마이페이지',
   },
   en: {
@@ -68,6 +70,7 @@ export const commonMessages: LocalizedMessages<CommonMessageKey> = {
     'nav.marketChart': 'Charts',
     'nav.analysis': 'work space',
     'nav.community': 'Community',
+    'nav.tradingJournal': 'Journal',
     'nav.account': 'My Page',
   },
 }

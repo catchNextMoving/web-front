@@ -13,6 +13,7 @@ import type { AuthUser, UpdateMyProfileInput } from '../modules/auth/api'
 import type { ChatMessage, ChatThread } from '../modules/workspace/api'
 import { HomePage } from '../modules/home/pages/HomePage'
 import type { Page, Translator } from '../shared/types'
+import { isTradingJournalFixtureMode } from '../modules/trading-journal/model'
 
 const AccountPage = lazy(() =>
   import('../modules/account/pages/AccountPage').then(({ AccountPage }) => ({ default: AccountPage })),
@@ -35,6 +36,14 @@ const PaymentRedirectPage = lazy(() =>
 )
 const WorkspacePage = lazy(() =>
   import('../modules/workspace/pages/WorkspacePage').then(({ WorkspacePage }) => ({ default: WorkspacePage })),
+)
+const TradingJournalPage = lazy(() =>
+  import('../modules/trading-journal/pages/TradingJournalPage')
+    .then(({ TradingJournalPage }) => ({ default: TradingJournalPage })),
+)
+const TradingJournalDetailPage = lazy(() =>
+  import('../modules/trading-journal/pages/TradingJournalDetailPage')
+    .then(({ TradingJournalDetailPage }) => ({ default: TradingJournalDetailPage })),
 )
 const CommunityBoardPage = lazy(() =>
   import('../modules/community/pages/CommunityBoardPage').then(({ CommunityBoardPage }) => ({ default: CommunityBoardPage })),
@@ -215,6 +224,12 @@ export function AppRoutes({
   const protectedWorkspacePage = chrome.user ? workspacePage : (
     <WorkspaceLoginRequiredPage {...chrome} />
   )
+  const tradingJournalPage = chrome.user || isTradingJournalFixtureMode ? <TradingJournalPage {...chrome} /> : (
+    <WorkspaceLoginRequiredPage {...chrome} />
+  )
+  const tradingJournalDetailPage = chrome.user || isTradingJournalFixtureMode ? <TradingJournalDetailPage {...chrome} /> : (
+    <WorkspaceLoginRequiredPage {...chrome} />
+  )
   const communityBoardPage = <CommunityBoardPage {...chrome} />
   const communityPostPage = <CommunityPostPage showToast={showToast} {...chrome} />
   const communityWritePage = <CommunityWritePage showToast={showToast} {...chrome} />
@@ -263,6 +278,8 @@ export function AppRoutes({
         <Route path="/pricing" element={pricingPage} />
         <Route path="/legal" element={legalPage('legal')} />
         <Route path="/terms" element={legalPage('terms')} />
+        <Route path="/trading-journal" element={tradingJournalPage} />
+        <Route path="/trading-journal/:episodeId" element={tradingJournalDetailPage} />
         <Route path="/privacy" element={legalPage('privacy')} />
         <Route path="/refund-policy" element={legalPage('refundPolicy')} />
         <Route path="/workspace" element={protectedWorkspacePage} />

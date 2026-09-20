@@ -15,4 +15,5 @@
 - `chart-search/`: 차트 검색 진행 상태, SSE 전체 생명주기, 블루그린 대응 리팩토링 기록, 메인 서버와 검색/분석 서버 간 권장 계약
 - `market-data/`: 시장 데이터 API 연동, 백엔드 계약, 차트 보조지표 정책, TODO
 - `payment/`: PG 심사, PortOne 본인인증/결제 구현 TODO
+- `trading-journal/`: Binance USDⓈ-M 거래일지 UI, 확정 API adapter 계약, fixture 검증
 - `deployment/`: GHCR 정적 아티팩트 게시와 중앙 자동배포 호출 계약

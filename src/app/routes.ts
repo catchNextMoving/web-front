@@ -17,6 +17,10 @@ export function pageFromPath(pathname: string): Page {
     return 'workspace'
   }
 
+  if (pathname === '/trading-journal' || pathname.startsWith('/trading-journal/')) {
+    return 'tradingJournal'
+  }
+
   if (pathname === '/community' || pathname.startsWith('/community/')) {
     return 'community'
   }
@@ -75,6 +79,10 @@ export function pathFromPage(page: Page) {
 
   if (page === 'workspace') {
     return '/workspace'
+  }
+
+  if (page === 'tradingJournal') {
+    return '/trading-journal'
   }
 
   if (page === 'community') {
