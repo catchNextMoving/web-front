@@ -24,7 +24,10 @@ test('episode list uses the confirmed epoch-millisecond cursor contract', async 
     positionSide: 'BOTH', symbol: 'BTCUSDT', to: '1759622400000',
   })
   expect(result).toMatchObject({ hasMore: true, nextCursor: 'opaque-next' })
-  expect(result.items[0]).toMatchObject({ id: '4102', direction: 'LONG', fee: 0.42, netPnl: 11.84 })
+  expect(result.items[0]).toMatchObject({
+    id: '4102', direction: 'LONG', averageEntryPrice: 60_123.45,
+    averageExitPrice: 60_518.25, fee: 0.42, fillCount: 4, netPnl: 11.84,
+  })
 })
 
 test('ledger list uses its own cursor and event-type contract', async () => {
@@ -46,7 +49,7 @@ test('ledger list uses its own cursor and event-type contract', async () => {
 
 test('detail adapter maps the concrete chart record and preserves exact fill milliseconds', () => {
   const detail = adaptEpisodeDetail({
-    episode: wireEpisode,
+    episode: { ...wireEpisode, memo: null },
     events: [{
       sequence: 1, type: 'INITIAL_ENTRY', allocatedQuantity: 0.02, positionQuantityAfter: 0.02,
       allocatedRealizedPnl: 0, allocatedCommission: 0.12,
@@ -66,6 +69,7 @@ test('detail adapter maps the concrete chart record and preserves exact fill mil
   expect(detail.events[0].charts[0].candles[0]).toMatchObject({ time: 1_789_691_400, closeTime: 1_789_691_699 })
   expect(detail.events[0].charts[0].markers[0]).toMatchObject({ price: 60_123.45, quantity: 0.02 })
   expect(detail.averageEntryPrice).toBeCloseTo(60_123.45)
+  expect(detail.note).toBe('')
 })
 
 test('memo update follows PATCH /memo with a 204 response body', async () => {
@@ -88,7 +92,8 @@ test('sync routes match POST /sync and GET /sync/{syncId}', async () => {
 const wireEpisode = {
   id: 4102, symbol: 'BTCUSDT', positionSide: 'BOTH', direction: 'LONG' as const, status: 'CLOSED',
   openedAt: '2026-09-18T03:10:02.123Z', closedAt: '2026-09-18T05:24:41.991Z',
-  entryQuantity: 0.03, exitQuantity: 0.03, realizedPnl: 12.34, commission: 0.42,
+  entryQuantity: 0.03, exitQuantity: 0.03, averageEntryPrice: 60_123.45,
+  averageExitPrice: 60_518.25, fillCount: 4, realizedPnl: 12.34, commission: 0.42,
   fundingFee: -0.08, netPnl: 11.84, pnlAsset: 'USDT', commissionByAsset: { USDT: '0.42' },
   financialsComplete: true, fundingAllocationStatus: 'ALLOCATED', outcome: 'PROFIT' as const, memo: 'review',
 }
