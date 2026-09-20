@@ -1,0 +1,175 @@
+import type {
+  ConnectBinanceInput, JournalConnection, JournalEpisode, JournalEpisodeFilters,
+  JournalEventChart, JournalLedgerEvent, JournalLedgerFilters, JournalSummary, JournalSync, JournalTimeframe, JournalTradeEvent,
+  JournalTradeEventType, TradingJournalClient,
+} from './tradingJournal.ts'
+
+const baseEpisodes: JournalEpisode[] = [
+  episode('4102', 'BTCUSDT', 'LONG', '2026-09-18T02:15:41.382Z', '2026-09-18T11:45:09.104Z', 753.2, 14.84, -2.1, 736.26, 'Breakout retest held above the session VWAP.'),
+  episode('4101', 'ETHUSDT', 'SHORT', '2026-09-17T07:20:12.004Z', '2026-09-17T09:05:37.990Z', -246.1, 8.22, 1.14, -253.18, ''),
+  episode('4099', 'SOLUSDT', 'LONG', '2026-09-15T23:52:08.771Z', '2026-09-16T03:10:43.120Z', 124, 5.76, -0.62, 117.62, 'Waited for the second reclaim before adding.'),
+  episode('4094', 'XRPUSDT', 'SHORT', '2026-09-12T13:10:51.600Z', '2026-09-12T15:42:00.313Z', 0.8, 3.18, 0, -2.38, ''),
+  episode('4080', 'BTCUSDT', 'SHORT', '2026-09-08T01:02:17.028Z', '2026-09-08T06:25:49.515Z', 411.2, 12.54, 2.41, 401.07, 'Scaled out too quickly.'),
+]
+
+let fixtureConnection: JournalConnection | null = {
+  exchange: 'BINANCE', marketType: 'USD_M_FUTURES', apiKeyFingerprint: 'A9K2••••Q7',
+  status: 'ACTIVE', lastSyncedAt: '2026-09-20T04:18:22Z', connectedAt: '2026-09-19T08:00:00Z',
+  activeSyncId: 'a5ae3d91-8bba-421c-a524-dce37a6c152b',
+}
+let fixtureSync: JournalSync = {
+  syncId: 'a5ae3d91-8bba-421c-a524-dce37a6c152b', type: 'INITIAL', status: 'RUNNING',
+  from: '2023-09-20T04:18:22Z', to: '2026-09-20T04:18:22Z', importedFills: 1824,
+  importedLedgerEvents: 36, errorCode: null, createdAt: '2026-09-20T04:18:22Z',
+  completedWindows: 3, totalWindows: 6,
+  windows: archiveWindows(),
+  startedAt: '2026-09-20T04:18:24Z', completedAt: null,
+}
+const fixtureLedger: JournalLedgerEvent[] = [
+  { id: '81', transactionId: '99123', eventType: 'FUTURES_WALLET_TRANSFER', incomeType: 'TRANSFER', asset: 'USDT', symbol: null, amount: 500, occurredAtEpochMs: 1_789_691_402_123, occurredAt: '2026-09-18T03:10:02.123Z' },
+  { id: '80', transactionId: '99122', eventType: 'FUNDING_FEE', incomeType: 'FUNDING_FEE', asset: 'USDT', symbol: 'BTCUSDT', amount: -2.1, occurredAtEpochMs: 1_789_518_400_000, occurredAt: '2026-09-16T03:20:00Z' },
+  { id: '79', transactionId: '99121', eventType: 'OTHER', incomeType: 'COMMISSION_REBATE', asset: 'USDT', symbol: 'ETHUSDT', amount: 0.42, occurredAtEpochMs: 1_789_345_200_000, occurredAt: '2026-09-14T03:00:00Z' },
+]
+const fixtureNotes = new Map(baseEpisodes.map((item) => [item.id, item.notePreview ?? '']))
+
+export function createFixtureTradingJournalClient(): TradingJournalClient {
+  return {
+    async getConnection() { return copy(fixtureConnection) },
+    async connect(input: ConnectBinanceInput) {
+      fixtureConnection = {
+        exchange: 'BINANCE', marketType: 'USD_M_FUTURES',
+        apiKeyFingerprint: `${input.apiKey.slice(0, 4)}••••${input.apiKey.slice(-2)}`,
+        status: 'ACTIVE', lastSyncedAt: null, connectedAt: new Date().toISOString(),
+        activeSyncId: null,
+      }
+      return copy(fixtureConnection)
+    },
+    async disconnect() { fixtureConnection = null },
+    async startSync() {
+      fixtureSync = { ...fixtureSync, syncId: crypto.randomUUID(), status: 'RUNNING', errorCode: null }
+      if (fixtureConnection) fixtureConnection.activeSyncId = fixtureSync.syncId
+      return copy(fixtureSync)
+    },
+    async getSync() { return copy(fixtureSync) },
+    async getEpisodes(filters: JournalEpisodeFilters) {
+      const start = filters.cursor ? Number(atob(filters.cursor)) : 0
+      const filtered = baseEpisodes.filter((item) => {
+        const opened = Date.parse(item.openedAt)
+        return opened >= filters.fromEpochMs && opened < filters.toEpochMs
+          && (!filters.symbol || item.symbol === filters.symbol)
+          && (!filters.positionSide || item.positionSide === filters.positionSide)
+          && (!filters.outcome || item.result === filters.outcome)
+      })
+      const items = filtered.slice(start, start + filters.limit)
+      const next = start + items.length
+      return { items: copy(items), nextCursor: next < filtered.length ? btoa(String(next)) : null, hasMore: next < filtered.length }
+    },
+    async getLedger(filters: JournalLedgerFilters) {
+      const start = filters.cursor ? Number(atob(filters.cursor)) : 0
+      const filtered = fixtureLedger.filter((item) => item.occurredAtEpochMs >= filters.fromEpochMs
+        && item.occurredAtEpochMs < filters.toEpochMs && (!filters.eventType || item.eventType === filters.eventType))
+      const items = filtered.slice(start, start + filters.limit)
+      const next = start + items.length
+      return { items: copy(items), nextCursor: next < filtered.length ? btoa(String(next)) : null, hasMore: next < filtered.length }
+    },
+    async getEpisode(id: string) {
+      const value = baseEpisodes.find((item) => item.id === id) ?? baseEpisodes[0]
+      const events = eventFixtures(value)
+      return copy({
+        ...value,
+        averageEntryPrice: weightedAverage(events.filter((event) => event.type === 'INITIAL_ENTRY' || event.type === 'SCALE_IN')),
+        averageExitPrice: weightedAverage(events.filter((event) => event.type === 'PARTIAL_EXIT' || event.type === 'FINAL_EXIT')),
+        note: fixtureNotes.get(value.id) ?? '',
+        events,
+      })
+    },
+    async saveNote(id: string, note: string) { fixtureNotes.set(id, note) },
+    async getSummary(fromEpochMs: number, toEpochMs: number) { return copy(summaryFixture(fromEpochMs, toEpochMs)) },
+  }
+}
+
+function episode(id: string, symbol: string, direction: 'LONG' | 'SHORT', openedAt: string, closedAt: string,
+  realizedPnl: number, fee: number, funding: number, netPnl: number, notePreview: string): JournalEpisode {
+  return {
+    id, symbol, positionSide: 'BOTH', direction, status: 'CLOSED', openedAt, closedAt,
+    entryQuantity: 0.6, exitQuantity: 0.6, averageEntryPrice: null, averageExitPrice: null,
+    realizedPnl, fee, funding, netPnl, pnlAsset: 'USDT', commissionByAsset: { USDT: String(fee) },
+    financialsComplete: true, fundingAllocationStatus: 'ALLOCATED',
+    result: netPnl > 0.01 ? 'PROFIT' : netPnl < -0.01 ? 'LOSS' : 'BREAKEVEN',
+    fillCount: 4, notePreview: notePreview || null,
+  }
+}
+
+function eventFixtures(value: JournalEpisode): JournalTradeEvent[] {
+  const opened = Date.parse(value.openedAt)
+  const closed = Date.parse(value.closedAt ?? value.openedAt)
+  const middle = opened + Math.floor((closed - opened) * 0.42)
+  const reduce = opened + Math.floor((closed - opened) * 0.76)
+  const long = value.direction === 'LONG'
+  return [
+    event(1, 'INITIAL_ENTRY', long ? 'BUY' : 'SELL', opened, 61240.5, 0.42, allTimeframes()),
+    event(2, 'SCALE_IN', long ? 'BUY' : 'SELL', middle, 61362.9, 0.18, ['5m']),
+    event(3, 'PARTIAL_EXIT', long ? 'SELL' : 'BUY', reduce, 62621.7, 0.2, ['5m']),
+    event(4, 'FINAL_EXIT', long ? 'SELL' : 'BUY', closed, 62810.1, 0.4, allTimeframes()),
+  ]
+}
+
+function event(sequence: number, type: JournalTradeEventType, orderSide: 'BUY' | 'SELL', executedAtEpochMs: number,
+  averagePrice: number, quantity: number, timeframes: JournalTimeframe[]): JournalTradeEvent {
+  return {
+    id: String(sequence), sequence, type, orderSide, executedAtEpochMs, averagePrice, quantity,
+    positionQuantityAfter: type === 'FINAL_EXIT' ? 0 : quantity,
+    allocatedRealizedPnl: type === 'FINAL_EXIT' || type === 'PARTIAL_EXIT' ? 10 : 0,
+    allocatedCommission: 0.12,
+    charts: timeframes.map((timeframe): JournalEventChart => ({
+      timeframe, candles: candleFixtures(executedAtEpochMs, averagePrice, timeframe),
+      markers: [{ id: String(sequence), eventType: type, executedAtEpochMs, orderSide, price: averagePrice, quantity }],
+    })),
+  }
+}
+
+function candleFixtures(eventTime: number, center: number, timeframe: JournalTimeframe) {
+  const interval = { '5m': 300_000, '1h': 3_600_000, '4h': 14_400_000, '1d': 86_400_000, '1w': 604_800_000 }[timeframe]
+  const end = Math.floor(eventTime / interval) * interval
+  return Array.from({ length: 72 }, (_, index) => {
+    const time = end - (71 - index) * interval
+    const baseline = center * (0.985 + index * 0.0002 + Math.sin(index / 6) * 0.003)
+    const open = baseline * (1 + Math.sin(index * 1.7) * 0.0012)
+    const close = baseline * (1 + Math.cos(index * 1.31) * 0.0014)
+    return { time: Math.floor(time / 1000), closeTime: Math.floor((time + interval - 1) / 1000), open, close,
+      high: Math.max(open, close) * 1.0018, low: Math.min(open, close) * 0.9982, volume: 180 + index * 3 }
+  })
+}
+
+function summaryFixture(fromEpochMs: number, toEpochMs: number): JournalSummary {
+  const points = [
+    ['2026-09-04T00:00:00Z', -332.95, 0, 0], ['2026-09-08T00:00:00Z', 68.12, 500, 0],
+    ['2026-09-16T00:00:00Z', 183.36, 0, 0], ['2026-09-18T00:00:00Z', 919.62, 0, 250],
+  ] as const
+  return {
+    from: new Date(fromEpochMs).toISOString(), to: new Date(toEpochMs).toISOString(),
+    realizedPnl: 720.7, fee: 53.72, funding: -0.54, deposits: 500, withdrawals: 250, netChange: 916.44,
+    cumulativeChanges: points.map(([at, value, deposits, withdrawals]) => ({
+      at, value, deposits, withdrawals, realizedPnl: value, fee: 0, funding: 0,
+      netChange: value,
+    })),
+  }
+}
+
+function allTimeframes(): JournalTimeframe[] { return ['5m', '1h', '4h', '1d', '1w'] }
+function archiveWindows(): JournalSync['windows'] {
+  const ranges = [
+    ['2023-09-20T04:18:22Z', '2024-09-20T04:18:22Z'],
+    ['2024-09-20T04:18:22Z', '2025-09-20T04:18:22Z'],
+    ['2025-09-20T04:18:22Z', '2026-09-20T04:18:22Z'],
+  ] as const
+  return ranges.flatMap(([from, to], index) => (['TRADE', 'INCOME'] as const).map((kind) => ({
+    kind, from, to, status: index === 0 ? 'IMPORTED' as const : index === 1 && kind === 'TRADE' ? 'IMPORTED' as const : 'POLLING' as const,
+    attemptCount: 1, errorCode: null,
+  })))
+}
+function weightedAverage(events: JournalTradeEvent[]) {
+  const quantity = events.reduce((sum, event) => sum + event.quantity, 0)
+  return quantity ? events.reduce((sum, event) => sum + event.averagePrice * event.quantity, 0) / quantity : null
+}
+function copy<T>(value: T): T { return structuredClone(value) }

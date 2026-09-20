@@ -13,6 +13,7 @@ This directory organizes `catchnexttrading` web frontend documents by language a
 - `chart-search/`: chart search progress states, the complete SSE lifecycle, blue-green refactoring records, and the recommended main/search-server contract
 - `market-data/`: market data API integration, backend contract, and chart indicator policy
 - `payment/`: PG review and payment-related preparation documents
+- `trading-journal/`: Binance USDⓈ-M journal UI, confirmed API adapter contract, and fixture verification
 - `deployment/`: GHCR static artifact publishing and central deployment dispatch contract
 
 The [admin batch guide](../ko/admin/binance-batch-dashboard_ko.md) covers daily/monthly execution and recovery operations in Korean; English flow and implementation summaries are in `frontend/`.

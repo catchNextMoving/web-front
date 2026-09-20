@@ -16,6 +16,7 @@ export type Page =
   | 'privacy'
   | 'refundPolicy'
   | 'terms'
+  | 'tradingJournal'
   | 'workspace'
 
 export type FileChangeHandler = (event: ChangeEvent<HTMLInputElement>) => void

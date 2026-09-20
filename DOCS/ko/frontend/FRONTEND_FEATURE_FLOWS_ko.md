@@ -470,6 +470,12 @@ GA4 Measurement ID는 프론트 코드가 아니라 GTM 콘솔에서 관리한�
 - 새 API가 생기면 API 계약 문서에도 추가한다.
 - 사용자에게 보이는 정책/결제/본인인증 흐름은 PG 심사 문서와도 맞춰야 한다.
 
+## Binance USDⓈ-M 거래일지
+
+로그인 사용자는 `/trading-journal`에서 읽기 전용 API 키 연결 상태와 최근 3년 초기 동기화를 확인한다. `activeSyncId`로 새로고침 뒤 실행을 복원하고, 서버가 제공한 6개 TRADE/INCOME window의 완료 수·상태·시도 횟수·공개 오류를 표시한다. 포지션의 기간·심볼·position side·결과와 opaque cursor/trail은 URL에 보존된다. 상세 화면은 최초 진입/최종 종료에 5개 주기, 추가진입/부분청산에 5분 차트를 표시하며 정확한 체결 시각·가격과 메모 저장 상태를 함께 제공한다. 원장 화면은 별도 cursor/trail과 유형 필터로 개별 이벤트를 조회하며 Futures wallet transfer가 온체인 입출금이 아님을 명시한다.
+
+세부 API 계약과 fixture 실행 방법은 [거래일지 프론트엔드 문서](../trading-journal/TRADING_JOURNAL_FRONTEND_ko.md)를 본다.
+
 ## 관리자 월별 누락분 복구
 
 1. ADMIN 사용자가 `/admin` → Binance 배치 운영 → 수동 실행 → 월별 누락분 복구로 이동한다.

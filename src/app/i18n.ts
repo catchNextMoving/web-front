@@ -13,6 +13,10 @@ import { marketChartMessages, type MarketChartMessageKey } from '../modules/mark
 import { paymentMessages, type PaymentMessageKey } from '../modules/payment/messages'
 import type { Locale } from '../shared/i18n/schema'
 import { workspaceMessages, type WorkspaceMessageKey } from '../modules/workspace/messages'
+import {
+  tradingJournalMessages,
+  type TradingJournalMessageKey,
+} from '../modules/trading-journal/messages'
 
 export type { Locale } from '../shared/i18n/schema'
 
@@ -31,6 +35,7 @@ type MessageKey =
   | PaymentMessageKey
   | ChartSearchMessageKey
   | WorkspaceMessageKey
+  | TradingJournalMessageKey
 
 export const messages: Record<Locale, Record<MessageKey, string>> = {
   ko: {
@@ -48,6 +53,7 @@ export const messages: Record<Locale, Record<MessageKey, string>> = {
     ...paymentMessages.ko,
     ...chartSearchMessages.ko,
     ...workspaceMessages.ko,
+    ...tradingJournalMessages.ko,
   },
   en: {
     ...accountMessages.en,
@@ -64,6 +70,7 @@ export const messages: Record<Locale, Record<MessageKey, string>> = {
     ...paymentMessages.en,
     ...chartSearchMessages.en,
     ...workspaceMessages.en,
+    ...tradingJournalMessages.en,
   },
 }
 

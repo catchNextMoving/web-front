@@ -65,6 +65,7 @@ export function AppHeader({
       <nav className={styles.nav} aria-label="Primary navigation">
         {isAdmin ? <RouterNavLink to="/pricing">{t('nav.pricing')}</RouterNavLink> : null}
         <RouterNavLink to="/charts">{t('nav.marketChart')}</RouterNavLink>
+        <RouterNavLink to="/trading-journal">{t('nav.tradingJournal')}</RouterNavLink>
         <RouterNavLink onClick={handleWorkspaceClick} to="/workspace">{t('nav.analysis')}</RouterNavLink>
         <RouterNavLink
           aria-current={isCommunityActive ? 'page' : undefined}
@@ -140,6 +141,9 @@ function AuthControls({
   if (user) {
     const accountLinks = (
       <div className={styles.authMenuPanel}>
+        <Link to="/trading-journal">
+          {t('nav.tradingJournal')}
+        </Link>
         <Link to="/account">
           {t('nav.account')}
         </Link>
