@@ -4,7 +4,7 @@ export {
   type JournalEpisode,
   type JournalEpisodeDetail,
   type JournalEpisodeFilters,
-  type JournalCursorPage,
+  type JournalPage,
   type JournalPositionSide,
   type JournalResult,
   type JournalSummary,

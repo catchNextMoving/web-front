@@ -94,10 +94,7 @@
 .customPeriodForm { display: grid; grid-template-columns: minmax(160px, 1fr) auto minmax(160px, 1fr) auto; align-items: end; gap: 10px; padding: 14px; border-radius: 13px; background: rgba(2, 12, 22, .42); }
 .periodArrow { align-self: end; min-height: 43px; display: grid; place-items: center; color: #668097; }
 .periodError { grid-column: 1 / -1; margin: 0; color: #fda4af; font-size: .8rem; }
-.periodContext { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.periodContext p { display: grid; gap: 4px; margin: 0; padding: 10px 12px; border-left: 2px solid rgba(56, 189, 248, .5); background: rgba(56, 189, 248, .035); }
-.periodContext strong { color: #cdefff; font-size: .76rem; }
-.periodContext span { color: #7f95ab; font-size: .72rem; }
+.summaryPeriodNote { margin: 0; padding: 10px 12px; border-left: 2px solid rgba(56, 189, 248, .5); background: rgba(56, 189, 248, .035); color: #8ba2b7; font-size: .76rem; line-height: 1.55; }
 
 .summaryPanel { display: grid; grid-template-columns: 1.08fr .92fr; min-height: 240px; overflow: hidden; }
 .summaryCopy { padding: 24px; }
@@ -113,6 +110,8 @@
 .summaryChart svg { width: 100%; height: 180px; overflow: visible; }
 .summaryLine { fill: none; stroke: #38bdf8; stroke-width: 1.6; vector-effect: non-scaling-stroke; }
 .zeroLine { stroke: rgba(148, 163, 184, .28); stroke-width: .7; vector-effect: non-scaling-stroke; stroke-dasharray: 4 4; }
+.summaryAxisLine, .summaryAxisTick { stroke: rgba(178, 209, 236, .32); stroke-width: .7; vector-effect: non-scaling-stroke; }
+.summaryAxisLabel { fill: #8da4b9; font-size: 3.4px; font-weight: 700; }
 .summaryChartDates { display: flex; justify-content: space-between; color: #71869c; font-size: .72rem; }
 
 .contentPanel { overflow: hidden; }
@@ -122,6 +121,7 @@
 .tabs .activeTab { border-color: #2dd4bf; color: #effcff; background: linear-gradient(180deg, transparent, rgba(45, 212, 191, .07)); }
 .filters { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); padding: 18px 20px; border-bottom: 1px solid rgba(178, 209, 236, .1); align-items: end; background: rgba(2, 12, 22, .2); }
 .filterActions { display: flex; }
+.filterError { grid-column: 1 / -1; margin: 0; color: #fda4af; font-size: .8rem; }
 .contentHeading { display: flex; align-items: end; justify-content: space-between; gap: 18px; padding: 22px 20px 12px; }
 .episodeGroups { display: grid; gap: 22px; padding: 8px 20px 24px; }
 .episodeGroup { display: grid; gap: 10px; }
@@ -153,9 +153,12 @@
 .skeleton { height: 84px; border-radius: 13px; background: linear-gradient(90deg, rgba(255,255,255,.025), rgba(255,255,255,.08), rgba(255,255,255,.025)); background-size: 220% 100%; animation: shimmer 1.4s infinite; }
 @keyframes shimmer { to { background-position: -220% 0; } }
 .pagination { display: flex; justify-content: center; align-items: center; gap: 8px; padding: 0 20px 26px; }
-.pagination a, .pagination span { display: inline-grid; place-items: center; min-width: 38px; height: 38px; border-radius: 10px; color: #9db2c7; text-decoration: none; }
-.pagination a[aria-current='page'] { background: #12334a; color: #e0f7ff; }
-.pagination span[aria-disabled='true'] { opacity: .35; }
+.pageNumbers { display: flex; gap: 5px; }
+.pagination button { display: inline-grid; place-items: center; min-width: 38px; height: 38px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: #9db2c7; cursor: pointer; font: inherit; font-weight: 800; }
+.pagination button:hover:not(:disabled) { border-color: rgba(125, 211, 252, .32); color: #e0f7ff; }
+.pagination button[aria-current='page'] { background: #12334a; color: #e0f7ff; }
+.pagination button:disabled { cursor: default; opacity: .35; }
+.pagination button:focus-visible { outline: 2px solid #7dd3fc; outline-offset: 2px; }
 
 .ledgerList { display: grid; gap: 10px; padding: 8px 20px 24px; }
 .ledgerNotice { margin: 0 20px 16px; padding: 13px 15px; border-radius: 12px; background: rgba(245, 158, 11, .08); color: #fcd9a0; font-size: .84rem; line-height: 1.55; }
@@ -245,7 +248,6 @@
   .activePeriod { min-width: 0; }
   .customPeriodForm { grid-template-columns: 1fr 24px 1fr; }
   .customPeriodForm button { grid-column: 1 / -1; }
-  .periodContext { grid-template-columns: 1fr; }
   .filters { grid-template-columns: 1fr 1fr; }
   .episodeCard { grid-template-columns: 1fr; }
   .episodeTimes, .episodeNumbers { grid-template-columns: 1fr 1fr; }
@@ -258,6 +260,10 @@
 @media (max-width: 480px) {
   .connectionForm, .filters, .summaryGrid, .detailMetrics, .customPeriodForm { grid-template-columns: 1fr; }
   .connectionForm button, .filterActions button { width: 100%; }
+  .filterActions { display: grid; gap: 8px; }
+  .pagination { justify-content: flex-start; overflow-x: auto; padding-bottom: 22px; }
+  .pagination > button { flex: 0 0 auto; }
+  .pageNumbers { flex: 0 0 auto; }
   .episodeTimes, .episodeNumbers { grid-template-columns: 1fr; }
   .periodArrow { display: none; }
   .periodPresets { display: grid; grid-template-columns: repeat(3, 1fr); }

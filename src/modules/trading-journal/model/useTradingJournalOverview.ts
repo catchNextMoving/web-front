@@ -3,7 +3,7 @@ import { tradingJournalClient } from '../api/client.ts'
 import type {
   ConnectBinanceInput,
   JournalConnection,
-  JournalCursorPage,
+  JournalPage,
   JournalEpisode,
   JournalEpisodeFilters,
   JournalLedgerEvent,
@@ -14,7 +14,11 @@ import type {
 
 export type JournalLoadStatus = 'loading' | 'success' | 'empty' | 'error'
 
-export function useTradingJournalOverview(episodeFilters: JournalEpisodeFilters, ledgerFilters: JournalLedgerFilters) {
+export function useTradingJournalOverview(
+  episodeFilters: JournalEpisodeFilters,
+  ledgerFilters: JournalLedgerFilters,
+  summaryRange: { fromEpochMs: number; toEpochMs: number },
+) {
   const [connection, setConnection] = useState<JournalConnection | null>(null)
   const [connectionStatus, setConnectionStatus] = useState<JournalLoadStatus>('loading')
   const [connectionMutationStatus, setConnectionMutationStatus] = useState<'idle' | 'loading' | 'error'>('idle')
@@ -22,15 +26,12 @@ export function useTradingJournalOverview(episodeFilters: JournalEpisodeFilters,
   const [reloadKey, setReloadKey] = useState(0)
   const episodeRequestKey = requestKey(reloadKey, episodeFilters)
   const ledgerRequestKey = requestKey(reloadKey, ledgerFilters)
-  const summaryRequestKey = requestKey(reloadKey, {
-    fromEpochMs: episodeFilters.fromEpochMs,
-    toEpochMs: episodeFilters.toEpochMs,
-  })
+  const summaryRequestKey = requestKey(reloadKey, summaryRange)
   const [episodeResult, setEpisodeResult] = useState<{
-    key: string; page: JournalCursorPage<JournalEpisode> | null; status: JournalLoadStatus
+    key: string; page: JournalPage<JournalEpisode> | null; status: JournalLoadStatus
   }>({ key: '', page: null, status: 'loading' })
   const [ledgerResult, setLedgerResult] = useState<{
-    key: string; page: JournalCursorPage<JournalLedgerEvent> | null; status: JournalLoadStatus
+    key: string; page: JournalPage<JournalLedgerEvent> | null; status: JournalLoadStatus
   }>({ key: '', page: null, status: 'loading' })
   const [summaryResult, setSummaryResult] = useState<{
     key: string; summary: JournalSummary | null; status: JournalLoadStatus
@@ -69,9 +70,14 @@ export function useTradingJournalOverview(episodeFilters: JournalEpisodeFilters,
     }).catch((error: unknown) => {
       if (!isAbort(error)) setEpisodeResult({ key: episodeRequestKey, page: null, status: 'error' })
     })
+    return () => controller.abort()
+  }, [episodeFilters, episodeRequestKey])
+
+  useEffect(() => {
+    const controller = new AbortController()
     void tradingJournalClient.getSummary(
-      episodeFilters.fromEpochMs,
-      episodeFilters.toEpochMs,
+      summaryRange.fromEpochMs,
+      summaryRange.toEpochMs,
       controller.signal,
     ).then((nextSummary) => {
       setSummaryResult({ key: summaryRequestKey, status: 'success', summary: nextSummary })
@@ -79,7 +85,7 @@ export function useTradingJournalOverview(episodeFilters: JournalEpisodeFilters,
       if (!isAbort(error)) setSummaryResult({ key: summaryRequestKey, status: 'error', summary: null })
     })
     return () => controller.abort()
-  }, [episodeFilters, episodeRequestKey, summaryRequestKey])
+  }, [summaryRange, summaryRequestKey])
 
   useEffect(() => {
     const controller = new AbortController()

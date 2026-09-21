@@ -11,39 +11,40 @@ import { adaptEpisodeDetail, tradingJournalHttpClient } from '../../src/modules/
 
 afterEach(() => vi.resetAllMocks())
 
-test('episode list uses the confirmed epoch-millisecond cursor contract', async () => {
-  mocks.fetchSessionWithTimeout.mockResolvedValue(Response.json({ items: [wireEpisode], nextCursor: 'opaque-next', hasMore: true }))
+test('episode list uses the numeric page contract without summary dates', async () => {
+  mocks.fetchSessionWithTimeout.mockResolvedValue(Response.json({
+    items: [wireEpisode], page: 2, size: 10, totalItems: 21, totalPages: 3, hasPrevious: true, hasNext: true,
+  }))
   const result = await tradingJournalHttpClient.getEpisodes({
-    cursor: 'opaque-current', fromEpochMs: 1_757_030_400_000, limit: 30, outcome: 'PROFIT',
-    positionSide: 'BOTH', symbol: 'BTCUSDT', toEpochMs: 1_759_622_400_000,
+    page: 2, size: 10, outcome: 'PROFIT', positionSide: 'BOTH', symbol: 'BTCUSDT',
   })
   const url = new URL(String(mocks.fetchSessionWithTimeout.mock.calls[0][0]), 'https://example.test')
   expect(url.pathname).toBe('/api/v1/trading-journal/episodes')
   expect(Object.fromEntries(url.searchParams)).toEqual({
-    cursor: 'opaque-current', from: '1757030400000', limit: '30', outcome: 'PROFIT',
-    positionSide: 'BOTH', symbol: 'BTCUSDT', to: '1759622400000',
+    outcome: 'PROFIT', page: '2', positionSide: 'BOTH', size: '10', symbol: 'BTCUSDT',
   })
-  expect(result).toMatchObject({ hasMore: true, nextCursor: 'opaque-next' })
+  expect(result).toMatchObject({ page: 2, size: 10, totalItems: 21, totalPages: 3, hasPrevious: true, hasNext: true })
   expect(result.items[0]).toMatchObject({
     id: '4102', direction: 'LONG', averageEntryPrice: 60_123.45,
     averageExitPrice: 60_518.25, fee: 0.42, fillCount: 4, netPnl: 11.84,
   })
 })
 
-test('ledger list uses its own cursor and event-type contract', async () => {
+test('ledger list sends its own page, event type, and optional history-day range', async () => {
   mocks.fetchSessionWithTimeout.mockResolvedValue(Response.json({
     items: [{ id: 81, transactionId: 99123, eventType: 'FUTURES_WALLET_TRANSFER', incomeType: 'TRANSFER', asset: 'USDT', symbol: null, amount: 500, occurredAtEpochMs: 1_789_691_402_123, occurredAt: '2026-09-18T03:10:02.123Z' }],
-    nextCursor: 'ledger-next', hasMore: true,
+    page: 4, size: 10, totalItems: 42, totalPages: 5, hasPrevious: true, hasNext: true,
   }))
   const result = await tradingJournalHttpClient.getLedger({
-    cursor: 'ledger-current', eventType: 'FUTURES_WALLET_TRANSFER', fromEpochMs: 1_757_030_400_000,
-    limit: 30, toEpochMs: 1_759_622_400_000,
+    page: 4, size: 10, eventType: 'FUTURES_WALLET_TRANSFER', fromEpochMs: 1_757_030_400_000,
+    toEpochMs: 1_759_622_400_000,
   })
   const url = new URL(String(mocks.fetchSessionWithTimeout.mock.calls[0][0]), 'https://example.test')
   expect(url.pathname).toBe('/api/v1/trading-journal/ledger')
   expect(Object.fromEntries(url.searchParams)).toEqual({
-    cursor: 'ledger-current', eventType: 'FUTURES_WALLET_TRANSFER', from: '1757030400000', limit: '30', to: '1759622400000',
+    eventType: 'FUTURES_WALLET_TRANSFER', from: '1757030400000', page: '4', size: '10', to: '1759622400000',
   })
+  expect(result).toMatchObject({ page: 4, totalPages: 5 })
   expect(result.items[0]).toMatchObject({ id: '81', transactionId: '99123', amount: 500 })
 })
 

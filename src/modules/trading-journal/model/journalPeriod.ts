@@ -1,53 +1,53 @@
-export const journalPeriodPresets = ['1m', '3m', '6m', '1y', '3y'] as const
+export const journalSummaryPeriodPresets = ['1m', '3m', '6m', '1y', '3y'] as const
 
-export type JournalPeriodPreset = typeof journalPeriodPresets[number]
+export type JournalSummaryPeriodPreset = typeof journalSummaryPeriodPresets[number]
 
-export type JournalPeriod = {
+export type JournalSummaryPeriod = {
   from: string
-  preset: JournalPeriodPreset | 'custom'
+  preset: JournalSummaryPeriodPreset | 'custom'
   to: string
 }
 
-export type JournalPeriodValidation = 'valid' | 'invalid' | 'too-long'
+export type JournalSummaryPeriodValidation = 'valid' | 'invalid' | 'too-long'
 
 const datePattern = /^\d{4}-\d{2}-\d{2}$/
 
-export function createPresetJournalPeriod(
-  preset: JournalPeriodPreset,
+export function createPresetJournalSummaryPeriod(
+  preset: JournalSummaryPeriodPreset,
   now = new Date(),
-): JournalPeriod {
+): JournalSummaryPeriod {
   const to = formatLocalCalendarDate(now)
   const exclusiveTo = addCalendarDays(to, 1)
   const months = { '1m': 1, '3m': 3, '6m': 6, '1y': 12, '3y': 36 }[preset]
   return { from: shiftCalendarMonths(exclusiveTo, -months), preset, to }
 }
 
-export function readJournalPeriod(
+export function readJournalSummaryPeriod(
   params: URLSearchParams,
-  fallback: JournalPeriod,
-): JournalPeriod {
-  const requestedFrom = params.get('from')
-  const requestedTo = params.get('to')
+  fallback: JournalSummaryPeriod,
+): JournalSummaryPeriod {
+  const requestedFrom = params.get('summaryFrom')
+  const requestedTo = params.get('summaryTo')
   if (!requestedFrom || !requestedTo) return fallback
   const from = requestedFrom
   const to = requestedTo
-  if (validateJournalPeriod(from, to) !== 'valid') return fallback
+  if (validateJournalSummaryPeriod(from, to) !== 'valid') return fallback
 
-  const requestedPreset = params.get('range')
-  const preset = journalPeriodPresets.includes(requestedPreset as JournalPeriodPreset)
-    ? requestedPreset as JournalPeriodPreset
+  const requestedPreset = params.get('summaryRange')
+  const preset = journalSummaryPeriodPresets.includes(requestedPreset as JournalSummaryPeriodPreset)
+    ? requestedPreset as JournalSummaryPeriodPreset
     : 'custom'
   return { from, preset, to }
 }
 
-export function journalPeriodToEpochRange(period: Pick<JournalPeriod, 'from' | 'to'>) {
+export function journalSummaryPeriodToEpochRange(period: Pick<JournalSummaryPeriod, 'from' | 'to'>) {
   return {
     fromEpochMs: calendarDateToEpochMs(period.from),
     toEpochMs: calendarDateToEpochMs(addCalendarDays(period.to, 1)),
   }
 }
 
-export function validateJournalPeriod(from: string, to: string): JournalPeriodValidation {
+export function validateJournalSummaryPeriod(from: string, to: string): JournalSummaryPeriodValidation {
   if (!isCalendarDate(from) || !isCalendarDate(to) || from > to) return 'invalid'
   const exclusiveTo = addCalendarDays(to, 1)
   const earliestAllowed = shiftCalendarMonths(exclusiveTo, -36)
