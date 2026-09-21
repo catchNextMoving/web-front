@@ -1,6 +1,7 @@
 export {
   tradingJournalHttpClient,
   type JournalConnection,
+  type JournalLimits,
   type JournalEpisode,
   type JournalEpisodeDetail,
   type JournalEpisodeFilters,
@@ -9,5 +10,10 @@ export {
   type JournalResult,
   type JournalSummary,
   type JournalSync,
+  type JournalTier,
+  type JournalWalletDirection,
+  type JournalWalletFilters,
+  type JournalWalletStatus,
+  type JournalWalletTransaction,
   type TradingJournalClient,
 } from './api/tradingJournal.ts'

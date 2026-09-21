@@ -1,7 +1,7 @@
 import type {
   ConnectBinanceInput, JournalConnection, JournalEpisode, JournalEpisodeFilters,
   JournalEventChart, JournalLedgerEvent, JournalLedgerFilters, JournalSummary, JournalSync, JournalTimeframe, JournalTradeEvent,
-  JournalTradeEventType, TradingJournalClient,
+  JournalTradeEventType, JournalWalletFilters, JournalWalletTransaction, TradingJournalClient,
 } from './tradingJournal.ts'
 
 const baseEpisodes: JournalEpisode[] = [
@@ -16,12 +16,15 @@ let fixtureConnection: JournalConnection | null = {
   exchange: 'BINANCE', marketType: 'USD_M_FUTURES', apiKeyFingerprint: 'A9K2••••Q7',
   status: 'ACTIVE', lastSyncedAt: '2026-09-20T04:18:22Z', connectedAt: '2026-09-19T08:00:00Z',
   activeSyncId: 'a5ae3d91-8bba-421c-a524-dce37a6c152b',
+  journalTier: 'PAID',
+  limits: { historyYears: 3, maxFills: 50_000, maxLedgerEvents: 100_000 },
 }
 let fixtureSync: JournalSync = {
   syncId: 'a5ae3d91-8bba-421c-a524-dce37a6c152b', type: 'INITIAL', status: 'RUNNING',
   from: '2023-09-20T04:18:22Z', to: '2026-09-20T04:18:22Z', importedFills: 1824,
-  importedLedgerEvents: 36, errorCode: null, createdAt: '2026-09-20T04:18:22Z',
-  completedWindows: 3, totalWindows: 6,
+  importedLedgerEvents: 36, importedDeposits: 12, importedWithdrawals: 7,
+  errorCode: null, createdAt: '2026-09-20T04:18:22Z',
+  completedWindows: 7, totalWindows: 12,
   windows: archiveWindows(),
   startedAt: '2026-09-20T04:18:24Z', completedAt: null,
 }
@@ -29,6 +32,17 @@ const fixtureLedger: JournalLedgerEvent[] = [
   { id: '81', transactionId: '99123', eventType: 'FUTURES_WALLET_TRANSFER', incomeType: 'TRANSFER', asset: 'USDT', symbol: null, amount: 500, occurredAtEpochMs: 1_789_691_402_123, occurredAt: '2026-09-18T03:10:02.123Z' },
   { id: '80', transactionId: '99122', eventType: 'FUNDING_FEE', incomeType: 'FUNDING_FEE', asset: 'USDT', symbol: 'BTCUSDT', amount: -2.1, occurredAtEpochMs: 1_789_518_400_000, occurredAt: '2026-09-16T03:20:00Z' },
   { id: '79', transactionId: '99121', eventType: 'OTHER', incomeType: 'COMMISSION_REBATE', asset: 'USDT', symbol: 'ETHUSDT', amount: 0.42, occurredAtEpochMs: 1_789_345_200_000, occurredAt: '2026-09-14T03:00:00Z' },
+]
+const fixtureWalletTransactions: JournalWalletTransaction[] = [
+  { id: 'wallet-3', direction: 'WITHDRAWAL', asset: 'USDT', amount: 250, withdrawalFee: 1,
+    network: 'TRON', status: 'COMPLETED', occurredAtEpochMs: 1_789_695_002_123,
+    occurredAt: '2026-09-18T04:10:02.123Z', completedAt: '2026-09-18T04:13:10.000Z', txId: '0x1234567890abcdef' },
+  { id: 'wallet-2', direction: 'DEPOSIT', asset: 'BTC', amount: 0.035, withdrawalFee: null,
+    network: 'BTC', status: 'COMPLETED', occurredAtEpochMs: 1_789_518_400_000,
+    occurredAt: '2026-09-16T03:20:00Z', completedAt: '2026-09-16T03:38:20Z', txId: 'btc-fixture-transaction' },
+  { id: 'wallet-1', direction: 'DEPOSIT', asset: 'USDT', amount: 500, withdrawalFee: null,
+    network: 'ETH', status: 'AWAITING_CONFIRMATION', occurredAtEpochMs: 1_789_345_200_000,
+    occurredAt: '2026-09-14T03:00:00Z', completedAt: null, txId: null },
 ]
 const fixtureNotes = new Map(baseEpisodes.map((item) => [item.id, item.notePreview ?? '']))
 
@@ -41,6 +55,8 @@ export function createFixtureTradingJournalClient(): TradingJournalClient {
         apiKeyFingerprint: `${input.apiKey.slice(0, 4)}••••${input.apiKey.slice(-2)}`,
         status: 'ACTIVE', lastSyncedAt: null, connectedAt: new Date().toISOString(),
         activeSyncId: null,
+        journalTier: 'FREE',
+        limits: { historyYears: 1, maxFills: 10_000, maxLedgerEvents: 15_000 },
       }
       return copy(fixtureConnection)
     },
@@ -66,6 +82,14 @@ export function createFixtureTradingJournalClient(): TradingJournalClient {
       const filtered = fixtureLedger.filter((item) => (filters.fromEpochMs === undefined || item.occurredAtEpochMs >= filters.fromEpochMs)
         && (filters.toEpochMs === undefined || item.occurredAtEpochMs < filters.toEpochMs)
         && (!filters.eventType || item.eventType === filters.eventType))
+      return fixturePage(filtered, filters.page, filters.size)
+    },
+    async getWalletTransactions(filters: JournalWalletFilters) {
+      const filtered = fixtureWalletTransactions.filter((item) => (
+        (filters.fromEpochMs === undefined || item.occurredAtEpochMs >= filters.fromEpochMs)
+        && (filters.toEpochMs === undefined || item.occurredAtEpochMs < filters.toEpochMs)
+        && (!filters.direction || item.direction === filters.direction)
+      ))
       return fixturePage(filtered, filters.page, filters.size)
     },
     async getEpisode(id: string) {
@@ -220,7 +244,7 @@ function archiveWindows(): JournalSync['windows'] {
     ['2024-09-20T04:18:22Z', '2025-09-20T04:18:22Z'],
     ['2025-09-20T04:18:22Z', '2026-09-20T04:18:22Z'],
   ] as const
-  return ranges.flatMap(([from, to], index) => (['TRADE', 'INCOME'] as const).map((kind) => ({
+  return ranges.flatMap(([from, to], index) => (['TRADE', 'INCOME', 'DEPOSIT', 'WITHDRAWAL'] as const).map((kind) => ({
     kind, from, to, status: index === 0 ? 'IMPORTED' as const : index === 1 && kind === 'TRADE' ? 'IMPORTED' as const : 'POLLING' as const,
     attemptCount: 1, errorCode: null,
   })))

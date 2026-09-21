@@ -11,9 +11,18 @@ export type JournalOrderSide = 'BUY' | 'SELL'
 export type JournalTimeframe = '5m' | '1h' | '4h' | '1d' | '1w'
 export type JournalContinuationStatus = 'NONE' | 'FINAL_EXIT_INCLUDED' | 'CAPPED_120' | 'OPEN_POSITION_120'
 export type JournalSyncStatus = 'QUEUED' | 'RUNNING' | 'COMPLETED' | 'FAILED'
-export type JournalSyncWindowKind = 'TRADE' | 'INCOME'
+export type JournalSyncWindowKind = 'TRADE' | 'INCOME' | 'DEPOSIT' | 'WITHDRAWAL'
 export type JournalSyncWindowStatus = 'REQUESTED' | 'REQUESTING' | 'REQUEST_UNCERTAIN' | 'POLLING' | 'READY' | 'IMPORTED' | 'FAILED'
 export type JournalLedgerEventType = 'FUNDING_FEE' | 'FUTURES_WALLET_TRANSFER' | 'OTHER'
+export type JournalWalletDirection = 'DEPOSIT' | 'WITHDRAWAL'
+export type JournalWalletStatus = 'PENDING' | 'COMPLETED' | 'REJECTED' | 'CREDITED_LOCKED' | 'WRONG_DEPOSIT' | 'AWAITING_CONFIRMATION' | 'EMAIL_SENT' | 'AWAITING_APPROVAL' | 'PROCESSING' | 'UNKNOWN'
+export type JournalTier = 'FREE' | 'PAID'
+
+export type JournalLimits = {
+  historyYears: number
+  maxFills: number
+  maxLedgerEvents: number
+}
 
 export type JournalConnection = {
   exchange: string
@@ -23,6 +32,8 @@ export type JournalConnection = {
   lastSyncedAt: string | null
   connectedAt: string
   activeSyncId: string | null
+  journalTier: JournalTier
+  limits: JournalLimits
 }
 
 export type JournalSyncWindow = {
@@ -36,12 +47,14 @@ export type JournalSyncWindow = {
 
 export type JournalSync = {
   syncId: string
-  type: 'INITIAL' | 'INCREMENTAL'
+  type: 'INITIAL' | 'INCREMENTAL' | 'BACKFILL'
   status: JournalSyncStatus
   from: string
   to: string
   importedFills: number
   importedLedgerEvents: number
+  importedDeposits: number
+  importedWithdrawals: number
   errorCode: string | null
   completedWindows: number
   totalWindows: number
@@ -168,6 +181,28 @@ export type JournalLedgerEvent = {
   occurredAt: string
 }
 
+export type JournalWalletFilters = {
+  page: number
+  size: number
+  fromEpochMs?: number
+  toEpochMs?: number
+  direction?: JournalWalletDirection
+}
+
+export type JournalWalletTransaction = {
+  id: string
+  direction: JournalWalletDirection
+  asset: string
+  amount: number
+  withdrawalFee: number | null
+  network: string | null
+  status: JournalWalletStatus
+  occurredAtEpochMs: number
+  occurredAt: string
+  completedAt: string | null
+  txId: string | null
+}
+
 export type JournalPage<T> = {
   items: T[]
   page: number
@@ -211,6 +246,7 @@ export type TradingJournalClient = {
   getSync(syncId: string, signal?: AbortSignal): Promise<JournalSync>
   getEpisodes(filters: JournalEpisodeFilters, signal?: AbortSignal): Promise<JournalPage<JournalEpisode>>
   getLedger(filters: JournalLedgerFilters, signal?: AbortSignal): Promise<JournalPage<JournalLedgerEvent>>
+  getWalletTransactions(filters: JournalWalletFilters, signal?: AbortSignal): Promise<JournalPage<JournalWalletTransaction>>
   getEpisode(id: string, signal?: AbortSignal): Promise<JournalEpisodeDetail>
   saveNote(id: string, note: string): Promise<void>
   getSummary(fromEpochMs: number, toEpochMs: number, signal?: AbortSignal): Promise<JournalSummary>
@@ -275,6 +311,21 @@ type WireLedgerEvent = {
   asset: string; symbol: string | null; amount: number; occurredAtEpochMs: number; occurredAt: string
 }
 type WireLedgerList = WireNumericPage<WireLedgerEvent>
+type WireWalletTransaction = {
+  id: number | string
+  direction: JournalWalletDirection
+  recordId: string
+  asset: string
+  amount: number | string
+  withdrawalFee: number | string | null
+  network: string | null
+  statusOriginal: string
+  statusNormalized: string
+  occurredAt: string
+  completedAt: string | null
+  txId: string | null
+}
+type WireWalletList = WireNumericPage<WireWalletTransaction>
 type WireSummary = {
   from: string; to: string; realizedPnl: number; commission: number; fundingFee: number
   deposits: number; withdrawals: number; netChange: number
@@ -323,6 +374,28 @@ export const tradingJournalHttpClient: TradingJournalClient = {
       ...item, id: String(item.id), transactionId: String(item.transactionId),
     }))
   },
+  async getWalletTransactions(filters, signal) {
+    const query = new URLSearchParams({
+      page: String(filters.page), size: String(filters.size),
+    })
+    if (filters.fromEpochMs !== undefined) query.set('from', String(filters.fromEpochMs))
+    if (filters.toEpochMs !== undefined) query.set('to', String(filters.toEpochMs))
+    if (filters.direction) query.set('direction', filters.direction)
+    const response = await requestJson<WireWalletList>(`/wallet-transactions?${query}`, { signal })
+    return adaptPage(response, (item) => ({
+      id: String(item.id),
+      direction: item.direction,
+      asset: item.asset,
+      amount: Number(item.amount),
+      withdrawalFee: item.withdrawalFee === null ? null : Number(item.withdrawalFee),
+      network: item.network,
+      status: adaptWalletStatus(item.statusNormalized),
+      occurredAtEpochMs: Date.parse(item.occurredAt),
+      occurredAt: item.occurredAt,
+      completedAt: item.completedAt,
+      txId: item.txId ?? null,
+    }))
+  },
   async getEpisode(id, signal) {
     return adaptEpisodeDetail(await requestJson<WireEpisodeDetail>(`/episodes/${encodeURIComponent(id)}`, { signal }))
   },
@@ -339,6 +412,24 @@ function adaptPage<TWire, T>(response: WireNumericPage<TWire>, adapt: (item: TWi
   return {
     ...response,
     items: response.items.map(adapt),
+  }
+}
+
+function adaptWalletStatus(status: string): JournalWalletStatus {
+  switch (status) {
+    case 'PENDING':
+    case 'COMPLETED':
+    case 'REJECTED':
+    case 'CREDITED_LOCKED':
+    case 'WRONG_DEPOSIT':
+    case 'AWAITING_CONFIRMATION':
+    case 'EMAIL_SENT':
+    case 'AWAITING_APPROVAL':
+    case 'PROCESSING':
+    case 'UNKNOWN':
+      return status
+    default:
+      return 'UNKNOWN'
   }
 }
 

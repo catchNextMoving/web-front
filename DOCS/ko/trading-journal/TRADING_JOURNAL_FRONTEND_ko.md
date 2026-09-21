@@ -3,7 +3,7 @@
 ## 상태
 
 - 프론트엔드 구현: 현재 확정 계약 범위 완료
-- 백엔드 기준: `C:/Users/user/.codex/worktrees/615e/weasel`의 controller/response DTO와 `DOCS/ko/trading-journal/frontend-api_ko.md`
+- 백엔드 기준: Weasel의 trading-journal controller/response DTO와 `DOCS/ko/trading-journal/frontend-api_ko.md`
 - 검색/분석 서버 의존성: 없음
 - 차트: 기존 `lightweight-charts` 재사용, 신규 의존성 없음
 
@@ -11,7 +11,7 @@
 
 ## 경로와 소유권
 
-- `/trading-journal`: 연결·동기화, 기간 요약, 서버 필터가 적용된 포지션 목록, 원장 이벤트 목록
+- `/trading-journal`: 연결·동기화, 거래일지 등급·보존 한도, 기간 요약, 서버 필터가 적용된 포지션·원장 이벤트·실제 입출금 목록
 - `/trading-journal/:episodeId`: 메모, order 기반 action navigator, 선택 action 공용 차트
 - `src/modules/trading-journal/api`: 확정 wire DTO, adapter, HTTP/fixture client
 - `src/modules/trading-journal/model`: 비동기 조회, sync polling, mutation
@@ -25,7 +25,7 @@
 | Method | Path | 프론트 동작 |
 | --- | --- | --- |
 | `POST` | `/connection` | API key/secret 연결 후 최초 sync 시작 |
-| `GET` | `/connection` | fingerprint, 연결 상태, 마지막 동기화와 `activeSyncId` 표시·복원 |
+| `GET` | `/connection` | fingerprint, 연결 상태, 마지막 동기화, `activeSyncId`, `journalTier`, `limits` 표시·복원 |
 | `DELETE` | `/connection` | credential 연결 해제. 가져온 데이터와 메모는 유지 |
 | `POST` | `/sync` | `202` sync 시작 |
 | `GET` | `/sync/{syncId}` | `QUEUED/RUNNING` 동안 3초 간격 polling, 6개 window 상태 표시 |
@@ -34,20 +34,24 @@
 | `PATCH` | `/episodes/{id}/memo` | `{"memo":"..."}`, 최대 4,000자, 성공 `204` |
 | `GET` | `/summary?from={epochMs}&to={epochMs}` | 기간 집계와 일별 누적 변화 |
 | `GET` | `/ledger?page=1&size=10&from=&to=&eventType=` | 숫자 페이지 기반 원장 목록. `from/to`는 `historyDate` 선택 시에만 전달 |
+| `GET` | `/wallet-transactions?page=1&size=10&from=&to=&direction=` | 실제 crypto 입출금 목록. `direction`은 `DEPOSIT\|WITHDRAWAL`이며 주소 필드는 응답·화면에 없음 |
 
 기간 요약은 기본 1개월이며 `1개월/3개월/6개월/1년/3년` 프리셋과 사용자 지정 범위를 제공한다. 선택 범위는 `summaryFrom`, `summaryTo`, `summaryRange` URL 상태로 보존하고 최장 3년을 넘지 못한다. UI의 종료일은 포함으로 표시하며 요청 직전에 시작일 UTC 00:00과 종료일 다음 날 UTC 00:00의 exclusive epoch milliseconds로 변환한다. 이 범위는 `/summary`에만 적용하며 목록 요청과 페이지 상태를 바꾸지 않는다.
 
-포지션과 원장은 기본 전체 기간을 각각 `page`, `ledgerPage`로 조회하며 한 페이지는 10개다. 응답의 non-null `items,page,size,totalItems,totalPages,hasPrevious,hasNext`를 화면 페이지 모델로 사용하고 페이지 번호는 `1~10`, `11~20`처럼 최대 10개씩 표시한다. 탭 전환 또는 해당 목록 필터 변경은 대상 페이지를 1로 되돌리고, 두 목록의 페이지는 서로 독립적이다. 서버는 범위를 벗어난 요청 page와 정상 total을 함께 반환하므로 화면은 마지막 유효 페이지 또는 1로 복구한다. 숫자 페이지 요청에는 cursor/limit를 보내지 않는다.
+포지션·원장·실제 입출금은 기본 전체 기간을 각각 `page`, `ledgerPage`, `walletPage`로 조회하며 한 페이지는 10개다. 응답의 non-null `items,page,size,totalItems,totalPages,hasPrevious,hasNext`를 화면 페이지 모델로 사용하고 페이지 번호는 `1~10`, `11~20`처럼 최대 10개씩 표시한다. 탭 전환 또는 해당 목록 필터 변경은 대상 페이지를 1로 되돌리고, 세 목록의 페이지는 서로 독립적이다. 서버는 범위를 벗어난 요청 page와 정상 total을 함께 반환하므로 화면은 마지막 유효 페이지 또는 1로 복구한다. 숫자 페이지 요청에는 cursor/limit를 보내지 않는다.
 
-`historyDate`는 요약 범위와 독립적인 매매내역 날짜 URL 상태다. native date picker와 `YYYY-MM-DD` 직접 입력을 지원하고 유효한 날짜는 브라우저 로컬 자정부터 다음 날 로컬 자정 전까지를 exclusive `from/to` epoch milliseconds로 두 목록 API에 전달한다. 날짜 적용·해제는 목록 페이지만 1로 초기화하며, 해제하면 `from/to` 없이 전체 이력을 조회한다. 포지션의 `symbol`, `positionSide(BOTH|LONG|SHORT)`, `outcome(PROFIT|LOSS|BREAKEVEN)`과 원장의 `eventType(FUNDING_FEE|FUTURES_WALLET_TRANSFER|OTHER)`도 URL 상태다.
+`historyDate`는 요약 범위와 독립적인 매매내역 날짜 URL 상태다. native date picker와 `YYYY-MM-DD` 직접 입력을 지원하고 유효한 날짜는 브라우저 로컬 자정부터 다음 날 로컬 자정 전까지를 exclusive `from/to` epoch milliseconds로 세 목록 API에 전달한다. 날짜 적용·해제는 목록 페이지만 1로 초기화하며, 해제하면 `from/to` 없이 전체 이력을 조회한다. 포지션의 `symbol`, `positionSide(BOTH|LONG|SHORT)`, `outcome(PROFIT|LOSS|BREAKEVEN)`, 원장의 `eventType(FUNDING_FEE|FUTURES_WALLET_TRANSFER|OTHER)`, 입출금의 `walletDirection(DEPOSIT|WITHDRAWAL)`도 URL 상태다.
+
+`GET /connection`의 `journalTier`와 `limits`가 거래일지 보존 정책의 단일 진실 원천이다. 인증 사용자의 검색 등급인 `accountTier`와 결합하거나 관리자 역할을 프론트에서 추론하지 않는다. `FREE`는 최근 1년·fills 10,000개·ledger events 15,000개, `PAID`(ADMIN의 effective tier 포함)는 최근 3년·fills 50,000개·ledger events 100,000개다. 상향 후 다음 동기화는 3년 범위를 backfill하고, 하향 후 다음 동기화는 1년 초과 또는 무료 한도 초과 데이터를 영구 정리한다. 정책 범위 초과 `400 TRADING_JOURNAL_POLICY_RANGE_EXCEEDED`의 details에는 `journalTier`, `historyYears`, `maxFills`, `maxLedgerEvents`, `earliestAllowedAt`이 온다. 현재 connection 응답은 사용량 count를 제공하지 않으므로 화면은 서버가 준 한도만 표시한다.
 
 ## 동기화 표시
 
-최초 동기화는 최근 최대 3년을 연간 세 구간으로 나누고 각 구간의 TRADE/INCOME archive를 별도로 처리해 총 6개 window를 추적한다. 프론트는 Sync DTO가 제공하는 다음 상태를 그대로 표시한다.
+동기화는 서버가 사용자 거래일지 등급에 맞춰 정한 범위를 처리한다. 기존 `TRADE/INCOME`과 별개로 실제 입출금 `DEPOSIT/WITHDRAWAL` window를 추가하며, 프론트는 고정 개수를 추론하지 않고 Sync DTO의 진행률과 window 목록을 그대로 표시한다.
 
 - `QUEUED`, `RUNNING`, `COMPLETED`, `FAILED`
 - 고정된 `from/to`
-- `importedFills`, `importedLedgerEvents`
+- `type(INITIAL|INCREMENTAL|BACKFILL)`
+- `importedFills`, `importedLedgerEvents`, `importedDeposits`, `importedWithdrawals`
 - `completedWindows / totalWindows` 기반 determinate progress
 - 각 window의 `kind`, `from/to`, `status`, `attemptCount`, `errorCode`
 
@@ -87,7 +91,9 @@
 
 ## 금융 의미와 원장 화면
 
-summary의 `deposits/withdrawals`는 온체인 입출금이 아니라 USD-M Futures wallet transfer의 부호 방향이다. 누적 변화 차트의 오른쪽 Y축은 가격이 아닌 누적 순변화 USDT 금액 눈금을 항상 표시한다. 원장 탭은 `/ledger`의 개별 이벤트를 숫자 페이지로 조회하고 `eventType`, `incomeType`, `asset`, `symbol`, `amount`, `occurredAt`, `transactionId`를 표시한다. `FUTURES_WALLET_TRANSFER`는 온체인 입출금으로 표현하지 않는다.
+summary의 `deposits/withdrawals`는 온체인 입출금이 아니라 USD-M Futures wallet transfer의 부호 방향이다. 누적 변화 차트의 오른쪽 Y축은 가격이 아닌 누적 순변화 USDT 금액 눈금을 항상 표시한다. 원장 탭은 `/ledger`의 개별 이벤트를 숫자 페이지로 조회하고 `eventType`, `incomeType`, `asset`, `symbol`, `amount`, `occurredAt`, `transactionId`를 표시한다. `FUTURES_WALLET_TRANSFER`는 Binance 내부 Futures 지갑 이동이며 온체인 입출금으로 표현하지 않는다.
+
+실제 crypto 입출금은 별도 입출금 탭에서 `/wallet-transactions`를 조회한다. 화면은 방향, 자산, 금액, 출금 수수료, 네트워크, 정규화된 상태, 발생 시각, 완료 시각을 표시한다. 입금의 수수료는 `0`으로 추정하지 않고 nullable `withdrawalFee`를 `—`로 표시한다. 백엔드 응답에 주소·주소 태그·출처 주소는 없으며 프론트 adapter와 UI에도 추가하지 않는다. `recordId`, `statusOriginal`, `txId`는 wire 계약에 존재하지만 현재 화면에서는 표시하지 않고, 상태는 `statusNormalized`를 한국어·영어 메시지로 변환한다.
 
 `financialsComplete=false`일 수 있고 다른 자산 수수료는 `commissionByAsset`에 남는다. Hedge funding 배분은 거래소가 제공한 정확한 position-side 귀속이 아니라 당시 절대 수량 비율의 결정적 추정이다.
 
@@ -100,4 +106,4 @@ npm.cmd run lint
 npm.cmd run build
 ```
 
-API 테스트는 숫자 페이지와 선택적 매매내역 날짜 범위, nullable memo 정규화, 확정 `actions` 계약 우선순위, 연속 same-order fallback 집계와 첫 `INITIAL_ENTRY` 유지, continuation additive 필드, 정확한 marker timestamp, `PATCH /memo` 204를 검증한다. 기간·페이지 테스트는 로컬 달력 날짜, UTC exclusive 요약 종료 경계, 3년 상한, summary URL 복원과 `0/1/10/11/20/21` 페이지 그룹을 검증한다. chart renderer 테스트는 진입 봉 선명도, 이후 dim, 120봉 cap, 종료 marker 포함/미포함, 가격축과 누적 순변화 USDT Y축, 가격 좌표 point series, 같은 인스턴스의 데이터 교체와 누락 캔들 안전장치를 검증한다. flow 테스트는 요약 범위와 목록 요청의 독립성, 날짜 필터·숫자 페이지 조합, 목록별 페이지 독립과 범위 이탈 복구, active sync 복원, 단일 차트 action 선택, 수익·손실의 비청산 문구, 빈 메모와 4,000자 메모 흐름을 검증한다.
+API 테스트는 숫자 페이지와 선택적 매매내역 날짜 범위, 실제 입출금 wire adapter의 주소·내부 필드 차단, nullable memo 정규화, 확정 `actions` 계약 우선순위, 연속 same-order fallback 집계와 첫 `INITIAL_ENTRY` 유지, continuation additive 필드, 정확한 marker timestamp, `PATCH /memo` 204를 검증한다. 기간·페이지 테스트는 로컬 달력 날짜, UTC exclusive 요약 종료 경계, 3년 상한, summary URL 복원과 `0/1/10/11/20/21` 페이지 그룹을 검증한다. chart renderer 테스트는 진입 봉 선명도, 이후 dim, 120봉 cap, 종료 marker 포함/미포함, 가격축과 누적 순변화 USDT Y축, 가격 좌표 point series, 같은 인스턴스의 데이터 교체와 누락 캔들 안전장치를 검증한다. flow 테스트는 요약 범위와 목록 요청의 독립성, 날짜 필터·숫자 페이지 조합, 목록별 페이지 독립과 범위 이탈 복구, 거래일지 등급·한도, 실제 입출금 필터·개별 페이지, active sync의 입출금 window 복원, 단일 차트 action 선택, 수익·손실의 비청산 문구, 빈 메모와 4,000자 메모 흐름을 검증한다.

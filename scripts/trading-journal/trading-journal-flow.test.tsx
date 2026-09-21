@@ -6,7 +6,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
 const api = vi.hoisted(() => ({
   connect: vi.fn(), disconnect: vi.fn(), getConnection: vi.fn(), getEpisode: vi.fn(), getEpisodes: vi.fn(),
-  getLedger: vi.fn(), getSummary: vi.fn(), getSync: vi.fn(), saveNote: vi.fn(), startSync: vi.fn(),
+  getLedger: vi.fn(), getSummary: vi.fn(), getSync: vi.fn(), getWalletTransactions: vi.fn(), saveNote: vi.fn(), startSync: vi.fn(),
 }))
 vi.mock('../../src/modules/trading-journal/api/client.ts', () => ({ tradingJournalClient: api }))
 vi.mock('../../src/modules/trading-journal/components/JournalCandlestickChart.tsx', () => ({
@@ -25,9 +25,14 @@ const user: AuthUser = { accountTier: 'FREE', email: 'journal@example.com', emai
 const chrome = { locale: 'ko' as const, onGoogleLogin: vi.fn(), onLocaleChange: vi.fn(), onLogout: vi.fn(), onWorkspaceClick: vi.fn(), t, user }
 
 beforeEach(() => {
-  api.getConnection.mockResolvedValue({ exchange: 'BINANCE', marketType: 'USD_M_FUTURES', apiKeyFingerprint: 'ABCD••••12', status: 'ACTIVE', lastSyncedAt: '2026-09-20T00:00:00Z', connectedAt: '2026-09-19T00:00:00Z', activeSyncId: null })
+  api.getConnection.mockResolvedValue({
+    exchange: 'BINANCE', marketType: 'USD_M_FUTURES', apiKeyFingerprint: 'ABCD••••12', status: 'ACTIVE',
+    lastSyncedAt: '2026-09-20T00:00:00Z', connectedAt: '2026-09-19T00:00:00Z', activeSyncId: null,
+    journalTier: 'PAID', limits: { historyYears: 3, maxFills: 50_000, maxLedgerEvents: 100_000 },
+  })
   api.getEpisodes.mockResolvedValue({ items: [episode], page: 1, size: 10, totalItems: 21, totalPages: 3, hasPrevious: false, hasNext: true })
   api.getLedger.mockResolvedValue({ items: [ledgerEvent], page: 1, size: 10, totalItems: 21, totalPages: 3, hasPrevious: false, hasNext: true })
+  api.getWalletTransactions.mockResolvedValue({ items: [walletTransaction], page: 1, size: 10, totalItems: 21, totalPages: 3, hasPrevious: false, hasNext: true })
   api.getSummary.mockResolvedValue(summary)
   api.getEpisode.mockResolvedValue({ ...episode, averageEntryPrice: 61_000, averageExitPrice: 61_100, note: '기존 메모', events: detailActions })
   api.saveNote.mockResolvedValue(undefined)
@@ -60,6 +65,20 @@ test('overview keeps server filters and requests exactly one numeric page at a t
   await visitor.click(screen.getByRole('button', { name: '2페이지' }))
   await waitFor(() => expect(api.getLedger).toHaveBeenCalledTimes(1))
   expect(api.getLedger).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2, size: 10 }), expect.any(AbortSignal))
+  await visitor.click(screen.getByRole('button', { name: '입출금' }))
+  expect(await screen.findByText('실제 입출금')).toBeTruthy()
+  expect(screen.getByText(/주소, 주소 태그, 출처 주소/)).toBeTruthy()
+  expect(screen.getByText('250 USDT')).toBeTruthy()
+  expect(screen.getByText('완료')).toBeTruthy()
+  expect(screen.queryByText('bc1q-private-address')).toBeNull()
+  expect(api.getWalletTransactions).toHaveBeenCalledWith(expect.objectContaining({ page: 1, size: 10 }), expect.any(AbortSignal))
+  api.getWalletTransactions.mockClear()
+  await visitor.selectOptions(screen.getByLabelText('입출금 구분'), 'WITHDRAWAL')
+  await visitor.click(screen.getByRole('button', { name: '필터 적용' }))
+  await waitFor(() => expect(api.getWalletTransactions).toHaveBeenLastCalledWith(expect.objectContaining({ direction: 'WITHDRAWAL', page: 1 }), expect.any(AbortSignal)))
+  api.getWalletTransactions.mockClear()
+  await visitor.click(screen.getByRole('button', { name: '2페이지' }))
+  await waitFor(() => expect(api.getWalletTransactions).toHaveBeenLastCalledWith(expect.objectContaining({ direction: 'WITHDRAWAL', page: 2 }), expect.any(AbortSignal)))
 })
 
 test('summary period refreshes only the summary and preserves list pages and date filters', async () => {
@@ -69,6 +88,7 @@ test('summary period refreshes only the summary and preserves list pages and dat
   api.getEpisodes.mockClear()
   api.getLedger.mockClear()
   api.getSummary.mockClear()
+  api.getWalletTransactions.mockClear()
 
   const period = createPresetJournalSummaryPeriod('3m')
   const expected = journalSummaryPeriodToEpochRange(period)
@@ -77,6 +97,7 @@ test('summary period refreshes only the summary and preserves list pages and dat
   await waitFor(() => expect(api.getSummary).toHaveBeenCalledWith(expected.fromEpochMs, expected.toEpochMs, expect.any(AbortSignal)))
   expect(api.getEpisodes).not.toHaveBeenCalled()
   expect(api.getLedger).not.toHaveBeenCalled()
+  expect(api.getWalletTransactions).not.toHaveBeenCalled()
   expect(screen.getByText(`${period.from} – ${period.to}`)).toBeTruthy()
 })
 
@@ -86,18 +107,22 @@ test('history date is independent, resets list pages, and clearing returns to fu
   expect(await screen.findByText('BTCUSDT')).toBeTruthy()
   api.getEpisodes.mockClear()
   api.getLedger.mockClear()
+  api.getWalletTransactions.mockClear()
   fireEvent.change(screen.getByLabelText('매매내역 날짜'), { target: { value: '2026-09-18' } })
   await visitor.click(screen.getByRole('button', { name: '필터 적용' }))
   const expected = historyDateToEpochRange('2026-09-18')
   await waitFor(() => expect(api.getEpisodes).toHaveBeenLastCalledWith(expect.objectContaining({ ...expected, page: 1 }), expect.any(AbortSignal)))
   expect(api.getLedger).toHaveBeenLastCalledWith(expect.objectContaining({ ...expected, page: 1 }), expect.any(AbortSignal))
+  expect(api.getWalletTransactions).toHaveBeenLastCalledWith(expect.objectContaining({ ...expected, page: 1 }), expect.any(AbortSignal))
 
   api.getEpisodes.mockClear()
   api.getLedger.mockClear()
+  api.getWalletTransactions.mockClear()
   await visitor.click(screen.getByRole('button', { name: '날짜 해제' }))
   await waitFor(() => expect(api.getEpisodes).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }), expect.any(AbortSignal)))
   expect(api.getEpisodes.mock.calls.at(-1)?.[0]).not.toHaveProperty('fromEpochMs')
   expect(api.getLedger.mock.calls.at(-1)?.[0]).not.toHaveProperty('toEpochMs')
+  expect(api.getWalletTransactions.mock.calls.at(-1)?.[0]).not.toHaveProperty('fromEpochMs')
 })
 
 test('invalid directly entered history dates show an actionable error without requesting data', async () => {
@@ -106,6 +131,7 @@ test('invalid directly entered history dates show an actionable error without re
   expect(await screen.findByText('BTCUSDT')).toBeTruthy()
   api.getEpisodes.mockClear()
   api.getLedger.mockClear()
+  api.getWalletTransactions.mockClear()
   const dateInput = screen.getByLabelText('매매내역 날짜') as HTMLInputElement
   vi.spyOn(dateInput, 'validity', 'get').mockReturnValue({ badInput: true } as ValidityState)
   fireEvent.input(dateInput)
@@ -113,6 +139,7 @@ test('invalid directly entered history dates show an actionable error without re
   expect(screen.getByRole('alert').textContent).toContain('YYYY-MM-DD')
   expect(api.getEpisodes).not.toHaveBeenCalled()
   expect(api.getLedger).not.toHaveBeenCalled()
+  expect(api.getWalletTransactions).not.toHaveBeenCalled()
 })
 
 test('an out-of-range page safely recovers to the last valid page', async () => {
@@ -142,13 +169,19 @@ test('a position filter resets only the position page while ledger pagination re
 })
 
 test('active sync is restored from the connection and renders server window progress', async () => {
-  api.getConnection.mockResolvedValue({ exchange: 'BINANCE', marketType: 'USD_M_FUTURES', apiKeyFingerprint: 'ABCD••••12', status: 'ACTIVE', lastSyncedAt: null, connectedAt: '2026-09-19T00:00:00Z', activeSyncId: 'sync-id' })
+  api.getConnection.mockResolvedValue({ exchange: 'BINANCE', marketType: 'USD_M_FUTURES', apiKeyFingerprint: 'ABCD••••12', status: 'ACTIVE', lastSyncedAt: null, connectedAt: '2026-09-19T00:00:00Z', activeSyncId: 'sync-id', journalTier: 'FREE', limits: { historyYears: 1, maxFills: 10_000, maxLedgerEvents: 15_000 } })
   api.getSync.mockResolvedValue(sync)
   render(<MemoryRouter initialEntries={['/trading-journal?summaryFrom=2026-09-01&summaryTo=2026-09-30&summaryRange=custom']}><TradingJournalPage {...chrome} /></MemoryRouter>)
-  expect(await screen.findByText('3 / 6')).toBeTruthy()
+  expect(await screen.findByText('3 / 8')).toBeTruthy()
   expect(api.getSync).toHaveBeenCalledWith('sync-id', expect.any(AbortSignal))
   expect(screen.getByText('요청 결과 확인 필요')).toBeTruthy()
   expect(screen.getByText('REQUEST_UNCERTAIN')).toBeTruthy()
+  expect(screen.getByText('거래일지 무료')).toBeTruthy()
+  expect(screen.getByText('최근 1년')).toBeTruthy()
+  expect(screen.getByText(/^실제 입금 archive/)).toBeTruthy()
+  expect(screen.getByText(/^실제 출금 archive/)).toBeTruthy()
+  expect(screen.getByText('가져온 실제 입금')).toBeTruthy()
+  expect(screen.getByText('가져온 실제 출금')).toBeTruthy()
 })
 
 test('connected users see only their session-scoped key fingerprint and never receive reusable credentials', async () => {
@@ -157,6 +190,10 @@ test('connected users see only their session-scoped key fingerprint and never re
   expect(screen.queryByLabelText('API Key')).toBeNull()
   expect(screen.queryByLabelText('API Secret')).toBeNull()
   expect(api.getConnection).toHaveBeenCalledWith(expect.any(AbortSignal))
+  expect(screen.getByText('거래일지 유료')).toBeTruthy()
+  expect(screen.getByText('50,000')).toBeTruthy()
+  expect(screen.getByText('100,000')).toBeTruthy()
+  expect(screen.queryByText('검색 유료')).toBeNull()
 })
 
 test('detail uses one chart with an order-based action navigator and saves a 4,000-character memo flow', async () => {
@@ -220,6 +257,12 @@ const summary = {
   ],
 }
 const ledgerEvent = { id: '81', transactionId: '99123', eventType: 'FUTURES_WALLET_TRANSFER', incomeType: 'TRANSFER', asset: 'USDT', symbol: null, amount: 500, occurredAtEpochMs: 1_789_691_402_123, occurredAt: '2026-09-18T03:10:02.123Z' }
+const walletTransaction = {
+  id: 'wallet-1', direction: 'WITHDRAWAL', asset: 'USDT', amount: 250, withdrawalFee: 1,
+  network: 'TRON', status: 'COMPLETED', occurredAtEpochMs: 1_789_691_402_123,
+  occurredAt: '2026-09-18T03:10:02.123Z', completedAt: '2026-09-18T03:13:02.123Z',
+  txId: 'fixture-tx', address: 'bc1q-private-address',
+}
 const detailActions = [
   action('entry', 1, 'INITIAL_ENTRY', '9001', 61_000, 0.1, ['5m', '1h', '4h', '1d', '1w']),
   action('add', 2, 'SCALE_IN', '9002', 61_200, 0.2, ['5m']),
@@ -248,7 +291,7 @@ function action(id: string, sequence: number, type: 'INITIAL_ENTRY' | 'SCALE_IN'
 }
 const sync = {
   syncId: 'sync-id', type: 'INITIAL', status: 'RUNNING', from: '2023-09-20T00:00:00Z', to: '2026-09-20T00:00:00Z', importedFills: 0,
-  importedLedgerEvents: 0, errorCode: null, completedWindows: 3, totalWindows: 6,
+  importedLedgerEvents: 0, importedDeposits: 2, importedWithdrawals: 1, errorCode: null, completedWindows: 3, totalWindows: 8,
   windows: [
     { kind: 'TRADE', from: '2023-09-20T00:00:00Z', to: '2024-09-20T00:00:00Z', status: 'IMPORTED', attemptCount: 1, errorCode: null },
     { kind: 'INCOME', from: '2023-09-20T00:00:00Z', to: '2024-09-20T00:00:00Z', status: 'IMPORTED', attemptCount: 1, errorCode: null },
@@ -256,5 +299,7 @@ const sync = {
     { kind: 'INCOME', from: '2024-09-20T00:00:00Z', to: '2025-09-20T00:00:00Z', status: 'REQUEST_UNCERTAIN', attemptCount: 1, errorCode: 'REQUEST_UNCERTAIN' },
     { kind: 'TRADE', from: '2025-09-20T00:00:00Z', to: '2026-09-20T00:00:00Z', status: 'POLLING', attemptCount: 1, errorCode: null },
     { kind: 'INCOME', from: '2025-09-20T00:00:00Z', to: '2026-09-20T00:00:00Z', status: 'REQUESTED', attemptCount: 0, errorCode: null },
+    { kind: 'DEPOSIT', from: '2025-09-20T00:00:00Z', to: '2026-09-20T00:00:00Z', status: 'REQUESTED', attemptCount: 0, errorCode: null },
+    { kind: 'WITHDRAWAL', from: '2025-09-20T00:00:00Z', to: '2026-09-20T00:00:00Z', status: 'REQUESTED', attemptCount: 0, errorCode: null },
   ], createdAt: '2026-09-20T00:00:00Z', startedAt: '2026-09-20T00:00:01Z', completedAt: null,
 }

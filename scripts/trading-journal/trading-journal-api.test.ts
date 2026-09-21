@@ -48,6 +48,34 @@ test('ledger list sends its own page, event type, and optional history-day range
   expect(result.items[0]).toMatchObject({ id: '81', transactionId: '99123', amount: 500 })
 })
 
+test('wallet transaction list uses numeric pages and drops all address fields at the adapter boundary', async () => {
+  mocks.fetchSessionWithTimeout.mockResolvedValue(Response.json({
+    items: [{
+      id: 91, direction: 'WITHDRAWAL', recordId: 'withdrawal-record-91', asset: 'USDT', amount: '250.5', withdrawalFee: '1',
+      network: 'TRON', statusOriginal: '6', statusNormalized: 'UNRECOGNIZED_BY_CLIENT',
+      occurredAt: '2026-09-18T03:10:02.123Z', completedAt: '2026-09-18T03:13:02.123Z',
+      txId: 'fixture-tx', address: 'private-address', addressTag: 'private-tag', sourceAddress: 'private-source',
+    }],
+    page: 2, size: 10, totalItems: 12, totalPages: 2, hasPrevious: true, hasNext: false,
+  }))
+  const result = await tradingJournalHttpClient.getWalletTransactions({
+    page: 2, size: 10, direction: 'WITHDRAWAL', fromEpochMs: 1_789_689_600_000, toEpochMs: 1_789_776_000_000,
+  })
+  const url = new URL(String(mocks.fetchSessionWithTimeout.mock.calls[0][0]), 'https://example.test')
+  expect(url.pathname).toBe('/api/v1/trading-journal/wallet-transactions')
+  expect(Object.fromEntries(url.searchParams)).toEqual({
+    direction: 'WITHDRAWAL', from: '1789689600000', page: '2', size: '10', to: '1789776000000',
+  })
+  expect(result.items[0]).toEqual({
+    id: '91', direction: 'WITHDRAWAL', asset: 'USDT', amount: 250.5, withdrawalFee: 1,
+    network: 'TRON', status: 'UNKNOWN', occurredAtEpochMs: 1_789_701_002_123,
+    occurredAt: '2026-09-18T03:10:02.123Z', completedAt: '2026-09-18T03:13:02.123Z', txId: 'fixture-tx',
+  })
+  expect(result.items[0]).not.toHaveProperty('address')
+  expect(result.items[0]).not.toHaveProperty('recordId')
+  expect(result.items[0]).not.toHaveProperty('statusOriginal')
+})
+
 test('detail adapter maps the concrete chart record and preserves exact fill milliseconds', () => {
   const detail = adaptEpisodeDetail({
     episode: { ...wireEpisode, memo: null },
@@ -217,7 +245,8 @@ const wireEpisode = {
 }
 const syncResponse = {
   syncId: 'sync-id', type: 'INITIAL', status: 'QUEUED', from: '2023-09-20T00:00:00Z', to: '2026-09-20T00:00:00Z',
-  importedFills: 0, importedLedgerEvents: 0, errorCode: null, completedWindows: 0, totalWindows: 6,
+  importedFills: 0, importedLedgerEvents: 0, importedDeposits: 0, importedWithdrawals: 0,
+  errorCode: null, completedWindows: 0, totalWindows: 6,
   windows: [], createdAt: '2026-09-20T00:00:00Z', startedAt: null, completedAt: null,
 }
 
