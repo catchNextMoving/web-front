@@ -46,6 +46,25 @@ test('episode list serializes important and visibility filters and adapts both f
   expect(result.items[0]).toMatchObject({ hidden: true, important: true })
 })
 
+test('hidden group cursor requests never mix numeric pagination and continue with nextCursor', async () => {
+  mocks.fetchSessionWithTimeout.mockResolvedValue(Response.json({
+    items: [{ ...wireEpisode, hidden: true }], nextCursor: 'cursor-2', hasMore: true,
+  }))
+  const result = await tradingJournalHttpClient.getEpisodeCursor({
+    cursor: 'cursor-1', fromEpochMs: 10, important: true, limit: 10,
+    symbol: 'BTCUSDT', toEpochMs: 20, visibility: 'HIDDEN',
+  })
+  const url = new URL(String(mocks.fetchSessionWithTimeout.mock.calls[0][0]), 'https://example.test')
+  expect(Object.fromEntries(url.searchParams)).toEqual({
+    cursor: 'cursor-1', from: '10', important: 'true', limit: '10',
+    symbol: 'BTCUSDT', to: '20', visibility: 'HIDDEN',
+  })
+  expect(url.searchParams.has('page')).toBe(false)
+  expect(url.searchParams.has('size')).toBe(false)
+  expect(result).toMatchObject({ hasMore: true, nextCursor: 'cursor-2' })
+  expect(result.items[0]).toMatchObject({ id: '4102', hidden: true })
+})
+
 test('hidden counts use the same optional episode filters with the KST group zone', async () => {
   mocks.fetchSessionWithTimeout.mockResolvedValue(Response.json({
     groupTimeZone: 'Asia/Seoul', counts: [{ date: '2026-09-21', count: 3 }],

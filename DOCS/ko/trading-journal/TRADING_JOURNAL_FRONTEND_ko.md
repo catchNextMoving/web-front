@@ -30,7 +30,8 @@
 | `POST` | `/sync` | `202` sync 시작 |
 | `GET` | `/sync/{syncId}` | `QUEUED/RUNNING` 동안 3초 간격 polling, 6개 window 상태 표시 |
 | `GET` | `/episodes?page=1&size=10&from=&to=&symbol=&positionSide=&outcome=&important=&visibility=` | 숫자 페이지 기반 포지션 목록. 기본 `visibility=VISIBLE`, 중요 보기 `important=true`, 숨김 보기 `visibility=HIDDEN` |
-| `GET` | `/episodes/hidden-counts?...&groupTimeZone=Asia/Seoul` | 현재 포지션 필터와 동일한 조건의 숨김 거래를 진입일 KST 날짜별로 집계 |
+| `GET` | `/episodes?from=&to=&limit=10&cursor=&...&visibility=HIDDEN` | 날짜/주 그룹 안의 숨김 거래를 조회하는 legacy cursor 목록. 숫자 `page/size`와 섞지 않음 |
+| `GET` | `/episodes/hidden-counts?...&groupTimeZone=` | 현재 포지션 필터와 동일한 조건의 숨김 거래를 브라우저 IANA timezone의 진입일별로 집계 |
 | `GET` | `/episodes/{id}` | 이벤트와 timeframe별 차트 |
 | `PATCH` | `/episodes/{id}` | `important`/`hidden` 부분 업데이트와 중요 거래 사용량 수신 |
 | `PATCH` | `/episodes/{id}/memo` | `{"memo":"..."}`, 최대 4,000자, 성공 `204` |
@@ -46,7 +47,9 @@
 
 포지션 보기 모드는 `전체 거래`, `중요 거래만 보기`, `숨김 거래`를 URL의 `episodeMode`로 보존한다. 전체 거래는 `visibility=VISIBLE`, 중요 거래는 `important=true&visibility=VISIBLE`, 숨김 거래는 `visibility=HIDDEN`을 사용하며 모드 변경 시 포지션 페이지를 1로 초기화한다. 목록·상세의 중요/숨김 버튼은 서로 독립적인 `PATCH /episodes/{id}` 요청이고 에피소드별 pending 동안 재입력을 막는다. 변경은 먼저 화면에 반영하고 실패 시 이전 상태로 되돌리며, 무료 100개 한도 `409 TRADING_IMPORTANT_EPISODE_LIMIT_EXCEEDED`는 일반 네트워크 오류와 분리해 안내한다. 성공 후 목록과 날짜별 숨김 개수를 다시 조회하고 마지막 카드가 사라져 현재 페이지가 비면 기존 페이지 보정 규칙을 적용한다.
 
-포지션 날짜 그룹과 카드 시각은 모두 `openedAt`을 `Asia/Seoul`로 변환한다. `hidden-counts`도 같은 zone을 명시하며, 주별 보기에서는 서버의 일별 count를 월요일 시작 주 키로 합산한다. 보이는 날짜 그룹 아래의 `숨긴 거래 N개 보기`는 그 일/주의 숨김 목록을 10개씩 inline 조회하고 더보기로 확장한다. 숨김 거래가 현재 페이지의 어떤 보이는 날짜 그룹에도 속하지 않으면 전용 `숨김 거래` 모드에서 복구한다.
+브라우저의 `Intl.DateTimeFormat().resolvedOptions().timeZone`을 포지션 그룹의 단일 timezone으로 사용하며 값이 없으면 `Asia/Seoul`로 대체한다. 선택 날짜의 `from/to`, 카드·그룹의 `openedAt`, `hidden-counts.groupTimeZone`, 날짜/주 cursor 범위를 모두 이 zone으로 계산한다. DST 날짜는 고정 24시간을 더하지 않고 다음 local calendar 자정을 다시 변환한다. 주별 보기에서는 서버의 일별 count를 월요일 시작 주 키로 합산한다.
+
+날짜·주 footer의 숨김 목록은 숫자 페이지가 아니라 최대 3년 범위를 허용하는 legacy cursor 모드로 10개씩 조회하고 `nextCursor`로만 더 본다. mutation 성공 후 열린 패널은 기존 offset을 이어가지 않고 cursor 첫 페이지부터 함께 다시 조회해 숨김 추가·해제·중요 필터 변경 뒤 누락과 중복을 막는다. 선택 날짜에서는 보이는 거래가 0개여도 hidden count의 그룹을 합쳐 footer를 렌더한다. 날짜 필터가 없는 숫자 페이지는 현재 보이는 첫/마지막 그룹 사이의 hidden-only 그룹만 귀속하며, 보이는 거래가 전혀 없으면 전체 숨김 개수와 전용 `숨김 거래` 보기 이동을 제공한다.
 
 `GET /connection`의 `journalTier`와 `limits`가 거래일지 보존 정책의 단일 진실 원천이다. 인증 사용자의 검색 등급인 `accountTier`와 결합하거나 관리자 역할을 프론트에서 추론하지 않는다. `FREE`는 최근 1년·fills 10,000개·ledger events 15,000개, `PAID`(ADMIN의 effective tier 포함)는 최근 3년·fills 50,000개·ledger events 100,000개다. 상향 후 다음 동기화는 3년 범위를 backfill하고, 하향 후 다음 동기화는 1년 초과 또는 무료 한도 초과 데이터를 영구 정리한다. 정책 범위 초과 `400 TRADING_JOURNAL_POLICY_RANGE_EXCEEDED`의 details에는 `journalTier`, `historyYears`, `maxFills`, `maxLedgerEvents`, `earliestAllowedAt`이 온다. 현재 connection 응답은 사용량 count를 제공하지 않으므로 화면은 서버가 준 한도만 표시한다.
 
@@ -113,4 +116,4 @@ npm.cmd run lint
 npm.cmd run build
 ```
 
-API 테스트는 숫자 페이지와 `important/visibility` 직렬화, KST 숨김 count, 플래그 PATCH/사용량, fixture의 기본 숨김 제외·복구, 실제 입출금 wire adapter의 주소·내부 필드 차단, nullable memo 정규화, 확정 `actions` 계약 우선순위, continuation additive 필드와 `PATCH /memo` 204를 검증한다. 기간·페이지 테스트는 KST 자정 인접 진입일과 주별 숨김 count 합산, 로컬 달력 날짜, UTC exclusive 요약 종료 경계, 3년 상한, summary URL 복원과 페이지 그룹을 검증한다. flow 테스트는 중요/숨김 모드와 페이지 초기화, 카드·상세 토글, 에피소드별 pending, 무료 100개 409 롤백, 날짜별 숨김 펼치기·해제, mutation 후 빈 페이지 보정과 기존 목록·메모·차트 흐름을 검증한다.
+API 테스트는 숫자 페이지와 `important/visibility` 직렬화, page/size가 없는 hidden cursor와 `nextCursor`, timezone 숨김 count, 플래그 PATCH/사용량과 기존 wire adapter를 검증한다. 기간·페이지 테스트는 IANA timezone 자정 및 DST 경계, 목록·count·선택 날짜 범위 일치, 주별 숨김 count 합산과 기존 기간 계약을 검증한다. flow 테스트는 주별 7일 cursor 펼치기·더보기, 열린 패널의 hide/unhide/important 후 첫 페이지 재동기화, visible 0/hidden N 날짜 그룹 복구, 빈 페이지 보정과 기존 목록·메모·차트 흐름을 검증한다.

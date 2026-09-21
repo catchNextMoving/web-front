@@ -1,5 +1,6 @@
 import type { Locale } from '../../../shared/i18n/schema'
 import type { JournalEpisode, JournalHiddenEpisodeCount } from '../api/tradingJournal.ts'
+import { calendarDateKeyInTimeZone, calendarDateToEpochMs, shiftCalendarDate } from './journalTimeZone.ts'
 
 export type JournalEpisodeGroupBy = 'day' | 'week'
 
@@ -7,27 +8,55 @@ export type JournalEpisodeGroup = {
   key: string
   label: string
   episodes: JournalEpisode[]
+  hiddenCount: number
 }
 
 export function groupJournalEpisodes(
   episodes: JournalEpisode[],
   groupBy: JournalEpisodeGroupBy,
   locale: Locale,
+  timeZone: string,
 ): JournalEpisodeGroup[] {
   const grouped = new Map<string, JournalEpisode[]>()
   episodes.forEach((episode) => {
-    const key = journalEpisodeGroupKey(episode.openedAt, groupBy)
+    const key = journalEpisodeGroupKey(episode.openedAt, groupBy, timeZone)
     grouped.set(key, [...(grouped.get(key) ?? []), episode])
   })
   return Array.from(grouped, ([key, values]) => ({
     key,
     label: journalEpisodeGroupLabel(key, locale),
     episodes: values,
+    hiddenCount: 0,
   }))
 }
 
-export function journalEpisodeGroupKey(openedAt: string, groupBy: JournalEpisodeGroupBy) {
-  const date = kstCalendarDate(openedAt)
+export function groupsWithHiddenCounts(
+  episodes: JournalEpisode[],
+  counts: JournalHiddenEpisodeCount[],
+  groupBy: JournalEpisodeGroupBy,
+  locale: Locale,
+  timeZone: string,
+  includeAllHiddenGroups: boolean,
+) {
+  const visibleGroups = groupJournalEpisodes(episodes, groupBy, locale, timeZone)
+  const visibleByKey = new Map(visibleGroups.map((group) => [group.key, group]))
+  const hiddenByKey = aggregateHiddenEpisodeCounts(counts, groupBy)
+  const visibleKeys = visibleGroups.map((group) => group.key).sort((left, right) => right.localeCompare(left))
+  const oldestVisibleKey = visibleKeys.at(-1)
+  const newestVisibleKey = visibleKeys[0]
+  const hiddenKeys = Array.from(hiddenByKey.keys()).filter((key) => includeAllHiddenGroups
+    || Boolean(oldestVisibleKey && newestVisibleKey && key >= oldestVisibleKey && key <= newestVisibleKey))
+  const keys = Array.from(new Set([...visibleKeys, ...hiddenKeys])).sort((left, right) => right.localeCompare(left))
+  return keys.map((key) => ({
+    episodes: visibleByKey.get(key)?.episodes ?? [],
+    hiddenCount: hiddenByKey.get(key) ?? 0,
+    key,
+    label: journalEpisodeGroupLabel(key, locale),
+  }))
+}
+
+export function journalEpisodeGroupKey(openedAt: string, groupBy: JournalEpisodeGroupBy, timeZone: string) {
+  const date = new Date(`${calendarDateKeyInTimeZone(openedAt, timeZone)}T00:00:00Z`)
   if (groupBy === 'week') date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7))
   return date.toISOString().slice(0, 10)
 }
@@ -43,11 +72,11 @@ export function aggregateHiddenEpisodeCounts(
   }, new Map())
 }
 
-export function journalEpisodeGroupRange(key: string, groupBy: JournalEpisodeGroupBy) {
-  const fromEpochMs = Date.parse(`${key}T00:00:00+09:00`)
+export function journalEpisodeGroupRange(key: string, groupBy: JournalEpisodeGroupBy, timeZone: string) {
+  const endKey = shiftCalendarDate(key, groupBy === 'week' ? 7 : 1)
   return {
-    fromEpochMs,
-    toEpochMs: fromEpochMs + (groupBy === 'week' ? 7 : 1) * 86_400_000,
+    fromEpochMs: calendarDateToEpochMs(key, timeZone),
+    toEpochMs: calendarDateToEpochMs(endKey, timeZone),
   }
 }
 
@@ -56,14 +85,6 @@ function journalEpisodeGroupLabel(key: string, locale: Locale) {
     dateStyle: 'long',
     timeZone: 'UTC',
   }).format(new Date(`${key}T00:00:00Z`))
-}
-
-function kstCalendarDate(value: string) {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    day: '2-digit', month: '2-digit', timeZone: 'Asia/Seoul', year: 'numeric',
-  }).formatToParts(new Date(value))
-  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]))
-  return new Date(Date.UTC(Number(values.year), Number(values.month) - 1, Number(values.day)))
 }
 
 function weekKey(date: string) {

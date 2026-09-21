@@ -6,7 +6,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { ApiResponseError } from '../../src/shared/api/request.ts'
 
 const api = vi.hoisted(() => ({
-  connect: vi.fn(), disconnect: vi.fn(), getConnection: vi.fn(), getEpisode: vi.fn(), getEpisodes: vi.fn(),
+  connect: vi.fn(), disconnect: vi.fn(), getConnection: vi.fn(), getEpisode: vi.fn(), getEpisodeCursor: vi.fn(), getEpisodes: vi.fn(),
   getHiddenEpisodeCounts: vi.fn(), getLedger: vi.fn(), getSummary: vi.fn(), getSync: vi.fn(),
   getWalletTransactions: vi.fn(), saveNote: vi.fn(), startSync: vi.fn(), updateEpisode: vi.fn(),
 }))
@@ -21,6 +21,8 @@ import { TradingJournalPage } from '../../src/modules/trading-journal/pages/Trad
 import { TradingJournalDetailPage } from '../../src/modules/trading-journal/pages/TradingJournalDetailPage.tsx'
 import { createPresetJournalSummaryPeriod, journalSummaryPeriodToEpochRange } from '../../src/modules/trading-journal/model/journalPeriod.ts'
 import { historyDateToEpochRange } from '../../src/modules/trading-journal/model/historyDate.ts'
+import { journalEpisodeGroupRange } from '../../src/modules/trading-journal/model/journalEpisodeGroups.ts'
+import { resolveJournalGroupTimeZone } from '../../src/modules/trading-journal/model/journalTimeZone.ts'
 
 const t = createTranslator('ko')
 const user: AuthUser = { accountTier: 'FREE', email: 'journal@example.com', emailVerified: true, id: 'journal-user', name: 'Journal User', provider: 'google' }
@@ -33,6 +35,7 @@ beforeEach(() => {
     journalTier: 'PAID', limits: { historyYears: 3, maxFills: 50_000, maxLedgerEvents: 100_000 },
   })
   api.getEpisodes.mockResolvedValue({ items: [episode], page: 1, size: 10, totalItems: 21, totalPages: 3, hasPrevious: false, hasNext: true })
+  api.getEpisodeCursor.mockResolvedValue({ items: [], nextCursor: null, hasMore: false })
   api.getHiddenEpisodeCounts.mockResolvedValue({ groupTimeZone: 'Asia/Seoul', counts: [] })
   api.getLedger.mockResolvedValue({ items: [ledgerEvent], page: 1, size: 10, totalItems: 21, totalPages: 3, hasPrevious: false, hasNext: true })
   api.getWalletTransactions.mockResolvedValue({ items: [walletTransaction], page: 1, size: 10, totalItems: 21, totalPages: 3, hasPrevious: false, hasNext: true })
@@ -61,6 +64,10 @@ test('overview keeps server filters and requests exactly one numeric page at a t
   const expectedHistoryRange = historyDateToEpochRange('2026-09-18')
   expect(api.getEpisodes).toHaveBeenCalledWith(expect.objectContaining({
     ...expectedHistoryRange, page: 1, size: 10,
+    symbol: 'BTCUSDT', positionSide: 'BOTH', outcome: 'PROFIT',
+  }), expect.any(AbortSignal))
+  expect(api.getHiddenEpisodeCounts).toHaveBeenCalledWith(expect.objectContaining({
+    ...expectedHistoryRange, groupTimeZone: resolveJournalGroupTimeZone(),
     symbol: 'BTCUSDT', positionSide: 'BOTH', outcome: 'PROFIT',
   }), expect.any(AbortSignal))
   expect(screen.getByText('61,000')).toBeTruthy()
@@ -148,13 +155,13 @@ test('free-plan important limit rolls the optimistic star back and shows dedicat
   expect(screen.getByRole('button', { name: '중요 거래로 표시' }).getAttribute('aria-pressed')).toBe('false')
 })
 
-test('a date group expands hidden trades in KST and can restore them inline', async () => {
+test('a date group expands hidden trades in the active group timezone and can restore them inline', async () => {
   const visitor = userEvent.setup()
   const hiddenEpisode = { ...episode, hidden: true, id: 'hidden-1', symbol: 'ETHUSDT' }
-  api.getHiddenEpisodeCounts.mockResolvedValue({ groupTimeZone: 'Asia/Seoul', counts: [{ date: '2026-09-18', count: 1 }] })
-  api.getEpisodes.mockImplementation(async (filters: { visibility?: string }) => filters.visibility === 'HIDDEN'
-    ? { items: [hiddenEpisode], page: 1, size: 10, totalItems: 1, totalPages: 1, hasPrevious: false, hasNext: false }
-    : { items: [episode], page: 1, size: 10, totalItems: 1, totalPages: 1, hasPrevious: false, hasNext: false })
+  api.getHiddenEpisodeCounts.mockResolvedValue({ groupTimeZone: resolveJournalGroupTimeZone(), counts: [{ date: '2026-09-18', count: 1 }] })
+  api.getEpisodes.mockResolvedValue({ items: [episode], page: 1, size: 10, totalItems: 1, totalPages: 1, hasPrevious: false, hasNext: false })
+  api.getEpisodeCursor.mockResolvedValueOnce({ items: [hiddenEpisode], nextCursor: null, hasMore: false })
+    .mockResolvedValue({ items: [], nextCursor: null, hasMore: false })
   api.updateEpisode.mockResolvedValue({
     episodeId: hiddenEpisode.id, important: false, hidden: false,
     importantUsage: { current: 0, limit: 100, unlimited: false },
@@ -163,14 +170,141 @@ test('a date group expands hidden trades in KST and can restore them inline', as
 
   await visitor.click(await screen.findByRole('button', { name: '숨긴 거래 1개 보기' }))
   expect(await screen.findByText('ETHUSDT')).toBeTruthy()
-  expect(api.getEpisodes).toHaveBeenCalledWith(expect.objectContaining({
-    fromEpochMs: Date.parse('2026-09-17T15:00:00Z'),
-    toEpochMs: Date.parse('2026-09-18T15:00:00Z'),
-    visibility: 'HIDDEN',
+  expect(api.getEpisodeCursor).toHaveBeenCalledWith(expect.objectContaining({
+    ...journalEpisodeGroupRange('2026-09-18', 'day', resolveJournalGroupTimeZone()),
+    limit: 10, visibility: 'HIDDEN',
   }))
   await visitor.click(screen.getByRole('button', { name: '숨김 해제' }))
   await waitFor(() => expect(screen.queryByText('ETHUSDT')).toBeNull())
   expect(api.updateEpisode).toHaveBeenCalledWith('hidden-1', { hidden: false })
+  expect(api.getEpisodeCursor).toHaveBeenCalledTimes(2)
+})
+
+test('weekly hidden expansion uses a seven-day cursor range and nextCursor for more results', async () => {
+  const visitor = userEvent.setup()
+  const first = { ...episode, hidden: true, id: 'hidden-week-1', symbol: 'ETHUSDT' }
+  const second = { ...episode, hidden: true, id: 'hidden-week-2', symbol: 'SOLUSDT' }
+  api.getHiddenEpisodeCounts.mockResolvedValue({
+    groupTimeZone: resolveJournalGroupTimeZone(), counts: [{ date: '2026-09-18', count: 2 }],
+  })
+  api.getEpisodeCursor
+    .mockResolvedValueOnce({ items: [first], nextCursor: 'week-cursor-1', hasMore: true })
+    .mockResolvedValueOnce({ items: [second], nextCursor: null, hasMore: false })
+  render(<MemoryRouter initialEntries={['/trading-journal?group=week']}><TradingJournalPage {...chrome} /></MemoryRouter>)
+
+  await visitor.click(await screen.findByRole('button', { name: '숨긴 거래 2개 보기' }))
+  expect(await screen.findByText('ETHUSDT')).toBeTruthy()
+  const expectedRange = journalEpisodeGroupRange('2026-09-14', 'week', resolveJournalGroupTimeZone())
+  expect(api.getEpisodeCursor).toHaveBeenNthCalledWith(1, expect.objectContaining({
+    ...expectedRange, limit: 10, visibility: 'HIDDEN',
+  }))
+  expect(api.getEpisodeCursor.mock.calls[0][0]).not.toHaveProperty('page')
+  expect(api.getEpisodeCursor.mock.calls[0][0]).not.toHaveProperty('size')
+
+  await visitor.click(screen.getByRole('button', { name: '숨긴 거래 더 보기' }))
+  expect(await screen.findByText('SOLUSDT')).toBeTruthy()
+  expect(api.getEpisodeCursor).toHaveBeenNthCalledWith(2, expect.objectContaining({ cursor: 'week-cursor-1' }))
+})
+
+test('an open hidden panel refreshes from the first cursor after mutation without offset gaps or duplicates', async () => {
+  const visitor = userEvent.setup()
+  const first = { ...episode, hidden: true, id: 'hidden-refresh-1', symbol: 'ETHUSDT' }
+  const second = { ...episode, hidden: true, id: 'hidden-refresh-2', symbol: 'SOLUSDT' }
+  const third = { ...episode, hidden: true, id: 'hidden-refresh-3', symbol: 'XRPUSDT' }
+  api.getHiddenEpisodeCounts.mockResolvedValue({
+    groupTimeZone: resolveJournalGroupTimeZone(), counts: [{ date: '2026-09-18', count: 3 }],
+  })
+  api.getEpisodeCursor
+    .mockResolvedValueOnce({ items: [first, second], nextCursor: 'cursor-after-two', hasMore: true })
+    .mockResolvedValueOnce({ items: [{ ...first, important: true }, second], nextCursor: 'cursor-after-two', hasMore: true })
+    .mockResolvedValueOnce({ items: [third], nextCursor: null, hasMore: false })
+  api.updateEpisode.mockResolvedValue({
+    episodeId: first.id, important: true, hidden: true,
+    importantUsage: { current: 1, limit: 100, unlimited: false },
+  })
+  render(<MemoryRouter initialEntries={['/trading-journal']}><TradingJournalPage {...chrome} /></MemoryRouter>)
+
+  await visitor.click(await screen.findByRole('button', { name: '숨긴 거래 3개 보기' }))
+  const importantButtons = await screen.findAllByRole('button', { name: '중요 거래로 표시' })
+  await visitor.click(importantButtons[1])
+  await waitFor(() => expect(api.getEpisodeCursor).toHaveBeenCalledTimes(2))
+  expect(api.getEpisodeCursor.mock.calls[1][0].cursor).toBeUndefined()
+  expect(screen.getAllByText('ETHUSDT')).toHaveLength(1)
+  expect(screen.getAllByText('SOLUSDT')).toHaveLength(1)
+
+  await visitor.click(screen.getByRole('button', { name: '숨긴 거래 더 보기' }))
+  expect(await screen.findByText('XRPUSDT')).toBeTruthy()
+  expect(api.getEpisodeCursor.mock.calls[2][0].cursor).toBe('cursor-after-two')
+  expect(screen.getAllByText('ETHUSDT')).toHaveLength(1)
+})
+
+test('hiding a visible trade refreshes the open date panel and hidden count without duplicates', async () => {
+  const visitor = userEvent.setup()
+  const hiddenEpisode = { ...episode, hidden: true, id: 'already-hidden', symbol: 'ETHUSDT' }
+  let visibleHidden = false
+  api.getEpisodes.mockImplementation(async () => visibleHidden
+    ? { items: [], page: 1, size: 10, totalItems: 0, totalPages: 0, hasPrevious: false, hasNext: false }
+    : { items: [episode], page: 1, size: 10, totalItems: 1, totalPages: 1, hasPrevious: false, hasNext: false })
+  api.getHiddenEpisodeCounts.mockImplementation(async () => ({
+    groupTimeZone: resolveJournalGroupTimeZone(),
+    counts: [{ date: '2026-09-18', count: visibleHidden ? 2 : 1 }],
+  }))
+  api.getEpisodeCursor
+    .mockResolvedValueOnce({ items: [hiddenEpisode], nextCursor: null, hasMore: false })
+    .mockImplementation(async () => ({
+      items: [{ ...episode, hidden: true }, hiddenEpisode], nextCursor: null, hasMore: false,
+    }))
+  api.updateEpisode.mockImplementation(async (id: string) => {
+    visibleHidden = true
+    return {
+      episodeId: id, important: false, hidden: true,
+      importantUsage: { current: 0, limit: 100, unlimited: false },
+    }
+  })
+  render(<MemoryRouter initialEntries={['/trading-journal?historyDate=2026-09-18']}><TradingJournalPage {...chrome} /></MemoryRouter>)
+
+  await visitor.click(await screen.findByRole('button', { name: '숨긴 거래 1개 보기' }))
+  await visitor.click(screen.getAllByRole('button', { name: '거래 숨기기' })[0])
+  await waitFor(() => expect(api.getEpisodeCursor).toHaveBeenCalledTimes(2))
+  expect(await screen.findByRole('button', { name: '숨긴 거래 2개 접기' })).toBeTruthy()
+  expect(screen.getAllByText('BTCUSDT')).toHaveLength(1)
+  expect(screen.getAllByText('ETHUSDT')).toHaveLength(1)
+})
+
+test('a selected date with zero visible and hidden trades still renders its recoverable group', async () => {
+  const visitor = userEvent.setup()
+  const hiddenEpisode = { ...episode, hidden: true, id: 'hidden-only', symbol: 'ADAUSDT' }
+  api.getEpisodes.mockResolvedValue({
+    items: [], page: 1, size: 10, totalItems: 0, totalPages: 0, hasPrevious: false, hasNext: false,
+  })
+  api.getHiddenEpisodeCounts.mockResolvedValue({
+    groupTimeZone: resolveJournalGroupTimeZone(), counts: [{ date: '2026-09-18', count: 1 }],
+  })
+  api.getEpisodeCursor.mockResolvedValue({ items: [hiddenEpisode], nextCursor: null, hasMore: false })
+  render(<MemoryRouter initialEntries={['/trading-journal?historyDate=2026-09-18']}><TradingJournalPage {...chrome} /></MemoryRouter>)
+
+  const expander = await screen.findByRole('button', { name: '숨긴 거래 1개 보기' })
+  await visitor.click(expander)
+  await waitFor(() => expect(api.getEpisodeCursor).toHaveBeenCalledTimes(1))
+  expect(await screen.findByText('ADAUSDT')).toBeTruthy()
+})
+
+test('an empty unfiltered visible page reports the hidden total and opens recovery mode', async () => {
+  const visitor = userEvent.setup()
+  api.getEpisodes.mockImplementation(async (filters: { visibility?: string }) => filters.visibility === 'HIDDEN'
+    ? { items: [{ ...episode, hidden: true }], page: 1, size: 10, totalItems: 1, totalPages: 1, hasPrevious: false, hasNext: false }
+    : { items: [], page: 1, size: 10, totalItems: 0, totalPages: 0, hasPrevious: false, hasNext: false })
+  api.getHiddenEpisodeCounts.mockResolvedValue({
+    groupTimeZone: resolveJournalGroupTimeZone(),
+    counts: [{ date: '2026-09-18', count: 2 }, { date: '2026-09-17', count: 1 }],
+  })
+  render(<MemoryRouter initialEntries={['/trading-journal']}><TradingJournalPage {...chrome} /></MemoryRouter>)
+
+  expect(await screen.findByText(/숨긴 거래가 3개 있습니다/)).toBeTruthy()
+  await visitor.click(screen.getByRole('button', { name: '숨김 거래 보기' }))
+  await waitFor(() => expect(api.getEpisodes).toHaveBeenLastCalledWith(expect.objectContaining({
+    page: 1, visibility: 'HIDDEN',
+  }), expect.any(AbortSignal)))
 })
 
 test('hiding the last episode on a page refetches and corrects the now-empty page', async () => {

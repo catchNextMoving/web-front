@@ -1,5 +1,5 @@
 import type {
-  ConnectBinanceInput, JournalConnection, JournalEpisode, JournalEpisodeFilters,
+  ConnectBinanceInput, JournalConnection, JournalEpisode, JournalEpisodeCursorFilters, JournalEpisodeFilters,
   JournalHiddenEpisodeCountFilters,
   JournalEventChart, JournalLedgerEvent, JournalLedgerFilters, JournalSummary, JournalSync, JournalTimeframe, JournalTradeEvent,
   JournalTradeEventType, JournalWalletFilters, JournalWalletTransaction, TradingJournalClient,
@@ -75,10 +75,20 @@ export function createFixtureTradingJournalClient(): TradingJournalClient {
         && (visibility === 'ALL' || (visibility === 'HIDDEN' ? item.hidden : !item.hidden)))
       return fixturePage(filtered, filters.page, filters.size)
     },
+    async getEpisodeCursor(filters: JournalEpisodeCursorFilters) {
+      const visibility = filters.visibility ?? 'VISIBLE'
+      const filtered = baseEpisodes.filter((item) => matchesEpisodeFilters(item, filters)
+        && (visibility === 'ALL' || (visibility === 'HIDDEN' ? item.hidden : !item.hidden)))
+      const start = Number(filters.cursor ?? 0)
+      const items = filtered.slice(start, start + filters.limit)
+      const nextOffset = start + items.length
+      const hasMore = nextOffset < filtered.length
+      return copy({ items, nextCursor: hasMore ? String(nextOffset) : null, hasMore })
+    },
     async getHiddenEpisodeCounts(filters: JournalHiddenEpisodeCountFilters) {
       const counts = new Map<string, number>()
       baseEpisodes.filter((item) => item.hidden && matchesEpisodeFilters(item, filters)).forEach((item) => {
-        const date = kstDateKey(item.openedAt)
+        const date = dateKey(item.openedAt, filters.groupTimeZone ?? 'Asia/Seoul')
         counts.set(date, (counts.get(date) ?? 0) + 1)
       })
       return {
@@ -172,9 +182,9 @@ function matchesEpisodeFilters(item: JournalEpisode, filters: JournalHiddenEpiso
     && (filters.important === undefined || item.important === filters.important)
 }
 
-function kstDateKey(value: string) {
+function dateKey(value: string, timeZone: string) {
   const parts = new Intl.DateTimeFormat('en-US', {
-    day: '2-digit', month: '2-digit', timeZone: 'Asia/Seoul', year: 'numeric',
+    day: '2-digit', month: '2-digit', timeZone, year: 'numeric',
   }).formatToParts(new Date(value))
   const values = Object.fromEntries(parts.map((part) => [part.type, part.value]))
   return `${values.year}-${values.month}-${values.day}`

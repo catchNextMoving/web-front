@@ -166,6 +166,13 @@ export type JournalEpisodeFilters = {
   visibility?: JournalEpisodeVisibility
 }
 
+export type JournalEpisodeCursorFilters = Omit<JournalEpisodeFilters, 'page' | 'size'> & {
+  fromEpochMs: number
+  toEpochMs: number
+  limit: number
+  cursor?: string
+}
+
 export type JournalHiddenEpisodeCountFilters = Omit<JournalEpisodeFilters, 'page' | 'size' | 'visibility'> & {
   groupTimeZone?: string
 }
@@ -247,6 +254,12 @@ export type JournalPage<T> = {
   hasNext: boolean
 }
 
+export type JournalCursorPage<T> = {
+  items: T[]
+  nextCursor: string | null
+  hasMore: boolean
+}
+
 export type JournalSummaryPoint = {
   at: string
   realizedPnl: number
@@ -279,6 +292,7 @@ export type TradingJournalClient = {
   startSync(): Promise<JournalSync>
   getSync(syncId: string, signal?: AbortSignal): Promise<JournalSync>
   getEpisodes(filters: JournalEpisodeFilters, signal?: AbortSignal): Promise<JournalPage<JournalEpisode>>
+  getEpisodeCursor(filters: JournalEpisodeCursorFilters, signal?: AbortSignal): Promise<JournalCursorPage<JournalEpisode>>
   getHiddenEpisodeCounts(filters: JournalHiddenEpisodeCountFilters, signal?: AbortSignal): Promise<JournalHiddenEpisodeCounts>
   getLedger(filters: JournalLedgerFilters, signal?: AbortSignal): Promise<JournalPage<JournalLedgerEvent>>
   getWalletTransactions(filters: JournalWalletFilters, signal?: AbortSignal): Promise<JournalPage<JournalWalletTransaction>>
@@ -353,6 +367,7 @@ type WireNumericPage<T> = {
   hasPrevious: boolean; hasNext: boolean
 }
 type WireEpisodeList = WireNumericPage<WireEpisode>
+type WireEpisodeCursorList = { items: WireEpisode[]; nextCursor: string | null; hasMore: boolean }
 type WireLedgerEvent = {
   id: number; transactionId: number; eventType: JournalLedgerEventType; incomeType: string
   asset: string; symbol: string | null; amount: number; occurredAtEpochMs: number; occurredAt: string
@@ -410,6 +425,23 @@ export const tradingJournalHttpClient: TradingJournalClient = {
     if (filters.visibility) query.set('visibility', filters.visibility)
     const response = await requestJson<WireEpisodeList>(`/episodes?${query}`, { signal })
     return adaptPage(response, adaptEpisode)
+  },
+  async getEpisodeCursor(filters, signal) {
+    const query = new URLSearchParams({
+      from: String(filters.fromEpochMs), limit: String(filters.limit), to: String(filters.toEpochMs),
+    })
+    if (filters.cursor) query.set('cursor', filters.cursor)
+    if (filters.symbol) query.set('symbol', filters.symbol)
+    if (filters.positionSide) query.set('positionSide', filters.positionSide)
+    if (filters.outcome) query.set('outcome', filters.outcome)
+    if (filters.important !== undefined) query.set('important', String(filters.important))
+    if (filters.visibility) query.set('visibility', filters.visibility)
+    const response = await requestJson<WireEpisodeCursorList>(`/episodes?${query}`, { signal })
+    return {
+      hasMore: response.hasMore,
+      items: response.items.map(adaptEpisode),
+      nextCursor: response.nextCursor,
+    }
   },
   async getHiddenEpisodeCounts(filters, signal) {
     const query = new URLSearchParams()
