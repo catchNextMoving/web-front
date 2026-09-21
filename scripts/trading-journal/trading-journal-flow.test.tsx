@@ -53,7 +53,7 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
-test('overview keeps server filters and requests exactly one numeric page at a time', async () => {
+test('overview keeps server filters and loads the preceding numeric boundary for hidden-group ownership', async () => {
   const visitor = userEvent.setup()
   render(<MemoryRouter initialEntries={['/trading-journal?summaryFrom=2026-09-01&summaryTo=2026-09-30&summaryRange=custom&historyDate=2026-09-18&symbol=BTCUSDT&positionSide=BOTH&outcome=PROFIT&eventType=FUTURES_WALLET_TRANSFER']}><TradingJournalPage {...chrome} /></MemoryRouter>)
   expect(await screen.findByText('BTCUSDT')).toBeTruthy()
@@ -74,8 +74,11 @@ test('overview keeps server filters and requests exactly one numeric page at a t
   expect(screen.getByText('61,100')).toBeTruthy()
   api.getEpisodes.mockClear()
   await visitor.click(screen.getByRole('button', { name: '2페이지' }))
-  await waitFor(() => expect(api.getEpisodes).toHaveBeenCalledTimes(1))
-  expect(api.getEpisodes).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2, size: 10 }), expect.any(AbortSignal))
+  await waitFor(() => expect(api.getEpisodes).toHaveBeenCalledTimes(2))
+  expect(api.getEpisodes).toHaveBeenCalledWith(expect.objectContaining({ page: 2, size: 10 }), expect.any(AbortSignal))
+  expect(api.getEpisodes).toHaveBeenCalledWith(expect.objectContaining({
+    ...expectedHistoryRange, outcome: 'PROFIT', page: 1, positionSide: 'BOTH', size: 10, symbol: 'BTCUSDT',
+  }), expect.any(AbortSignal))
   await visitor.click(screen.getByRole('button', { name: '원장 이벤트' }))
   expect(await screen.findByRole('heading', { name: 'Futures 지갑 이동' })).toBeTruthy()
   expect(screen.getByText(/온체인 입출금이 아닙니다/)).toBeTruthy()
@@ -206,9 +209,10 @@ test('weekly hidden expansion uses a seven-day cursor range and nextCursor for m
   expect(api.getEpisodeCursor).toHaveBeenNthCalledWith(2, expect.objectContaining({ cursor: 'week-cursor-1' }))
 })
 
-test('a day hidden group clamps the policy cutoff once and retains the usable cursor range', async () => {
+test('a day hidden group adds a cutoff safety margin once and preserves its cursor filter', async () => {
   const visitor = userEvent.setup()
   const hiddenEpisode = { ...episode, hidden: true, id: 'hidden-day-cutoff', symbol: 'ETHUSDT' }
+  const nextHiddenEpisode = { ...episode, hidden: true, id: 'hidden-day-cutoff-next', symbol: 'SOLUSDT' }
   const groupTimeZone = resolveJournalGroupTimeZone()
   const range = journalEpisodeGroupRange('2026-09-18', 'day', groupTimeZone)
   const earliestAllowedAt = range.fromEpochMs + 60 * 60 * 1_000
@@ -218,7 +222,11 @@ test('a day hidden group clamps the policy cutoff once and retains the usable cu
     .mockRejectedValueOnce(new ApiResponseError('TradingJournalApiError', {
       code: 'TRADING_JOURNAL_POLICY_RANGE_EXCEEDED', details: { earliestAllowedAt }, message: 'retention', status: 422,
     }))
-    .mockResolvedValueOnce({ items: [hiddenEpisode], nextCursor: null, hasMore: false })
+    .mockImplementationOnce(async (filters: { fromEpochMs: number }) => {
+      if (filters.fromEpochMs < earliestAllowedAt + 5_000) throw new Error('cutoff advanced')
+      return { items: [hiddenEpisode], nextCursor: 'day-cutoff-next', hasMore: true }
+    })
+    .mockResolvedValueOnce({ items: [nextHiddenEpisode], nextCursor: null, hasMore: false })
   render(<MemoryRouter initialEntries={['/trading-journal']}><TradingJournalPage {...chrome} /></MemoryRouter>)
 
   await visitor.click(await screen.findByRole('button', { name: '숨긴 거래 1개 보기' }))
@@ -226,7 +234,12 @@ test('a day hidden group clamps the policy cutoff once and retains the usable cu
   expect(api.getEpisodeCursor).toHaveBeenCalledTimes(2)
   expect(api.getEpisodeCursor).toHaveBeenNthCalledWith(1, expect.objectContaining({ ...range, visibility: 'HIDDEN' }))
   expect(api.getEpisodeCursor).toHaveBeenNthCalledWith(2, expect.objectContaining({
-    fromEpochMs: earliestAllowedAt, toEpochMs: range.toEpochMs, visibility: 'HIDDEN',
+    fromEpochMs: earliestAllowedAt + 5_000, toEpochMs: range.toEpochMs, visibility: 'HIDDEN',
+  }))
+  await visitor.click(screen.getByRole('button', { name: '숨긴 거래 더 보기' }))
+  expect(await screen.findByText('SOLUSDT')).toBeTruthy()
+  expect(api.getEpisodeCursor).toHaveBeenNthCalledWith(3, expect.objectContaining({
+    cursor: 'day-cutoff-next', fromEpochMs: earliestAllowedAt + 5_000, toEpochMs: range.toEpochMs,
   }))
 })
 
@@ -249,7 +262,7 @@ test('a week hidden group clamps the policy cutoff once without a retry loop', a
   expect(api.getEpisodeCursor).toHaveBeenCalledTimes(2)
   expect(api.getEpisodeCursor).toHaveBeenNthCalledWith(1, expect.objectContaining({ ...range, visibility: 'HIDDEN' }))
   expect(api.getEpisodeCursor).toHaveBeenNthCalledWith(2, expect.objectContaining({
-    fromEpochMs: earliestAllowedAt, toEpochMs: range.toEpochMs, visibility: 'HIDDEN',
+    fromEpochMs: earliestAllowedAt + 5_000, toEpochMs: range.toEpochMs, visibility: 'HIDDEN',
   }))
 })
 
@@ -439,8 +452,8 @@ test('an out-of-range page safely recovers to the last valid page', async () => 
     ? { items: [], page: 5, size: 10, totalItems: 12, totalPages: 2, hasPrevious: true, hasNext: false }
     : { items: [episode], page: 2, size: 10, totalItems: 12, totalPages: 2, hasPrevious: true, hasNext: false })
   render(<MemoryRouter initialEntries={['/trading-journal?page=5']}><TradingJournalPage {...chrome} /></MemoryRouter>)
-  await waitFor(() => expect(api.getEpisodes).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }), expect.any(AbortSignal)))
-  expect(api.getEpisodes.mock.calls.map((call) => call[0].page)).toEqual([5, 2])
+  await waitFor(() => expect(api.getEpisodes.mock.calls.some((call) => call[0].page === 2)).toBe(true))
+  expect(api.getEpisodes.mock.calls.map((call) => call[0].page)).toEqual([5, 4, 2, 1])
   expect(await screen.findByText('BTCUSDT')).toBeTruthy()
 })
 

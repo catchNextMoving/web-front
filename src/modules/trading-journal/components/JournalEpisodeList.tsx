@@ -45,6 +45,8 @@ type JournalEpisodeListProps = {
   onUpdate: (id: string, input: JournalEpisodeUpdate) => Promise<boolean>
   page: JournalPage<JournalEpisode> | null
   pendingEpisodeIds: Set<string>
+  previousEpisodes: JournalEpisode[] | null
+  previousEpisodesStatus: JournalLoadStatus
   status: JournalLoadStatus
   t: Translator
 }
@@ -52,7 +54,7 @@ type JournalEpisodeListProps = {
 export function JournalEpisodeList({ currentPage, episodeMode, feedback, groupBy, hiddenCounts, hiddenCountsStatus,
   hiddenGroupScopeKey, hiddenGroups, groupTimeZone, hasDateFilter, locale, onLoadHiddenGroup, onPageChange, onRetry,
   onShowHidden, onUpdate, page,
-  pendingEpisodeIds, status, t }: JournalEpisodeListProps) {
+  pendingEpisodeIds, previousEpisodes, previousEpisodesStatus, status, t }: JournalEpisodeListProps) {
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => new Set())
   if (status === 'loading') return <EpisodeSkeleton label={t('journal.episodes.loading')} />
   if (status === 'error') return <EpisodeState title={t('journal.episodes.errorTitle')}
@@ -61,8 +63,12 @@ export function JournalEpisodeList({ currentPage, episodeMode, feedback, groupBy
   if (episodeMode === 'hidden' && !episodes.length) return <EpisodeState
     title={t('journal.hidden.emptyTitle')} description={t('journal.hidden.emptyDescription')} t={t} />
   const counts = episodeMode === 'hidden' ? [] : hiddenCounts?.counts ?? []
-  const hiddenGroupScope = resolveHiddenGroupScope(currentPage, hasDateFilter, page?.totalPages ?? 0, episodes.length)
-  const groups = groupsWithHiddenCounts(episodes, counts, groupBy, locale, groupTimeZone, hiddenGroupScope)
+  const hiddenGroupScope = resolveHiddenGroupScope(
+    currentPage, hasDateFilter, page?.totalPages ?? 0, episodes.length, previousEpisodesStatus,
+  )
+  const groups = groupsWithHiddenCounts(
+    episodes, counts, groupBy, locale, groupTimeZone, hiddenGroupScope, previousEpisodes ?? [],
+  )
   const totalHidden = counts.reduce((sum, item) => sum + item.count, 0)
   if (!groups.length && totalHidden > 0) return <EpisodeState actionLabel={t('journal.hidden.showAll')}
     description={formatMessage(t('journal.hidden.recoveryDescription'), { count: totalHidden })}
@@ -110,7 +116,7 @@ export function JournalEpisodeList({ currentPage, episodeMode, feedback, groupBy
             {hiddenGroup?.collection?.items.map((episode) => <EpisodeCard episode={episode} groupTimeZone={groupTimeZone} key={episode.id} locale={locale}
               onUpdate={onUpdate} pending={pendingEpisodeIds.has(episode.id)} t={t} />)}
             {hiddenGroup?.collection?.hasMore && hiddenGroup.collection.nextCursor ? <button className={styles.secondaryButton} disabled={hiddenGroup.status === 'loading'}
-              onClick={() => void onLoadHiddenGroup(stateKey, journalEpisodeGroupRange(group.key, groupBy, groupTimeZone), hiddenGroup.collection?.nextCursor ?? undefined)} type="button">
+              onClick={() => void onLoadHiddenGroup(stateKey, hiddenGroup.range, hiddenGroup.collection?.nextCursor ?? undefined)} type="button">
               {t('journal.hidden.more')}
             </button> : null}
           </div> : null}
@@ -190,9 +196,18 @@ function formatMessage(message: string, values: Record<string, string | number>)
   return Object.entries(values).reduce((result, [key, value]) => result.replace(`{${key}}`, String(value)), message)
 }
 
-function resolveHiddenGroupScope(currentPage: number, hasDateFilter: boolean, totalPages: number, visibleEpisodeCount: number): JournalHiddenGroupScope {
-  if (hasDateFilter || (totalPages <= 1 && visibleEpisodeCount > 0)) return 'all'
+function resolveHiddenGroupScope(
+  currentPage: number,
+  hasDateFilter: boolean,
+  totalPages: number,
+  visibleEpisodeCount: number,
+  previousEpisodesStatus: JournalLoadStatus,
+): JournalHiddenGroupScope {
+  if (hasDateFilter && visibleEpisodeCount === 0) return 'all'
+  if (totalPages <= 1 && visibleEpisodeCount > 0) return 'all'
+  if (visibleEpisodeCount === 0) return 'none'
   if (currentPage === 1) return 'newest'
+  if (previousEpisodesStatus !== 'success' && previousEpisodesStatus !== 'empty') return 'none'
   if (currentPage >= totalPages) return 'oldest'
   return 'between'
 }

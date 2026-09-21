@@ -161,7 +161,8 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
                 onPageChange={(page) => updateParams({ page: page === 1 ? undefined : String(page) })}
                 onRetry={flow.reload} onUpdate={flow.updateEpisode} page={flow.episodes}
                 onShowHidden={() => updateParams({ episodeMode: 'hidden', page: undefined })}
-                pendingEpisodeIds={flow.pendingEpisodeIds} status={flow.contentStatus} t={t} />
+                pendingEpisodeIds={flow.pendingEpisodeIds} previousEpisodes={flow.previousEpisodes}
+                previousEpisodesStatus={flow.previousEpisodesStatus} status={flow.contentStatus} t={t} />
             ) : activeTab === 'ledger' ? (
               <LedgerContent currentPage={ledgerPage} locale={locale}
                 onPageChange={(page) => updateParams({ ledgerPage: page === 1 ? undefined : String(page) })}

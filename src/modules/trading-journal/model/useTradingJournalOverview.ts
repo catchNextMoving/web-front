@@ -26,6 +26,8 @@ export type JournalHiddenGroupResult = {
   status: JournalLoadStatus
 }
 
+const policyCutoffSafetyMarginMs = 5_000
+
 export function useTradingJournalOverview(
   episodeFilters: JournalEpisodeFilters,
   ledgerFilters: JournalLedgerFilters,
@@ -53,6 +55,12 @@ export function useTradingJournalOverview(
     toEpochMs: episodeFilters.toEpochMs,
   }), [episodeFilters, groupTimeZone])
   const episodeRequestKey = requestKey(`${reloadKey}:${episodeReloadKey}`, episodeFilters)
+  const previousEpisodeFilters = useMemo(() => episodeFilters.page > 1 && episodeFilters.visibility !== 'HIDDEN'
+    ? { ...episodeFilters, page: episodeFilters.page - 1 }
+    : null, [episodeFilters])
+  const previousEpisodeRequestKey = previousEpisodeFilters
+    ? requestKey(`${reloadKey}:${episodeReloadKey}`, previousEpisodeFilters)
+    : ''
   const hiddenCountRequestKey = requestKey(`${reloadKey}:${episodeReloadKey}`, hiddenCountFilters)
   const hiddenGroupFilterKey = requestKey(0, hiddenCountFilters)
   const ledgerRequestKey = requestKey(reloadKey, ledgerFilters)
@@ -61,6 +69,9 @@ export function useTradingJournalOverview(
   const [episodeResult, setEpisodeResult] = useState<{
     key: string; page: JournalPage<JournalEpisode> | null; status: JournalLoadStatus
   }>({ key: '', page: null, status: 'loading' })
+  const [previousEpisodeResult, setPreviousEpisodeResult] = useState<{
+    items: JournalEpisode[] | null; key: string; status: JournalLoadStatus
+  }>({ items: null, key: '', status: 'empty' })
   const [hiddenCountResult, setHiddenCountResult] = useState<{
     counts: JournalHiddenEpisodeCounts | null; key: string; status: JournalLoadStatus
   }>({ counts: null, key: '', status: 'loading' })
@@ -75,6 +86,8 @@ export function useTradingJournalOverview(
   }>({ key: '', page: null, status: 'loading' })
   const episodes = episodeResult.key === episodeRequestKey ? episodeResult.page : null
   const contentStatus = episodeResult.key === episodeRequestKey ? episodeResult.status : 'loading'
+  const previousEpisodes = previousEpisodeResult.key === previousEpisodeRequestKey ? previousEpisodeResult.items : null
+  const previousEpisodesStatus = previousEpisodeResult.key === previousEpisodeRequestKey ? previousEpisodeResult.status : 'loading'
   const hiddenCounts = hiddenCountResult.key === hiddenCountRequestKey ? hiddenCountResult.counts : null
   const hiddenCountsStatus = hiddenCountResult.key === hiddenCountRequestKey ? hiddenCountResult.status : 'loading'
   const ledger = ledgerResult.key === ledgerRequestKey ? ledgerResult.page : null
@@ -115,6 +128,21 @@ export function useTradingJournalOverview(
     })
     return () => controller.abort()
   }, [episodeFilters, episodeRequestKey])
+
+  useEffect(() => {
+    if (!previousEpisodeFilters) return
+    const controller = new AbortController()
+    void tradingJournalClient.getEpisodes(previousEpisodeFilters, controller.signal).then((episodePage) => {
+      setPreviousEpisodeResult({
+        items: episodePage.items,
+        key: previousEpisodeRequestKey,
+        status: episodePage.items.length ? 'success' : 'empty',
+      })
+    }).catch((error: unknown) => {
+      if (!isAbort(error)) setPreviousEpisodeResult({ items: null, key: previousEpisodeRequestKey, status: 'error' })
+    })
+    return () => controller.abort()
+  }, [previousEpisodeFilters, previousEpisodeRequestKey])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -241,7 +269,9 @@ export function useTradingJournalOverview(
     } catch (error) {
       const earliestAllowedAt = readEarliestAllowedAt(error)
       if (earliestAllowedAt === null || earliestAllowedAt <= range.fromEpochMs || earliestAllowedAt >= range.toEpochMs) throw error
-      const clampedRange = { ...range, fromEpochMs: earliestAllowedAt }
+      const clampedFromEpochMs = earliestAllowedAt + policyCutoffSafetyMarginMs
+      if (clampedFromEpochMs >= range.toEpochMs) throw error
+      const clampedRange = { ...range, fromEpochMs: clampedFromEpochMs }
       return { collection: await request(clampedRange), range: clampedRange }
     }
   }, [episodeFilters])
@@ -364,6 +394,8 @@ export function useTradingJournalOverview(
     },
     loadHiddenGroup,
     pendingEpisodeIds,
+    previousEpisodes,
+    previousEpisodesStatus,
     startSync,
     summary,
     summaryStatus,
