@@ -67,9 +67,64 @@ test('detail adapter maps the concrete chart record and preserves exact fill mil
   })
   expect(detail.events[0]).toMatchObject({ type: 'INITIAL_ENTRY', executedAtEpochMs: 1_789_691_402_123 })
   expect(detail.events[0].charts[0].candles[0]).toMatchObject({ time: 1_789_691_400, closeTime: 1_789_691_699 })
-  expect(detail.events[0].charts[0].markers[0]).toMatchObject({ price: 60_123.45, quantity: 0.02 })
+  expect(detail.events[0].charts[0].markers[0].price).toBeCloseTo(60_123.45)
+  expect(detail.events[0].charts[0].markers[0].quantity).toBe(0.02)
   expect(detail.averageEntryPrice).toBeCloseTo(60_123.45)
   expect(detail.note).toBe('')
+})
+
+test('legacy fill events aggregate only by orderId while keeping distinct partial exits', () => {
+  const sameSecond = 1_789_691_500_000
+  const detail = adaptEpisodeDetail({
+    episode: wireEpisode,
+    events: [
+      legacyEvent(1, 7001, 'PARTIAL_EXIT', sameSecond, 60_400, 0.1, 0.5),
+      legacyEvent(2, 7002, 'PARTIAL_EXIT', sameSecond, 60_500, 0.1, 0.4),
+      legacyEvent(3, 7003, 'PARTIAL_EXIT', sameSecond + 1_000, 60_600, 0.15, 0.25),
+      legacyEvent(4, 7003, 'FINAL_EXIT', sameSecond + 1_500, 60_900, 0.25, 0),
+    ],
+  })
+
+  expect(detail.events.map((action) => [action.orderId, action.type])).toEqual([
+    ['7001', 'PARTIAL_EXIT'], ['7002', 'PARTIAL_EXIT'], ['7003', 'FINAL_EXIT'],
+  ])
+  expect(detail.events[2]).toMatchObject({
+    fillCount: 2,
+    executedAtEpochMs: sameSecond + 1_500,
+    positionQuantityAfter: 0,
+    quantity: 0.4,
+  })
+  expect(detail.events[2].averagePrice).toBeCloseTo(60_787.5)
+  expect(detail.events[2].charts[0].markers[0]).toMatchObject({
+    eventType: 'FINAL_EXIT', executedAtEpochMs: sameSecond + 1_500, price: 60_787.5,
+  })
+})
+
+test('confirmed backend actions take precedence and map the exact presentation-action contract', () => {
+  const firstFill = legacyEvent(1, 8801, 'PARTIAL_EXIT', 1_789_691_599_000, 61_000, 0.1, 0.2)
+  const finalFill = legacyEvent(2, 8801, 'FINAL_EXIT', 1_789_691_600_000, 61_150, 0.2, 0)
+  const detail = adaptEpisodeDetail({
+    episode: wireEpisode,
+    actions: [{
+      id: '4102:1-2', sequence: 1, type: 'FINAL_EXIT', orderId: 8801, fillCount: 2,
+      totalAllocatedQuantity: 0.3, weightedAveragePrice: 61_100,
+      summedAllocatedRealizedPnl: 15, summedAllocatedCommission: 0.3,
+      firstExecutedAtEpochMs: 1_789_691_599_000, lastExecutedAtEpochMs: 1_789_691_600_000,
+      positionQuantityAfter: 0, aggregated: true, representativeEventSequence: 2,
+      charts: finalFill.charts,
+    }],
+    events: [firstFill, finalFill, legacyEvent(3, 9901, 'PARTIAL_EXIT', 1_789_691_600_000, 60_400, 0.1, 0.5)],
+  })
+
+  expect(detail.events).toHaveLength(1)
+  expect(detail.events[0]).toMatchObject({
+    id: '4102:1-2', orderId: '8801', type: 'FINAL_EXIT', fillCount: 2,
+    averagePrice: 61_100, executedAtEpochMs: 1_789_691_600_000, aggregated: true,
+  })
+  expect(detail.events[0].fills).toHaveLength(2)
+  expect(detail.events[0].charts[0].markers[0]).toMatchObject({
+    price: 61_100, executedAtEpochMs: 1_789_691_600_000,
+  })
 })
 
 test('memo update follows PATCH /memo with a 204 response body', async () => {
@@ -101,4 +156,23 @@ const syncResponse = {
   syncId: 'sync-id', type: 'INITIAL', status: 'QUEUED', from: '2023-09-20T00:00:00Z', to: '2026-09-20T00:00:00Z',
   importedFills: 0, importedLedgerEvents: 0, errorCode: null, completedWindows: 0, totalWindows: 6,
   windows: [], createdAt: '2026-09-20T00:00:00Z', startedAt: null, completedAt: null,
+}
+
+function legacyEvent(sequence: number, orderId: number, type: 'PARTIAL_EXIT' | 'FINAL_EXIT', executedAtEpochMs: number,
+  price: number, allocatedQuantity: number, positionQuantityAfter: number) {
+  return {
+    sequence, type, allocatedQuantity, positionQuantityAfter,
+    allocatedRealizedPnl: 10, allocatedCommission: 0.1,
+    fill: {
+      id: sequence, tradeId: sequence, orderId, executedAtEpochMs,
+      executedAt: new Date(executedAtEpochMs).toISOString(), side: 'SELL' as const, positionSide: 'BOTH',
+      price, quantity: allocatedQuantity, quoteQuantity: price * allocatedQuantity,
+      commission: 0.1, commissionAsset: 'USDT', realizedPnl: 10, maker: false,
+    },
+    charts: { '5m': {
+      timeframe: '5m' as const, marker: { executedAtEpochMs, price },
+      candles: [{ openTimeEpochSeconds: Math.floor(executedAtEpochMs / 1000), closeTimeEpochSeconds: Math.floor(executedAtEpochMs / 1000) + 299,
+        open: price, high: price, low: price, close: price, volume: 1 }],
+    } },
+  }
 }

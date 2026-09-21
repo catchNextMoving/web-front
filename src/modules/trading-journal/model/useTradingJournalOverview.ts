@@ -19,12 +19,28 @@ export function useTradingJournalOverview(episodeFilters: JournalEpisodeFilters,
   const [connectionStatus, setConnectionStatus] = useState<JournalLoadStatus>('loading')
   const [connectionMutationStatus, setConnectionMutationStatus] = useState<'idle' | 'loading' | 'error'>('idle')
   const [sync, setSync] = useState<JournalSync | null>(null)
-  const [episodes, setEpisodes] = useState<JournalCursorPage<JournalEpisode> | null>(null)
-  const [ledger, setLedger] = useState<JournalCursorPage<JournalLedgerEvent> | null>(null)
-  const [summary, setSummary] = useState<JournalSummary | null>(null)
-  const [contentStatus, setContentStatus] = useState<JournalLoadStatus>('loading')
-  const [ledgerStatus, setLedgerStatus] = useState<JournalLoadStatus>('loading')
   const [reloadKey, setReloadKey] = useState(0)
+  const episodeRequestKey = requestKey(reloadKey, episodeFilters)
+  const ledgerRequestKey = requestKey(reloadKey, ledgerFilters)
+  const summaryRequestKey = requestKey(reloadKey, {
+    fromEpochMs: episodeFilters.fromEpochMs,
+    toEpochMs: episodeFilters.toEpochMs,
+  })
+  const [episodeResult, setEpisodeResult] = useState<{
+    key: string; page: JournalCursorPage<JournalEpisode> | null; status: JournalLoadStatus
+  }>({ key: '', page: null, status: 'loading' })
+  const [ledgerResult, setLedgerResult] = useState<{
+    key: string; page: JournalCursorPage<JournalLedgerEvent> | null; status: JournalLoadStatus
+  }>({ key: '', page: null, status: 'loading' })
+  const [summaryResult, setSummaryResult] = useState<{
+    key: string; summary: JournalSummary | null; status: JournalLoadStatus
+  }>({ key: '', status: 'loading', summary: null })
+  const episodes = episodeResult.key === episodeRequestKey ? episodeResult.page : null
+  const contentStatus = episodeResult.key === episodeRequestKey ? episodeResult.status : 'loading'
+  const ledger = ledgerResult.key === ledgerRequestKey ? ledgerResult.page : null
+  const ledgerStatus = ledgerResult.key === ledgerRequestKey ? ledgerResult.status : 'loading'
+  const summary = summaryResult.key === summaryRequestKey ? summaryResult.summary : null
+  const summaryStatus = summaryResult.key === summaryRequestKey ? summaryResult.status : 'loading'
 
   useEffect(() => {
     const controller = new AbortController()
@@ -44,29 +60,40 @@ export function useTradingJournalOverview(episodeFilters: JournalEpisodeFilters,
 
   useEffect(() => {
     const controller = new AbortController()
-    void Promise.all([
-      tradingJournalClient.getEpisodes(episodeFilters, controller.signal),
-      tradingJournalClient.getSummary(episodeFilters.fromEpochMs, episodeFilters.toEpochMs, controller.signal),
-    ]).then(([episodePage, nextSummary]) => {
-      setEpisodes(episodePage)
-      setSummary(nextSummary)
-      setContentStatus(episodePage.items.length ? 'success' : 'empty')
+    void tradingJournalClient.getEpisodes(episodeFilters, controller.signal).then((episodePage) => {
+      setEpisodeResult({
+        key: episodeRequestKey,
+        page: episodePage,
+        status: episodePage.items.length ? 'success' : 'empty',
+      })
     }).catch((error: unknown) => {
-      if (!isAbort(error)) setContentStatus('error')
+      if (!isAbort(error)) setEpisodeResult({ key: episodeRequestKey, page: null, status: 'error' })
+    })
+    void tradingJournalClient.getSummary(
+      episodeFilters.fromEpochMs,
+      episodeFilters.toEpochMs,
+      controller.signal,
+    ).then((nextSummary) => {
+      setSummaryResult({ key: summaryRequestKey, status: 'success', summary: nextSummary })
+    }).catch((error: unknown) => {
+      if (!isAbort(error)) setSummaryResult({ key: summaryRequestKey, status: 'error', summary: null })
     })
     return () => controller.abort()
-  }, [episodeFilters, reloadKey])
+  }, [episodeFilters, episodeRequestKey, summaryRequestKey])
 
   useEffect(() => {
     const controller = new AbortController()
     void tradingJournalClient.getLedger(ledgerFilters, controller.signal).then((page) => {
-      setLedger(page)
-      setLedgerStatus(page.items.length ? 'success' : 'empty')
+      setLedgerResult({
+        key: ledgerRequestKey,
+        page,
+        status: page.items.length ? 'success' : 'empty',
+      })
     }).catch((error: unknown) => {
-      if (!isAbort(error)) setLedgerStatus('error')
+      if (!isAbort(error)) setLedgerResult({ key: ledgerRequestKey, page: null, status: 'error' })
     })
     return () => controller.abort()
-  }, [ledgerFilters, reloadKey])
+  }, [ledgerFilters, ledgerRequestKey])
 
   useEffect(() => {
     if (!sync || (sync.status !== 'QUEUED' && sync.status !== 'RUNNING')) return
@@ -133,16 +160,19 @@ export function useTradingJournalOverview(episodeFilters: JournalEpisodeFilters,
     ledgerStatus,
     reload: () => {
       setConnectionStatus('loading')
-      setContentStatus('loading')
-      setLedgerStatus('loading')
       setReloadKey((value) => value + 1)
     },
     startSync,
     summary,
+    summaryStatus,
     sync,
   }
 }
 
 function isAbort(error: unknown) {
   return error instanceof DOMException && error.name === 'AbortError'
+}
+
+function requestKey(reloadKey: number, filters: object) {
+  return `${reloadKey}:${JSON.stringify(filters)}`
 }

@@ -41,7 +41,7 @@ export function JournalSummaryChart({ locale, summary, t }: {
       </svg>
       <div className={styles.summaryChartDates}>
         <time>{formatDate(summary.from, locale)}</time>
-        <time>{formatDate(summary.to, locale)}</time>
+        <time>{formatDate(new Date(summary.to).getTime() - 1, locale)}</time>
       </div>
     </figure>
   )
@@ -54,6 +54,9 @@ function formatSigned(value: number, locale: Locale) {
   }).format(value)
 }
 
-function formatDate(value: string, locale: Locale) {
-  return new Intl.DateTimeFormat(locale === 'ko' ? 'ko-KR' : 'en-US', { dateStyle: 'medium' }).format(new Date(value))
+function formatDate(value: string | number, locale: Locale) {
+  return new Intl.DateTimeFormat(locale === 'ko' ? 'ko-KR' : 'en-US', {
+    dateStyle: 'medium',
+    timeZone: 'UTC',
+  }).format(new Date(value))
 }

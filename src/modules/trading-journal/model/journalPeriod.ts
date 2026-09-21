@@ -1,0 +1,98 @@
+export const journalPeriodPresets = ['1m', '3m', '6m', '1y', '3y'] as const
+
+export type JournalPeriodPreset = typeof journalPeriodPresets[number]
+
+export type JournalPeriod = {
+  from: string
+  preset: JournalPeriodPreset | 'custom'
+  to: string
+}
+
+export type JournalPeriodValidation = 'valid' | 'invalid' | 'too-long'
+
+const datePattern = /^\d{4}-\d{2}-\d{2}$/
+
+export function createPresetJournalPeriod(
+  preset: JournalPeriodPreset,
+  now = new Date(),
+): JournalPeriod {
+  const to = formatLocalCalendarDate(now)
+  const exclusiveTo = addCalendarDays(to, 1)
+  const months = { '1m': 1, '3m': 3, '6m': 6, '1y': 12, '3y': 36 }[preset]
+  return { from: shiftCalendarMonths(exclusiveTo, -months), preset, to }
+}
+
+export function readJournalPeriod(
+  params: URLSearchParams,
+  fallback: JournalPeriod,
+): JournalPeriod {
+  const requestedFrom = params.get('from')
+  const requestedTo = params.get('to')
+  if (!requestedFrom || !requestedTo) return fallback
+  const from = requestedFrom
+  const to = requestedTo
+  if (validateJournalPeriod(from, to) !== 'valid') return fallback
+
+  const requestedPreset = params.get('range')
+  const preset = journalPeriodPresets.includes(requestedPreset as JournalPeriodPreset)
+    ? requestedPreset as JournalPeriodPreset
+    : 'custom'
+  return { from, preset, to }
+}
+
+export function journalPeriodToEpochRange(period: Pick<JournalPeriod, 'from' | 'to'>) {
+  return {
+    fromEpochMs: calendarDateToEpochMs(period.from),
+    toEpochMs: calendarDateToEpochMs(addCalendarDays(period.to, 1)),
+  }
+}
+
+export function validateJournalPeriod(from: string, to: string): JournalPeriodValidation {
+  if (!isCalendarDate(from) || !isCalendarDate(to) || from > to) return 'invalid'
+  const exclusiveTo = addCalendarDays(to, 1)
+  const earliestAllowed = shiftCalendarMonths(exclusiveTo, -36)
+  return from < earliestAllowed ? 'too-long' : 'valid'
+}
+
+export function formatLocalCalendarDate(value: Date) {
+  const year = value.getFullYear()
+  const month = String(value.getMonth() + 1).padStart(2, '0')
+  const day = String(value.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+function isCalendarDate(value: string) {
+  if (!datePattern.test(value)) return false
+  const [year, month, day] = value.split('-').map(Number)
+  const date = new Date(Date.UTC(year, month - 1, day))
+  return date.getUTCFullYear() === year
+    && date.getUTCMonth() === month - 1
+    && date.getUTCDate() === day
+}
+
+function calendarDateToEpochMs(value: string) {
+  const [year, month, day] = value.split('-').map(Number)
+  return Date.UTC(year, month - 1, day)
+}
+
+function addCalendarDays(value: string, days: number) {
+  const date = new Date(calendarDateToEpochMs(value))
+  date.setUTCDate(date.getUTCDate() + days)
+  return formatUtcCalendarDate(date)
+}
+
+function shiftCalendarMonths(value: string, months: number) {
+  const [year, month, day] = value.split('-').map(Number)
+  const firstOfTarget = new Date(Date.UTC(year, month - 1 + months, 1))
+  const lastDay = new Date(Date.UTC(
+    firstOfTarget.getUTCFullYear(),
+    firstOfTarget.getUTCMonth() + 1,
+    0,
+  )).getUTCDate()
+  firstOfTarget.setUTCDate(Math.min(day, lastDay))
+  return formatUtcCalendarDate(firstOfTarget)
+}
+
+function formatUtcCalendarDate(value: Date) {
+  return value.toISOString().slice(0, 10)
+}

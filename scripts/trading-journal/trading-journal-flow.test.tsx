@@ -10,13 +10,14 @@ const api = vi.hoisted(() => ({
 }))
 vi.mock('../../src/modules/trading-journal/api/client.ts', () => ({ tradingJournalClient: api }))
 vi.mock('../../src/modules/trading-journal/components/JournalCandlestickChart.tsx', () => ({
-  JournalCandlestickChart: ({ chart }: { chart: { timeframe: string } }) => <div>chart-{chart.timeframe}</div>,
+  JournalCandlestickChart: ({ chart }: { chart: { timeframe: string; markers: Array<{ price: number }> } }) => <div>chart-{chart.timeframe}-{chart.markers[0]?.price}</div>,
 }))
 
 import { createTranslator } from '../../src/app/i18n.ts'
 import type { AuthUser } from '../../src/modules/auth/api/auth.ts'
 import { TradingJournalPage } from '../../src/modules/trading-journal/pages/TradingJournalPage.tsx'
 import { TradingJournalDetailPage } from '../../src/modules/trading-journal/pages/TradingJournalDetailPage.tsx'
+import { createPresetJournalPeriod, journalPeriodToEpochRange } from '../../src/modules/trading-journal/model/journalPeriod.ts'
 
 const t = createTranslator('ko')
 const user: AuthUser = { accountTier: 'FREE', email: 'journal@example.com', emailVerified: true, id: 'journal-user', name: 'Journal User', provider: 'google' }
@@ -27,11 +28,7 @@ beforeEach(() => {
   api.getEpisodes.mockResolvedValue({ items: [episode], nextCursor: 'opaque-next', hasMore: true })
   api.getLedger.mockResolvedValue({ items: [ledgerEvent], nextCursor: 'ledger-next', hasMore: true })
   api.getSummary.mockResolvedValue(summary)
-  api.getEpisode.mockResolvedValue({ ...episode, averageEntryPrice: 61_000, averageExitPrice: 61_100, note: '기존 메모', events: [{
-    id: 'open', sequence: 1, type: 'INITIAL_ENTRY', orderSide: 'BUY', executedAtEpochMs: 1_789_691_402_123,
-    averagePrice: 61_000, quantity: 0.1, positionQuantityAfter: 0.1, allocatedRealizedPnl: 0, allocatedCommission: 0.1,
-    charts: ['5m', '1h', '4h', '1d', '1w'].map((timeframe) => ({ timeframe, candles: [], markers: [] })),
-  }] })
+  api.getEpisode.mockResolvedValue({ ...episode, averageEntryPrice: 61_000, averageExitPrice: 61_100, note: '기존 메모', events: detailActions })
   api.saveNote.mockResolvedValue(undefined)
   api.startSync.mockResolvedValue(sync)
   api.disconnect.mockResolvedValue(undefined)
@@ -40,7 +37,7 @@ afterEach(() => { cleanup(); vi.clearAllMocks() })
 
 test('overview keeps server episode filters and independent ledger cursor navigation', async () => {
   const visitor = userEvent.setup()
-  render(<MemoryRouter initialEntries={['/trading-journal?from=2026-09-01&to=2026-10-01&symbol=BTCUSDT&positionSide=BOTH&outcome=PROFIT&eventType=FUTURES_WALLET_TRANSFER']}><TradingJournalPage {...chrome} /></MemoryRouter>)
+  render(<MemoryRouter initialEntries={['/trading-journal?from=2026-09-01&to=2026-09-30&range=custom&symbol=BTCUSDT&positionSide=BOTH&outcome=PROFIT&eventType=FUTURES_WALLET_TRANSFER']}><TradingJournalPage {...chrome} /></MemoryRouter>)
   expect(await screen.findByText('BTCUSDT')).toBeTruthy()
   expect(api.getEpisodes).toHaveBeenCalledWith(expect.objectContaining({
     fromEpochMs: Date.parse('2026-09-01T00:00:00Z'), toEpochMs: Date.parse('2026-10-01T00:00:00Z'), limit: 10,
@@ -59,21 +56,64 @@ test('overview keeps server episode filters and independent ledger cursor naviga
   await waitFor(() => expect(api.getLedger).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: 'ledger-next' }), expect.any(AbortSignal)))
 })
 
+test('one period preset refreshes summary, positions, and ledger with an inclusive end date', async () => {
+  const visitor = userEvent.setup()
+  render(<MemoryRouter initialEntries={['/trading-journal']}><TradingJournalPage {...chrome} /></MemoryRouter>)
+  expect(await screen.findByText('BTCUSDT')).toBeTruthy()
+  api.getEpisodes.mockClear()
+  api.getLedger.mockClear()
+  api.getSummary.mockClear()
+
+  const period = createPresetJournalPeriod('3m')
+  const expected = journalPeriodToEpochRange(period)
+  await visitor.click(screen.getByRole('button', { name: '3개월' }))
+
+  await waitFor(() => expect(api.getEpisodes).toHaveBeenCalledWith(expect.objectContaining(expected), expect.any(AbortSignal)))
+  expect(api.getLedger).toHaveBeenCalledWith(expect.objectContaining(expected), expect.any(AbortSignal))
+  expect(api.getSummary).toHaveBeenCalledWith(expected.fromEpochMs, expected.toEpochMs, expect.any(AbortSignal))
+  expect(screen.getByText(`${period.from} – ${period.to}`)).toBeTruthy()
+})
+
 test('active sync is restored from the connection and renders server window progress', async () => {
   api.getConnection.mockResolvedValue({ exchange: 'BINANCE', marketType: 'USD_M_FUTURES', apiKeyFingerprint: 'ABCD••••12', status: 'ACTIVE', lastSyncedAt: null, connectedAt: '2026-09-19T00:00:00Z', activeSyncId: 'sync-id' })
   api.getSync.mockResolvedValue(sync)
-  render(<MemoryRouter initialEntries={['/trading-journal?from=2026-09-01&to=2026-10-01']}><TradingJournalPage {...chrome} /></MemoryRouter>)
+  render(<MemoryRouter initialEntries={['/trading-journal?from=2026-09-01&to=2026-09-30&range=custom']}><TradingJournalPage {...chrome} /></MemoryRouter>)
   expect(await screen.findByText('3 / 6')).toBeTruthy()
   expect(api.getSync).toHaveBeenCalledWith('sync-id', expect.any(AbortSignal))
   expect(screen.getByText('요청 결과 확인 필요')).toBeTruthy()
   expect(screen.getByText('REQUEST_UNCERTAIN')).toBeTruthy()
 })
 
-test('detail offers confirmed event timeframes and saves a 4,000-character memo flow', async () => {
+test('connected users see only their session-scoped key fingerprint and never receive reusable credentials', async () => {
+  render(<MemoryRouter initialEntries={['/trading-journal?from=2026-09-01&to=2026-09-30&range=custom']}><TradingJournalPage {...chrome} /></MemoryRouter>)
+  expect(await screen.findByText(/ABCD••••12/)).toBeTruthy()
+  expect(screen.queryByLabelText('API Key')).toBeNull()
+  expect(screen.queryByLabelText('API Secret')).toBeNull()
+  expect(api.getConnection).toHaveBeenCalledWith(expect.any(AbortSignal))
+})
+
+test('detail uses one chart with an order-based action navigator and saves a 4,000-character memo flow', async () => {
   const visitor = userEvent.setup()
   render(<MemoryRouter initialEntries={['/trading-journal/4102']}><Routes><Route path="/trading-journal/:episodeId" element={<TradingJournalDetailPage {...chrome} />} /></Routes></MemoryRouter>)
-  expect(await screen.findByText('체결 타임라인')).toBeTruthy()
+  expect(await screen.findByText('매매 액션')).toBeTruthy()
+  expect(screen.getByRole('button', { name: /^1진입$/ })).toBeTruthy()
+  expect(screen.getByRole('button', { name: /추가 진입 1/ })).toBeTruthy()
+  expect(screen.getByRole('button', { name: /부분 종료 1/ })).toBeTruthy()
+  expect(screen.getByRole('button', { name: /부분 종료 2/ })).toBeTruthy()
+  expect(screen.getAllByRole('button', { name: /전체 종료/ })).toHaveLength(1)
+  expect(screen.getAllByText(/chart-/)).toHaveLength(1)
   expect(screen.getAllByRole('button').filter((button) => ['5m', '1h', '4h', '1d', '1w'].includes(button.textContent ?? '')).map((button) => button.textContent)).toEqual(['5m', '1h', '4h', '1d', '1w'])
+
+  await visitor.click(screen.getByRole('button', { name: /부분 종료 2/ }))
+  expect(screen.getByText('chart-5m-62600')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: '1h' })).toBeNull()
+  expect(screen.getByText('0.4')).toBeTruthy()
+
+  await visitor.click(screen.getByRole('button', { name: /전체 종료/ }))
+  await visitor.click(screen.getByRole('button', { name: '1h' }))
+  expect(screen.getByText('chart-1h-62800')).toBeTruthy()
+  expect(screen.getByText('3개 분할 체결')).toBeTruthy()
+  expect(screen.getByText(/수량가중 평균가/)).toBeTruthy()
   const note = screen.getByRole('textbox', { name: '포지션 메모' })
   expect(note.getAttribute('maxlength')).toBe('4000')
   await visitor.clear(note); await visitor.type(note, '수정 메모'); await visitor.click(screen.getByRole('button', { name: '메모 저장' }))
@@ -87,6 +127,16 @@ test('detail treats a nullable backend memo as an empty editable note', async ()
   const note = await screen.findByRole('textbox', { name: '포지션 메모' })
   expect((note as HTMLTextAreaElement).value).toBe('')
   expect(screen.getByText('0/4,000 · 최대 4,000자')).toBeTruthy()
+})
+
+test.each([
+  ['PROFIT', '수익'],
+  ['LOSS', '손실'],
+] as const)('%s cards use only the confirmed result label and never infer liquidation', async (result, label) => {
+  api.getEpisodes.mockResolvedValue({ items: [{ ...episode, result, netPnl: result === 'PROFIT' ? 95 : -95 }], nextCursor: null, hasMore: false })
+  render(<MemoryRouter initialEntries={['/trading-journal?from=2026-09-01&to=2026-09-30&range=custom']}><TradingJournalPage {...chrome} /></MemoryRouter>)
+  expect(await screen.findByText(label)).toBeTruthy()
+  expect(screen.queryByText('강제청산')).toBeNull()
 })
 
 const episode = {
@@ -103,6 +153,32 @@ const summary = {
   ],
 }
 const ledgerEvent = { id: '81', transactionId: '99123', eventType: 'FUTURES_WALLET_TRANSFER', incomeType: 'TRANSFER', asset: 'USDT', symbol: null, amount: 500, occurredAtEpochMs: 1_789_691_402_123, occurredAt: '2026-09-18T03:10:02.123Z' }
+const detailActions = [
+  action('entry', 1, 'INITIAL_ENTRY', '9001', 61_000, 0.1, ['5m', '1h', '4h', '1d', '1w']),
+  action('add', 2, 'SCALE_IN', '9002', 61_200, 0.2, ['5m']),
+  action('partial-1', 3, 'PARTIAL_EXIT', '9003', 62_400, 0.15, ['5m']),
+  action('partial-2', 4, 'PARTIAL_EXIT', '9004', 62_600, 0.1, ['5m'], 0.4),
+  action('final', 5, 'FINAL_EXIT', '9005', 62_800, 0.4, ['5m', '1h', '4h', '1d', '1w'], 0, 3),
+]
+function action(id: string, sequence: number, type: 'INITIAL_ENTRY' | 'SCALE_IN' | 'PARTIAL_EXIT' | 'FINAL_EXIT', orderId: string,
+  averagePrice: number, quantity: number, timeframes: string[], positionQuantityAfter = quantity, fillCount = 1) {
+  return {
+    id, sequence, type, orderId, orderSide: type === 'INITIAL_ENTRY' || type === 'SCALE_IN' ? 'BUY' : 'SELL',
+    executedAtEpochMs: 1_789_691_402_123 + sequence * 60_000, averagePrice, quantity, positionQuantityAfter,
+    allocatedRealizedPnl: type === 'PARTIAL_EXIT' || type === 'FINAL_EXIT' ? 10 : 0, allocatedCommission: 0.1,
+    fillCount, aggregated: fillCount > 1,
+    fills: Array.from({ length: fillCount }, (_, index) => ({
+      id: `${id}-${index}`, tradeId: `${id}-trade-${index}`, orderId,
+      executedAtEpochMs: 1_789_691_402_123 + sequence * 60_000 + index,
+      price: averagePrice, quantity: quantity / fillCount, commission: 0.1 / fillCount,
+      realizedPnl: 0, maker: false,
+    })),
+    charts: timeframes.map((timeframe) => ({
+      timeframe, candles: [], markers: [{ id: `${id}-${timeframe}`, eventType: type, executedAtEpochMs: 1_789_691_402_123,
+        orderSide: type === 'INITIAL_ENTRY' || type === 'SCALE_IN' ? 'BUY' : 'SELL', price: averagePrice, quantity }],
+    })),
+  }
+}
 const sync = {
   syncId: 'sync-id', type: 'INITIAL', status: 'RUNNING', from: '2023-09-20T00:00:00Z', to: '2026-09-20T00:00:00Z', importedFills: 0,
   importedLedgerEvents: 0, errorCode: null, completedWindows: 3, totalWindows: 6,
