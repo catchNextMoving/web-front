@@ -24,6 +24,7 @@ import {
 import { historyDateToEpochRange, isValidHistoryDate } from '../model/historyDate.ts'
 import { getLastValidJournalPage, journalPageSize, readJournalPage } from '../model/journalPagination.ts'
 import type { JournalEpisodeGroupBy } from '../model/journalEpisodeGroups.ts'
+import { resolveJournalGroupTimeZone } from '../model/journalTimeZone.ts'
 import styles from '../components/TradingJournal.module.css'
 
 type TradingJournalPageProps = {
@@ -34,6 +35,7 @@ type TradingJournalPageProps = {
 export function TradingJournalPage(props: TradingJournalPageProps) {
   const { locale, t } = props
   const [searchParams, setSearchParams] = useSearchParams()
+  const [groupTimeZone] = useState(() => resolveJournalGroupTimeZone())
   const defaultPeriod = useMemo(() => createPresetJournalSummaryPeriod('1m'), [])
   const period = readJournalSummaryPeriod(searchParams, defaultPeriod)
   useEffect(() => {
@@ -54,7 +56,7 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
   const walletDirection = readWalletDirection(searchParams.get('walletDirection'))
   const historyDateParam = searchParams.get('historyDate') ?? ''
   const historyDate = isValidHistoryDate(historyDateParam) ? historyDateParam : ''
-  const historyRange = useMemo(() => historyDateToEpochRange(historyDate), [historyDate])
+  const historyRange = useMemo(() => historyDateToEpochRange(historyDate, groupTimeZone), [groupTimeZone, historyDate])
   const episodePage = readJournalPage(searchParams.get('page'))
   const ledgerPage = readJournalPage(searchParams.get('ledgerPage'))
   const walletPage = readJournalPage(searchParams.get('walletPage'))
@@ -87,7 +89,7 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
   const groupBy = searchParams.get('group') === 'week' ? 'week' : 'day'
   const activeTab = searchParams.get('tab') === 'ledger' ? 'ledger'
     : searchParams.get('tab') === 'wallet' ? 'wallet' : 'episodes'
-  const flow = useTradingJournalOverview(episodeFilters, ledgerFilters, walletFilters, summaryRange)
+  const flow = useTradingJournalOverview(episodeFilters, ledgerFilters, walletFilters, summaryRange, groupTimeZone)
 
   const updateParams = useCallback((next: Record<string, string | undefined>) => {
     const params = new URLSearchParams(searchParams)
@@ -152,11 +154,13 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
             {activeTab === 'episodes' ? (
               <JournalEpisodeList currentPage={episodePage} episodeMode={episodeMode}
                 feedback={flow.episodeMutationFeedback} groupBy={groupBy}
+                groupTimeZone={groupTimeZone} hasDateFilter={Boolean(historyRange)}
                 hiddenCounts={flow.hiddenCounts} hiddenCountsStatus={flow.hiddenCountsStatus}
                 hiddenGroupScopeKey={flow.hiddenGroupScopeKey} hiddenGroups={flow.hiddenGroups} locale={locale}
                 onLoadHiddenGroup={flow.loadHiddenGroup}
                 onPageChange={(page) => updateParams({ page: page === 1 ? undefined : String(page) })}
                 onRetry={flow.reload} onUpdate={flow.updateEpisode} page={flow.episodes}
+                onShowHidden={() => updateParams({ episodeMode: 'hidden', page: undefined })}
                 pendingEpisodeIds={flow.pendingEpisodeIds} status={flow.contentStatus} t={t} />
             ) : activeTab === 'ledger' ? (
               <LedgerContent currentPage={ledgerPage} locale={locale}

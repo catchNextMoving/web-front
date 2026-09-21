@@ -67,6 +67,18 @@ describe('trading journal period contract', () => {
     expect(range?.toEpochMs - (range?.fromEpochMs ?? 0)).toBe(24 * 60 * 60 * 1_000)
   })
 
+  test('uses one IANA timezone for date filters, group keys, and DST-aware group ranges', () => {
+    const timeZone = 'America/New_York'
+    expect(journalEpisodeGroupKey('2026-09-21T02:30:00Z', 'day', timeZone)).toBe('2026-09-20')
+    expect(historyDateToEpochRange('2026-03-08', timeZone)).toEqual({
+      fromEpochMs: Date.parse('2026-03-08T05:00:00Z'),
+      toEpochMs: Date.parse('2026-03-09T04:00:00Z'),
+    })
+    expect(journalEpisodeGroupRange('2026-03-08', 'day', timeZone)).toEqual(
+      historyDateToEpochRange('2026-03-08', timeZone),
+    )
+  })
+
   test.each([
     [0, 1, []], [1, 1, [1]], [10, 10, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]],
     [11, 11, [11]], [20, 20, [11, 12, 13, 14, 15, 16, 17, 18, 19, 20]], [21, 21, [21]],
@@ -81,11 +93,11 @@ describe('trading journal period contract', () => {
   })
 
   test('groups openedAt and hidden counts by the same Asia/Seoul calendar date', () => {
-    expect(journalEpisodeGroupKey('2026-09-20T22:34:00Z', 'day')).toBe('2026-09-21')
+    expect(journalEpisodeGroupKey('2026-09-20T22:34:00Z', 'day', 'Asia/Seoul')).toBe('2026-09-21')
     expect(aggregateHiddenEpisodeCounts([
       { date: '2026-09-21', count: 2 }, { date: '2026-09-22', count: 3 },
     ], 'week')).toEqual(new Map([['2026-09-21', 5]]))
-    expect(journalEpisodeGroupRange('2026-09-21', 'day')).toEqual({
+    expect(journalEpisodeGroupRange('2026-09-21', 'day', 'Asia/Seoul')).toEqual({
       fromEpochMs: Date.parse('2026-09-20T15:00:00Z'),
       toEpochMs: Date.parse('2026-09-21T15:00:00Z'),
     })

@@ -30,7 +30,8 @@ All endpoints are under `/api/v1/trading-journal` and use the authenticated sess
 | `POST` | `/sync` | Start a sync and receive `202` |
 | `GET` | `/sync/{syncId}` | Poll every three seconds while queued/running and show six window states |
 | `GET` | `/episodes?page=1&size=10&from=&to=&symbol=&positionSide=&outcome=&important=&visibility=` | Numeric position page; normal mode uses `VISIBLE`, important mode adds `important=true`, hidden mode uses `HIDDEN` |
-| `GET` | `/episodes/hidden-counts?...&groupTimeZone=Asia/Seoul` | Count hidden episodes by KST entry date under the active position filters |
+| `GET` | `/episodes?from=&to=&limit=10&cursor=&...&visibility=HIDDEN` | Legacy cursor list for hidden episodes inside one date/week group; never mixed with numeric `page/size` |
+| `GET` | `/episodes/hidden-counts?...&groupTimeZone=` | Count hidden episodes by entry date in the browser IANA timezone under the active filters |
 | `GET` | `/episodes/{id}` | Events and timeframe charts |
 | `PATCH` | `/episodes/{id}` | Partially update independent `important`/`hidden` flags and receive important usage |
 | `PATCH` | `/episodes/{id}/memo` | `{"memo":"..."}`, up to 4,000 characters, success `204` |
@@ -45,7 +46,9 @@ Positions and ledger events default to all history and use independent `page` an
 
 Position view mode is stored as `episodeMode`: normal uses `visibility=VISIBLE`, important-only uses `important=true&visibility=VISIBLE`, and hidden uses `visibility=HIDDEN`. Changing mode resets the position page. Card and detail controls expose labelled, titled, `aria-pressed` buttons; important and hidden remain independent. Each episode blocks repeated mutations while pending, updates optimistically, rolls back on failure, and distinguishes the free-plan `409 TRADING_IMPORTANT_EPISODE_LIMIT_EXCEEDED` from transport failures. A success refreshes the active page and hidden counts, after which the existing out-of-range page correction handles a removed last card.
 
-Visible and hidden grouping both convert `openedAt` to `Asia/Seoul`. Daily backend hidden counts are aggregated to Monday-based week keys for weekly grouping. A date group can expand up to ten matching hidden episodes at a time and load more safely; the dedicated hidden mode remains the complete recovery surface.
+The browser's `Intl.DateTimeFormat().resolvedOptions().timeZone` is the single position-group timezone, with `Asia/Seoul` as fallback. Selected-date `from/to`, card/group `openedAt`, `hidden-counts.groupTimeZone`, and date/week cursor ranges all use that zone. DST boundaries convert the next local calendar midnight instead of adding a fixed 24 hours. Daily hidden counts aggregate into Monday-based week keys.
+
+Date/week footers load hidden episodes ten at a time through the legacy cursor contract, which allows the seven-day weekly range, and continue only with `nextCursor`. After a successful mutation every open panel atomically refreshes from its first cursor page, avoiding offset gaps, stale totals, and duplicates after hide, unhide, or important-filter changes. A selected date merges hidden-only keys even when no visible episode exists. Without a date filter, a numbered visible page owns only hidden-only keys between its newest and oldest visible group; an empty visible first page instead exposes the total hidden count and a route into the dedicated recovery mode.
 
 ## Sync presentation
 
@@ -92,4 +95,4 @@ npm.cmd run lint
 npm.cmd run build
 ```
 
-API tests cover important/visibility serialization, KST hidden counts, partial flag PATCH responses, fixture-mode hiding/restoration, and the existing numeric-page/chart/memo adapters. Period tests cover KST midnight-adjacent entry grouping and weekly hidden-count aggregation. Flow tests cover important/hidden modes, card/detail toggles, per-episode pending protection, free-plan 409 rollback, inline hidden expansion/restoration, mutation-driven page correction, and the existing list, memo, and chart behavior.
+API tests cover numeric important/visibility serialization, page/size-free hidden cursors with `nextCursor`, timezone hidden counts, partial flag PATCH responses, fixtures, and existing adapters. Period tests cover IANA-zone midnight and DST boundaries plus consistent list/count/date-filter ranges. Flow tests cover seven-day weekly cursor expansion, post-mutation first-page synchronization for open panels, visible-zero/hidden-N date recovery, page correction, and the existing list, memo, and chart behavior.

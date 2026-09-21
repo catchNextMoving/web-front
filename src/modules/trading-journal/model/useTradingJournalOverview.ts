@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { ApiResponseError } from '../../../shared/api/request.ts'
 import { tradingJournalClient } from '../api/client.ts'
 import type {
   ConnectBinanceInput,
   JournalConnection,
+  JournalCursorPage,
   JournalPage,
   JournalEpisode,
   JournalEpisodeFilters,
@@ -20,7 +21,8 @@ import type {
 export type JournalLoadStatus = 'loading' | 'success' | 'empty' | 'error'
 export type JournalEpisodeMutationFeedback = 'success' | 'limit' | 'error' | null
 export type JournalHiddenGroupResult = {
-  page: JournalPage<JournalEpisode> | null
+  collection: JournalCursorPage<JournalEpisode> | null
+  range: { fromEpochMs: number; toEpochMs: number }
   status: JournalLoadStatus
 }
 
@@ -29,6 +31,7 @@ export function useTradingJournalOverview(
   ledgerFilters: JournalLedgerFilters,
   walletFilters: JournalWalletFilters,
   summaryRange: { fromEpochMs: number; toEpochMs: number },
+  groupTimeZone: string,
 ) {
   const [connection, setConnection] = useState<JournalConnection | null>(null)
   const [connectionStatus, setConnectionStatus] = useState<JournalLoadStatus>('loading')
@@ -39,15 +42,16 @@ export function useTradingJournalOverview(
   const [pendingEpisodeIds, setPendingEpisodeIds] = useState<Set<string>>(() => new Set())
   const [episodeMutationFeedback, setEpisodeMutationFeedback] = useState<JournalEpisodeMutationFeedback>(null)
   const [hiddenGroups, setHiddenGroups] = useState<Record<string, JournalHiddenGroupResult>>({})
+  const hiddenGroupRequestVersions = useRef(new Map<string, number>())
   const hiddenCountFilters = useMemo(() => ({
     fromEpochMs: episodeFilters.fromEpochMs,
-    groupTimeZone: 'Asia/Seoul',
+    groupTimeZone,
     important: episodeFilters.important,
     outcome: episodeFilters.outcome,
     positionSide: episodeFilters.positionSide,
     symbol: episodeFilters.symbol,
     toEpochMs: episodeFilters.toEpochMs,
-  }), [episodeFilters])
+  }), [episodeFilters, groupTimeZone])
   const episodeRequestKey = requestKey(`${reloadKey}:${episodeReloadKey}`, episodeFilters)
   const hiddenCountRequestKey = requestKey(`${reloadKey}:${episodeReloadKey}`, hiddenCountFilters)
   const hiddenGroupFilterKey = requestKey(0, hiddenCountFilters)
@@ -79,6 +83,8 @@ export function useTradingJournalOverview(
   const walletStatus = walletResult.key === walletRequestKey ? walletResult.status : 'loading'
   const summary = summaryResult.key === summaryRequestKey ? summaryResult.summary : null
   const summaryStatus = summaryResult.key === summaryRequestKey ? summaryResult.status : 'loading'
+  const activeHiddenGroups = useMemo(() => Object.fromEntries(Object.entries(hiddenGroups)
+    .filter(([key]) => key.startsWith(`${hiddenGroupFilterKey}:`))), [hiddenGroupFilterKey, hiddenGroups])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -218,44 +224,88 @@ export function useTradingJournalOverview(
   const loadHiddenGroup = useCallback(async (
     key: string,
     range: { fromEpochMs: number; toEpochMs: number },
-    page = 1,
+    cursor?: string,
   ) => {
+    const requestVersion = beginHiddenGroupRequest(hiddenGroupRequestVersions.current, key)
     setHiddenGroups((current) => ({
       ...current,
-      [key]: { page: current[key]?.page ?? null, status: 'loading' },
+      [key]: { collection: current[key]?.collection ?? null, range, status: 'loading' },
     }))
     try {
-      const nextPage = await tradingJournalClient.getEpisodes({
-        ...episodeFilters,
+      const nextPage = await tradingJournalClient.getEpisodeCursor({
+        cursor,
         fromEpochMs: Math.max(range.fromEpochMs, episodeFilters.fromEpochMs ?? range.fromEpochMs),
-        page,
-        size: 10,
+        important: episodeFilters.important,
+        limit: 10,
+        outcome: episodeFilters.outcome,
+        positionSide: episodeFilters.positionSide,
+        symbol: episodeFilters.symbol,
         toEpochMs: Math.min(range.toEpochMs, episodeFilters.toEpochMs ?? range.toEpochMs),
         visibility: 'HIDDEN',
       })
+      if (hiddenGroupRequestVersions.current.get(key) !== requestVersion) return
       setHiddenGroups((current) => {
-        const previous = current[key]?.page
+        const previous = current[key]?.collection
+        const items = cursor && previous
+          ? uniqueEpisodes([...previous.items, ...nextPage.items])
+          : nextPage.items
         return {
           ...current,
           [key]: {
-            page: page > 1 && previous
-              ? { ...nextPage, items: [...previous.items, ...nextPage.items] }
-              : nextPage,
-            status: nextPage.items.length ? 'success' : 'empty',
+            collection: { ...nextPage, items },
+            range,
+            status: items.length ? 'success' : 'empty',
           },
         }
       })
     } catch {
+      if (hiddenGroupRequestVersions.current.get(key) !== requestVersion) return
       setHiddenGroups((current) => ({
         ...current,
-        [key]: { page: current[key]?.page ?? null, status: 'error' },
+        [key]: { collection: current[key]?.collection ?? null, range, status: 'error' },
       }))
     }
   }, [episodeFilters])
 
+  const refreshLoadedHiddenGroups = useCallback(async () => {
+    const entries = Object.entries(hiddenGroups).filter(([key]) => key.startsWith(`${hiddenGroupFilterKey}:`))
+    if (!entries.length) return
+    const requestVersions = new Map(entries.map(([key]) => [
+      key, beginHiddenGroupRequest(hiddenGroupRequestVersions.current, key),
+    ]))
+    const activeKeys = new Set(entries.map(([key]) => key))
+    setHiddenGroups((current) => Object.fromEntries(Object.entries(current).map(([key, result]) => [key,
+      activeKeys.has(key) ? { ...result, status: 'loading' } : result,
+    ])))
+    const refreshed = await Promise.all(entries.map(async ([key, result]) => {
+      try {
+        const collection = await tradingJournalClient.getEpisodeCursor({
+          fromEpochMs: Math.max(result.range.fromEpochMs, episodeFilters.fromEpochMs ?? result.range.fromEpochMs),
+          important: episodeFilters.important,
+          limit: 10,
+          outcome: episodeFilters.outcome,
+          positionSide: episodeFilters.positionSide,
+          symbol: episodeFilters.symbol,
+          toEpochMs: Math.min(result.range.toEpochMs, episodeFilters.toEpochMs ?? result.range.toEpochMs),
+          visibility: 'HIDDEN',
+        })
+        return [key, {
+          collection,
+          range: result.range,
+          status: collection.items.length ? 'success' : 'empty',
+        }, requestVersions.get(key)] as const
+      } catch {
+        return [key, { ...result, status: 'error' }, requestVersions.get(key)] as const
+      }
+    }))
+    const accepted = refreshed.filter(([key, , version]) => hiddenGroupRequestVersions.current.get(key) === version)
+      .map(([key, result]) => [key, result] as const)
+    if (accepted.length) setHiddenGroups((current) => ({ ...current, ...Object.fromEntries(accepted) }))
+  }, [episodeFilters, hiddenGroupFilterKey, hiddenGroups])
+
   const updateEpisode = useCallback(async (id: string, input: JournalEpisodeUpdate) => {
     if (pendingEpisodeIds.has(id)) return false
-    const previous = findEpisode(id, episodeResult.page, hiddenGroups)
+    const previous = findEpisode(id, episodeResult.page, activeHiddenGroups)
     setEpisodeMutationFeedback(null)
     setPendingEpisodeIds((current) => new Set(current).add(id))
     patchEpisodeState(id, input, setEpisodeResult, setHiddenGroups)
@@ -265,6 +315,7 @@ export function useTradingJournalOverview(
       patchEpisodeState(id, next, setEpisodeResult, setHiddenGroups, episodeFilters)
       setEpisodeMutationFeedback('success')
       setEpisodeReloadKey((value) => value + 1)
+      await refreshLoadedHiddenGroups()
       return true
     } catch (error) {
       if (previous) patchEpisodeState(id, previous, setEpisodeResult, setHiddenGroups)
@@ -278,7 +329,7 @@ export function useTradingJournalOverview(
         return next
       })
     }
-  }, [episodeFilters, episodeResult.page, hiddenGroups, pendingEpisodeIds])
+  }, [activeHiddenGroups, episodeFilters, episodeResult.page, pendingEpisodeIds, refreshLoadedHiddenGroups])
 
   return {
     connect,
@@ -292,7 +343,7 @@ export function useTradingJournalOverview(
     hiddenCounts,
     hiddenCountsStatus,
     hiddenGroupScopeKey: hiddenGroupFilterKey,
-    hiddenGroups,
+    hiddenGroups: activeHiddenGroups,
     ledger,
     ledgerStatus,
     reload: () => {
@@ -332,13 +383,11 @@ function patchEpisodeState(
         .filter((item) => !filters || matchesEpisodeView(item, filters)),
     },
   } : current)
-  setHiddenGroups((current) => Object.fromEntries(Object.entries(current).map(([key, result]) => [key, result.page ? {
+  setHiddenGroups((current) => Object.fromEntries(Object.entries(current).map(([key, result]) => [key, result.collection ? {
     ...result,
-    page: {
-      ...result.page,
-      items: result.page.items
-        .map((item) => item.id === id ? { ...item, ...patch } : item)
-        .filter((item) => !filters || item.hidden),
+    collection: {
+      ...result.collection,
+      items: result.collection.items.map((item) => item.id === id ? { ...item, ...patch } : item),
     },
   } : result])))
 }
@@ -349,7 +398,7 @@ function findEpisode(
   hiddenGroups: Record<string, JournalHiddenGroupResult>,
 ) {
   const episode = page?.items.find((item) => item.id === id)
-    ?? Object.values(hiddenGroups).flatMap((result) => result.page?.items ?? []).find((item) => item.id === id)
+    ?? Object.values(hiddenGroups).flatMap((result) => result.collection?.items ?? []).find((item) => item.id === id)
   return episode ? { hidden: episode.hidden, important: episode.important } : null
 }
 
@@ -365,4 +414,14 @@ function isAbort(error: unknown) {
 
 function requestKey(reloadKey: number | string, filters: object) {
   return `${reloadKey}:${JSON.stringify(filters)}`
+}
+
+function uniqueEpisodes(items: JournalEpisode[]) {
+  return Array.from(new Map(items.map((item) => [item.id, item])).values())
+}
+
+function beginHiddenGroupRequest(versions: Map<string, number>, key: string) {
+  const version = (versions.get(key) ?? 0) + 1
+  versions.set(key, version)
+  return version
 }
