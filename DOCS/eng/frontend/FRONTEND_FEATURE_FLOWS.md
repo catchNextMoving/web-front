@@ -395,6 +395,16 @@ An authenticated user opens `/trading-journal` to review the read-only API conne
 
 See the [trading journal frontend contract](../trading-journal/TRADING_JOURNAL_FRONTEND.md) for the confirmed API and fixture workflow.
 
+## Admin Trading Journal Entitlement
+
+1. An ADMIN user opens `/admin/users` from the trading-journal entitlement card on `/admin`.
+2. Search by email, nickname, or name and select a target from the server-paginated list. A raw user ID is never entered directly.
+3. Review the search account tier, configured/effective journal tiers, and current retention limits separately. No configuration remains distinct from an explicit FREE.
+4. Choose FREE or PAID, optional validity timestamps, and a source of at most 40 characters, then select the confirmation containing the target ID and email before saving.
+5. Review the explicit success or failure state. PAID backfill and FREE downgrade or expiration pruning are applied asynchronously on the next trading-journal sync.
+
+See the [trading journal admin entitlement contract](../admin/TRADING_JOURNAL_ENTITLEMENT.md) for the detailed API and fixture workflow.
+
 ## Admin Monthly Gap Recovery
 
 1. An ADMIN user opens `/admin` → Binance batch operations → Manual execution → Monthly gap recovery.

@@ -12,6 +12,9 @@ const adminKo = {
   'admin.batchTitle': 'Binance 배치 운영',
   'admin.batchDescription': '일일 배치와 월별 누락분 복구를 실행하고, 처리 상태와 심볼 생명주기를 확인합니다.',
   'admin.openDashboard': '대시보드 열기',
+  'admin.usersTitle': '사용자 거래일지 권한',
+  'admin.usersDescription': '사용자를 검색하고 거래일지 보존 등급과 기간을 확인·설정합니다.',
+  'admin.openUsers': '사용자 권한 열기',
 } as const
 
 const adminEn: Record<AdminMessageKey, string> = {
@@ -24,6 +27,9 @@ const adminEn: Record<AdminMessageKey, string> = {
   'admin.batchTitle': 'Binance batch operations',
   'admin.batchDescription': 'Run daily batches and monthly gap recovery, and review processing status and symbol lifecycle.',
   'admin.openDashboard': 'Open dashboard',
+  'admin.usersTitle': 'User journal access',
+  'admin.usersDescription': 'Find users and manage their journal retention tier and validity period.',
+  'admin.openUsers': 'Open user access',
 }
 
 export const adminMessages: LocalizedMessages<AdminMessageKey> = {

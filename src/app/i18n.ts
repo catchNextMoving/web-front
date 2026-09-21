@@ -2,6 +2,7 @@ import { accountMessages, type AccountMessageKey } from '../modules/account/mess
 import { adminMessages, type AdminMessageKey } from '../modules/admin/messages'
 import { adminBatchMessages, type AdminBatchMessageKey } from '../modules/admin/messages'
 import { adminMonthlyMessages, type AdminMonthlyMessageKey } from '../modules/admin/messages'
+import { adminUsersMessages, type AdminUsersMessageKey } from '../modules/admin/messages'
 import { authMessages, type AuthMessageKey } from '../modules/auth/messages'
 import { chartSearchMessages, type ChartSearchMessageKey } from '../modules/search/messages'
 import { commonMessages, type CommonMessageKey } from '../shared/i18n/common'
@@ -25,6 +26,7 @@ type MessageKey =
   | AdminMessageKey
   | AdminBatchMessageKey
   | AdminMonthlyMessageKey
+  | AdminUsersMessageKey
   | CommonMessageKey
   | CommunityMessageKey
   | AuthMessageKey
@@ -43,6 +45,7 @@ export const messages: Record<Locale, Record<MessageKey, string>> = {
     ...adminMessages.ko,
     ...adminBatchMessages.ko,
     ...adminMonthlyMessages.ko,
+    ...adminUsersMessages.ko,
     ...commonMessages.ko,
     ...communityMessages.ko,
     ...authMessages.ko,
@@ -60,6 +63,7 @@ export const messages: Record<Locale, Record<MessageKey, string>> = {
     ...adminMessages.en,
     ...adminBatchMessages.en,
     ...adminMonthlyMessages.en,
+    ...adminUsersMessages.en,
     ...commonMessages.en,
     ...communityMessages.en,
     ...authMessages.en,
