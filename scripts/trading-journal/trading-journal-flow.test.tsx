@@ -209,7 +209,7 @@ test('weekly hidden expansion uses a seven-day cursor range and nextCursor for m
   expect(api.getEpisodeCursor).toHaveBeenNthCalledWith(2, expect.objectContaining({ cursor: 'week-cursor-1' }))
 })
 
-test('a day hidden group adds a cutoff safety margin once and preserves its cursor filter', async () => {
+test('a day hidden group retries a failed next cursor with its saved cutoff range and items', async () => {
   const visitor = userEvent.setup()
   const hiddenEpisode = { ...episode, hidden: true, id: 'hidden-day-cutoff', symbol: 'ETHUSDT' }
   const nextHiddenEpisode = { ...episode, hidden: true, id: 'hidden-day-cutoff-next', symbol: 'SOLUSDT' }
@@ -226,6 +226,7 @@ test('a day hidden group adds a cutoff safety margin once and preserves its curs
       if (filters.fromEpochMs < earliestAllowedAt + 5_000) throw new Error('cutoff advanced')
       return { items: [hiddenEpisode], nextCursor: 'day-cutoff-next', hasMore: true }
     })
+    .mockRejectedValueOnce(new Error('temporary network failure'))
     .mockResolvedValueOnce({ items: [nextHiddenEpisode], nextCursor: null, hasMore: false })
   render(<MemoryRouter initialEntries={['/trading-journal']}><TradingJournalPage {...chrome} /></MemoryRouter>)
 
@@ -237,10 +238,17 @@ test('a day hidden group adds a cutoff safety margin once and preserves its curs
     fromEpochMs: earliestAllowedAt + 5_000, toEpochMs: range.toEpochMs, visibility: 'HIDDEN',
   }))
   await visitor.click(screen.getByRole('button', { name: '숨긴 거래 더 보기' }))
-  expect(await screen.findByText('SOLUSDT')).toBeTruthy()
+  expect(await screen.findByRole('alert')).toBeTruthy()
+  expect(screen.getByText('ETHUSDT')).toBeTruthy()
   expect(api.getEpisodeCursor).toHaveBeenNthCalledWith(3, expect.objectContaining({
     cursor: 'day-cutoff-next', fromEpochMs: earliestAllowedAt + 5_000, toEpochMs: range.toEpochMs,
   }))
+  await visitor.click(screen.getByRole('button', { name: '다시 불러오기' }))
+  expect(await screen.findByText('SOLUSDT')).toBeTruthy()
+  expect(api.getEpisodeCursor).toHaveBeenNthCalledWith(4, expect.objectContaining({
+    cursor: 'day-cutoff-next', fromEpochMs: earliestAllowedAt + 5_000, toEpochMs: range.toEpochMs,
+  }))
+  expect(screen.getAllByText('ETHUSDT')).toHaveLength(1)
 })
 
 test('a week hidden group clamps the policy cutoff once without a retry loop', async () => {

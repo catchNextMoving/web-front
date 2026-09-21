@@ -112,7 +112,11 @@ export function JournalEpisodeList({ currentPage, episodeMode, feedback, groupBy
           {expanded ? <div className={styles.hiddenGroupPanel} id={panelId}>
             {hiddenGroup?.status === 'loading' ? <p role="status">{t('journal.hidden.loading')}</p> : null}
             {hiddenGroup?.status === 'error' ? <p role="alert">{t('journal.hidden.error')} <button className={styles.textButton}
-              onClick={() => void onLoadHiddenGroup(stateKey, journalEpisodeGroupRange(group.key, groupBy, groupTimeZone))} type="button">{t('journal.episodes.retry')}</button></p> : null}
+              onClick={() => void onLoadHiddenGroup(
+                stateKey,
+                hiddenGroup.range ?? journalEpisodeGroupRange(group.key, groupBy, groupTimeZone),
+                hiddenGroup.collection?.nextCursor ?? undefined,
+              )} type="button">{t('journal.episodes.retry')}</button></p> : null}
             {hiddenGroup?.collection?.items.map((episode) => <EpisodeCard episode={episode} groupTimeZone={groupTimeZone} key={episode.id} locale={locale}
               onUpdate={onUpdate} pending={pendingEpisodeIds.has(episode.id)} t={t} />)}
             {hiddenGroup?.collection?.hasMore && hiddenGroup.collection.nextCursor ? <button className={styles.secondaryButton} disabled={hiddenGroup.status === 'loading'}
