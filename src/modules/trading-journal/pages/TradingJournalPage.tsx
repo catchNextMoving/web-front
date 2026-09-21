@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import type { AuthUser } from '../../auth/api'
 import { AppHeader, BusinessFooter } from '../../shell/ui'
@@ -11,6 +11,13 @@ import type {
   JournalResult, JournalSummary, JournalSync,
 } from '../api/tradingJournal.ts'
 import { JournalSummaryChart } from '../components/JournalSummaryChart.tsx'
+import { JournalPeriodControls } from '../components/JournalPeriodControls.tsx'
+import {
+  createPresetJournalPeriod,
+  journalPeriodToEpochRange,
+  readJournalPeriod,
+  type JournalPeriod,
+} from '../model/journalPeriod.ts'
 import styles from '../components/TradingJournal.module.css'
 
 type TradingJournalPageProps = {
@@ -21,17 +28,25 @@ type TradingJournalPageProps = {
 export function TradingJournalPage(props: TradingJournalPageProps) {
   const { locale, t } = props
   const [searchParams, setSearchParams] = useSearchParams()
-  const defaultRange = useMemo(() => lastThirtyDays(), [])
-  const fromDate = searchParams.get('from') || defaultRange.from
-  const toDate = searchParams.get('to') || defaultRange.to
+  const defaultPeriod = useMemo(() => createPresetJournalPeriod('1m'), [])
+  const period = readJournalPeriod(searchParams, defaultPeriod)
+  useEffect(() => {
+    if (searchParams.get('from') === period.from
+      && searchParams.get('to') === period.to
+      && searchParams.get('range') === period.preset) return
+    const params = new URLSearchParams(searchParams)
+    params.set('from', period.from)
+    params.set('to', period.to)
+    params.set('range', period.preset)
+    setSearchParams(params, { replace: true })
+  }, [period.from, period.preset, period.to, searchParams, setSearchParams])
   const symbol = searchParams.get('symbol')?.trim().toUpperCase() || undefined
   const positionSide = readPositionSide(searchParams.get('positionSide'))
   const outcome = readOutcome(searchParams.get('outcome'))
   const eventType = readLedgerEventType(searchParams.get('eventType'))
   const episodeCursor = searchParams.get('cursor') || undefined
   const ledgerCursor = searchParams.get('ledgerCursor') || undefined
-  const fromEpochMs = Date.parse(`${fromDate}T00:00:00Z`)
-  const toEpochMs = Date.parse(`${toDate}T00:00:00Z`)
+  const { fromEpochMs, toEpochMs } = journalPeriodToEpochRange(period)
   const episodeFilters = useMemo<JournalEpisodeFilters>(() => ({
     cursor: episodeCursor,
     fromEpochMs,
@@ -60,6 +75,18 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
     setSearchParams(params)
   }
 
+  function applyPeriod(nextPeriod: JournalPeriod) {
+    updateParams({
+      cursor: undefined,
+      from: nextPeriod.from,
+      ledgerCursor: undefined,
+      ledgerTrail: undefined,
+      range: nextPeriod.preset,
+      to: nextPeriod.to,
+      trail: undefined,
+    })
+  }
+
   return (
     <section className={styles.page}>
       <div className={styles.shell}>
@@ -71,15 +98,16 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
           <ConnectionCard connection={flow.connection} locale={locale} mutationStatus={flow.connectionMutationStatus}
             onConnect={flow.connect} onDisconnect={flow.disconnect} onStartSync={flow.startSync}
             status={flow.connectionStatus} sync={flow.sync} t={t} />
-          {flow.summary ? <SummaryPanel locale={locale} summary={flow.summary} t={t} /> : null}
+          <JournalPeriodControls key={`${period.from}|${period.to}`} onApply={applyPeriod} period={period} t={t} />
+          <SummaryPanel locale={locale} status={flow.summaryStatus} summary={flow.summary} t={t} />
           <section className={styles.contentPanel}>
             <nav aria-label={t('journal.title')} className={styles.tabs}>
               <button className={activeTab === 'episodes' ? styles.activeTab : undefined} onClick={() => updateParams({ tab: undefined })} type="button">{t('journal.tab.episodes')}</button>
               <button className={activeTab === 'ledger' ? styles.activeTab : undefined} onClick={() => updateParams({ tab: 'ledger' })} type="button">{t('journal.tab.ledger')}</button>
             </nav>
-            <JournalFilters activeTab={activeTab} eventType={eventType} fromDate={fromDate} groupBy={groupBy}
-              key={[activeTab, eventType, fromDate, groupBy, outcome, positionSide, symbol, toDate].join('|')}
-              onApply={updateParams} outcome={outcome} positionSide={positionSide} symbol={symbol ?? ''} t={t} toDate={toDate} />
+            <JournalFilters activeTab={activeTab} eventType={eventType} groupBy={groupBy}
+              key={[activeTab, eventType, groupBy, outcome, positionSide, symbol].join('|')}
+              onApply={updateParams} outcome={outcome} positionSide={positionSide} symbol={symbol ?? ''} t={t} />
             {activeTab === 'episodes' ? (
               <EpisodesContent groupBy={groupBy} locale={locale} onNext={() => {
                 if (!flow.episodes?.nextCursor) return
@@ -171,7 +199,14 @@ function ConnectionCard({ connection, locale, mutationStatus, onConnect, onDisco
   </section>
 }
 
-function SummaryPanel({ locale, summary, t }: { locale: Locale; summary: JournalSummary; t: Translator }) {
+function SummaryPanel({ locale, status, summary, t }: {
+  locale: Locale
+  status: 'loading' | 'success' | 'empty' | 'error'
+  summary: JournalSummary | null
+  t: Translator
+}) {
+  if (status === 'loading') return <section className={styles.summaryPanel}><Skeleton count={2} label={t('journal.summary.loading')} /></section>
+  if (status === 'error' || !summary) return <section className={styles.summaryPanel}><State title={t('journal.summary.errorTitle')} description={t('journal.summary.errorDescription')} t={t} /></section>
   const metrics: Array<[Parameters<Translator>[0], number]> = [
     ['journal.summary.realizedPnl', summary.realizedPnl], ['journal.summary.fee', -Math.abs(summary.fee)],
     ['journal.summary.funding', summary.funding], ['journal.summary.deposits', summary.deposits],
@@ -185,14 +220,13 @@ function SummaryPanel({ locale, summary, t }: { locale: Locale; summary: Journal
   </div><JournalSummaryChart locale={locale} summary={summary} t={t} /></section>
 }
 
-function JournalFilters({ activeTab, eventType, fromDate, groupBy, onApply, outcome, positionSide, symbol, t, toDate }: {
-  activeTab: 'episodes' | 'ledger'; eventType?: JournalLedgerEventType; fromDate: string; groupBy: 'day' | 'week'
+function JournalFilters({ activeTab, eventType, groupBy, onApply, outcome, positionSide, symbol, t }: {
+  activeTab: 'episodes' | 'ledger'; eventType?: JournalLedgerEventType; groupBy: 'day' | 'week'
   onApply: (values: Record<string, string | undefined>) => void; outcome?: JournalResult
-  positionSide?: JournalEpisodePositionSide; symbol: string; t: Translator; toDate: string
+  positionSide?: JournalEpisodePositionSide; symbol: string; t: Translator
 }) {
   const [draft, setDraft] = useState({
-    eventType: eventType ?? '', from: fromDate, group: groupBy, outcome: outcome ?? '',
-    positionSide: positionSide ?? '', symbol, to: toDate,
+    eventType: eventType ?? '', group: groupBy, outcome: outcome ?? '', positionSide: positionSide ?? '', symbol,
   })
   return <form className={styles.filters} onSubmit={(event) => {
     event.preventDefault()
@@ -208,8 +242,6 @@ function JournalFilters({ activeTab, eventType, fromDate, groupBy, onApply, outc
       trail: undefined,
     })
   }}>
-    <label className={styles.field}><span>{t('journal.filters.from')}</span><input onChange={(event) => setDraft((value) => ({ ...value, from: event.target.value }))} type="date" value={draft.from} /></label>
-    <label className={styles.field}><span>{t('journal.filters.to')}</span><input onChange={(event) => setDraft((value) => ({ ...value, to: event.target.value }))} type="date" value={draft.to} /></label>
     {activeTab === 'episodes' ? <>
       <label className={styles.field}><span>{t('journal.filters.symbol')}</span><input onChange={(event) => setDraft((value) => ({ ...value, symbol: event.target.value }))} placeholder="BTCUSDT" value={draft.symbol} /></label>
       <label className={styles.field}><span>{t('journal.filters.side')}</span><select onChange={(event) => setDraft((value) => ({ ...value, positionSide: event.target.value }))} value={draft.positionSide}>
@@ -299,7 +331,6 @@ function readCursorTrail(value: string | null): string[] { try { const parsed: u
 function readPositionSide(value: string | null): JournalEpisodePositionSide | undefined { return value === 'BOTH' || value === 'LONG' || value === 'SHORT' ? value : undefined }
 function readOutcome(value: string | null): JournalResult | undefined { return value === 'PROFIT' || value === 'LOSS' || value === 'BREAKEVEN' ? value : undefined }
 function readLedgerEventType(value: string | null): JournalLedgerEventType | undefined { return value === 'FUNDING_FEE' || value === 'FUTURES_WALLET_TRANSFER' || value === 'OTHER' ? value : undefined }
-function lastThirtyDays() { const to = new Date(); to.setUTCDate(to.getUTCDate() + 1); const from = new Date(to); from.setUTCDate(from.getUTCDate() - 30); return { from: from.toISOString().slice(0, 10), to: to.toISOString().slice(0, 10) } }
 function formatDateTime(value: string | null | undefined, locale: Locale) { return value ? new Intl.DateTimeFormat(locale === 'ko' ? 'ko-KR' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—' }
 function formatNumber(value: number, locale: Locale) { return new Intl.NumberFormat(locale === 'ko' ? 'ko-KR' : 'en-US', { maximumFractionDigits: 8 }).format(value) }
 function formatOptionalNumber(value: number | null, locale: Locale) { return value === null ? '—' : formatNumber(value, locale) }

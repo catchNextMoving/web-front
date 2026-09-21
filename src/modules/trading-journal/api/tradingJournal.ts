@@ -100,10 +100,23 @@ export type JournalEventChart = {
   markers: JournalFillMarker[]
 }
 
+export type JournalActionFill = {
+  id: string
+  tradeId: string
+  orderId: string
+  executedAtEpochMs: number
+  price: number
+  quantity: number
+  commission: number
+  realizedPnl: number
+  maker: boolean
+}
+
 export type JournalTradeEvent = {
   id: string
   sequence: number
   type: JournalTradeEventType
+  orderId: string
   orderSide: JournalOrderSide
   executedAtEpochMs: number
   averagePrice: number
@@ -111,6 +124,9 @@ export type JournalTradeEvent = {
   positionQuantityAfter: number
   allocatedRealizedPnl: number
   allocatedCommission: number
+  fillCount: number
+  aggregated: boolean
+  fills: JournalActionFill[]
   charts: JournalEventChart[]
 }
 
@@ -220,7 +236,20 @@ type WireEvent = {
   }
   charts: Partial<Record<JournalTimeframe, WireChart>>
 }
-type WireEpisodeDetail = { episode: WireEpisode; events: WireEvent[] }
+type WirePresentationAction = {
+  id: string; sequence: number; type: JournalTradeEventType; orderId: number; fillCount: number
+  totalAllocatedQuantity: number; weightedAveragePrice: number
+  summedAllocatedRealizedPnl: number; summedAllocatedCommission: number
+  firstExecutedAtEpochMs: number; lastExecutedAtEpochMs: number; positionQuantityAfter: number
+  aggregated: boolean; representativeEventSequence: number
+  charts: Partial<Record<JournalTimeframe, WireChart>>
+}
+type WireEpisodeDetail = {
+  episode: WireEpisode
+  presentationActions?: WirePresentationAction[]
+  actions?: WirePresentationAction[]
+  events?: WireEvent[]
+}
 type WireEpisodeList = { items: WireEpisode[]; nextCursor: string | null; hasMore: boolean }
 type WireLedgerEvent = {
   id: number; transactionId: number; eventType: JournalLedgerEventType; incomeType: string
@@ -301,32 +330,118 @@ export function adaptEpisode(episode: WireEpisode): JournalEpisode {
 
 export function adaptEpisodeDetail(response: WireEpisodeDetail): JournalEpisodeDetail {
   const base = adaptEpisode(response.episode)
-  const events = response.events.map((event): JournalTradeEvent => ({
-    id: `${response.episode.id}-${event.sequence}`, sequence: event.sequence, type: event.type,
-    orderSide: event.fill.side, executedAtEpochMs: event.fill.executedAtEpochMs,
-    averagePrice: event.fill.price, quantity: event.allocatedQuantity,
-    positionQuantityAfter: event.positionQuantityAfter,
-    allocatedRealizedPnl: event.allocatedRealizedPnl,
-    allocatedCommission: event.allocatedCommission,
-    charts: Object.values(event.charts).filter((chart): chart is WireChart => Boolean(chart)).map((chart) => ({
-      timeframe: chart.timeframe,
-      candles: chart.candles.map((candle) => ({
-        time: candle.openTimeEpochSeconds, closeTime: candle.closeTimeEpochSeconds,
-        open: candle.open, high: candle.high, low: candle.low, close: candle.close, volume: candle.volume,
-      })),
-      markers: [{
-        id: `${event.fill.id}-${chart.timeframe}`, executedAtEpochMs: chart.marker.executedAtEpochMs,
-        price: chart.marker.price, quantity: event.fill.quantity,
-        orderSide: event.fill.side, eventType: event.type,
-      }],
-    })),
-  }))
+  const presentationActions = response.actions ?? response.presentationActions
+  const events = presentationActions
+    ? presentationActions.map((action) => adaptPresentationAction(action, response.events ?? [], base.direction))
+    : aggregateLegacyEvents(response.episode.id, response.events ?? [])
   const entries = events.filter((event) => event.type === 'INITIAL_ENTRY' || event.type === 'SCALE_IN')
   const exits = events.filter((event) => event.type === 'PARTIAL_EXIT' || event.type === 'FINAL_EXIT')
   return {
     ...base, averageEntryPrice: weightedAverage(entries), averageExitPrice: weightedAverage(exits),
-    fillCount: events.length, note: response.episode.memo ?? '', events,
+    fillCount: events.reduce((sum, event) => sum + event.fillCount, 0), note: response.episode.memo ?? '', events,
   }
+}
+
+function adaptPresentationAction(action: WirePresentationAction, rawEvents: WireEvent[], direction: JournalPositionSide): JournalTradeEvent {
+  const matchingEvents = rawEvents
+    .filter((event) => event.fill.orderId === action.orderId && event.sequence <= action.representativeEventSequence)
+    .sort((left, right) => left.sequence - right.sequence)
+    .slice(-action.fillCount)
+  const representative = rawEvents.find((event) => event.sequence === action.representativeEventSequence)
+    ?? matchingEvents.at(-1)
+  const orderSide = representative?.fill.side ?? inferOrderSide(action.type, direction)
+  return {
+    id: action.id,
+    sequence: action.sequence,
+    type: action.type,
+    orderId: String(action.orderId),
+    orderSide,
+    executedAtEpochMs: action.lastExecutedAtEpochMs,
+    averagePrice: action.weightedAveragePrice,
+    quantity: action.totalAllocatedQuantity,
+    positionQuantityAfter: action.positionQuantityAfter,
+    allocatedRealizedPnl: action.summedAllocatedRealizedPnl,
+    allocatedCommission: action.summedAllocatedCommission,
+    fillCount: action.fillCount,
+    aggregated: action.aggregated,
+    fills: matchingEvents.map((event) => adaptActionFill(event.fill)),
+    charts: adaptActionCharts(action.charts, {
+      id: action.id,
+      eventType: action.type,
+      executedAtEpochMs: action.lastExecutedAtEpochMs,
+      orderSide,
+      price: action.weightedAveragePrice,
+      quantity: action.totalAllocatedQuantity,
+    }),
+  }
+}
+
+function aggregateLegacyEvents(episodeId: number, events: WireEvent[]): JournalTradeEvent[] {
+  const grouped = new Map<number, WireEvent[]>()
+  const orderedEvents = [...events].sort((left, right) => left.sequence - right.sequence)
+  orderedEvents.forEach((event) => {
+    const group = grouped.get(event.fill.orderId) ?? []
+    group.push(event)
+    grouped.set(event.fill.orderId, group)
+  })
+  return [...grouped.entries()].map(([orderId, group]) => {
+    const ordered = [...group].sort((left, right) => left.fill.executedAtEpochMs - right.fill.executedAtEpochMs)
+    const first = ordered[0]
+    const last = ordered.at(-1) ?? first
+    const type = ordered.some((event) => event.type === 'FINAL_EXIT') ? 'FINAL_EXIT' : last.type
+    const quantity = ordered.reduce((sum, event) => sum + event.allocatedQuantity, 0)
+    const averagePrice = quantity
+      ? ordered.reduce((sum, event) => sum + event.fill.price * event.allocatedQuantity, 0) / quantity
+      : last.fill.price
+    return {
+      id: `${episodeId}-${orderId}-${first.sequence}`,
+      sequence: first.sequence,
+      type,
+      orderId: String(orderId),
+      orderSide: last.fill.side,
+      executedAtEpochMs: last.fill.executedAtEpochMs,
+      averagePrice,
+      quantity,
+      positionQuantityAfter: last.positionQuantityAfter,
+      allocatedRealizedPnl: ordered.reduce((sum, event) => sum + event.allocatedRealizedPnl, 0),
+      allocatedCommission: ordered.reduce((sum, event) => sum + event.allocatedCommission, 0),
+      fillCount: ordered.length,
+      aggregated: ordered.length > 1,
+      fills: ordered.map((event) => adaptActionFill(event.fill)),
+      charts: adaptActionCharts(last.charts, {
+        id: `${episodeId}-${orderId}`,
+        eventType: type,
+        executedAtEpochMs: last.fill.executedAtEpochMs,
+        orderSide: last.fill.side,
+        price: averagePrice,
+        quantity,
+      }),
+    }
+  })
+}
+
+function inferOrderSide(type: JournalTradeEventType, direction: JournalPositionSide): JournalOrderSide {
+  const isEntry = type === 'INITIAL_ENTRY' || type === 'SCALE_IN'
+  return direction === 'LONG' ? (isEntry ? 'BUY' : 'SELL') : (isEntry ? 'SELL' : 'BUY')
+}
+
+function adaptActionFill(fill: WireEvent['fill']): JournalActionFill {
+  return {
+    id: String(fill.id), tradeId: String(fill.tradeId), orderId: String(fill.orderId),
+    executedAtEpochMs: fill.executedAtEpochMs, price: fill.price, quantity: fill.quantity,
+    commission: fill.commission, realizedPnl: fill.realizedPnl, maker: fill.maker,
+  }
+}
+
+function adaptActionCharts(charts: Partial<Record<JournalTimeframe, WireChart>>, marker: JournalFillMarker) {
+  return Object.values(charts).filter((chart): chart is WireChart => Boolean(chart)).map((chart) => ({
+    timeframe: chart.timeframe,
+    candles: chart.candles.map((candle) => ({
+      time: candle.openTimeEpochSeconds, closeTime: candle.closeTimeEpochSeconds,
+      open: candle.open, high: candle.high, low: candle.low, close: candle.close, volume: candle.volume,
+    })),
+    markers: [{ ...marker, id: `${marker.id}-${chart.timeframe}` }],
+  }))
 }
 
 function adaptSummary(summary: WireSummary): JournalSummary {

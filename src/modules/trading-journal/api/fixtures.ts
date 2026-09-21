@@ -79,6 +79,7 @@ export function createFixtureTradingJournalClient(): TradingJournalClient {
         ...value,
         averageEntryPrice: weightedAverage(events.filter((event) => event.type === 'INITIAL_ENTRY' || event.type === 'SCALE_IN')),
         averageExitPrice: weightedAverage(events.filter((event) => event.type === 'PARTIAL_EXIT' || event.type === 'FINAL_EXIT')),
+        fillCount: events.reduce((sum, event) => sum + event.fillCount, 0),
         note: fixtureNotes.get(value.id) ?? '',
         events,
       })
@@ -104,23 +105,33 @@ function eventFixtures(value: JournalEpisode): JournalTradeEvent[] {
   const opened = Date.parse(value.openedAt)
   const closed = Date.parse(value.closedAt ?? value.openedAt)
   const middle = opened + Math.floor((closed - opened) * 0.42)
-  const reduce = opened + Math.floor((closed - opened) * 0.76)
+  const firstReduce = opened + Math.floor((closed - opened) * 0.68)
+  const secondReduce = opened + Math.floor((closed - opened) * 0.76)
   const long = value.direction === 'LONG'
   return [
-    event(1, 'INITIAL_ENTRY', long ? 'BUY' : 'SELL', opened, 61240.5, 0.42, allTimeframes()),
-    event(2, 'SCALE_IN', long ? 'BUY' : 'SELL', middle, 61362.9, 0.18, ['5m']),
-    event(3, 'PARTIAL_EXIT', long ? 'SELL' : 'BUY', reduce, 62621.7, 0.2, ['5m']),
-    event(4, 'FINAL_EXIT', long ? 'SELL' : 'BUY', closed, 62810.1, 0.4, allTimeframes()),
+    event(1, 91_001, 'INITIAL_ENTRY', long ? 'BUY' : 'SELL', opened, 61240.5, 0.42, 0.42, allTimeframes()),
+    event(2, 91_002, 'SCALE_IN', long ? 'BUY' : 'SELL', middle, 61362.9, 0.18, 0.6, ['5m']),
+    event(3, 91_003, 'PARTIAL_EXIT', long ? 'SELL' : 'BUY', firstReduce, 62491.2, 0.12, 0.48, ['5m']),
+    event(4, 91_004, 'PARTIAL_EXIT', long ? 'SELL' : 'BUY', secondReduce, 62621.7, 0.08, 0.4, ['5m']),
+    event(5, 91_005, 'FINAL_EXIT', long ? 'SELL' : 'BUY', closed, 62810.1, 0.4, 0, allTimeframes(), 3),
   ]
 }
 
-function event(sequence: number, type: JournalTradeEventType, orderSide: 'BUY' | 'SELL', executedAtEpochMs: number,
-  averagePrice: number, quantity: number, timeframes: JournalTimeframe[]): JournalTradeEvent {
+function event(sequence: number, orderId: number, type: JournalTradeEventType, orderSide: 'BUY' | 'SELL', executedAtEpochMs: number,
+  averagePrice: number, quantity: number, positionQuantityAfter: number, timeframes: JournalTimeframe[], fillCount = 1): JournalTradeEvent {
+  const fills = Array.from({ length: fillCount }, (_, index) => ({
+    id: `${sequence}-${index + 1}`, tradeId: `${orderId}-${index + 1}`, orderId: String(orderId),
+    executedAtEpochMs: executedAtEpochMs - (fillCount - index - 1) * 850,
+    price: averagePrice + (index - (fillCount - 1) / 2) * 2.4,
+    quantity: quantity / fillCount, commission: 0.12 / fillCount,
+    realizedPnl: type === 'FINAL_EXIT' || type === 'PARTIAL_EXIT' ? 10 / fillCount : 0,
+    maker: index % 2 === 0,
+  }))
   return {
-    id: String(sequence), sequence, type, orderSide, executedAtEpochMs, averagePrice, quantity,
-    positionQuantityAfter: type === 'FINAL_EXIT' ? 0 : quantity,
+    id: String(sequence), sequence, type, orderId: String(orderId), orderSide, executedAtEpochMs, averagePrice, quantity,
+    positionQuantityAfter,
     allocatedRealizedPnl: type === 'FINAL_EXIT' || type === 'PARTIAL_EXIT' ? 10 : 0,
-    allocatedCommission: 0.12,
+    allocatedCommission: 0.12, fillCount, aggregated: fillCount > 1, fills,
     charts: timeframes.map((timeframe): JournalEventChart => ({
       timeframe, candles: candleFixtures(executedAtEpochMs, averagePrice, timeframe),
       markers: [{ id: String(sequence), eventType: type, executedAtEpochMs, orderSide, price: averagePrice, quantity }],
@@ -131,8 +142,8 @@ function event(sequence: number, type: JournalTradeEventType, orderSide: 'BUY' |
 function candleFixtures(eventTime: number, center: number, timeframe: JournalTimeframe) {
   const interval = { '5m': 300_000, '1h': 3_600_000, '4h': 14_400_000, '1d': 86_400_000, '1w': 604_800_000 }[timeframe]
   const end = Math.floor(eventTime / interval) * interval
-  return Array.from({ length: 72 }, (_, index) => {
-    const time = end - (71 - index) * interval
+  return Array.from({ length: 240 }, (_, index) => {
+    const time = end - (239 - index) * interval
     const baseline = center * (0.985 + index * 0.0002 + Math.sin(index / 6) * 0.003)
     const open = baseline * (1 + Math.sin(index * 1.7) * 0.0012)
     const close = baseline * (1 + Math.cos(index * 1.31) * 0.0014)

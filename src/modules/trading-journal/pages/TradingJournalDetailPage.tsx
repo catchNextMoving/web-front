@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import type { AuthUser } from '../../auth/api'
 import { AppHeader, BusinessFooter } from '../../shell/ui'
@@ -42,13 +42,7 @@ export function TradingJournalDetailPage(props: TradingJournalDetailPageProps) {
             <>
               <DetailHero detail={detail} locale={locale} t={t} />
               <PositionNote detail={detail} key={detail.id} noteStatus={noteStatus} onSave={saveNote} t={t} />
-              <section className={styles.eventList}>
-                <header className={styles.timelineHeader}>
-                  <h2>{t('journal.detail.timeline')}</h2>
-                  <span>{detail.events.length}</span>
-                </header>
-                {detail.events.map((event) => <EventCard event={event} key={event.id} locale={locale} t={t} />)}
-              </section>
+              <ActionTimeline actions={detail.events} key={`timeline-${detail.id}`} locale={locale} t={t} />
             </>
           ) : null}
         </main>
@@ -116,29 +110,106 @@ function PositionNote({ detail, noteStatus, onSave, t }: {
   )
 }
 
-function EventCard({ event, locale, t }: { event: JournalTradeEvent; locale: Locale; t: Translator }) {
-  const available = event.charts.map((chart) => chart.timeframe)
-  const [timeframe, setTimeframe] = useState<JournalTimeframe>(available[0] ?? '5m')
-  const chart = event.charts.find((item) => item.timeframe === timeframe) ?? event.charts[0]
+function ActionTimeline({ actions, locale, t }: { actions: JournalTradeEvent[]; locale: Locale; t: Translator }) {
+  const orderedActions = [...actions].sort((left, right) => left.sequence - right.sequence)
+  const [selectedId, setSelectedId] = useState(orderedActions[0]?.id ?? '')
+  const selectedAction = orderedActions.find((action) => action.id === selectedId) ?? orderedActions[0]
+  const [timeframe, setTimeframe] = useState<JournalTimeframe>(selectedAction?.charts[0]?.timeframe ?? '5m')
+  const buttonRefs = useRef<Array<HTMLButtonElement | null>>([])
+  const labels = actionLabels(orderedActions, t)
+
+  if (!selectedAction) {
+    return <section className={styles.eventList}><div className={styles.chartEmpty}>{t('journal.chart.empty')}</div></section>
+  }
+
+  const available = selectedAction.charts.map((chart) => chart.timeframe)
+  const selectedTimeframe = available.includes(timeframe) ? timeframe : available[0] ?? '5m'
+  const chart = selectedAction.charts.find((item) => item.timeframe === selectedTimeframe) ?? selectedAction.charts[0]
+
+  function selectAction(action: JournalTradeEvent) {
+    setSelectedId(action.id)
+    const nextAvailable = action.charts.map((item) => item.timeframe)
+    if (!nextAvailable.includes(timeframe)) setTimeframe(nextAvailable[0] ?? '5m')
+  }
+
+  function handleNavigatorKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const lastIndex = orderedActions.length - 1
+    const nextIndex = event.key === 'ArrowRight' || event.key === 'ArrowDown'
+      ? Math.min(index + 1, lastIndex)
+      : event.key === 'ArrowLeft' || event.key === 'ArrowUp'
+        ? Math.max(index - 1, 0)
+        : event.key === 'Home' ? 0 : event.key === 'End' ? lastIndex : null
+    if (nextIndex === null || nextIndex === index) return
+    event.preventDefault()
+    selectAction(orderedActions[nextIndex])
+    buttonRefs.current[nextIndex]?.focus()
+  }
+
   return (
-    <article className={styles.eventCard}>
+    <section className={styles.eventList}>
+      <header className={styles.timelineHeader}>
+        <div><p className={styles.eyebrow}>{t('journal.detail.actionEyebrow')}</p><h2>{t('journal.detail.timeline')}</h2></div>
+        <span>{orderedActions.length}</span>
+      </header>
+      <nav aria-label={t('journal.detail.actionNavigator')} className={styles.actionNavigator}>
+        {orderedActions.map((action, index) => (
+          <button
+            aria-pressed={action.id === selectedAction.id}
+            key={action.id}
+            onClick={() => selectAction(action)}
+            onKeyDown={(event) => handleNavigatorKeyDown(event, index)}
+            ref={(node) => { buttonRefs.current[index] = node }}
+            type="button"
+          >
+            <span>{index + 1}</span>{labels.get(action.id)}
+          </button>
+        ))}
+      </nav>
+      <article className={styles.eventCard}>
       <header className={styles.eventHeader}>
         <div>
-          <h3><span className={styles.badge}>{event.type}</span>{t(`journal.event.${event.type}`)}</h3>
+          <h3><span className={styles.badge}>{selectedAction.type}</span>{labels.get(selectedAction.id)}</h3>
           <dl>
-            <div><dt>{t('journal.event.executedAt')}</dt><dd><time dateTime={new Date(event.executedAtEpochMs).toISOString()}>{formatExactTime(event.executedAtEpochMs, locale)}</time></dd></div>
-            <div><dt>{t('journal.event.price')}</dt><dd>{formatNumber(event.averagePrice, locale)}</dd></div>
-            <div><dt>{t('journal.event.quantity')}</dt><dd>{formatNumber(event.quantity, locale)}</dd></div>
-            <div><dt>{t(`journal.event.${event.orderSide}`)}</dt><dd>{event.orderSide}</dd></div>
+            <div><dt>{t('journal.event.executedAt')}</dt><dd><time dateTime={new Date(selectedAction.executedAtEpochMs).toISOString()}>{formatExactTime(selectedAction.executedAtEpochMs, locale)}</time></dd></div>
+            <div><dt>{t('journal.event.price')}</dt><dd>{formatNumber(selectedAction.averagePrice, locale)}</dd></div>
+            <div><dt>{t('journal.event.quantity')}</dt><dd>{formatNumber(selectedAction.quantity, locale)}</dd></div>
+            <div><dt>{t(`journal.event.${selectedAction.orderSide}`)}</dt><dd>{selectedAction.orderSide}</dd></div>
           </dl>
+          {selectedAction.aggregated ? <p className={styles.aggregationNote}>{t('journal.action.aggregatedPrice')}</p> : null}
         </div>
         <div aria-label="Timeframe" className={styles.timeframeTabs}>
-          {available.map((value) => <button aria-pressed={value === timeframe} key={value} onClick={() => setTimeframe(value)} type="button">{value}</button>)}
+          {available.map((value) => <button aria-pressed={value === selectedTimeframe} key={value} onClick={() => setTimeframe(value)} type="button">{value}</button>)}
         </div>
       </header>
       {chart ? <JournalCandlestickChart chart={chart} locale={locale} t={t} /> : <div className={styles.chartEmpty}>{t('journal.chart.empty')}</div>}
-    </article>
+      <dl className={styles.actionSummary}>
+        <div><dt>{t('journal.action.remaining')}</dt><dd>{formatNumber(selectedAction.positionQuantityAfter, locale)}</dd></div>
+        <div><dt>{t('journal.action.realizedPnl')}</dt><dd className={tone(selectedAction.allocatedRealizedPnl) === 'positive' ? styles.positive : tone(selectedAction.allocatedRealizedPnl) === 'negative' ? styles.negative : undefined}>{formatSigned(selectedAction.allocatedRealizedPnl, locale)}</dd></div>
+        <div><dt>{t('journal.action.fee')}</dt><dd>{formatSigned(-Math.abs(selectedAction.allocatedCommission), locale)}</dd></div>
+        <div><dt>{t('journal.action.order')}</dt><dd>{selectedAction.orderId}</dd></div>
+        <div><dt>{t('journal.action.fills')}</dt><dd>{formatFillCount(selectedAction.fillCount, locale)}</dd></div>
+      </dl>
+      {selectedAction.fills.length ? <details className={styles.fillDetails}>
+        <summary>{t('journal.action.fillDetails')}</summary>
+        <ol>{selectedAction.fills.map((fill) => <li key={fill.id}>
+          <time dateTime={new Date(fill.executedAtEpochMs).toISOString()}>{formatExactTime(fill.executedAtEpochMs, locale)}</time>
+          <span>{formatNumber(fill.quantity, locale)} @ {formatNumber(fill.price, locale)}</span>
+        </li>)}</ol>
+      </details> : null}
+      </article>
+    </section>
   )
+}
+
+function actionLabels(actions: JournalTradeEvent[], t: Translator) {
+  let scaleIn = 0
+  let partialExit = 0
+  return new Map(actions.map((action) => {
+    if (action.type === 'INITIAL_ENTRY') return [action.id, t('journal.action.entry')]
+    if (action.type === 'FINAL_EXIT') return [action.id, t('journal.action.fullExit')]
+    if (action.type === 'SCALE_IN') return [action.id, `${t('journal.action.scaleIn')} ${++scaleIn}`]
+    return [action.id, `${t('journal.action.partialExit')} ${++partialExit}`]
+  }))
 }
 
 function DetailSkeleton({ label }: { label: string }) {
@@ -159,4 +230,7 @@ function formatNumber(value: number | null, locale: Locale) {
 }
 function formatSigned(value: number, locale: Locale) {
   return new Intl.NumberFormat(locale === 'ko' ? 'ko-KR' : 'en-US', { maximumFractionDigits: 2, signDisplay: 'always' }).format(value)
+}
+function formatFillCount(value: number, locale: Locale) {
+  return locale === 'ko' ? `${value}개${value > 1 ? ' 분할' : ''} 체결` : `${value} ${value > 1 ? 'split fills' : 'fill'}`
 }
