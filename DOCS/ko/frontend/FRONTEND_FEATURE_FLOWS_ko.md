@@ -476,6 +476,16 @@ GA4 Measurement ID는 프론트 코드가 아니라 GTM 콘솔에서 관리한�
 
 세부 API 계약과 fixture 실행 방법은 [거래일지 프론트엔드 문서](../trading-journal/TRADING_JOURNAL_FRONTEND_ko.md)를 본다.
 
+## 관리자 거래일지 entitlement
+
+1. ADMIN 사용자가 `/admin`의 거래일지 권한 관리 카드에서 `/admin/users`로 이동한다.
+2. 이메일·닉네임·이름으로 사용자를 검색하고 서버 페이지네이션 목록에서 대상을 선택한다. 원시 사용자 ID를 직접 입력하지 않는다.
+3. 검색 계정 등급, 거래일지 configured/effective 등급과 현재 보존 한도를 별도로 확인한다. 설정 없음은 명시적 FREE와 구분한다.
+4. FREE 또는 PAID, 적용 시작·종료 시각, 최대 40자의 변경 출처를 입력하고 대상 ID·이메일이 표시된 확인란을 선택한 뒤 저장한다.
+5. 저장 성공·실패를 확인한다. PAID 과거 데이터 확장과 FREE 하향·만료 정리는 다음 거래일지 동기화에서 비동기로 적용된다.
+
+세부 API 계약과 fixture 실행 방법은 [거래일지 관리자 entitlement 문서](../admin/trading-journal-entitlement_ko.md)를 본다.
+
 ## 관리자 월별 누락분 복구
 
 1. ADMIN 사용자가 `/admin` → Binance 배치 운영 → 수동 실행 → 월별 누락분 복구로 이동한다.

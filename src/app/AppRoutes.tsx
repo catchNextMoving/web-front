@@ -14,6 +14,7 @@ import type { ChatMessage, ChatThread } from '../modules/workspace/api'
 import { HomePage } from '../modules/home/pages/HomePage'
 import type { Page, Translator } from '../shared/types'
 import { isTradingJournalFixtureMode } from '../modules/trading-journal/model'
+import { isAdminUsersFixtureMode } from '../modules/admin/model'
 
 const AccountPage = lazy(() =>
   import('../modules/account/pages/AccountPage').then(({ AccountPage }) => ({ default: AccountPage })),
@@ -60,6 +61,9 @@ const AdminBinanceBatchPage = lazy(() =>
 )
 const AdminPage = lazy(() =>
   import('../modules/admin/pages/AdminPage').then(({ AdminPage }) => ({ default: AdminPage })),
+)
+const AdminUsersPage = lazy(() =>
+  import('../modules/admin/pages/AdminUsersPage').then(({ AdminUsersPage }) => ({ default: AdminUsersPage })),
 )
 const AdminBatchAccessPage = lazy(() =>
   import('../modules/admin/pages/AdminBinanceBatchPage')
@@ -249,6 +253,11 @@ export function AppRoutes({
       mode={chrome.user ? 'forbidden' : 'login'}
     />
   )
+  const adminUsersPage = chrome.user?.role?.toUpperCase() === 'ADMIN' || isAdminUsersFixtureMode ? (
+    <AdminUsersPage {...chrome} />
+  ) : (
+    <AdminBatchAccessPage {...chrome} mode={chrome.user ? 'forbidden' : 'login'} />
+  )
 
   function legalPage(activePage: Page) {
     return (
@@ -265,6 +274,7 @@ export function AppRoutes({
         <Route path="/" element={homePage} />
         <Route path="/account" element={accountPage} />
         <Route path="/admin" element={adminPage} />
+        <Route path="/admin/users" element={adminUsersPage} />
         <Route path="/admin/batch/binance" element={adminBatchPage} />
         <Route path="/auth/callback" element={<AuthCallbackPage t={chrome.t} />} />
         <Route path="/charts" element={marketChartPage} />
