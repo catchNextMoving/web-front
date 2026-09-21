@@ -47,6 +47,8 @@ import { JournalCandlestickChart } from '../../src/modules/trading-journal/compo
 import { JournalSummaryChart } from '../../src/modules/trading-journal/components/JournalSummaryChart.tsx'
 import { createSummaryAxis, formatSummaryAxisAmount } from '../../src/modules/trading-journal/components/summaryAxis.ts'
 import {
+  JOURNAL_CONTINUATION_CANDLE_LIMIT,
+  prepareJournalCandles,
   resolveJournalPriceFormat,
   resolveMarkerCandleTime,
 } from '../../src/modules/trading-journal/components/journalChartPresentation.ts'
@@ -61,7 +63,7 @@ beforeEach(() => {
 
 afterEach(() => cleanup())
 
-test('renders all 240 candles with a visible right axis and price-anchored fill point series', () => {
+test('keeps the entry candle vivid, dims only following candles, and uses exact-price point series', () => {
   const chart = createEventChart('5m')
   render(<JournalCandlestickChart chart={chart} locale="ko" t={t} />)
 
@@ -76,11 +78,15 @@ test('renders all 240 candles with a visible right axis and price-anchored fill 
   }))
   expect(chartMocks.series[0]).toMatchObject({ type: 'candlestick' })
   expect(chartMocks.series[0].setData.mock.calls[0][0]).toHaveLength(240)
-  expect(chartMocks.series.slice(1).map((series) => series.type)).toEqual(['line', 'line'])
+  expect(chartMocks.series.slice(1).map((series) => series.type)).toEqual(['line', 'line', 'line', 'line'])
   expect(chartMocks.series[1].options).toMatchObject({ lineVisible: false, pointMarkersRadius: 7, pointMarkersVisible: true })
-  expect(chartMocks.series[2].options).toMatchObject({ lineVisible: false, pointMarkersRadius: 4, pointMarkersVisible: true })
+  expect(chartMocks.series[3].options).toMatchObject({ lineVisible: false, pointMarkersRadius: 4, pointMarkersVisible: true })
   expect(chartMocks.series[1].setData).toHaveBeenCalledWith([{ time: 36_700, value: 61_123.45 }])
-  expect(chartMocks.series[2].setData).toHaveBeenCalledWith([{ time: 36_700, value: 61_123.45 }])
+  expect(chartMocks.series[3].setData).toHaveBeenCalledWith([{ time: 36_700, value: 61_123.45 }])
+  const candleData = chartMocks.series[0].setData.mock.calls[0][0]
+  expect(candleData[119]).not.toHaveProperty('color')
+  expect(candleData[120]).toMatchObject({ color: expect.stringContaining('0.22') })
+  expect(screen.getByText('진입 후 흐린 구간 · 최대 120봉')).toBeTruthy()
 })
 
 test('updates one stable chart instance when timeframe and marker data change', () => {
@@ -93,7 +99,7 @@ test('updates one stable chart instance when timeframe and marker data change', 
 
   expect(firstChart.remove).not.toHaveBeenCalled()
   expect(chartMocks.createChart).toHaveBeenCalledTimes(1)
-  expect(chartMocks.series.filter((series) => series.type === 'line')).toHaveLength(2)
+  expect(chartMocks.series.filter((series) => series.type === 'line')).toHaveLength(4)
   expect(chartMocks.series[0].setData).toHaveBeenCalledTimes(2)
   expect(chartMocks.series[1].setData).toHaveBeenLastCalledWith([{ time: 36_700, value: 62_000 }])
 })
@@ -103,10 +109,39 @@ test('does not snap a fill point onto stale candles when its timestamp is unavai
   chart.markers[0].executedAtEpochMs = 999_999_000
   render(<JournalCandlestickChart chart={chart} locale="ko" t={t} />)
 
-  expect(chartMocks.series).toHaveLength(3)
+  expect(chartMocks.series).toHaveLength(5)
   expect(chartMocks.series[1].setData).toHaveBeenLastCalledWith([])
-  expect(chartMocks.series[2].setData).toHaveBeenLastCalledWith([])
+  expect(chartMocks.series[3].setData).toHaveBeenLastCalledWith([])
   expect(screen.getByText(/체결 시점을 포함하는 캔들이 없어/)).toBeTruthy()
+})
+
+test('caps continuation at 120 candles when the final exit is outside the window', () => {
+  const chart = createEventChart('5m')
+  chart.candles = createCandles(300)
+  chart.continuationStartIndex = 100
+  chart.markers.push(finalExitMarker(chart.candles[250], 'outside'))
+
+  const presented = prepareJournalCandles(chart)
+  expect(presented).toHaveLength(100 + JOURNAL_CONTINUATION_CANDLE_LIMIT)
+  expect(presented[99].continuation).toBe(false)
+  expect(presented[100].continuation).toBe(true)
+  render(<JournalCandlestickChart chart={chart} locale="ko" t={t} />)
+  expect(chartMocks.series[0].setData.mock.calls[0][0]).toHaveLength(220)
+  expect(chartMocks.series[2].setData).toHaveBeenLastCalledWith([])
+  expect(screen.queryByText('최종 종료')).toBeNull()
+})
+
+test('stops at an included final exit candle and renders its exact-price point', () => {
+  const chart = createEventChart('5m')
+  chart.candles = createCandles(260)
+  chart.continuationStartIndex = 100
+  chart.markers.push(finalExitMarker(chart.candles[145], 'included'))
+
+  expect(prepareJournalCandles(chart)).toHaveLength(146)
+  render(<JournalCandlestickChart chart={chart} locale="ko" t={t} />)
+  expect(chartMocks.series[2].setData).toHaveBeenCalledWith([{ time: chart.candles[145].time, value: 62_345.67 }])
+  expect(chartMocks.series[4].setData).toHaveBeenCalledWith([{ time: chart.candles[145].time, value: 62_345.67 }])
+  expect(screen.getByText('최종 종료')).toBeTruthy()
 })
 
 test('selects the containing candle and derives market-appropriate price precision', () => {
@@ -161,8 +196,8 @@ function createEventChart(timeframe: '5m' | '1h'): JournalEventChart {
   }
 }
 
-function createCandles(): JournalCandle[] {
-  return Array.from({ length: 240 }, (_, index) => {
+function createCandles(length = 240): JournalCandle[] {
+  return Array.from({ length }, (_, index) => {
     const time = 1_000 + index * 300
     return {
       close: 61_000 + index,
@@ -174,4 +209,15 @@ function createCandles(): JournalCandle[] {
       volume: 100 + index,
     }
   })
+}
+
+function finalExitMarker(candle: JournalCandle, id: string) {
+  return {
+    eventType: 'FINAL_EXIT' as const,
+    executedAtEpochMs: (candle.time + 50) * 1000,
+    id: `final-${id}`,
+    orderSide: 'SELL' as const,
+    price: 62_345.67,
+    quantity: 0.2,
+  }
 }

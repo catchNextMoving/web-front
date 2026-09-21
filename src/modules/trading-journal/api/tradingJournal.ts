@@ -9,6 +9,7 @@ export type JournalResult = 'PROFIT' | 'LOSS' | 'BREAKEVEN'
 export type JournalTradeEventType = 'INITIAL_ENTRY' | 'SCALE_IN' | 'PARTIAL_EXIT' | 'FINAL_EXIT'
 export type JournalOrderSide = 'BUY' | 'SELL'
 export type JournalTimeframe = '5m' | '1h' | '4h' | '1d' | '1w'
+export type JournalContinuationStatus = 'NONE' | 'FINAL_EXIT_INCLUDED' | 'CAPPED_120' | 'OPEN_POSITION_120'
 export type JournalSyncStatus = 'QUEUED' | 'RUNNING' | 'COMPLETED' | 'FAILED'
 export type JournalSyncWindowKind = 'TRADE' | 'INCOME'
 export type JournalSyncWindowStatus = 'REQUESTED' | 'REQUESTING' | 'REQUEST_UNCERTAIN' | 'POLLING' | 'READY' | 'IMPORTED' | 'FAILED'
@@ -98,6 +99,8 @@ export type JournalEventChart = {
   timeframe: JournalTimeframe
   candles: JournalCandle[]
   markers: JournalFillMarker[]
+  continuationStartIndex?: number | null
+  continuationStatus?: JournalContinuationStatus | null
 }
 
 export type JournalActionFill = {
@@ -229,6 +232,14 @@ type WireChart = {
   timeframe: JournalTimeframe
   marker: { executedAtEpochMs: number; price: number }
   candles: WireCandle[]
+  continuationStartIndex?: number | null
+  continuationStatus?: JournalContinuationStatus
+  finalExitMarker?: {
+    executedAtEpochMs: number
+    price: number | string
+    orderSide?: JournalOrderSide
+    quantity?: number
+  } | null
 }
 type WireEvent = {
   sequence: number; type: JournalTradeEventType; allocatedQuantity: number
@@ -348,9 +359,10 @@ export function adaptEpisode(episode: WireEpisode): JournalEpisode {
 export function adaptEpisodeDetail(response: WireEpisodeDetail): JournalEpisodeDetail {
   const base = adaptEpisode(response.episode)
   const presentationActions = response.actions ?? response.presentationActions
-  const events = presentationActions
+  const adaptedEvents = presentationActions
     ? presentationActions.map((action) => adaptPresentationAction(action, response.events ?? [], base.direction))
     : aggregateLegacyEvents(response.episode.id, response.events ?? [])
+  const events = attachFinalExitMarkers(adaptedEvents)
   const entries = events.filter((event) => event.type === 'INITIAL_ENTRY' || event.type === 'SCALE_IN')
   const exits = events.filter((event) => event.type === 'PARTIAL_EXIT' || event.type === 'FINAL_EXIT')
   return {
@@ -394,18 +406,19 @@ function adaptPresentationAction(action: WirePresentationAction, rawEvents: Wire
 }
 
 function aggregateLegacyEvents(episodeId: number, events: WireEvent[]): JournalTradeEvent[] {
-  const grouped = new Map<number, WireEvent[]>()
   const orderedEvents = [...events].sort((left, right) => left.sequence - right.sequence)
+  const runs: WireEvent[][] = []
   orderedEvents.forEach((event) => {
-    const group = grouped.get(event.fill.orderId) ?? []
-    group.push(event)
-    grouped.set(event.fill.orderId, group)
+    const run = runs.at(-1)
+    const previous = run?.at(-1)
+    if (run && previous && isCompatibleLegacyRun(previous, event)) run.push(event)
+    else runs.push([event])
   })
-  return [...grouped.entries()].map(([orderId, group]) => {
-    const ordered = [...group].sort((left, right) => left.fill.executedAtEpochMs - right.fill.executedAtEpochMs)
+  return runs.map((ordered) => {
     const first = ordered[0]
     const last = ordered.at(-1) ?? first
-    const type = ordered.some((event) => event.type === 'FINAL_EXIT') ? 'FINAL_EXIT' : last.type
+    const orderId = first.fill.orderId
+    const type = resolveLegacyRunType(ordered)
     const quantity = ordered.reduce((sum, event) => sum + event.allocatedQuantity, 0)
     const averagePrice = quantity
       ? ordered.reduce((sum, event) => sum + event.fill.price * event.allocatedQuantity, 0) / quantity
@@ -437,6 +450,19 @@ function aggregateLegacyEvents(episodeId: number, events: WireEvent[]): JournalT
   })
 }
 
+function isCompatibleLegacyRun(left: WireEvent, right: WireEvent) {
+  if (left.fill.orderId !== right.fill.orderId) return false
+  const leftEntry = left.type === 'INITIAL_ENTRY' || left.type === 'SCALE_IN'
+  const rightEntry = right.type === 'INITIAL_ENTRY' || right.type === 'SCALE_IN'
+  return leftEntry === rightEntry
+}
+
+function resolveLegacyRunType(events: WireEvent[]): JournalTradeEventType {
+  const entryRun = events[0]?.type === 'INITIAL_ENTRY' || events[0]?.type === 'SCALE_IN'
+  if (entryRun) return events.some((event) => event.type === 'INITIAL_ENTRY') ? 'INITIAL_ENTRY' : 'SCALE_IN'
+  return events.some((event) => event.type === 'FINAL_EXIT') ? 'FINAL_EXIT' : 'PARTIAL_EXIT'
+}
+
 function inferOrderSide(type: JournalTradeEventType, direction: JournalPositionSide): JournalOrderSide {
   const isEntry = type === 'INITIAL_ENTRY' || type === 'SCALE_IN'
   return direction === 'LONG' ? (isEntry ? 'BUY' : 'SELL') : (isEntry ? 'SELL' : 'BUY')
@@ -451,14 +477,71 @@ function adaptActionFill(fill: WireEvent['fill']): JournalActionFill {
 }
 
 function adaptActionCharts(charts: Partial<Record<JournalTimeframe, WireChart>>, marker: JournalFillMarker) {
-  return Object.values(charts).filter((chart): chart is WireChart => Boolean(chart)).map((chart) => ({
-    timeframe: chart.timeframe,
-    candles: chart.candles.map((candle) => ({
+  return Object.values(charts).filter((chart): chart is WireChart => Boolean(chart)).map((chart) => {
+    const candles = chart.candles.map((candle) => ({
       time: candle.openTimeEpochSeconds, closeTime: candle.closeTimeEpochSeconds,
       open: candle.open, high: candle.high, low: candle.low, close: candle.close, volume: candle.volume,
-    })),
-    markers: [{ ...marker, id: `${marker.id}-${chart.timeframe}` }],
-  }))
+    }))
+    const primaryMarker = { ...marker, id: `${marker.id}-${chart.timeframe}` }
+    const finalExitPrice = chart.finalExitMarker ? Number(chart.finalExitMarker.price) : null
+    const finalExitMarker = chart.finalExitMarker && finalExitPrice !== null && Number.isFinite(finalExitPrice)
+      ? {
+          id: `${marker.id}-${chart.timeframe}-final-exit`,
+          eventType: 'FINAL_EXIT' as const,
+          executedAtEpochMs: chart.finalExitMarker.executedAtEpochMs,
+          orderSide: chart.finalExitMarker.orderSide ?? oppositeSide(marker.orderSide),
+          price: finalExitPrice,
+          quantity: chart.finalExitMarker.quantity ?? 0,
+        }
+      : null
+    return {
+      timeframe: chart.timeframe,
+      candles,
+      markers: finalExitMarker ? [primaryMarker, finalExitMarker] : [primaryMarker],
+      continuationStartIndex: readContinuationStartIndex(chart.continuationStartIndex, candles, marker),
+      continuationStatus: chart.continuationStatus ?? 'NONE',
+    }
+  })
+}
+
+function readContinuationStartIndex(value: number | null | undefined, candles: JournalCandle[], marker: JournalFillMarker) {
+  if (Number.isInteger(value) && value !== null && value !== undefined && value >= 0 && value <= candles.length) return value
+  if (marker.eventType !== 'INITIAL_ENTRY') return candles.length
+  const eventEpochSeconds = marker.executedAtEpochMs / 1000
+  const entryIndex = candles.findIndex((candle) => candle.time <= eventEpochSeconds && candle.closeTime >= eventEpochSeconds)
+  return entryIndex >= 0 ? entryIndex + 1 : null
+}
+
+function attachFinalExitMarkers(events: JournalTradeEvent[]) {
+  const finalExit = events.filter((event) => event.type === 'FINAL_EXIT')
+    .sort((left, right) => left.sequence - right.sequence).at(-1)
+  if (!finalExit) return events
+  return events.map((event) => event.type !== 'INITIAL_ENTRY' ? event : {
+    ...event,
+    charts: event.charts.map((chart) => {
+      if (chart.markers.some((marker) => marker.eventType === 'FINAL_EXIT')) return chart
+      const eventEpochSeconds = finalExit.executedAtEpochMs / 1000
+      const includesFinalExit = chart.candles.some((candle) => (
+        candle.time <= eventEpochSeconds && candle.closeTime >= eventEpochSeconds
+      ))
+      if (!includesFinalExit) return chart
+      return {
+        ...chart,
+        markers: [...chart.markers, {
+          id: `${finalExit.id}-${chart.timeframe}-final-exit`,
+          eventType: 'FINAL_EXIT' as const,
+          executedAtEpochMs: finalExit.executedAtEpochMs,
+          orderSide: finalExit.orderSide,
+          price: finalExit.averagePrice,
+          quantity: finalExit.quantity,
+        }],
+      }
+    }),
+  })
+}
+
+function oppositeSide(side: JournalOrderSide): JournalOrderSide {
+  return side === 'BUY' ? 'SELL' : 'BUY'
 }
 
 function adaptSummary(summary: WireSummary): JournalSummary {

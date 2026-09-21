@@ -60,8 +60,8 @@
 - `commission → fee`, `fundingFee → funding`, `outcome → result`
 - 상세 응답의 nullable `memo`는 편집 모델에서 빈 문자열로 정규화
 - 목록 DTO의 `averageEntryPrice`, `averageExitPrice`, `fillCount`를 카드에 그대로 표시
-- 상세는 백엔드의 표시 전용 `actions`를 우선 사용한다. `actions`가 아직 없는 구형 응답의 `events`는 adapter에서만 `orderId`로 집계한다.
-- 구형 fallback도 시간 간격으로 병합하지 않는다. 같은 시각이어도 다른 `orderId`는 별도 action이며, 같은 `orderId`의 연속 분할 종료만 한 action이 된다.
+- 상세는 백엔드의 표시 전용 `actions`를 우선 사용한다. `actions`가 아직 없는 구형 응답의 `events`는 adapter에서만 이벤트 순서를 보존한 연속 run으로 집계한다.
+- 구형 fallback도 시간 간격이나 전역 `orderId`로 병합하지 않는다. 같은 시각이어도 다른 `orderId`는 별도 action이며, 연속된 같은 `orderId`와 같은 진입/종료 계열만 한 action이 된다. 첫 주문의 `INITIAL_ENTRY + SCALE_IN` 분할 체결은 `INITIAL_ENTRY`를 유지하고, 뒤에 다시 나타난 같은 주문 ID는 새 run으로 남긴다.
 - 한 action의 가격은 `allocatedQuantity × fill.price` 수량가중 평균, 시각은 마지막 체결 시각, `fillCount`는 원본 체결 수다.
 - `PROFIT/LOSS/BREAKEVEN`은 각각 `수익/손실/보합`으로만 표시한다. 명시적 청산 사유 필드가 없는 현재 계약에서는 강제청산을 추론하지 않는다.
 - `charts` record를 화면용 배열로 변환
@@ -71,9 +71,13 @@
 차트 정책은 다음과 같다.
 
 - 상세에는 공용 차트 인스턴스 하나만 두고 `진입`, `추가 진입 N`, `부분 종료 N`, `전체 종료` navigator로 action을 선택한다. navigator는 시간 순서, 방향키/Home/End 이동, 모바일 가로 스크롤을 지원한다.
-- `INITIAL_ENTRY`, `FINAL_EXIT`: `5m`, `1h`, `4h`, `1d`, `1w`, 각 최대 240개
+- `INITIAL_ENTRY`: `5m`, `1h`, `4h`, `1d`, `1w`. 과거 context 최대 240개 뒤에 진입 다음 봉부터 continuation 최대 120개를 받는다.
+- `FINAL_EXIT`: `5m`, `1h`, `4h`, `1d`, `1w`, 각 최대 240개
 - `SCALE_IN`, `PARTIAL_EXIT`: `5m`, 최대 240개
 - 서버가 반환한 과거→현재 캔들만 표시하며 미래 봉을 추가하지 않는다.
+- `continuationStartIndex`부터의 봉은 낮은 불투명도로 표시하고 진입 봉은 선명하게 유지한다. 프론트도 후속 구간을 최대 120봉으로 제한한다.
+- `continuationStatus`는 `NONE | FINAL_EXIT_INCLUDED | CAPPED_120 | OPEN_POSITION_120`이며, 필드가 없는 구형 응답은 진입 marker가 속한 봉의 다음 index를 안전하게 계산한다.
+- nullable `finalExitMarker`가 표시 범위에 포함되면 정확한 종료 체결가에 이중 원형 point를 추가한다. 필드가 없는 구형 응답도 최종 종료 action과 진입 차트가 같은 시각 구간을 포함할 때만 marker를 파생한다.
 - 오른쪽 가격축은 심볼 가격 규모에 맞춘 precision과 최소 84px 폭을 사용한다.
 - 화살표 마커 대신 체결 시각이 속한 캔들의 `marker.price` 좌표에 이중 원형 point series를 표시한다. 내부 색은 BUY/SELL, 테두리는 진입/추가진입/부분청산/최종종료를 구분한다.
 - 체결 시각을 포함하는 캔들이 없으면 과거 마지막 봉에 점을 붙이지 않고 데이터 부족 안내를 표시한다.
@@ -96,4 +100,4 @@ npm.cmd run lint
 npm.cmd run build
 ```
 
-API 테스트는 숫자 페이지와 선택적 매매내역 날짜 범위, nullable memo 정규화, 확정 `actions` 계약 우선순위, orderId별 fallback 집계, 정확한 marker timestamp, `PATCH /memo` 204를 검증한다. 기간·페이지 테스트는 로컬 달력 날짜, UTC exclusive 요약 종료 경계, 3년 상한, summary URL 복원과 `0/1/10/11/20/21` 페이지 그룹을 검증한다. chart renderer 테스트는 240개 전체 전달, 가격축과 누적 순변화 USDT Y축, 가격 좌표 point series, 같은 인스턴스의 데이터 교체와 누락 캔들 안전장치를 검증한다. flow 테스트는 요약 범위와 목록 요청의 독립성, 날짜 필터·숫자 페이지 조합, 목록별 페이지 독립과 범위 이탈 복구, active sync 복원, 단일 차트 action 선택, 수익·손실의 비청산 문구, 빈 메모와 4,000자 메모 흐름을 검증한다.
+API 테스트는 숫자 페이지와 선택적 매매내역 날짜 범위, nullable memo 정규화, 확정 `actions` 계약 우선순위, 연속 same-order fallback 집계와 첫 `INITIAL_ENTRY` 유지, continuation additive 필드, 정확한 marker timestamp, `PATCH /memo` 204를 검증한다. 기간·페이지 테스트는 로컬 달력 날짜, UTC exclusive 요약 종료 경계, 3년 상한, summary URL 복원과 `0/1/10/11/20/21` 페이지 그룹을 검증한다. chart renderer 테스트는 진입 봉 선명도, 이후 dim, 120봉 cap, 종료 marker 포함/미포함, 가격축과 누적 순변화 USDT Y축, 가격 좌표 point series, 같은 인스턴스의 데이터 교체와 누락 캔들 안전장치를 검증한다. flow 테스트는 요약 범위와 목록 요청의 독립성, 날짜 필터·숫자 페이지 조합, 목록별 페이지 독립과 범위 이탈 복구, active sync 복원, 단일 차트 action 선택, 수익·손실의 비청산 문구, 빈 메모와 4,000자 메모 흐름을 검증한다.

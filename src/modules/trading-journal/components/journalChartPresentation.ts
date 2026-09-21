@@ -1,15 +1,52 @@
 import type { PriceFormat } from 'lightweight-charts'
 import type {
   JournalCandle,
+  JournalEventChart,
   JournalFillMarker,
   JournalTradeEventType,
 } from '../api/tradingJournal.ts'
 
+export const JOURNAL_CONTINUATION_CANDLE_LIMIT = 120
+
+export type JournalCandlePresentation = JournalCandle & {
+  continuation: boolean
+}
+
+export function prepareJournalCandles(chart: JournalEventChart): JournalCandlePresentation[] {
+  const entryMarker = chart.markers.find((marker) => marker.eventType === 'INITIAL_ENTRY')
+  if (!entryMarker) return chart.candles.map((candle) => ({ ...candle, continuation: false }))
+  const inferredStart = resolveMarkerCandleIndex(chart.candles, entryMarker.executedAtEpochMs) + 1
+  const requestedStart = chart.continuationStartIndex
+  const continuationStartIndex = Number.isInteger(requestedStart) && requestedStart !== null
+    && requestedStart !== undefined && requestedStart >= 0 && requestedStart <= chart.candles.length
+    ? requestedStart
+    : inferredStart > 0 ? inferredStart : null
+  if (continuationStartIndex === null) {
+    return chart.candles.map((candle) => ({ ...candle, continuation: false }))
+  }
+
+  const limitExclusive = continuationStartIndex + JOURNAL_CONTINUATION_CANDLE_LIMIT
+  const finalExit = chart.markers.find((marker) => marker.eventType === 'FINAL_EXIT')
+  const finalExitIndex = finalExit ? resolveMarkerCandleIndex(chart.candles, finalExit.executedAtEpochMs) : -1
+  const endExclusive = finalExitIndex >= 0 && finalExitIndex < limitExclusive
+    ? finalExitIndex + 1
+    : Math.min(chart.candles.length, limitExclusive)
+  return chart.candles.slice(0, endExclusive).map((candle, index) => ({
+    ...candle,
+    continuation: index >= continuationStartIndex,
+  }))
+}
+
 export function resolveMarkerCandleTime(candles: JournalCandle[], executedAtEpochMs: number) {
+  const index = resolveMarkerCandleIndex(candles, executedAtEpochMs)
+  return index >= 0 ? candles[index].time : null
+}
+
+export function resolveMarkerCandleIndex(candles: JournalCandle[], executedAtEpochMs: number) {
   const eventEpochSeconds = executedAtEpochMs / 1000
-  return candles.find((candle) => (
+  return candles.findIndex((candle) => (
     candle.time <= eventEpochSeconds && candle.closeTime >= eventEpochSeconds
-  ))?.time ?? null
+  ))
 }
 
 export function resolveJournalPriceFormat(

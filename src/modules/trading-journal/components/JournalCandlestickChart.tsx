@@ -15,6 +15,7 @@ import type { Locale } from '../../../shared/i18n/schema'
 import type { Translator } from '../../../shared/types'
 import {
   journalMarkerPalette,
+  prepareJournalCandles,
   resolveJournalPriceFormat,
   resolveMarkerCandleTime,
 } from './journalChartPresentation.ts'
@@ -33,8 +34,8 @@ export function JournalCandlestickChart({ chart, locale, t }: {
   const containerRef = useRef<HTMLDivElement>(null)
   const chartRef = useRef<IChartApi | null>(null)
   const candleSeriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null)
-  const markerBorderSeriesRef = useRef<ISeriesApi<'Line'> | null>(null)
-  const markerFillSeriesRef = useRef<ISeriesApi<'Line'> | null>(null)
+  const markerBorderSeriesRef = useRef<Array<ISeriesApi<'Line'>>>([])
+  const markerFillSeriesRef = useRef<Array<ISeriesApi<'Line'>>>([])
   const hasCandles = chart.candles.length > 0
 
   useEffect(() => {
@@ -79,14 +80,14 @@ export function JournalCandlestickChart({ chart, locale, t }: {
       wickUpColor: '#2dd4bf',
       upColor: '#2dd4bf',
     })
-    const borderSeries = instance.addSeries(LineSeries, {
+    const borderSeries = Array.from({ length: 2 }, () => instance.addSeries(LineSeries, {
       crosshairMarkerVisible: false, lastValueVisible: false, lineVisible: false,
       pointMarkersRadius: 7, pointMarkersVisible: true, priceLineVisible: false,
-    })
-    const fillSeries = instance.addSeries(LineSeries, {
+    }))
+    const fillSeries = Array.from({ length: 2 }, () => instance.addSeries(LineSeries, {
       crosshairMarkerVisible: false, lastValueVisible: false, lineVisible: false,
       pointMarkersRadius: 4, pointMarkersVisible: true, priceLineVisible: false,
-    })
+    }))
     chartRef.current = instance
     candleSeriesRef.current = series
     markerBorderSeriesRef.current = borderSeries
@@ -95,8 +96,8 @@ export function JournalCandlestickChart({ chart, locale, t }: {
     return () => {
       chartRef.current = null
       candleSeriesRef.current = null
-      markerBorderSeriesRef.current = null
-      markerFillSeriesRef.current = null
+      markerBorderSeriesRef.current = []
+      markerFillSeriesRef.current = []
       instance.remove()
     }
   }, [hasCandles])
@@ -110,26 +111,40 @@ export function JournalCandlestickChart({ chart, locale, t }: {
     const candleSeries = candleSeriesRef.current
     const borderSeries = markerBorderSeriesRef.current
     const fillSeries = markerFillSeriesRef.current
-    if (!instance || !candleSeries || !borderSeries || !fillSeries || !chart.candles.length) return
+    if (!instance || !candleSeries || borderSeries.length < 2 || fillSeries.length < 2 || !chart.candles.length) return
 
-    const priceFormat = resolveJournalPriceFormat(chart.candles, chart.markers)
+    const presentedCandles = prepareJournalCandles(chart)
+    const priceFormat = resolveJournalPriceFormat(presentedCandles, chart.markers)
     candleSeries.applyOptions({ priceFormat })
-    candleSeries.setData(chart.candles.map((candle) => ({
-      close: candle.close, high: candle.high, low: candle.low, open: candle.open,
+    candleSeries.setData(presentedCandles.map((candle) => ({
+      close: candle.close,
+      high: candle.high,
+      low: candle.low,
+      open: candle.open,
       time: candle.time as UTCTimestamp,
+      ...(candle.continuation ? candle.close >= candle.open ? {
+        borderColor: 'rgba(45, 212, 191, 0.38)', color: 'rgba(45, 212, 191, 0.22)', wickColor: 'rgba(45, 212, 191, 0.34)',
+      } : {
+        borderColor: 'rgba(251, 113, 133, 0.38)', color: 'rgba(251, 113, 133, 0.22)', wickColor: 'rgba(251, 113, 133, 0.34)',
+      } : {}),
     })))
-    const marker = chart.markers[0]
-    const markerTime = marker ? resolveMarkerCandleTime(chart.candles, marker.executedAtEpochMs) : null
-    if (marker && markerTime !== null) {
-      const palette = journalMarkerPalette(marker)
-      const point = [{ time: markerTime as UTCTimestamp, value: marker.price }]
-      borderSeries.applyOptions({ color: palette.border, priceFormat })
-      fillSeries.applyOptions({ color: palette.fill, priceFormat })
-      borderSeries.setData(point)
-      fillSeries.setData(point)
-    } else {
-      borderSeries.setData([])
-      fillSeries.setData([])
+    chart.markers.slice(0, 2).forEach((marker, index) => {
+      const markerTime = resolveMarkerCandleTime(presentedCandles, marker.executedAtEpochMs)
+      if (markerTime !== null) {
+        const palette = journalMarkerPalette(marker)
+        const point = [{ time: markerTime as UTCTimestamp, value: marker.price }]
+        borderSeries[index].applyOptions({ color: palette.border, priceFormat })
+        fillSeries[index].applyOptions({ color: palette.fill, priceFormat })
+        borderSeries[index].setData(point)
+        fillSeries[index].setData(point)
+      } else {
+        borderSeries[index].setData([])
+        fillSeries[index].setData([])
+      }
+    })
+    for (let index = chart.markers.length; index < 2; index += 1) {
+      borderSeries[index].setData([])
+      fillSeries[index].setData([])
     }
     instance.timeScale().applyOptions({ secondsVisible: chart.timeframe === '5m' })
     instance.timeScale().fitContent()
@@ -139,15 +154,20 @@ export function JournalCandlestickChart({ chart, locale, t }: {
     return <div className={styles.chartEmpty}>{t('journal.chart.empty')}</div>
   }
 
+  const presentedCandles = prepareJournalCandles(chart)
+  const hasContinuation = presentedCandles.some((candle) => candle.continuation)
   const markerAvailability = chart.markers.map((marker) => ({
-    available: resolveMarkerCandleTime(chart.candles, marker.executedAtEpochMs) !== null,
+    available: resolveMarkerCandleTime(presentedCandles, marker.executedAtEpochMs) !== null,
     marker,
-  }))
+  })).filter(({ available, marker }) => marker.eventType !== 'FINAL_EXIT' || available)
 
   return (
     <div className={styles.chartFrame}>
       <div aria-label={`${chart.timeframe} candlestick chart`} className={styles.chartCanvas} ref={containerRef} />
       <div className={styles.markerList}>
+        {hasContinuation ? <div className={styles.continuationLegend}>
+          <span aria-hidden="true" />{t('journal.chart.continuation')}
+        </div> : null}
         {markerAvailability.map(({ available, marker }) => {
           const palette = journalMarkerPalette(marker)
           const markerStyle: MarkerCssProperties = {
