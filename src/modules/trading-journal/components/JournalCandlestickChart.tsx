@@ -19,6 +19,7 @@ import {
   resolveJournalPriceFormat,
   resolveMarkerCandleTime,
 } from './journalChartPresentation.ts'
+import { formatJournalExactTime, resolveJournalGroupTimeZone } from '../model/journalTimeZone.ts'
 import styles from './TradingJournal.module.css'
 
 type MarkerCssProperties = CSSProperties & {
@@ -26,10 +27,11 @@ type MarkerCssProperties = CSSProperties & {
   '--marker-fill': string
 }
 
-export function JournalCandlestickChart({ chart, locale, t }: {
+export function JournalCandlestickChart({ chart, locale, t, timeZone = resolveJournalGroupTimeZone() }: {
   chart: JournalEventChart
   locale: Locale
   t: Translator
+  timeZone?: string
 }) {
   const containerRef = useRef<HTMLDivElement>(null)
   const chartRef = useRef<IChartApi | null>(null)
@@ -179,7 +181,7 @@ export function JournalCandlestickChart({ chart, locale, t }: {
               <span aria-hidden="true" className={styles.markerDot} />
               <strong>{t(`journal.event.${marker.eventType}`)}</strong>
               <span>{t(`journal.event.${marker.orderSide}`)}</span>
-              <time dateTime={new Date(marker.executedAtEpochMs).toISOString()}>{formatExactTime(marker.executedAtEpochMs, locale)}</time>
+              <time dateTime={new Date(marker.executedAtEpochMs).toISOString()}>{formatJournalExactTime(marker.executedAtEpochMs, locale, timeZone)}</time>
               <span>{formatNumber(marker.price, locale)}</span>
               {!available ? <small>{t('journal.chart.markerUnavailable')}</small> : null}
             </div>
@@ -188,18 +190,6 @@ export function JournalCandlestickChart({ chart, locale, t }: {
       </div>
     </div>
   )
-}
-
-function formatExactTime(value: number, locale: Locale) {
-  return new Intl.DateTimeFormat(locale === 'ko' ? 'ko-KR' : 'en-US', {
-    day: '2-digit',
-    fractionalSecondDigits: 3,
-    hour: '2-digit',
-    minute: '2-digit',
-    month: 'short',
-    second: '2-digit',
-    year: 'numeric',
-  }).format(new Date(value))
 }
 
 function formatNumber(value: number, locale: Locale) {

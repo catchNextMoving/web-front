@@ -221,6 +221,31 @@ export function useTradingJournalOverview(
     }
   }, [])
 
+  const requestHiddenEpisodeCursor = useCallback(async (
+    range: { fromEpochMs: number; toEpochMs: number },
+    cursor?: string,
+  ) => {
+    const request = (requestRange: { fromEpochMs: number; toEpochMs: number }) => tradingJournalClient.getEpisodeCursor({
+      cursor,
+      fromEpochMs: requestRange.fromEpochMs,
+      important: episodeFilters.important,
+      limit: 10,
+      outcome: episodeFilters.outcome,
+      positionSide: episodeFilters.positionSide,
+      symbol: episodeFilters.symbol,
+      toEpochMs: requestRange.toEpochMs,
+      visibility: 'HIDDEN',
+    })
+    try {
+      return { collection: await request(range), range }
+    } catch (error) {
+      const earliestAllowedAt = readEarliestAllowedAt(error)
+      if (earliestAllowedAt === null || earliestAllowedAt <= range.fromEpochMs || earliestAllowedAt >= range.toEpochMs) throw error
+      const clampedRange = { ...range, fromEpochMs: earliestAllowedAt }
+      return { collection: await request(clampedRange), range: clampedRange }
+    }
+  }, [episodeFilters])
+
   const loadHiddenGroup = useCallback(async (
     key: string,
     range: { fromEpochMs: number; toEpochMs: number },
@@ -232,17 +257,10 @@ export function useTradingJournalOverview(
       [key]: { collection: current[key]?.collection ?? null, range, status: 'loading' },
     }))
     try {
-      const nextPage = await tradingJournalClient.getEpisodeCursor({
-        cursor,
+      const { collection: nextPage, range: requestedRange } = await requestHiddenEpisodeCursor({
         fromEpochMs: Math.max(range.fromEpochMs, episodeFilters.fromEpochMs ?? range.fromEpochMs),
-        important: episodeFilters.important,
-        limit: 10,
-        outcome: episodeFilters.outcome,
-        positionSide: episodeFilters.positionSide,
-        symbol: episodeFilters.symbol,
         toEpochMs: Math.min(range.toEpochMs, episodeFilters.toEpochMs ?? range.toEpochMs),
-        visibility: 'HIDDEN',
-      })
+      }, cursor)
       if (hiddenGroupRequestVersions.current.get(key) !== requestVersion) return
       setHiddenGroups((current) => {
         const previous = current[key]?.collection
@@ -253,7 +271,7 @@ export function useTradingJournalOverview(
           ...current,
           [key]: {
             collection: { ...nextPage, items },
-            range,
+            range: requestedRange,
             status: items.length ? 'success' : 'empty',
           },
         }
@@ -265,7 +283,7 @@ export function useTradingJournalOverview(
         [key]: { collection: current[key]?.collection ?? null, range, status: 'error' },
       }))
     }
-  }, [episodeFilters])
+  }, [episodeFilters, requestHiddenEpisodeCursor])
 
   const refreshLoadedHiddenGroups = useCallback(async () => {
     const entries = Object.entries(hiddenGroups).filter(([key]) => key.startsWith(`${hiddenGroupFilterKey}:`))
@@ -279,19 +297,13 @@ export function useTradingJournalOverview(
     ])))
     const refreshed = await Promise.all(entries.map(async ([key, result]) => {
       try {
-        const collection = await tradingJournalClient.getEpisodeCursor({
+        const { collection, range } = await requestHiddenEpisodeCursor({
           fromEpochMs: Math.max(result.range.fromEpochMs, episodeFilters.fromEpochMs ?? result.range.fromEpochMs),
-          important: episodeFilters.important,
-          limit: 10,
-          outcome: episodeFilters.outcome,
-          positionSide: episodeFilters.positionSide,
-          symbol: episodeFilters.symbol,
           toEpochMs: Math.min(result.range.toEpochMs, episodeFilters.toEpochMs ?? result.range.toEpochMs),
-          visibility: 'HIDDEN',
         })
         return [key, {
           collection,
-          range: result.range,
+          range,
           status: collection.items.length ? 'success' : 'empty',
         }, requestVersions.get(key)] as const
       } catch {
@@ -301,7 +313,7 @@ export function useTradingJournalOverview(
     const accepted = refreshed.filter(([key, , version]) => hiddenGroupRequestVersions.current.get(key) === version)
       .map(([key, result]) => [key, result] as const)
     if (accepted.length) setHiddenGroups((current) => ({ ...current, ...Object.fromEntries(accepted) }))
-  }, [episodeFilters, hiddenGroupFilterKey, hiddenGroups])
+  }, [episodeFilters, hiddenGroupFilterKey, hiddenGroups, requestHiddenEpisodeCursor])
 
   const updateEpisode = useCallback(async (id: string, input: JournalEpisodeUpdate) => {
     if (pendingEpisodeIds.has(id)) return false
@@ -424,4 +436,15 @@ function beginHiddenGroupRequest(versions: Map<string, number>, key: string) {
   const version = (versions.get(key) ?? 0) + 1
   versions.set(key, version)
   return version
+}
+
+function readEarliestAllowedAt(error: unknown) {
+  if (!(error instanceof ApiResponseError) || error.code !== 'TRADING_JOURNAL_POLICY_RANGE_EXCEEDED') return null
+  const value = error.details?.earliestAllowedAt
+  if (typeof value === 'number' && Number.isFinite(value)) return value
+  if (typeof value !== 'string') return null
+  const numeric = Number(value)
+  if (Number.isFinite(numeric)) return numeric
+  const parsed = Date.parse(value)
+  return Number.isFinite(parsed) ? parsed : null
 }

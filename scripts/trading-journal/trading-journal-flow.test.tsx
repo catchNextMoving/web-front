@@ -206,6 +206,53 @@ test('weekly hidden expansion uses a seven-day cursor range and nextCursor for m
   expect(api.getEpisodeCursor).toHaveBeenNthCalledWith(2, expect.objectContaining({ cursor: 'week-cursor-1' }))
 })
 
+test('a day hidden group clamps the policy cutoff once and retains the usable cursor range', async () => {
+  const visitor = userEvent.setup()
+  const hiddenEpisode = { ...episode, hidden: true, id: 'hidden-day-cutoff', symbol: 'ETHUSDT' }
+  const groupTimeZone = resolveJournalGroupTimeZone()
+  const range = journalEpisodeGroupRange('2026-09-18', 'day', groupTimeZone)
+  const earliestAllowedAt = range.fromEpochMs + 60 * 60 * 1_000
+  api.getEpisodes.mockResolvedValue({ items: [episode], page: 1, size: 10, totalItems: 1, totalPages: 1, hasPrevious: false, hasNext: false })
+  api.getHiddenEpisodeCounts.mockResolvedValue({ groupTimeZone, counts: [{ date: '2026-09-18', count: 1 }] })
+  api.getEpisodeCursor
+    .mockRejectedValueOnce(new ApiResponseError('TradingJournalApiError', {
+      code: 'TRADING_JOURNAL_POLICY_RANGE_EXCEEDED', details: { earliestAllowedAt }, message: 'retention', status: 422,
+    }))
+    .mockResolvedValueOnce({ items: [hiddenEpisode], nextCursor: null, hasMore: false })
+  render(<MemoryRouter initialEntries={['/trading-journal']}><TradingJournalPage {...chrome} /></MemoryRouter>)
+
+  await visitor.click(await screen.findByRole('button', { name: '숨긴 거래 1개 보기' }))
+  expect(await screen.findByText('ETHUSDT')).toBeTruthy()
+  expect(api.getEpisodeCursor).toHaveBeenCalledTimes(2)
+  expect(api.getEpisodeCursor).toHaveBeenNthCalledWith(1, expect.objectContaining({ ...range, visibility: 'HIDDEN' }))
+  expect(api.getEpisodeCursor).toHaveBeenNthCalledWith(2, expect.objectContaining({
+    fromEpochMs: earliestAllowedAt, toEpochMs: range.toEpochMs, visibility: 'HIDDEN',
+  }))
+})
+
+test('a week hidden group clamps the policy cutoff once without a retry loop', async () => {
+  const visitor = userEvent.setup()
+  const hiddenEpisode = { ...episode, hidden: true, id: 'hidden-week-cutoff', symbol: 'SOLUSDT' }
+  const groupTimeZone = resolveJournalGroupTimeZone()
+  const range = journalEpisodeGroupRange('2026-09-14', 'week', groupTimeZone)
+  const earliestAllowedAt = range.fromEpochMs + 2 * 24 * 60 * 60 * 1_000
+  api.getHiddenEpisodeCounts.mockResolvedValue({ groupTimeZone, counts: [{ date: '2026-09-18', count: 1 }] })
+  api.getEpisodeCursor
+    .mockRejectedValueOnce(new ApiResponseError('TradingJournalApiError', {
+      code: 'TRADING_JOURNAL_POLICY_RANGE_EXCEEDED', details: { earliestAllowedAt: new Date(earliestAllowedAt).toISOString() }, message: 'retention', status: 422,
+    }))
+    .mockResolvedValueOnce({ items: [hiddenEpisode], nextCursor: null, hasMore: false })
+  render(<MemoryRouter initialEntries={['/trading-journal?group=week']}><TradingJournalPage {...chrome} /></MemoryRouter>)
+
+  await visitor.click(await screen.findByRole('button', { name: '숨긴 거래 1개 보기' }))
+  expect(await screen.findByText('SOLUSDT')).toBeTruthy()
+  expect(api.getEpisodeCursor).toHaveBeenCalledTimes(2)
+  expect(api.getEpisodeCursor).toHaveBeenNthCalledWith(1, expect.objectContaining({ ...range, visibility: 'HIDDEN' }))
+  expect(api.getEpisodeCursor).toHaveBeenNthCalledWith(2, expect.objectContaining({
+    fromEpochMs: earliestAllowedAt, toEpochMs: range.toEpochMs, visibility: 'HIDDEN',
+  }))
+})
+
 test('an open hidden panel refreshes from the first cursor after mutation without offset gaps or duplicates', async () => {
   const visitor = userEvent.setup()
   const first = { ...episode, hidden: true, id: 'hidden-refresh-1', symbol: 'ETHUSDT' }
