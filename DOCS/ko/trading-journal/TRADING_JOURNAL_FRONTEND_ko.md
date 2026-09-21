@@ -91,7 +91,7 @@
 
 ## 금융 의미와 원장 화면
 
-summary의 `deposits/withdrawals`는 온체인 입출금이 아니라 USD-M Futures wallet transfer의 부호 방향이다. 누적 변화 차트의 오른쪽 Y축은 가격이 아닌 누적 순변화 USDT 금액 눈금을 항상 표시한다. 원장 탭은 `/ledger`의 개별 이벤트를 숫자 페이지로 조회하고 `eventType`, `incomeType`, `asset`, `symbol`, `amount`, `occurredAt`, `transactionId`를 표시한다. `FUTURES_WALLET_TRANSFER`는 Binance 내부 Futures 지갑 이동이며 온체인 입출금으로 표현하지 않는다.
+summary의 `deposits/withdrawals`는 온체인 입출금이 아니라 USD-M Futures wallet transfer의 부호 방향이다. 화면에는 각각 `선물 지갑 유입`과 `선물 지갑 유출`로 표시해 별도 `실제 입출금` 탭과 구분한다. 누적 변화 차트의 오른쪽 Y축은 가격이 아닌 누적 순변화 USDT 금액 눈금을 항상 표시한다. 원장 탭은 `/ledger`의 개별 이벤트를 숫자 페이지로 조회하고 `eventType`, `incomeType`, `asset`, `symbol`, `amount`, `occurredAt`, `transactionId`를 표시한다. `FUTURES_WALLET_TRANSFER`는 Binance 내부 Futures 지갑 이동이며 온체인 입출금으로 표현하지 않는다.
 
 실제 crypto 입출금은 별도 입출금 탭에서 `/wallet-transactions`를 조회한다. 화면은 방향, 자산, 금액, 출금 수수료, 네트워크, 정규화된 상태, 발생 시각, 완료 시각을 표시한다. 입금의 수수료는 `0`으로 추정하지 않고 nullable `withdrawalFee`를 `—`로 표시한다. 백엔드 응답에 주소·주소 태그·출처 주소는 없으며 프론트 adapter와 UI에도 추가하지 않는다. `recordId`, `statusOriginal`, `txId`는 wire 계약에 존재하지만 현재 화면에서는 표시하지 않고, 상태는 `statusNormalized`를 한국어·영어 메시지로 변환한다.
 
