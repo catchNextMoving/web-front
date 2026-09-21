@@ -10,15 +10,20 @@ import {
 } from 'lightweight-charts'
 import type {
   JournalEventChart,
+  JournalFillMarker,
 } from '../api/tradingJournal.ts'
 import type { Locale } from '../../../shared/i18n/schema'
 import type { Translator } from '../../../shared/types'
 import {
+  createKstSessionBoundaryTimes,
   journalMarkerPalette,
+  mergeJournalChartMarkers,
   prepareJournalCandles,
   resolveJournalPriceFormat,
   resolveMarkerCandleTime,
 } from './journalChartPresentation.ts'
+import { JournalSessionBoundaryPrimitive } from './JournalSessionBoundaryPrimitive.ts'
+import { formatJournalPrice } from '../model/formatJournalPrice.ts'
 import { formatJournalExactTime, resolveJournalGroupTimeZone } from '../model/journalTimeZone.ts'
 import styles from './TradingJournal.module.css'
 
@@ -27,8 +32,11 @@ type MarkerCssProperties = CSSProperties & {
   '--marker-fill': string
 }
 
-export function JournalCandlestickChart({ chart, locale, t, timeZone = resolveJournalGroupTimeZone() }: {
+const MAX_VISIBLE_MARKERS = 3
+
+export function JournalCandlestickChart({ chart, landmarkMarkers = [], locale, t, timeZone = resolveJournalGroupTimeZone() }: {
   chart: JournalEventChart
+  landmarkMarkers?: JournalFillMarker[]
   locale: Locale
   t: Translator
   timeZone?: string
@@ -38,6 +46,7 @@ export function JournalCandlestickChart({ chart, locale, t, timeZone = resolveJo
   const candleSeriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null)
   const markerBorderSeriesRef = useRef<Array<ISeriesApi<'Line'>>>([])
   const markerFillSeriesRef = useRef<Array<ISeriesApi<'Line'>>>([])
+  const sessionBoundaryPrimitiveRef = useRef<JournalSessionBoundaryPrimitive | null>(null)
   const hasCandles = chart.candles.length > 0
 
   useEffect(() => {
@@ -82,11 +91,11 @@ export function JournalCandlestickChart({ chart, locale, t, timeZone = resolveJo
       wickUpColor: '#2dd4bf',
       upColor: '#2dd4bf',
     })
-    const borderSeries = Array.from({ length: 2 }, () => instance.addSeries(LineSeries, {
+    const borderSeries = Array.from({ length: MAX_VISIBLE_MARKERS }, () => instance.addSeries(LineSeries, {
       crosshairMarkerVisible: false, lastValueVisible: false, lineVisible: false,
       pointMarkersRadius: 7, pointMarkersVisible: true, priceLineVisible: false,
     }))
-    const fillSeries = Array.from({ length: 2 }, () => instance.addSeries(LineSeries, {
+    const fillSeries = Array.from({ length: MAX_VISIBLE_MARKERS }, () => instance.addSeries(LineSeries, {
       crosshairMarkerVisible: false, lastValueVisible: false, lineVisible: false,
       pointMarkersRadius: 4, pointMarkersVisible: true, priceLineVisible: false,
     }))
@@ -94,12 +103,17 @@ export function JournalCandlestickChart({ chart, locale, t, timeZone = resolveJo
     candleSeriesRef.current = series
     markerBorderSeriesRef.current = borderSeries
     markerFillSeriesRef.current = fillSeries
+    const sessionBoundaryPrimitive = new JournalSessionBoundaryPrimitive()
+    series.attachPrimitive(sessionBoundaryPrimitive)
+    sessionBoundaryPrimitiveRef.current = sessionBoundaryPrimitive
 
     return () => {
       chartRef.current = null
       candleSeriesRef.current = null
       markerBorderSeriesRef.current = []
       markerFillSeriesRef.current = []
+      sessionBoundaryPrimitiveRef.current = null
+      series.detachPrimitive(sessionBoundaryPrimitive)
       instance.remove()
     }
   }, [hasCandles])
@@ -113,10 +127,12 @@ export function JournalCandlestickChart({ chart, locale, t, timeZone = resolveJo
     const candleSeries = candleSeriesRef.current
     const borderSeries = markerBorderSeriesRef.current
     const fillSeries = markerFillSeriesRef.current
-    if (!instance || !candleSeries || borderSeries.length < 2 || fillSeries.length < 2 || !chart.candles.length) return
+    if (!instance || !candleSeries || borderSeries.length < MAX_VISIBLE_MARKERS || fillSeries.length < MAX_VISIBLE_MARKERS || !chart.candles.length) return
 
-    const presentedCandles = prepareJournalCandles(chart)
-    const priceFormat = resolveJournalPriceFormat(presentedCandles, chart.markers)
+    const displayedMarkers = mergeJournalChartMarkers(chart.markers, landmarkMarkers)
+    const displayChart = { ...chart, markers: displayedMarkers }
+    const presentedCandles = prepareJournalCandles(displayChart)
+    const priceFormat = resolveJournalPriceFormat(presentedCandles, displayedMarkers)
     candleSeries.applyOptions({ priceFormat })
     candleSeries.setData(presentedCandles.map((candle) => ({
       close: candle.close,
@@ -130,7 +146,7 @@ export function JournalCandlestickChart({ chart, locale, t, timeZone = resolveJo
         borderColor: 'rgba(251, 113, 133, 0.38)', color: 'rgba(251, 113, 133, 0.22)', wickColor: 'rgba(251, 113, 133, 0.34)',
       } : {}),
     })))
-    chart.markers.slice(0, 2).forEach((marker, index) => {
+    displayedMarkers.slice(0, MAX_VISIBLE_MARKERS).forEach((marker, index) => {
       const markerTime = resolveMarkerCandleTime(presentedCandles, marker.executedAtEpochMs)
       if (markerTime !== null) {
         const palette = journalMarkerPalette(marker)
@@ -144,24 +160,28 @@ export function JournalCandlestickChart({ chart, locale, t, timeZone = resolveJo
         fillSeries[index].setData([])
       }
     })
-    for (let index = chart.markers.length; index < 2; index += 1) {
+    for (let index = Math.min(displayedMarkers.length, MAX_VISIBLE_MARKERS); index < MAX_VISIBLE_MARKERS; index += 1) {
       borderSeries[index].setData([])
       fillSeries[index].setData([])
     }
+    sessionBoundaryPrimitiveRef.current?.setTimes(createKstSessionBoundaryTimes(presentedCandles, chart.timeframe))
     instance.timeScale().applyOptions({ secondsVisible: chart.timeframe === '5m' })
     instance.timeScale().fitContent()
-  }, [chart])
+  }, [chart, landmarkMarkers])
 
   if (!hasCandles) {
     return <div className={styles.chartEmpty}>{t('journal.chart.empty')}</div>
   }
 
-  const presentedCandles = prepareJournalCandles(chart)
+  const displayedMarkers = mergeJournalChartMarkers(chart.markers, landmarkMarkers)
+  const displayChart = { ...chart, markers: displayedMarkers }
+  const presentedCandles = prepareJournalCandles(displayChart)
   const hasContinuation = presentedCandles.some((candle) => candle.continuation)
-  const markerAvailability = chart.markers.map((marker) => ({
+  const sessionBoundaries = createKstSessionBoundaryTimes(presentedCandles, chart.timeframe)
+  const markerAvailability = displayedMarkers.slice(0, MAX_VISIBLE_MARKERS).map((marker) => ({
     available: resolveMarkerCandleTime(presentedCandles, marker.executedAtEpochMs) !== null,
     marker,
-  })).filter(({ available, marker }) => marker.eventType !== 'FINAL_EXIT' || available)
+  }))
 
   return (
     <div className={styles.chartFrame}>
@@ -169,6 +189,9 @@ export function JournalCandlestickChart({ chart, locale, t, timeZone = resolveJo
       <div className={styles.markerList}>
         {hasContinuation ? <div className={styles.continuationLegend}>
           <span aria-hidden="true" />{t('journal.chart.continuation')}
+        </div> : null}
+        {sessionBoundaries.length ? <div className={styles.sessionBoundaryLegend}>
+          <span aria-hidden="true" />{t('journal.chart.kstSessionBoundary')}
         </div> : null}
         {markerAvailability.map(({ available, marker }) => {
           const palette = journalMarkerPalette(marker)
@@ -182,7 +205,7 @@ export function JournalCandlestickChart({ chart, locale, t, timeZone = resolveJo
               <strong>{t(`journal.event.${marker.eventType}`)}</strong>
               <span>{t(`journal.event.${marker.orderSide}`)}</span>
               <time dateTime={new Date(marker.executedAtEpochMs).toISOString()}>{formatJournalExactTime(marker.executedAtEpochMs, locale, timeZone)}</time>
-              <span>{formatNumber(marker.price, locale)}</span>
+              <span>{formatJournalPrice(marker.price, locale)}</span>
               {!available ? <small>{t('journal.chart.markerUnavailable')}</small> : null}
             </div>
           )
@@ -190,8 +213,4 @@ export function JournalCandlestickChart({ chart, locale, t, timeZone = resolveJo
       </div>
     </div>
   )
-}
-
-function formatNumber(value: number, locale: Locale) {
-  return new Intl.NumberFormat(locale === 'ko' ? 'ko-KR' : 'en-US', { maximumFractionDigits: 8 }).format(value)
 }

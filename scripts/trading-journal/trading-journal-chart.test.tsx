@@ -1,16 +1,23 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 const chartMocks = vi.hoisted(() => {
   const charts: Array<ReturnType<typeof createChartApi>> = []
-  const series: Array<{ applyOptions: ReturnType<typeof vi.fn>; options: Record<string, unknown>; setData: ReturnType<typeof vi.fn>; type: string }> = []
+  const series: Array<{
+    applyOptions: ReturnType<typeof vi.fn>
+    attachPrimitive: ReturnType<typeof vi.fn>
+    detachPrimitive: ReturnType<typeof vi.fn>
+    options: Record<string, unknown>
+    setData: ReturnType<typeof vi.fn>
+    type: string
+  }> = []
 
   function createChartApi() {
     const timeScale = { applyOptions: vi.fn(), fitContent: vi.fn() }
     return {
       addSeries: vi.fn((type: string, options: Record<string, unknown>) => {
-        const next = { applyOptions: vi.fn(), options, setData: vi.fn(), type }
+        const next = { applyOptions: vi.fn(), attachPrimitive: vi.fn(), detachPrimitive: vi.fn(), options, setData: vi.fn(), type }
         series.push(next)
         return next
       }),
@@ -48,6 +55,9 @@ import { JournalSummaryChart } from '../../src/modules/trading-journal/component
 import { createSummaryAxis, formatSummaryAxisAmount } from '../../src/modules/trading-journal/components/summaryAxis.ts'
 import {
   JOURNAL_CONTINUATION_CANDLE_LIMIT,
+  createJournalLandmarkMarkers,
+  createKstSessionBoundaryTimes,
+  mergeJournalChartMarkers,
   prepareJournalCandles,
   resolveJournalPriceFormat,
   resolveMarkerCandleTime,
@@ -78,11 +88,12 @@ test('keeps the entry candle vivid, dims only following candles, and uses exact-
   }))
   expect(chartMocks.series[0]).toMatchObject({ type: 'candlestick' })
   expect(chartMocks.series[0].setData.mock.calls[0][0]).toHaveLength(240)
-  expect(chartMocks.series.slice(1).map((series) => series.type)).toEqual(['line', 'line', 'line', 'line'])
+  expect(chartMocks.series.slice(1).map((series) => series.type)).toEqual(['line', 'line', 'line', 'line', 'line', 'line'])
+  expect(chartMocks.series[0].attachPrimitive).toHaveBeenCalledTimes(1)
   expect(chartMocks.series[1].options).toMatchObject({ lineVisible: false, pointMarkersRadius: 7, pointMarkersVisible: true })
-  expect(chartMocks.series[3].options).toMatchObject({ lineVisible: false, pointMarkersRadius: 4, pointMarkersVisible: true })
+  expect(chartMocks.series[4].options).toMatchObject({ lineVisible: false, pointMarkersRadius: 4, pointMarkersVisible: true })
   expect(chartMocks.series[1].setData).toHaveBeenCalledWith([{ time: 36_700, value: 61_123.45 }])
-  expect(chartMocks.series[3].setData).toHaveBeenCalledWith([{ time: 36_700, value: 61_123.45 }])
+  expect(chartMocks.series[4].setData).toHaveBeenCalledWith([{ time: 36_700, value: 61_123.45 }])
   const candleData = chartMocks.series[0].setData.mock.calls[0][0]
   expect(candleData[119]).not.toHaveProperty('color')
   expect(candleData[120]).toMatchObject({ color: expect.stringContaining('0.22') })
@@ -99,7 +110,7 @@ test('updates one stable chart instance when timeframe and marker data change', 
 
   expect(firstChart.remove).not.toHaveBeenCalled()
   expect(chartMocks.createChart).toHaveBeenCalledTimes(1)
-  expect(chartMocks.series.filter((series) => series.type === 'line')).toHaveLength(4)
+  expect(chartMocks.series.filter((series) => series.type === 'line')).toHaveLength(6)
   expect(chartMocks.series[0].setData).toHaveBeenCalledTimes(2)
   expect(chartMocks.series[1].setData).toHaveBeenLastCalledWith([{ time: 36_700, value: 62_000 }])
 })
@@ -109,9 +120,9 @@ test('does not snap a fill point onto stale candles when its timestamp is unavai
   chart.markers[0].executedAtEpochMs = 999_999_000
   render(<JournalCandlestickChart chart={chart} locale="ko" t={t} />)
 
-  expect(chartMocks.series).toHaveLength(5)
+  expect(chartMocks.series).toHaveLength(7)
   expect(chartMocks.series[1].setData).toHaveBeenLastCalledWith([])
-  expect(chartMocks.series[3].setData).toHaveBeenLastCalledWith([])
+  expect(chartMocks.series[4].setData).toHaveBeenLastCalledWith([])
   expect(screen.getByText(/체결 시점을 포함하는 캔들이 없어/)).toBeTruthy()
 })
 
@@ -128,7 +139,8 @@ test('caps continuation at 120 candles when the final exit is outside the window
   render(<JournalCandlestickChart chart={chart} locale="ko" t={t} />)
   expect(chartMocks.series[0].setData.mock.calls[0][0]).toHaveLength(220)
   expect(chartMocks.series[2].setData).toHaveBeenLastCalledWith([])
-  expect(screen.queryByText('최종 종료')).toBeNull()
+  expect(screen.getByText('최종 종료')).toBeTruthy()
+  expect(screen.getByText(/체결 시점을 포함하는 캔들이 없어/)).toBeTruthy()
 })
 
 test('stops at an included final exit candle and renders its exact-price point', () => {
@@ -140,8 +152,33 @@ test('stops at an included final exit candle and renders its exact-price point',
   expect(prepareJournalCandles(chart)).toHaveLength(146)
   render(<JournalCandlestickChart chart={chart} locale="ko" t={t} />)
   expect(chartMocks.series[2].setData).toHaveBeenCalledWith([{ time: chart.candles[145].time, value: 62_345.67 }])
-  expect(chartMocks.series[4].setData).toHaveBeenCalledWith([{ time: chart.candles[145].time, value: 62_345.67 }])
+  expect(chartMocks.series[5].setData).toHaveBeenCalledWith([{ time: chart.candles[145].time, value: 62_345.67 }])
   expect(screen.getByText('최종 종료')).toBeTruthy()
+})
+
+test('keeps entry and final-exit landmarks on every action chart without duplicating its primary marker', () => {
+  const entry = actionEvent('entry', 1, 'INITIAL_ENTRY', 36_750_123, 61_123.45)
+  const finalExit = actionEvent('exit', 3, 'FINAL_EXIT', 48_750_123, 62_345.67)
+  const selected = actionEvent('partial', 2, 'PARTIAL_EXIT', 42_750_123, 62_000)
+  const landmarks = createJournalLandmarkMarkers([selected, finalExit, entry])
+  const merged = mergeJournalChartMarkers([{
+    eventType: selected.type, executedAtEpochMs: selected.executedAtEpochMs, id: selected.id,
+    orderSide: selected.orderSide, price: selected.averagePrice, quantity: selected.quantity,
+  }, { ...landmarks[1], id: 'duplicate-final' }], landmarks)
+
+  expect(landmarks.map((marker) => marker.eventType)).toEqual(['INITIAL_ENTRY', 'FINAL_EXIT'])
+  expect(merged.map((marker) => marker.eventType)).toEqual(['INITIAL_ENTRY', 'FINAL_EXIT', 'PARTIAL_EXIT'])
+})
+
+test('marks 09:00 KST daily boundaries only on intraday charts', () => {
+  const candles = [
+    { close: 1, closeTime: 86_399, high: 1, low: 1, open: 1, time: 82_800, volume: 1 },
+    { close: 1, closeTime: 90_000, high: 1, low: 1, open: 1, time: 86_400, volume: 1 },
+    { close: 1, closeTime: 176_400, high: 1, low: 1, open: 1, time: 172_800, volume: 1 },
+  ]
+  expect(createKstSessionBoundaryTimes(candles, '1h')).toEqual([86_400, 172_800])
+  expect(createKstSessionBoundaryTimes(candles, '1d')).toEqual([])
+  expect(createKstSessionBoundaryTimes([], '5m')).toEqual([])
 })
 
 test('selects the containing candle and derives market-appropriate price precision', () => {
@@ -153,7 +190,7 @@ test('selects the containing candle and derives market-appropriate price precisi
     .toEqual({ minMove: 0.00000001, precision: 8, type: 'price' })
 })
 
-test('summary chart always renders a right-side USDT amount axis', () => {
+test('summary chart keeps its title and endpoint dates inside the SVG axes without a net-change badge', () => {
   render(<JournalSummaryChart locale="ko" summary={{
     from: '2026-09-01T00:00:00Z', to: '2026-10-01T00:00:00Z', realizedPnl: 1,
     fee: 0, funding: 0, deposits: 0, withdrawals: 0, netChange: 0.0012,
@@ -163,8 +200,26 @@ test('summary chart always renders a right-side USDT amount axis', () => {
     ],
   }} t={t} />)
   const chart = screen.getByRole('img', { name: '누적 순변화액 USDT 차트' })
-  expect(chart.querySelectorAll('text').length).toBeGreaterThanOrEqual(3)
-  expect(Array.from(chart.querySelectorAll('text')).every((label) => label.textContent?.endsWith('USDT'))).toBe(true)
+  expect(chart.getAttribute('viewBox')).toBe('0 0 1200 260')
+  const labels = Array.from(chart.querySelectorAll('text')).map((label) => label.textContent)
+  expect(labels.filter((label) => label?.endsWith('USDT')).length).toBeGreaterThanOrEqual(3)
+  expect(labels).toContain('누적 변화')
+  expect(labels).toContain('2026. 9. 1.')
+  expect(labels).toContain('2026. 9. 30.')
+  expect(screen.getByText('누적 변화').closest('svg')).toBe(chart)
+  expect(screen.getByText('2026. 9. 1.').closest('svg')).toBe(chart)
+  expect(screen.getByText('2026. 9. 30.').closest('svg')).toBe(chart)
+  expect(document.querySelector('[data-tone]')).toBeNull()
+
+  Object.defineProperty(chart, 'getBoundingClientRect', {
+    configurable: true,
+    value: () => ({ bottom: 300, height: 300, left: 0, right: 1000, top: 0, width: 1000, x: 0, y: 0 }),
+  })
+  fireEvent.pointerMove(chart, { clientX: 905, clientY: 100 })
+  expect(screen.getAllByText('2026. 9. 30.')).toHaveLength(2)
+  expect(screen.getAllByText('+0.0012 USDT').length).toBeGreaterThanOrEqual(1)
+  fireEvent.pointerLeave(chart)
+  expect(screen.queryByText('+0.0012 USDT')).toBeNull()
 })
 
 test.each([
@@ -219,5 +274,13 @@ function finalExitMarker(candle: JournalCandle, id: string) {
     orderSide: 'SELL' as const,
     price: 62_345.67,
     quantity: 0.2,
+  }
+}
+
+function actionEvent(id: string, sequence: number, type: 'INITIAL_ENTRY' | 'PARTIAL_EXIT' | 'FINAL_EXIT', executedAtEpochMs: number, averagePrice: number) {
+  return {
+    id, sequence, type, orderId: `order-${id}`, orderSide: type === 'INITIAL_ENTRY' ? 'BUY' as const : 'SELL' as const,
+    executedAtEpochMs, averagePrice, quantity: 1, positionQuantityAfter: type === 'FINAL_EXIT' ? 0 : 1,
+    allocatedRealizedPnl: 0, allocatedCommission: 0, fillCount: 1, aggregated: false, fills: [], charts: [],
   }
 }

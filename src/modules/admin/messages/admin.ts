@@ -12,8 +12,8 @@ const adminKo = {
   'admin.batchTitle': 'Binance 배치 운영',
   'admin.batchDescription': '일일 배치와 월별 누락분 복구를 실행하고, 처리 상태와 심볼 생명주기를 확인합니다.',
   'admin.openDashboard': '대시보드 열기',
-  'admin.usersTitle': '사용자 거래일지 권한',
-  'admin.usersDescription': '사용자를 검색하고 거래일지 보존 등급과 기간을 확인·설정합니다.',
+  'admin.usersTitle': '사용자 매매일지 권한',
+  'admin.usersDescription': '사용자를 검색하고 매매일지 보존 등급과 기간을 확인·설정합니다.',
   'admin.openUsers': '사용자 권한 열기',
 } as const
 

@@ -43,7 +43,7 @@ test('search, selection, target confirmation, validation, and entitlement save s
   expect(screen.getByRole('heading', { name: '선택한 사용자' }).parentElement?.textContent).toContain('ID 108')
   expect(screen.getByText(/다음 동기화에서 최근 3년을 backfill/)).toBeTruthy()
 
-  await visitor.selectOptions(screen.getByLabelText('설정할 거래일지 등급'), 'PAID')
+  await visitor.selectOptions(screen.getByLabelText('설정할 매매일지 등급'), 'PAID')
   fireEvent.change(screen.getByLabelText('적용 시작 시각 (선택)'), { target: { value: '2026-10-01T10:00' } })
   fireEvent.change(screen.getByLabelText('만료 시각 (선택)'), { target: { value: '2026-09-30T10:00' } })
   expect(screen.getByRole('alert').textContent).toContain('만료 시각은')
@@ -61,7 +61,7 @@ test('search, selection, target confirmation, validation, and entitlement save s
     validFrom: new Date('2026-10-01T10:00').toISOString(),
     validUntil: new Date('2026-10-10T10:00').toISOString(),
   }))
-  expect(await screen.findByText(/거래일지 권한을 저장했습니다/)).toBeTruthy()
+  expect(await screen.findByText(/매매일지 권한을 저장했습니다/)).toBeTruthy()
   expect((screen.getByRole('checkbox', { name: /사용자 ID 108 · trader@example.com/ }) as HTMLInputElement).checked).toBe(false)
 })
 
@@ -82,7 +82,7 @@ test('search and numeric pagination reset selection and use server query state',
   await visitor.type(search, 'kim')
   await visitor.click(screen.getByRole('button', { name: '검색' }))
   await waitFor(() => expect(api.getUsers).toHaveBeenLastCalledWith({ query: 'kim', page: 1, size: 20 }, expect.any(AbortSignal)))
-  expect(screen.getByText('사용자를 선택하면 거래일지 권한을 조회합니다.')).toBeTruthy()
+  expect(screen.getByText('사용자를 선택하면 매매일지 권한을 조회합니다.')).toBeTruthy()
   await visitor.click(screen.getByRole('button', { name: '2페이지' }))
   await waitFor(() => expect(api.getUsers).toHaveBeenLastCalledWith({ query: 'kim', page: 2, size: 20 }, expect.any(AbortSignal)))
 })

@@ -94,7 +94,7 @@ export function useTradingJournalOverview(
   const ledgerStatus = ledgerResult.key === ledgerRequestKey ? ledgerResult.status : 'loading'
   const walletTransactions = walletResult.key === walletRequestKey ? walletResult.page : null
   const walletStatus = walletResult.key === walletRequestKey ? walletResult.status : 'loading'
-  const summary = summaryResult.key === summaryRequestKey ? summaryResult.summary : null
+  const summary = summaryResult.summary
   const summaryStatus = summaryResult.key === summaryRequestKey ? summaryResult.status : 'loading'
   const activeHiddenGroups = useMemo(() => Object.fromEntries(Object.entries(hiddenGroups)
     .filter(([key]) => key.startsWith(`${hiddenGroupFilterKey}:`))), [hiddenGroupFilterKey, hiddenGroups])

@@ -3,6 +3,8 @@ import type {
   JournalCandle,
   JournalEventChart,
   JournalFillMarker,
+  JournalTimeframe,
+  JournalTradeEvent,
   JournalTradeEventType,
 } from '../api/tradingJournal.ts'
 
@@ -10,6 +12,41 @@ export const JOURNAL_CONTINUATION_CANDLE_LIMIT = 120
 
 export type JournalCandlePresentation = JournalCandle & {
   continuation: boolean
+}
+
+export function createJournalLandmarkMarkers(actions: JournalTradeEvent[]) {
+  const ordered = [...actions].sort((left, right) => left.sequence - right.sequence)
+  const entry = ordered.find((action) => action.type === 'INITIAL_ENTRY')
+  const finalExit = ordered.filter((action) => action.type === 'FINAL_EXIT').at(-1)
+  return [entry, finalExit].filter((action): action is JournalTradeEvent => Boolean(action)).map((action) => ({
+    eventType: action.type,
+    executedAtEpochMs: action.executedAtEpochMs,
+    id: `landmark-${action.id}`,
+    orderSide: action.orderSide,
+    price: action.averagePrice,
+    quantity: action.quantity,
+  }))
+}
+
+export function mergeJournalChartMarkers(markers: JournalFillMarker[], landmarks: JournalFillMarker[]) {
+  const seen = new Set<string>()
+  return [...landmarks, ...markers].filter((marker) => {
+    const identity = `${marker.eventType}:${marker.executedAtEpochMs}:${marker.price}`
+    if (seen.has(identity)) return false
+    seen.add(identity)
+    return true
+  })
+}
+
+export function createKstSessionBoundaryTimes(candles: JournalCandle[], timeframe: JournalTimeframe) {
+  if (!candles.length || timeframe === '1d' || timeframe === '1w') return []
+  const secondsPerDay = 24 * 60 * 60
+  const firstTime = candles[0].time
+  const lastTime = candles.at(-1)?.closeTime ?? firstTime
+  const firstBoundary = Math.ceil(firstTime / secondsPerDay) * secondsPerDay
+  const boundaries: number[] = []
+  for (let time = firstBoundary; time <= lastTime; time += secondsPerDay) boundaries.push(time)
+  return boundaries
 }
 
 export function prepareJournalCandles(chart: JournalEventChart): JournalCandlePresentation[] {

@@ -131,8 +131,10 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
           <ConnectionCard connection={flow.connection} locale={locale} mutationStatus={flow.connectionMutationStatus}
             onConnect={flow.connect} onDisconnect={flow.disconnect} onStartSync={flow.startSync}
             status={flow.connectionStatus} sync={flow.sync} t={t} />
-          <JournalPeriodControls key={`${period.from}|${period.to}`} onApply={applyPeriod} period={period} t={t} />
-          <SummaryPanel locale={locale} status={flow.summaryStatus} summary={flow.summary} t={t} />
+          <section className={styles.summaryWorkspace}>
+            <JournalPeriodControls key={`${period.from}|${period.to}`} onApply={applyPeriod} period={period} t={t} />
+            <SummaryPanel locale={locale} status={flow.summaryStatus} summary={flow.summary} t={t} />
+          </section>
           <section className={styles.contentPanel}>
             <nav aria-label={t('journal.title')} className={styles.tabs}>
               <button aria-current={activeTab === 'episodes' ? 'page' : undefined} className={activeTab === 'episodes' ? styles.activeTab : undefined} onClick={() => updateParams({ page: undefined, tab: undefined })} type="button">{t('journal.tab.episodes')}</button>
@@ -208,11 +210,18 @@ function ConnectionCard({ connection, locale, mutationStatus, onConnect, onDisco
     {status === 'loading' ? <Skeleton count={1} label={t('journal.connection.loading')} /> : null}
     {status === 'error' ? <div className={styles.state} role="alert"><strong>{t('journal.connection.connectError')}</strong></div> : null}
     {status === 'success' && connection ? <div className={styles.connectionBody}>
-      <div className={styles.connectionStatus}>
+      <div className={styles.connectionStatus} data-sync={Boolean(sync)}>
         <div className={styles.statusIdentity}><span aria-hidden="true" className={styles.statusDot} data-state={sync?.status ?? connection.status} /><div>
           <strong>{syncActive ? t('journal.connection.syncing') : sync?.status === 'FAILED' ? t('journal.connection.error') : t('journal.connection.ready')}</strong>
           <span>{t('journal.connection.connectedKey')}: {connection.apiKeyFingerprint}</span>
         </div></div>
+        <dl className={styles.statusMeta}>
+          <div><dt>{t('journal.connection.importFrom')}</dt><dd>{formatDateTime(sync?.from, locale)}</dd></div>
+          <div><dt>{t('journal.connection.lastSynced')}</dt><dd>{formatDateTime(connection.lastSyncedAt, locale)}</dd></div>
+          {sync ? <><div><dt>{t('journal.connection.importedFills')}</dt><dd>{sync.importedFills.toLocaleString()}</dd></div><div><dt>{t('journal.connection.importedLedger')}</dt><dd>{sync.importedLedgerEvents.toLocaleString()}</dd></div>
+            {sync.importedDeposits !== undefined ? <div><dt>{t('journal.connection.importedDeposits')}</dt><dd>{sync.importedDeposits.toLocaleString()}</dd></div> : null}
+            {sync.importedWithdrawals !== undefined ? <div><dt>{t('journal.connection.importedWithdrawals')}</dt><dd>{sync.importedWithdrawals.toLocaleString()}</dd></div> : null}</> : null}
+        </dl>
         {sync ? <div className={styles.progressArea}>
           <div className={styles.progressLabel}><span>{t('journal.connection.archiveWindows')}</span><strong>{sync.completedWindows} / {sync.totalWindows}</strong></div>
           <div aria-label={t('journal.connection.progress')} aria-valuemax={sync.totalWindows} aria-valuemin={0}
@@ -221,13 +230,6 @@ function ConnectionCard({ connection, locale, mutationStatus, onConnect, onDisco
           </div>
         </div> : null}
       </div>
-      <dl className={styles.statusMeta}>
-        <div><dt>{t('journal.connection.importFrom')}</dt><dd>{formatDateTime(sync?.from, locale)}</dd></div>
-        <div><dt>{t('journal.connection.lastSynced')}</dt><dd>{formatDateTime(connection.lastSyncedAt, locale)}</dd></div>
-        {sync ? <><div><dt>{t('journal.connection.importedFills')}</dt><dd>{sync.importedFills.toLocaleString()}</dd></div><div><dt>{t('journal.connection.importedLedger')}</dt><dd>{sync.importedLedgerEvents.toLocaleString()}</dd></div>
-          {sync.importedDeposits !== undefined ? <div><dt>{t('journal.connection.importedDeposits')}</dt><dd>{sync.importedDeposits.toLocaleString()}</dd></div> : null}
-          {sync.importedWithdrawals !== undefined ? <div><dt>{t('journal.connection.importedWithdrawals')}</dt><dd>{sync.importedWithdrawals.toLocaleString()}</dd></div> : null}</> : null}
-      </dl>
       {policy ? <section className={styles.retentionPolicy} aria-labelledby="journal-retention-policy-title">
         <header><div><span>{t('journal.connection.policyTitle')}</span><strong id="journal-retention-policy-title">{t(policy.tier === 'FREE' ? 'journal.connection.policyFREE' : 'journal.connection.policyPAID')}</strong></div>
           <p>{t(policy.tier === 'FREE' ? 'journal.connection.freePolicyNote' : 'journal.connection.paidPolicyNote')}</p></header>
@@ -265,14 +267,15 @@ function SummaryPanel({ locale, status, summary, t }: {
   summary: JournalSummary | null
   t: Translator
 }) {
-  if (status === 'loading') return <section className={styles.summaryPanel}><Skeleton count={2} label={t('journal.summary.loading')} /></section>
+  if (status === 'loading' && !summary) return <section className={styles.summaryPanel}><Skeleton count={2} label={t('journal.summary.loading')} /></section>
   if (status === 'error' || !summary) return <section className={styles.summaryPanel}><State title={t('journal.summary.errorTitle')} description={t('journal.summary.errorDescription')} t={t} /></section>
   const metrics: Array<[Parameters<Translator>[0], number]> = [
     ['journal.summary.realizedPnl', summary.realizedPnl], ['journal.summary.fee', -Math.abs(summary.fee)],
     ['journal.summary.funding', summary.funding], ['journal.summary.deposits', summary.deposits],
     ['journal.summary.withdrawals', -Math.abs(summary.withdrawals)], ['journal.summary.netChange', summary.netChange],
   ]
-  return <section className={styles.summaryPanel}><div className={styles.summaryCopy}>
+  return <section aria-busy={status === 'loading'} className={styles.summaryPanel}><div className={styles.summaryCopy}>
+    {status === 'loading' ? <span className={styles.summaryRefreshing} role="status">{t('journal.summary.loading')}</span> : null}
     <header className={styles.cardHeader}><div><h2>{t('journal.summary.title')}</h2><p>{t('journal.summary.description')}</p></div></header>
     <div className={styles.summaryGrid}>{metrics.map(([label, value]) => <div className={styles.summaryMetric} key={label}>
       <span>{t(label)}</span><strong className={value > 0 ? styles.positive : value < 0 ? styles.negative : undefined}>{formatSigned(value, locale)} USDT</strong>

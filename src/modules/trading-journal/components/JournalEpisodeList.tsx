@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useState, type KeyboardEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
 import type { Locale } from '../../../shared/i18n/schema'
 import type { Translator } from '../../../shared/types'
 import type {
@@ -140,23 +140,33 @@ function EpisodeCard({ episode, groupTimeZone, locale, onUpdate, pending, t }: {
   pending: boolean
   t: Translator
 }) {
+  const navigate = useNavigate()
   const importantLabel = t(episode.important ? 'journal.flags.unmarkImportant' : 'journal.flags.markImportant')
   const hiddenLabel = t(episode.hidden ? 'journal.flags.unhide' : 'journal.flags.hide')
-  return <article className={styles.episodeCard}>
+  const openEpisode = () => navigate(`/trading-journal/${episode.id}`)
+  const handleCardKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.currentTarget !== event.target || (event.key !== 'Enter' && event.key !== ' ')) return
+    event.preventDefault()
+    openEpisode()
+  }
+  return <article aria-label={`${episode.symbol} · ${t('journal.episodes.open')}`} className={styles.episodeCard}
+    onClick={openEpisode} onKeyDown={handleCardKeyDown} role="link" tabIndex={0}>
     <div className={styles.episodeIdentity}>
       <div><h3>{episode.symbol}</h3><span className={styles.badge} data-side={episode.direction}>{t(`journal.side.${episode.direction}`)}</span></div>
       <div className={styles.episodeStateBadges}>
-        <span className={styles.badge} data-result={episode.result}>{t(`journal.result.${episode.result}`)}</span>
+        {episode.closedAt === null
+          ? <span className={styles.badge} data-result="UNREALIZED">{t('journal.episodes.unrealized')}</span>
+          : <span className={styles.badge} data-result={episode.result}>{t(`journal.result.${episode.result}`)}</span>}
         {episode.important ? <span className={styles.importantBadge}>★ {t('journal.flags.important')}</span> : null}
         {episode.hidden ? <span className={styles.hiddenBadge}>{t('journal.flags.hidden')}</span> : null}
       </div>
       <div className={styles.episodeFlagActions}>
         <button aria-label={importantLabel} aria-pressed={episode.important} disabled={pending}
-          onClick={() => void onUpdate(episode.id, { important: !episode.important })} title={importantLabel} type="button">
+          onClick={(event) => { event.stopPropagation(); void onUpdate(episode.id, { important: !episode.important }) }} title={importantLabel} type="button">
           <span aria-hidden="true">{episode.important ? '★' : '☆'}</span>{importantLabel}
         </button>
         <button aria-label={hiddenLabel} aria-pressed={episode.hidden} disabled={pending}
-          onClick={() => void onUpdate(episode.id, { hidden: !episode.hidden })} title={hiddenLabel} type="button">
+          onClick={(event) => { event.stopPropagation(); void onUpdate(episode.id, { hidden: !episode.hidden }) }} title={hiddenLabel} type="button">
           <span aria-hidden="true">{episode.hidden ? '↩' : '⊘'}</span>{hiddenLabel}
         </button>
       </div>
@@ -169,7 +179,7 @@ function EpisodeCard({ episode, groupTimeZone, locale, onUpdate, pending, t }: {
       <div><dt>{t('journal.episodes.realizedPnl')}</dt><dd>{formatSigned(episode.realizedPnl, locale)}</dd></div><div><dt>{t('journal.episodes.fee')}</dt><dd>{formatSigned(-Math.abs(episode.fee), locale)}</dd></div>
       <div><dt>{t('journal.episodes.funding')}</dt><dd>{formatSigned(episode.funding, locale)}</dd></div><div><dt>{t('journal.episodes.fills')}</dt><dd>{episode.fillCount}</dd></div>
     </dl>
-    <div className={styles.episodeAction}><span>{t('journal.episodes.netPnl')}</span><strong className={episode.netPnl > 0 ? styles.positive : episode.netPnl < 0 ? styles.negative : undefined}>{formatSigned(episode.netPnl, locale)} {episode.pnlAsset}</strong><Link to={`/trading-journal/${episode.id}`}>{t('journal.episodes.detail')} →</Link></div>
+    <div className={styles.episodeAction}><span>{t('journal.episodes.netPnl')}</span><strong className={episode.netPnl > 0 ? styles.positive : episode.netPnl < 0 ? styles.negative : undefined}>{formatSigned(episode.netPnl, locale)} {episode.pnlAsset}</strong></div>
     {episode.notePreview ? <p className={styles.notePreview}>{episode.notePreview}</p> : null}
   </article>
 }

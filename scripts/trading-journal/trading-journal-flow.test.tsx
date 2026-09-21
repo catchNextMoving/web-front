@@ -411,7 +411,8 @@ test('summary period refreshes only the summary and preserves list pages and dat
   expect(api.getEpisodes).not.toHaveBeenCalled()
   expect(api.getLedger).not.toHaveBeenCalled()
   expect(api.getWalletTransactions).not.toHaveBeenCalled()
-  expect(screen.getByText(`${period.from} – ${period.to}`)).toBeTruthy()
+  expect((screen.getByLabelText('시작일') as HTMLInputElement).value).toBe(period.from)
+  expect((screen.getByLabelText('종료일') as HTMLInputElement).value).toBe(period.to)
 })
 
 test('history date is independent, resets list pages, and clearing returns to full history', async () => {
@@ -489,7 +490,7 @@ test('active sync is restored from the connection and renders server window prog
   expect(api.getSync).toHaveBeenCalledWith('sync-id', expect.any(AbortSignal))
   expect(screen.getByText('요청 결과 확인 필요')).toBeTruthy()
   expect(screen.getByText('REQUEST_UNCERTAIN')).toBeTruthy()
-  expect(screen.getByText('거래일지 무료')).toBeTruthy()
+  expect(screen.getByText('매매일지 무료')).toBeTruthy()
   expect(screen.getByText('최근 1년')).toBeTruthy()
   expect(screen.getByText(/^실제 입금 archive/)).toBeTruthy()
   expect(screen.getByText(/^실제 출금 archive/)).toBeTruthy()
@@ -503,7 +504,7 @@ test('connected users see only their session-scoped key fingerprint and never re
   expect(screen.queryByLabelText('API Key')).toBeNull()
   expect(screen.queryByLabelText('API Secret')).toBeNull()
   expect(api.getConnection).toHaveBeenCalledWith(expect.any(AbortSignal))
-  expect(screen.getByText('거래일지 유료')).toBeTruthy()
+  expect(screen.getByText('매매일지 유료')).toBeTruthy()
   expect(screen.getByText('50,000')).toBeTruthy()
   expect(screen.getByText('100,000')).toBeTruthy()
   expect(screen.queryByText('검색 유료')).toBeNull()
