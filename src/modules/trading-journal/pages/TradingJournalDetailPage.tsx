@@ -7,6 +7,7 @@ import type { Translator } from '../../../shared/types'
 import type { JournalEpisodeDetail, JournalEpisodeUpdate, JournalTradeEvent, JournalTimeframe } from '../api/tradingJournal.ts'
 import { JournalCandlestickChart } from '../components/JournalCandlestickChart.tsx'
 import { formatJournalPrice } from '../model/formatJournalPrice.ts'
+import { formatJournalDateTime, formatJournalExactTime, resolveJournalGroupTimeZone } from '../model/journalTimeZone.ts'
 import { useTradingJournalDetail } from '../model/useTradingJournalDetail.ts'
 import styles from '../components/TradingJournal.module.css'
 
@@ -24,6 +25,7 @@ export function TradingJournalDetailPage(props: TradingJournalDetailPageProps) {
   const { episodeId = '' } = useParams()
   const { detail, episodeMutationFeedback, episodeMutationPending, noteStatus, reload, saveNote, status, updateEpisode } = useTradingJournalDetail(episodeId)
   const { locale, t } = props
+  const [groupTimeZone] = useState(resolveJournalGroupTimeZone)
 
   return (
     <section className={styles.page}>
@@ -41,10 +43,10 @@ export function TradingJournalDetailPage(props: TradingJournalDetailPageProps) {
           ) : null}
           {detail && status === 'success' ? (
             <>
-              <DetailHero detail={detail} feedback={episodeMutationFeedback} locale={locale}
+              <DetailHero detail={detail} feedback={episodeMutationFeedback} locale={locale} timeZone={groupTimeZone}
                 onUpdate={updateEpisode} pending={episodeMutationPending} t={t} />
               <PositionNote detail={detail} key={detail.id} noteStatus={noteStatus} onSave={saveNote} t={t} />
-              <ActionTimeline actions={detail.events} key={`timeline-${detail.id}`} locale={locale} t={t} />
+              <ActionTimeline actions={detail.events} key={`timeline-${detail.id}`} locale={locale} timeZone={groupTimeZone} t={t} />
             </>
           ) : null}
         </main>
@@ -54,17 +56,18 @@ export function TradingJournalDetailPage(props: TradingJournalDetailPageProps) {
   )
 }
 
-function DetailHero({ detail, feedback, locale, onUpdate, pending, t }: {
+function DetailHero({ detail, feedback, locale, onUpdate, pending, t, timeZone }: {
   detail: JournalEpisodeDetail
   feedback: 'success' | 'limit' | 'error' | null
   locale: Locale
   onUpdate: (input: JournalEpisodeUpdate) => Promise<boolean>
   pending: boolean
   t: Translator
+  timeZone: string
 }) {
   const metrics: Array<[string, string, string?]> = [
-    [t('journal.episodes.openedAt'), formatDateTime(detail.openedAt, locale)],
-    [t('journal.episodes.closedAt'), formatDateTime(detail.closedAt, locale)],
+    [t('journal.episodes.openedAt'), formatJournalDateTime(detail.openedAt, locale, timeZone)],
+    [t('journal.episodes.closedAt'), formatJournalDateTime(detail.closedAt, locale, timeZone)],
     [t('journal.episodes.entryPrice'), formatJournalPrice(detail.averageEntryPrice, locale)],
     [t('journal.episodes.exitPrice'), formatJournalPrice(detail.averageExitPrice, locale)],
     [t('journal.episodes.realizedPnl'), `${formatSigned(detail.realizedPnl, locale)} USDT`, tone(detail.realizedPnl)],
@@ -140,7 +143,7 @@ function PositionNote({ detail, noteStatus, onSave, t }: {
   )
 }
 
-function ActionTimeline({ actions, locale, t }: { actions: JournalTradeEvent[]; locale: Locale; t: Translator }) {
+function ActionTimeline({ actions, locale, t, timeZone }: { actions: JournalTradeEvent[]; locale: Locale; t: Translator; timeZone: string }) {
   const orderedActions = [...actions].sort((left, right) => left.sequence - right.sequence)
   const [selectedId, setSelectedId] = useState(orderedActions[0]?.id ?? '')
   const selectedAction = orderedActions.find((action) => action.id === selectedId) ?? orderedActions[0]
@@ -200,7 +203,7 @@ function ActionTimeline({ actions, locale, t }: { actions: JournalTradeEvent[]; 
         <div>
           <h3><span className={styles.badge}>{selectedAction.type}</span>{labels.get(selectedAction.id)}</h3>
           <dl>
-            <div><dt>{t('journal.event.executedAt')}</dt><dd><time dateTime={new Date(selectedAction.executedAtEpochMs).toISOString()}>{formatExactTime(selectedAction.executedAtEpochMs, locale)}</time></dd></div>
+            <div><dt>{t('journal.event.executedAt')}</dt><dd><time dateTime={new Date(selectedAction.executedAtEpochMs).toISOString()}>{formatJournalExactTime(selectedAction.executedAtEpochMs, locale, timeZone)}</time></dd></div>
             <div><dt>{t('journal.event.price')}</dt><dd>{formatJournalPrice(selectedAction.averagePrice, locale)}</dd></div>
             <div><dt>{t('journal.event.quantity')}</dt><dd>{formatNumber(selectedAction.quantity, locale)}</dd></div>
             <div><dt>{t(`journal.event.${selectedAction.orderSide}`)}</dt><dd>{selectedAction.orderSide}</dd></div>
@@ -211,7 +214,7 @@ function ActionTimeline({ actions, locale, t }: { actions: JournalTradeEvent[]; 
           {available.map((value) => <button aria-pressed={value === selectedTimeframe} key={value} onClick={() => setTimeframe(value)} type="button">{value}</button>)}
         </div>
       </header>
-      {chart ? <JournalCandlestickChart chart={chart} locale={locale} t={t} /> : <div className={styles.chartEmpty}>{t('journal.chart.empty')}</div>}
+      {chart ? <JournalCandlestickChart chart={chart} locale={locale} t={t} timeZone={timeZone} /> : <div className={styles.chartEmpty}>{t('journal.chart.empty')}</div>}
       <dl className={styles.actionSummary}>
         <div><dt>{t('journal.action.remaining')}</dt><dd>{formatNumber(selectedAction.positionQuantityAfter, locale)}</dd></div>
         <div><dt>{t('journal.action.realizedPnl')}</dt><dd className={tone(selectedAction.allocatedRealizedPnl) === 'positive' ? styles.positive : tone(selectedAction.allocatedRealizedPnl) === 'negative' ? styles.negative : undefined}>{formatSigned(selectedAction.allocatedRealizedPnl, locale)}</dd></div>
@@ -222,7 +225,7 @@ function ActionTimeline({ actions, locale, t }: { actions: JournalTradeEvent[]; 
       {selectedAction.fills.length ? <details className={styles.fillDetails}>
         <summary>{t('journal.action.fillDetails')}</summary>
         <ol>{selectedAction.fills.map((fill) => <li key={fill.id}>
-          <time dateTime={new Date(fill.executedAtEpochMs).toISOString()}>{formatExactTime(fill.executedAtEpochMs, locale)}</time>
+          <time dateTime={new Date(fill.executedAtEpochMs).toISOString()}>{formatJournalExactTime(fill.executedAtEpochMs, locale, timeZone)}</time>
           <span>{formatNumber(fill.quantity, locale)} @ {formatJournalPrice(fill.price, locale)}</span>
         </li>)}</ol>
       </details> : null}
@@ -246,15 +249,6 @@ function DetailSkeleton({ label }: { label: string }) {
   return <div aria-label={label} className={styles.skeletonList}><div className={styles.skeleton} /><div className={styles.skeleton} /><div className={styles.skeleton} /></div>
 }
 function tone(value: number) { return value > 0 ? 'positive' : value < 0 ? 'negative' : undefined }
-function formatDateTime(value: string | null, locale: Locale) {
-  return value ? new Intl.DateTimeFormat(locale === 'ko' ? 'ko-KR' : 'en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul' }).format(new Date(value)) : '—'
-}
-function formatExactTime(value: number, locale: Locale) {
-  return new Intl.DateTimeFormat(locale === 'ko' ? 'ko-KR' : 'en-US', {
-    day: '2-digit', fractionalSecondDigits: 3, hour: '2-digit', minute: '2-digit',
-    month: 'short', second: '2-digit', year: 'numeric',
-  }).format(new Date(value))
-}
 function formatNumber(value: number, locale: Locale) {
   return new Intl.NumberFormat(locale === 'ko' ? 'ko-KR' : 'en-US', { maximumFractionDigits: 8 }).format(value)
 }

@@ -10,10 +10,13 @@ import { historyDateToEpochRange, isValidHistoryDate } from '../../src/modules/t
 import { getJournalPageNumbers, readJournalPage } from '../../src/modules/trading-journal/model/journalPagination.ts'
 import {
   aggregateHiddenEpisodeCounts,
+  groupsWithHiddenCounts,
   journalEpisodeGroupKey,
   journalEpisodeGroupRange,
 } from '../../src/modules/trading-journal/model/journalEpisodeGroups.ts'
 import { formatJournalPrice } from '../../src/modules/trading-journal/model/formatJournalPrice.ts'
+import { formatJournalDateTime, formatJournalExactTime } from '../../src/modules/trading-journal/model/journalTimeZone.ts'
+import type { JournalEpisode } from '../../src/modules/trading-journal/api/tradingJournal.ts'
 
 describe('trading journal period contract', () => {
   test('rounds ordinary prices while preserving significant decimals for small prices', () => {
@@ -79,6 +82,31 @@ describe('trading journal period contract', () => {
     )
   })
 
+  test('shares the selected group timezone with list, detail, and exact event timestamps', () => {
+    const instant = '2026-09-21T02:30:00.000Z'
+    const timeZone = 'America/New_York'
+    expect(journalEpisodeGroupKey(instant, 'day', timeZone)).toBe('2026-09-20')
+    expect(formatJournalDateTime(instant, 'en', timeZone)).toContain('Sep 20, 2026')
+    expect(formatJournalExactTime(Date.parse(instant), 'en', timeZone)).toContain('Sep 20, 2026')
+  })
+
+  test('owns hidden-only date groups at page boundaries without duplicate recovery entries', () => {
+    const visible = [groupedEpisode('visible', '2026-09-20T12:00:00.000Z')]
+    const hiddenCounts = [
+      { count: 1, date: '2026-09-21' },
+      { count: 1, date: '2026-09-20' },
+      { count: 1, date: '2026-09-15' },
+    ]
+    const keys = (scope: 'all' | 'newest' | 'oldest' | 'between') => groupsWithHiddenCounts(
+      visible, hiddenCounts, 'day', 'en', 'UTC', scope,
+    ).map((group) => group.key)
+
+    expect(keys('newest')).toEqual(['2026-09-21', '2026-09-20'])
+    expect(keys('oldest')).toEqual(['2026-09-20', '2026-09-15'])
+    expect(keys('between')).toEqual(['2026-09-20'])
+    expect(keys('all')).toEqual(['2026-09-21', '2026-09-20', '2026-09-15'])
+  })
+
   test.each([
     [0, 1, []], [1, 1, [1]], [10, 10, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]],
     [11, 11, [11]], [20, 20, [11, 12, 13, 14, 15, 16, 17, 18, 19, 20]], [21, 21, [21]],
@@ -103,3 +131,7 @@ describe('trading journal period contract', () => {
     })
   })
 })
+
+function groupedEpisode(id: string, openedAt: string) {
+  return { id, openedAt } as JournalEpisode
+}

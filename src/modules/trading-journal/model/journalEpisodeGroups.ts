@@ -3,6 +3,7 @@ import type { JournalEpisode, JournalHiddenEpisodeCount } from '../api/tradingJo
 import { calendarDateKeyInTimeZone, calendarDateToEpochMs, shiftCalendarDate } from './journalTimeZone.ts'
 
 export type JournalEpisodeGroupBy = 'day' | 'week'
+export type JournalHiddenGroupScope = 'all' | 'newest' | 'oldest' | 'between'
 
 export type JournalEpisodeGroup = {
   key: string
@@ -36,7 +37,7 @@ export function groupsWithHiddenCounts(
   groupBy: JournalEpisodeGroupBy,
   locale: Locale,
   timeZone: string,
-  includeAllHiddenGroups: boolean,
+  hiddenGroupScope: JournalHiddenGroupScope,
 ) {
   const visibleGroups = groupJournalEpisodes(episodes, groupBy, locale, timeZone)
   const visibleByKey = new Map(visibleGroups.map((group) => [group.key, group]))
@@ -44,8 +45,9 @@ export function groupsWithHiddenCounts(
   const visibleKeys = visibleGroups.map((group) => group.key).sort((left, right) => right.localeCompare(left))
   const oldestVisibleKey = visibleKeys.at(-1)
   const newestVisibleKey = visibleKeys[0]
-  const hiddenKeys = Array.from(hiddenByKey.keys()).filter((key) => includeAllHiddenGroups
-    || Boolean(oldestVisibleKey && newestVisibleKey && key >= oldestVisibleKey && key <= newestVisibleKey))
+  const hiddenKeys = Array.from(hiddenByKey.keys()).filter((key) => isOwnedHiddenGroup(
+    key, oldestVisibleKey, newestVisibleKey, hiddenGroupScope,
+  ))
   const keys = Array.from(new Set([...visibleKeys, ...hiddenKeys])).sort((left, right) => right.localeCompare(left))
   return keys.map((key) => ({
     episodes: visibleByKey.get(key)?.episodes ?? [],
@@ -53,6 +55,19 @@ export function groupsWithHiddenCounts(
     key,
     label: journalEpisodeGroupLabel(key, locale),
   }))
+}
+
+function isOwnedHiddenGroup(
+  key: string,
+  oldestVisibleKey: string | undefined,
+  newestVisibleKey: string | undefined,
+  scope: JournalHiddenGroupScope,
+) {
+  if (scope === 'all') return true
+  if (!oldestVisibleKey || !newestVisibleKey) return false
+  if (scope === 'newest') return key >= oldestVisibleKey
+  if (scope === 'oldest') return key <= newestVisibleKey
+  return key >= oldestVisibleKey && key <= newestVisibleKey
 }
 
 export function journalEpisodeGroupKey(openedAt: string, groupBy: JournalEpisodeGroupBy, timeZone: string) {

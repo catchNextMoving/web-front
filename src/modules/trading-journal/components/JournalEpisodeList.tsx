@@ -12,8 +12,10 @@ import {
   groupsWithHiddenCounts,
   journalEpisodeGroupRange,
   type JournalEpisodeGroupBy,
+  type JournalHiddenGroupScope,
 } from '../model/journalEpisodeGroups.ts'
 import { formatJournalPrice } from '../model/formatJournalPrice.ts'
+import { formatJournalDateTime } from '../model/journalTimeZone.ts'
 import type {
   JournalEpisodeMutationFeedback,
   JournalHiddenGroupResult,
@@ -59,7 +61,8 @@ export function JournalEpisodeList({ currentPage, episodeMode, feedback, groupBy
   if (episodeMode === 'hidden' && !episodes.length) return <EpisodeState
     title={t('journal.hidden.emptyTitle')} description={t('journal.hidden.emptyDescription')} t={t} />
   const counts = episodeMode === 'hidden' ? [] : hiddenCounts?.counts ?? []
-  const groups = groupsWithHiddenCounts(episodes, counts, groupBy, locale, groupTimeZone, hasDateFilter)
+  const hiddenGroupScope = resolveHiddenGroupScope(currentPage, hasDateFilter, page?.totalPages ?? 0, episodes.length)
+  const groups = groupsWithHiddenCounts(episodes, counts, groupBy, locale, groupTimeZone, hiddenGroupScope)
   const totalHidden = counts.reduce((sum, item) => sum + item.count, 0)
   if (!groups.length && totalHidden > 0) return <EpisodeState actionLabel={t('journal.hidden.showAll')}
     description={formatMessage(t('journal.hidden.recoveryDescription'), { count: totalHidden })}
@@ -149,7 +152,7 @@ function EpisodeCard({ episode, groupTimeZone, locale, onUpdate, pending, t }: {
       </div>
     </div>
     <dl className={styles.episodeTimes}>
-      <div><dt>{t('journal.episodes.openedAt')}</dt><dd>{formatDateTime(episode.openedAt, locale, groupTimeZone)}</dd></div><div><dt>{t('journal.episodes.closedAt')}</dt><dd>{formatDateTime(episode.closedAt, locale, groupTimeZone)}</dd></div>
+      <div><dt>{t('journal.episodes.openedAt')}</dt><dd>{formatJournalDateTime(episode.openedAt, locale, groupTimeZone)}</dd></div><div><dt>{t('journal.episodes.closedAt')}</dt><dd>{formatJournalDateTime(episode.closedAt, locale, groupTimeZone)}</dd></div>
       <div><dt>{t('journal.episodes.entryPrice')}</dt><dd>{formatJournalPrice(episode.averageEntryPrice, locale)}</dd></div><div><dt>{t('journal.episodes.exitPrice')}</dt><dd>{formatJournalPrice(episode.averageExitPrice, locale)}</dd></div>
     </dl>
     <dl className={styles.episodeNumbers}>
@@ -180,14 +183,16 @@ function EpisodeState({ actionLabel, description, onAction, onRetry, t, title }:
     : null}</div>
 }
 
-function formatDateTime(value: string | null | undefined, locale: Locale, timeZone: string) {
-  return value ? new Intl.DateTimeFormat(locale === 'ko' ? 'ko-KR' : 'en-US', {
-    dateStyle: 'medium', timeStyle: 'short', timeZone,
-  }).format(new Date(value)) : '—'
-}
 function formatSigned(value: number, locale: Locale) {
   return new Intl.NumberFormat(locale === 'ko' ? 'ko-KR' : 'en-US', { maximumFractionDigits: 2, signDisplay: 'always' }).format(value)
 }
 function formatMessage(message: string, values: Record<string, string | number>) {
   return Object.entries(values).reduce((result, [key, value]) => result.replace(`{${key}}`, String(value)), message)
+}
+
+function resolveHiddenGroupScope(currentPage: number, hasDateFilter: boolean, totalPages: number, visibleEpisodeCount: number): JournalHiddenGroupScope {
+  if (hasDateFilter || (totalPages <= 1 && visibleEpisodeCount > 0)) return 'all'
+  if (currentPage === 1) return 'newest'
+  if (currentPage >= totalPages) return 'oldest'
+  return 'between'
 }

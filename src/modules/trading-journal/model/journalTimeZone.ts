@@ -1,3 +1,5 @@
+import type { Locale } from '../../../shared/i18n/schema'
+
 const fallbackJournalTimeZone = 'Asia/Seoul'
 
 export function resolveJournalGroupTimeZone() {
@@ -42,4 +44,17 @@ export function shiftCalendarDate(value: string, days: number) {
   const date = new Date(`${value}T00:00:00Z`)
   date.setUTCDate(date.getUTCDate() + days)
   return date.toISOString().slice(0, 10)
+}
+
+export function formatJournalDateTime(value: string | null | undefined, locale: Locale, timeZone: string) {
+  return value ? new Intl.DateTimeFormat(locale === 'ko' ? 'ko-KR' : 'en-US', {
+    dateStyle: 'medium', timeStyle: 'short', timeZone,
+  }).format(new Date(value)) : '—'
+}
+
+export function formatJournalExactTime(value: number, locale: Locale, timeZone: string) {
+  return new Intl.DateTimeFormat(locale === 'ko' ? 'ko-KR' : 'en-US', {
+    day: '2-digit', fractionalSecondDigits: 3, hour: '2-digit', minute: '2-digit',
+    month: 'short', second: '2-digit', timeZone, year: 'numeric',
+  }).format(new Date(value))
 }
