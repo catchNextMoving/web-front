@@ -32,8 +32,6 @@ export function AppHeader({
   const location = useLocation()
   const isCommunityActive = location.pathname === '/community'
     || location.pathname.startsWith('/community/')
-  const isAdmin = user?.role?.toUpperCase() === 'ADMIN'
-
   function handleWorkspaceClick(event: MouseEvent<HTMLAnchorElement>) {
     if (user) {
       return
@@ -63,7 +61,7 @@ export function AppHeader({
           onLocaleChange={onLocaleChange} onLogout={onLogout} t={t} user={user} />
       </AppHeaderMobileMenu>
       <nav className={styles.nav} aria-label="Primary navigation">
-        {isAdmin ? <RouterNavLink to="/pricing">{t('nav.pricing')}</RouterNavLink> : null}
+        <RouterNavLink to="/pricing">{t('nav.pricing')}</RouterNavLink>
         <RouterNavLink to="/charts">{t('nav.marketChart')}</RouterNavLink>
         <RouterNavLink
           aria-current={isCommunityActive ? 'page' : undefined}

@@ -22,10 +22,7 @@ function renderHeader(user: AuthUser | null = null) {
 }
 
 test('primary navigation follows the product order with a section divider', () => {
-  renderHeader({
-    accountTier: 'FREE', id: 'admin-user', email: 'admin@example.com', emailVerified: true,
-    name: '관리자', nickname: '관리자', provider: 'google', role: 'ADMIN',
-  })
+  renderHeader()
   const navigation = screen.getByRole('navigation', { name: 'Primary navigation' })
   expect(within(navigation).getAllByRole('link').map((link) => link.textContent)).toEqual([
     '요금제', '차트', '커뮤니티', '매매일지', '작업실',
@@ -65,7 +62,7 @@ test('outside clicks and tabbing out dismiss the menu without hiding primary nav
   await user.tab()
   await user.tab()
   expect(screen.queryByRole('region')).toBeNull()
-  expect(document.activeElement).toBe(screen.getByRole('link', { name: '차트' }))
+  expect(document.activeElement).toBe(screen.getByRole('link', { name: '요금제' }))
 })
 
 test.each(['USER', 'ADMIN'])('signed-in %s receives account actions directly in the mobile menu', async (role) => {
