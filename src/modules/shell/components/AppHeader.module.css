@@ -87,6 +87,13 @@
   color: #ffffff;
 }
 
+.navDivider {
+  color: rgba(213, 226, 245, 0.32);
+  flex: 0 0 auto;
+  font-size: 16px;
+  line-height: 1;
+}
+
 .actions {
   align-items: center;
   display: flex;
