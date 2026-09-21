@@ -8,8 +8,23 @@ import {
 } from '../../src/modules/trading-journal/model/journalPeriod.ts'
 import { historyDateToEpochRange, isValidHistoryDate } from '../../src/modules/trading-journal/model/historyDate.ts'
 import { getJournalPageNumbers, readJournalPage } from '../../src/modules/trading-journal/model/journalPagination.ts'
+import {
+  aggregateHiddenEpisodeCounts,
+  journalEpisodeGroupKey,
+  journalEpisodeGroupRange,
+} from '../../src/modules/trading-journal/model/journalEpisodeGroups.ts'
+import { formatJournalPrice } from '../../src/modules/trading-journal/model/formatJournalPrice.ts'
 
 describe('trading journal period contract', () => {
+  test('rounds ordinary prices while preserving significant decimals for small prices', () => {
+    expect(formatJournalPrice(8.231654, 'ko')).toBe('8.232')
+    expect(formatJournalPrice(0.123654, 'ko')).toBe('0.124')
+    expect(formatJournalPrice(0.0123456, 'ko')).toBe('0.0123')
+    expect(formatJournalPrice(0.0004874, 'ko')).toBe('0.000487')
+    expect(formatJournalPrice(0.0004876, 'en')).toBe('0.000488')
+    expect(formatJournalPrice(null, 'en')).toBe('—')
+  })
+
   test('uses the browser-local calendar day for presets without leaking the UTC day', () => {
     const localEarlyMorning = new Date(2026, 8, 21, 0, 15, 0)
     expect(formatLocalCalendarDate(localEarlyMorning)).toBe('2026-09-21')
@@ -63,5 +78,16 @@ describe('trading journal period contract', () => {
     expect(getJournalPageNumbers(11, 21)).toEqual([11, 12, 13, 14, 15, 16, 17, 18, 19, 20])
     expect(readJournalPage('11')).toBe(11)
     expect(readJournalPage('0')).toBe(1)
+  })
+
+  test('groups openedAt and hidden counts by the same Asia/Seoul calendar date', () => {
+    expect(journalEpisodeGroupKey('2026-09-20T22:34:00Z', 'day')).toBe('2026-09-21')
+    expect(aggregateHiddenEpisodeCounts([
+      { date: '2026-09-21', count: 2 }, { date: '2026-09-22', count: 3 },
+    ], 'week')).toEqual(new Map([['2026-09-21', 5]]))
+    expect(journalEpisodeGroupRange('2026-09-21', 'day')).toEqual({
+      fromEpochMs: Date.parse('2026-09-20T15:00:00Z'),
+      toEpochMs: Date.parse('2026-09-21T15:00:00Z'),
+    })
   })
 })

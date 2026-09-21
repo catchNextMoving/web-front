@@ -4,8 +4,9 @@ import type { AuthUser } from '../../auth/api'
 import { AppHeader, BusinessFooter } from '../../shell/ui'
 import type { Locale } from '../../../shared/i18n/schema'
 import type { Translator } from '../../../shared/types'
-import type { JournalEpisodeDetail, JournalTradeEvent, JournalTimeframe } from '../api/tradingJournal.ts'
+import type { JournalEpisodeDetail, JournalEpisodeUpdate, JournalTradeEvent, JournalTimeframe } from '../api/tradingJournal.ts'
 import { JournalCandlestickChart } from '../components/JournalCandlestickChart.tsx'
+import { formatJournalPrice } from '../model/formatJournalPrice.ts'
 import { useTradingJournalDetail } from '../model/useTradingJournalDetail.ts'
 import styles from '../components/TradingJournal.module.css'
 
@@ -21,7 +22,7 @@ type TradingJournalDetailPageProps = {
 
 export function TradingJournalDetailPage(props: TradingJournalDetailPageProps) {
   const { episodeId = '' } = useParams()
-  const { detail, noteStatus, reload, saveNote, status } = useTradingJournalDetail(episodeId)
+  const { detail, episodeMutationFeedback, episodeMutationPending, noteStatus, reload, saveNote, status, updateEpisode } = useTradingJournalDetail(episodeId)
   const { locale, t } = props
 
   return (
@@ -40,7 +41,8 @@ export function TradingJournalDetailPage(props: TradingJournalDetailPageProps) {
           ) : null}
           {detail && status === 'success' ? (
             <>
-              <DetailHero detail={detail} locale={locale} t={t} />
+              <DetailHero detail={detail} feedback={episodeMutationFeedback} locale={locale}
+                onUpdate={updateEpisode} pending={episodeMutationPending} t={t} />
               <PositionNote detail={detail} key={detail.id} noteStatus={noteStatus} onSave={saveNote} t={t} />
               <ActionTimeline actions={detail.events} key={`timeline-${detail.id}`} locale={locale} t={t} />
             </>
@@ -52,12 +54,19 @@ export function TradingJournalDetailPage(props: TradingJournalDetailPageProps) {
   )
 }
 
-function DetailHero({ detail, locale, t }: { detail: JournalEpisodeDetail; locale: Locale; t: Translator }) {
+function DetailHero({ detail, feedback, locale, onUpdate, pending, t }: {
+  detail: JournalEpisodeDetail
+  feedback: 'success' | 'limit' | 'error' | null
+  locale: Locale
+  onUpdate: (input: JournalEpisodeUpdate) => Promise<boolean>
+  pending: boolean
+  t: Translator
+}) {
   const metrics: Array<[string, string, string?]> = [
     [t('journal.episodes.openedAt'), formatDateTime(detail.openedAt, locale)],
     [t('journal.episodes.closedAt'), formatDateTime(detail.closedAt, locale)],
-    [t('journal.episodes.entryPrice'), formatNumber(detail.averageEntryPrice, locale)],
-    [t('journal.episodes.exitPrice'), formatNumber(detail.averageExitPrice, locale)],
+    [t('journal.episodes.entryPrice'), formatJournalPrice(detail.averageEntryPrice, locale)],
+    [t('journal.episodes.exitPrice'), formatJournalPrice(detail.averageExitPrice, locale)],
     [t('journal.episodes.realizedPnl'), `${formatSigned(detail.realizedPnl, locale)} USDT`, tone(detail.realizedPnl)],
     [t('journal.episodes.netPnl'), `${formatSigned(detail.netPnl, locale)} USDT`, tone(detail.netPnl)],
   ]
@@ -68,8 +77,29 @@ function DetailHero({ detail, locale, t }: { detail: JournalEpisodeDetail; local
           <p className={styles.eyebrow}>{t('journal.badge')}</p>
           <h1>{detail.symbol} · {t(`journal.side.${detail.direction}`)}</h1>
         </div>
-        <span className={styles.badge} data-result={detail.result}>{t(`journal.result.${detail.result}`)}</span>
+        <div className={styles.detailFlags}>
+          <span className={styles.badge} data-result={detail.result}>{t(`journal.result.${detail.result}`)}</span>
+          {detail.important ? <span className={styles.importantBadge}>★ {t('journal.flags.important')}</span> : null}
+          {detail.hidden ? <span className={styles.hiddenBadge}>{t('journal.flags.hidden')}</span> : null}
+          <div className={styles.episodeFlagActions}>
+            <button aria-label={t(detail.important ? 'journal.flags.unmarkImportant' : 'journal.flags.markImportant')}
+              aria-pressed={detail.important} disabled={pending} onClick={() => void onUpdate({ important: !detail.important })}
+              title={t(detail.important ? 'journal.flags.unmarkImportant' : 'journal.flags.markImportant')} type="button">
+              <span aria-hidden="true">{detail.important ? '★' : '☆'}</span>
+              {t(detail.important ? 'journal.flags.unmarkImportant' : 'journal.flags.markImportant')}
+            </button>
+            <button aria-label={t(detail.hidden ? 'journal.flags.unhide' : 'journal.flags.hide')}
+              aria-pressed={detail.hidden} disabled={pending} onClick={() => void onUpdate({ hidden: !detail.hidden })}
+              title={t(detail.hidden ? 'journal.flags.unhide' : 'journal.flags.hide')} type="button">
+              <span aria-hidden="true">{detail.hidden ? '↩' : '⊘'}</span>
+              {t(detail.hidden ? 'journal.flags.unhide' : 'journal.flags.hide')}
+            </button>
+          </div>
+        </div>
       </div>
+      {feedback ? <p aria-live="polite" className={styles.episodeFeedback} data-error={feedback !== 'success'} role={feedback === 'success' ? 'status' : 'alert'}>
+        {t(feedback === 'limit' ? 'journal.flags.limitError' : feedback === 'error' ? 'journal.flags.error' : 'journal.flags.saved')}
+      </p> : null}
       <div className={styles.detailMetrics}>
         {metrics.map(([label, value, valueTone]) => <div className={styles.detailMetric} key={label}>
           <span>{label}</span><strong className={valueTone === 'positive' ? styles.positive : valueTone === 'negative' ? styles.negative : undefined}>{value}</strong>
@@ -171,7 +201,7 @@ function ActionTimeline({ actions, locale, t }: { actions: JournalTradeEvent[]; 
           <h3><span className={styles.badge}>{selectedAction.type}</span>{labels.get(selectedAction.id)}</h3>
           <dl>
             <div><dt>{t('journal.event.executedAt')}</dt><dd><time dateTime={new Date(selectedAction.executedAtEpochMs).toISOString()}>{formatExactTime(selectedAction.executedAtEpochMs, locale)}</time></dd></div>
-            <div><dt>{t('journal.event.price')}</dt><dd>{formatNumber(selectedAction.averagePrice, locale)}</dd></div>
+            <div><dt>{t('journal.event.price')}</dt><dd>{formatJournalPrice(selectedAction.averagePrice, locale)}</dd></div>
             <div><dt>{t('journal.event.quantity')}</dt><dd>{formatNumber(selectedAction.quantity, locale)}</dd></div>
             <div><dt>{t(`journal.event.${selectedAction.orderSide}`)}</dt><dd>{selectedAction.orderSide}</dd></div>
           </dl>
@@ -193,7 +223,7 @@ function ActionTimeline({ actions, locale, t }: { actions: JournalTradeEvent[]; 
         <summary>{t('journal.action.fillDetails')}</summary>
         <ol>{selectedAction.fills.map((fill) => <li key={fill.id}>
           <time dateTime={new Date(fill.executedAtEpochMs).toISOString()}>{formatExactTime(fill.executedAtEpochMs, locale)}</time>
-          <span>{formatNumber(fill.quantity, locale)} @ {formatNumber(fill.price, locale)}</span>
+          <span>{formatNumber(fill.quantity, locale)} @ {formatJournalPrice(fill.price, locale)}</span>
         </li>)}</ol>
       </details> : null}
       </article>
@@ -217,7 +247,7 @@ function DetailSkeleton({ label }: { label: string }) {
 }
 function tone(value: number) { return value > 0 ? 'positive' : value < 0 ? 'negative' : undefined }
 function formatDateTime(value: string | null, locale: Locale) {
-  return value ? new Intl.DateTimeFormat(locale === 'ko' ? 'ko-KR' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—'
+  return value ? new Intl.DateTimeFormat(locale === 'ko' ? 'ko-KR' : 'en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul' }).format(new Date(value)) : '—'
 }
 function formatExactTime(value: number, locale: Locale) {
   return new Intl.DateTimeFormat(locale === 'ko' ? 'ko-KR' : 'en-US', {
@@ -225,8 +255,8 @@ function formatExactTime(value: number, locale: Locale) {
     month: 'short', second: '2-digit', year: 'numeric',
   }).format(new Date(value))
 }
-function formatNumber(value: number | null, locale: Locale) {
-  return value === null ? '—' : new Intl.NumberFormat(locale === 'ko' ? 'ko-KR' : 'en-US', { maximumFractionDigits: 8 }).format(value)
+function formatNumber(value: number, locale: Locale) {
+  return new Intl.NumberFormat(locale === 'ko' ? 'ko-KR' : 'en-US', { maximumFractionDigits: 8 }).format(value)
 }
 function formatSigned(value: number, locale: Locale) {
   return new Intl.NumberFormat(locale === 'ko' ? 'ko-KR' : 'en-US', { maximumFractionDigits: 2, signDisplay: 'always' }).format(value)

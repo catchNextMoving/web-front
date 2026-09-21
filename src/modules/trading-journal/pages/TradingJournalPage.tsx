@@ -1,19 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import type { AuthUser } from '../../auth/api'
 import { AppHeader, BusinessFooter } from '../../shell/ui'
 import type { Locale } from '../../../shared/i18n/schema'
 import type { Translator } from '../../../shared/types'
 import { useTradingJournalOverview } from '../model/useTradingJournalOverview.ts'
 import type {
-  JournalConnection, JournalPage, JournalEpisode, JournalEpisodeFilters,
-  JournalEpisodePositionSide, JournalLedgerEvent, JournalLedgerEventType, JournalLedgerFilters,
+  JournalConnection, JournalPage, JournalEpisodeFilters, JournalEpisodePositionSide,
+  JournalLedgerEvent, JournalLedgerEventType, JournalLedgerFilters,
   JournalResult, JournalSummary, JournalSync, JournalWalletDirection, JournalWalletFilters,
   JournalWalletTransaction,
 } from '../api/tradingJournal.ts'
 import { JournalSummaryChart } from '../components/JournalSummaryChart.tsx'
 import { JournalPeriodControls } from '../components/JournalPeriodControls.tsx'
 import { JournalPagination } from '../components/JournalPagination.tsx'
+import { JournalEpisodeList, type JournalEpisodeMode } from '../components/JournalEpisodeList.tsx'
 import {
   createPresetJournalSummaryPeriod,
   journalSummaryPeriodToEpochRange,
@@ -22,6 +23,7 @@ import {
 } from '../model/journalPeriod.ts'
 import { historyDateToEpochRange, isValidHistoryDate } from '../model/historyDate.ts'
 import { getLastValidJournalPage, journalPageSize, readJournalPage } from '../model/journalPagination.ts'
+import type { JournalEpisodeGroupBy } from '../model/journalEpisodeGroups.ts'
 import styles from '../components/TradingJournal.module.css'
 
 type TradingJournalPageProps = {
@@ -47,6 +49,7 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
   const symbol = searchParams.get('symbol')?.trim().toUpperCase() || undefined
   const positionSide = readPositionSide(searchParams.get('positionSide'))
   const outcome = readOutcome(searchParams.get('outcome'))
+  const episodeMode = readEpisodeMode(searchParams.get('episodeMode'))
   const eventType = readLedgerEventType(searchParams.get('eventType'))
   const walletDirection = readWalletDirection(searchParams.get('walletDirection'))
   const historyDateParam = searchParams.get('historyDate') ?? ''
@@ -64,9 +67,11 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
     size: journalPageSize,
     ...(historyRange ?? {}),
     outcome,
+    important: episodeMode === 'important' ? true : undefined,
     positionSide,
     symbol,
-  }), [episodePage, historyRange, outcome, positionSide, symbol])
+    visibility: episodeMode === 'hidden' ? 'HIDDEN' : 'VISIBLE',
+  }), [episodeMode, episodePage, historyRange, outcome, positionSide, symbol])
   const ledgerFilters = useMemo<JournalLedgerFilters>(() => ({
     page: ledgerPage,
     size: journalPageSize,
@@ -132,8 +137,8 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
               <button aria-current={activeTab === 'ledger' ? 'page' : undefined} className={activeTab === 'ledger' ? styles.activeTab : undefined} onClick={() => updateParams({ ledgerPage: undefined, tab: 'ledger' })} type="button">{t('journal.tab.ledger')}</button>
               <button aria-current={activeTab === 'wallet' ? 'page' : undefined} className={activeTab === 'wallet' ? styles.activeTab : undefined} onClick={() => updateParams({ tab: 'wallet', walletPage: undefined })} type="button">{t('journal.tab.wallet')}</button>
             </nav>
-            <JournalFilters activeTab={activeTab} eventType={eventType} groupBy={groupBy} historyDate={historyDate}
-              key={[activeTab, eventType, groupBy, historyDate, outcome, positionSide, symbol, walletDirection].join('|')}
+            <JournalFilters activeTab={activeTab} episodeMode={episodeMode} eventType={eventType} groupBy={groupBy} historyDate={historyDate}
+              key={[activeTab, episodeMode, eventType, groupBy, historyDate, outcome, positionSide, symbol, walletDirection].join('|')}
               onApply={(values) => {
                 const historyDateChanged = (values.historyDate ?? '') !== historyDate
                 updateParams({
@@ -145,9 +150,14 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
               }}
               outcome={outcome} positionSide={positionSide} symbol={symbol ?? ''} t={t} walletDirection={walletDirection} />
             {activeTab === 'episodes' ? (
-              <EpisodesContent currentPage={episodePage} groupBy={groupBy} locale={locale}
+              <JournalEpisodeList currentPage={episodePage} episodeMode={episodeMode}
+                feedback={flow.episodeMutationFeedback} groupBy={groupBy}
+                hiddenCounts={flow.hiddenCounts} hiddenCountsStatus={flow.hiddenCountsStatus}
+                hiddenGroupScopeKey={flow.hiddenGroupScopeKey} hiddenGroups={flow.hiddenGroups} locale={locale}
+                onLoadHiddenGroup={flow.loadHiddenGroup}
                 onPageChange={(page) => updateParams({ page: page === 1 ? undefined : String(page) })}
-                onRetry={flow.reload} page={flow.episodes} status={flow.contentStatus} t={t} />
+                onRetry={flow.reload} onUpdate={flow.updateEpisode} page={flow.episodes}
+                pendingEpisodeIds={flow.pendingEpisodeIds} status={flow.contentStatus} t={t} />
             ) : activeTab === 'ledger' ? (
               <LedgerContent currentPage={ledgerPage} locale={locale}
                 onPageChange={(page) => updateParams({ ledgerPage: page === 1 ? undefined : String(page) })}
@@ -265,8 +275,9 @@ function SummaryPanel({ locale, status, summary, t }: {
   </div><JournalSummaryChart locale={locale} summary={summary} t={t} /></section>
 }
 
-function JournalFilters({ activeTab, eventType, groupBy, historyDate, onApply, outcome, positionSide, symbol, t, walletDirection }: {
-  activeTab: 'episodes' | 'ledger' | 'wallet'; eventType?: JournalLedgerEventType; groupBy: 'day' | 'week'
+function JournalFilters({ activeTab, episodeMode, eventType, groupBy, historyDate, onApply, outcome, positionSide, symbol, t, walletDirection }: {
+  activeTab: 'episodes' | 'ledger' | 'wallet'; episodeMode: JournalEpisodeMode
+  eventType?: JournalLedgerEventType; groupBy: JournalEpisodeGroupBy
   historyDate: string
   onApply: (values: Record<string, string | undefined>) => void; outcome?: JournalResult
   positionSide?: JournalEpisodePositionSide; symbol: string; t: Translator; walletDirection?: JournalWalletDirection
@@ -299,6 +310,15 @@ function JournalFilters({ activeTab, eventType, groupBy, historyDate, onApply, o
     setDateInvalid(invalid)
     if (!invalid) onApply(values())
   }}>
+    {activeTab === 'episodes' ? <fieldset className={styles.episodeModeControls}>
+      <legend>{t('journal.filters.view')}</legend>
+      {(['visible', 'important', 'hidden'] as const).map((mode) => <button
+        aria-pressed={episodeMode === mode}
+        key={mode}
+        onClick={() => onApply({ episodeMode: mode === 'visible' ? undefined : mode })}
+        type="button"
+      >{t(`journal.filters.view.${mode}`)}</button>)}
+    </fieldset> : null}
     <label className={styles.field}><span>{t('journal.filters.historyDate')}</span><input
       aria-describedby={dateInvalid ? 'journal-history-date-error' : undefined}
       aria-invalid={dateInvalid || undefined}
@@ -334,38 +354,6 @@ function JournalFilters({ activeTab, eventType, groupBy, historyDate, onApply, o
     </div>
     {dateInvalid ? <p className={styles.filterError} id="journal-history-date-error" role="alert">{t('journal.filters.invalidDate')}</p> : null}
   </form>
-}
-
-function EpisodesContent({ currentPage, groupBy, locale, onPageChange, onRetry, page, status, t }: {
-  currentPage: number; groupBy: 'day' | 'week'; locale: Locale; onPageChange: (page: number) => void; onRetry: () => void
-  page: JournalPage<JournalEpisode> | null; status: 'loading' | 'success' | 'empty' | 'error'; t: Translator
-}) {
-  if (status === 'loading') return <Skeleton count={3} label={t('journal.episodes.loading')} />
-  if (status === 'error') return <State title={t('journal.episodes.errorTitle')} description={t('journal.episodes.errorDescription')} onRetry={onRetry} t={t} />
-  if (status === 'empty' || !page?.items.length) return <State title={t('journal.episodes.emptyTitle')} description={t('journal.episodes.emptyDescription')} t={t} />
-  return <><header className={styles.contentHeading}><div><h2>{t('journal.episodes.title')}</h2></div></header>
-    <div className={styles.episodeGroups}>{groupEpisodes(page.items, groupBy, locale).map(([label, episodes]) => <section className={styles.episodeGroup} key={label}>
-      <h3 className={styles.groupLabel}>{label}</h3>{episodes.map((episode) => <EpisodeCard episode={episode} key={episode.id} locale={locale} t={t} />)}
-    </section>)}</div>
-    <JournalPagination ariaLabel={t('journal.pagination.label')} currentPage={currentPage}
-      onPageChange={onPageChange} t={t} totalPages={page.totalPages} />
-  </>
-}
-
-function EpisodeCard({ episode, locale, t }: { episode: JournalEpisode; locale: Locale; t: Translator }) {
-  return <article className={styles.episodeCard}>
-    <div className={styles.episodeIdentity}><div><h3>{episode.symbol}</h3><span className={styles.badge} data-side={episode.direction}>{t(`journal.side.${episode.direction}`)}</span></div><span className={styles.badge} data-result={episode.result}>{t(`journal.result.${episode.result}`)}</span></div>
-    <dl className={styles.episodeTimes}>
-      <div><dt>{t('journal.episodes.openedAt')}</dt><dd>{formatDateTime(episode.openedAt, locale)}</dd></div><div><dt>{t('journal.episodes.closedAt')}</dt><dd>{formatDateTime(episode.closedAt, locale)}</dd></div>
-      <div><dt>{t('journal.episodes.entryPrice')}</dt><dd>{formatOptionalNumber(episode.averageEntryPrice, locale)}</dd></div><div><dt>{t('journal.episodes.exitPrice')}</dt><dd>{formatOptionalNumber(episode.averageExitPrice, locale)}</dd></div>
-    </dl>
-    <dl className={styles.episodeNumbers}>
-      <div><dt>{t('journal.episodes.realizedPnl')}</dt><dd>{formatSigned(episode.realizedPnl, locale)}</dd></div><div><dt>{t('journal.episodes.fee')}</dt><dd>{formatSigned(-Math.abs(episode.fee), locale)}</dd></div>
-      <div><dt>{t('journal.episodes.funding')}</dt><dd>{formatSigned(episode.funding, locale)}</dd></div><div><dt>{t('journal.episodes.fills')}</dt><dd>{episode.fillCount}</dd></div>
-    </dl>
-    <div className={styles.episodeAction}><span>{t('journal.episodes.netPnl')}</span><strong className={episode.netPnl > 0 ? styles.positive : episode.netPnl < 0 ? styles.negative : undefined}>{formatSigned(episode.netPnl, locale)} {episode.pnlAsset}</strong><Link to={`/trading-journal/${episode.id}`}>{t('journal.episodes.detail')} →</Link></div>
-    {episode.notePreview ? <p className={styles.notePreview}>{episode.notePreview}</p> : null}
-  </article>
 }
 
 function LedgerContent({ currentPage, locale, onPageChange, onRetry, page, status, t }: {
@@ -414,22 +402,15 @@ function WalletContent({ currentPage, locale, onPageChange, onRetry, page, statu
 function Skeleton({ count, label }: { count: number; label: string }) { return <div aria-label={label} aria-live="polite" className={styles.skeletonList}>{Array.from({ length: count }, (_, index) => <div className={styles.skeleton} key={index} />)}</div> }
 function State({ description, onRetry, t, title }: { description: string; onRetry?: () => void; t: Translator; title: string }) { return <div className={styles.state} role="status"><strong>{title}</strong><p>{description}</p>{onRetry ? <button className={styles.secondaryButton} onClick={onRetry} type="button">{t('journal.episodes.retry')}</button> : null}</div> }
 
-function groupEpisodes(episodes: JournalEpisode[], groupBy: 'day' | 'week', locale: Locale) {
-  const grouped = new Map<string, JournalEpisode[]>()
-  episodes.forEach((episode) => {
-    const date = new Date(episode.closedAt ?? episode.openedAt)
-    if (groupBy === 'week') date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7))
-    const key = date.toISOString().slice(0, 10); grouped.set(key, [...(grouped.get(key) ?? []), episode])
-  })
-  return Array.from(grouped, ([key, values]) => [new Intl.DateTimeFormat(locale === 'ko' ? 'ko-KR' : 'en-US', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${key}T00:00:00Z`)), values] as const)
+function readEpisodeMode(value: string | null): JournalEpisodeMode {
+  return value === 'important' || value === 'hidden' ? value : 'visible'
 }
 function readPositionSide(value: string | null): JournalEpisodePositionSide | undefined { return value === 'BOTH' || value === 'LONG' || value === 'SHORT' ? value : undefined }
 function readOutcome(value: string | null): JournalResult | undefined { return value === 'PROFIT' || value === 'LOSS' || value === 'BREAKEVEN' ? value : undefined }
 function readLedgerEventType(value: string | null): JournalLedgerEventType | undefined { return value === 'FUNDING_FEE' || value === 'FUTURES_WALLET_TRANSFER' || value === 'OTHER' ? value : undefined }
 function readWalletDirection(value: string | null): JournalWalletDirection | undefined { return value === 'DEPOSIT' || value === 'WITHDRAWAL' ? value : undefined }
-function formatDateTime(value: string | null | undefined, locale: Locale) { return value ? new Intl.DateTimeFormat(locale === 'ko' ? 'ko-KR' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—' }
+function formatDateTime(value: string | null | undefined, locale: Locale) { return value ? new Intl.DateTimeFormat(locale === 'ko' ? 'ko-KR' : 'en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul' }).format(new Date(value)) : '—' }
 function formatNumber(value: number, locale: Locale) { return new Intl.NumberFormat(locale === 'ko' ? 'ko-KR' : 'en-US', { maximumFractionDigits: 8 }).format(value) }
-function formatOptionalNumber(value: number | null, locale: Locale) { return value === null ? '—' : formatNumber(value, locale) }
 function formatSigned(value: number, locale: Locale) { return new Intl.NumberFormat(locale === 'ko' ? 'ko-KR' : 'en-US', { maximumFractionDigits: 2, signDisplay: 'always' }).format(value) }
 function formatMessage(message: string, values: Record<string, string | number>) {
   return Object.entries(values).reduce((result, [key, value]) => result.replace(`{${key}}`, String(value)), message)

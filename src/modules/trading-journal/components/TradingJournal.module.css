@@ -130,6 +130,12 @@
 .tabs button:hover { color: #d9effd; }
 .tabs .activeTab { border-color: #2dd4bf; color: #effcff; background: linear-gradient(180deg, transparent, rgba(45, 212, 191, .07)); }
 .filters { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); padding: 18px 20px; border-bottom: 1px solid rgba(178, 209, 236, .1); align-items: end; background: rgba(2, 12, 22, .2); }
+.episodeModeControls { display: flex; grid-column: 1 / -1; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; }
+.episodeModeControls legend { width: 100%; margin-bottom: 2px; color: #91a5ba; font-size: .76rem; font-weight: 800; }
+.episodeModeControls button { min-height: 38px; padding: 0 14px; border: 1px solid rgba(148, 196, 231, .2); border-radius: 10px; background: rgba(255, 255, 255, .02); color: #91a6bb; cursor: pointer; font: inherit; font-size: .8rem; font-weight: 800; }
+.episodeModeControls button:hover { border-color: rgba(125, 211, 252, .42); color: #e2f5ff; }
+.episodeModeControls button[aria-pressed='true'] { border-color: rgba(45, 212, 191, .5); background: rgba(45, 212, 191, .12); color: #eafffb; }
+.episodeModeControls button:focus-visible { outline: 2px solid #7dd3fc; outline-offset: 2px; }
 .filterActions { display: flex; }
 .filterError { grid-column: 1 / -1; margin: 0; color: #fda4af; font-size: .8rem; }
 .contentHeading { display: flex; align-items: end; justify-content: space-between; gap: 18px; padding: 22px 20px 12px; }
@@ -141,6 +147,17 @@
 .episodeIdentity { display: grid; gap: 7px; }
 .episodeIdentity > div { display: flex; gap: 8px; align-items: center; }
 .episodeIdentity h3 { margin: 0; font-size: 1.12rem; }
+.episodeStateBadges { flex-wrap: wrap; }
+.importantBadge, .hiddenBadge { display: inline-flex; align-items: center; min-height: 24px; padding: 0 8px; border-radius: 999px; font-size: .7rem; font-weight: 900; }
+.importantBadge { border: 1px solid rgba(250, 204, 21, .34); background: rgba(250, 204, 21, .1); color: #fde68a; }
+.hiddenBadge { border: 1px solid rgba(148, 163, 184, .24); background: rgba(148, 163, 184, .08); color: #cbd5e1; }
+.episodeFlagActions { display: flex; flex-wrap: wrap; gap: 6px; }
+.episodeFlagActions button { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 9px; border: 1px solid rgba(148, 196, 231, .16); border-radius: 9px; background: rgba(255, 255, 255, .018); color: #91a6bb; cursor: pointer; font: inherit; font-size: .7rem; font-weight: 800; }
+.episodeFlagActions button:hover:not(:disabled) { border-color: rgba(125, 211, 252, .42); color: #e2f5ff; }
+.episodeFlagActions button[aria-pressed='true']:first-child { border-color: rgba(250, 204, 21, .36); background: rgba(250, 204, 21, .09); color: #fde68a; }
+.episodeFlagActions button[aria-pressed='true']:last-child { border-color: rgba(148, 163, 184, .34); background: rgba(148, 163, 184, .09); color: #e2e8f0; }
+.episodeFlagActions button:disabled { cursor: wait; opacity: .55; }
+.episodeFlagActions button:focus-visible { outline: 2px solid #7dd3fc; outline-offset: 2px; }
 .badge { display: inline-flex; align-items: center; width: fit-content; min-height: 24px; padding: 0 8px; border-radius: 999px; background: rgba(56, 189, 248, .1); color: #7dd3fc; font-size: .7rem; font-weight: 900; text-transform: uppercase; }
 .badge[data-side='SHORT'] { background: rgba(192, 132, 252, .1); color: #d8b4fe; }
 .badge[data-result='PROFIT'] { background: rgba(52, 211, 153, .1); color: #6ee7b7; }
@@ -154,6 +171,15 @@
 .episodeAction a, .backLink { color: #7dd3fc; text-decoration: none; font-weight: 800; font-size: .82rem; }
 .episodeAction a:hover, .backLink:hover { color: #d9f5ff; text-decoration: underline; text-underline-offset: 3px; }
 .notePreview { grid-column: 1 / -1; margin: -2px 0 0; padding-top: 12px; border-top: 1px solid rgba(178, 209, 236, .08); color: #8298ae; font-size: .82rem; }
+.episodeFeedback { margin: 0 20px 12px; padding: 10px 12px; border: 1px solid rgba(52, 211, 153, .18); border-radius: 10px; background: rgba(52, 211, 153, .06); color: #a7f3d0; font-size: .8rem; }
+.episodeFeedback[data-error='true'] { border-color: rgba(251, 113, 133, .24); background: rgba(251, 113, 133, .06); color: #fda4af; }
+.hiddenGroup { display: grid; gap: 10px; padding: 2px 0 0; }
+.hiddenExpander { width: fit-content; border: 0; background: transparent; color: #9bdcf7; cursor: pointer; font: inherit; font-size: .78rem; font-weight: 800; }
+.hiddenExpander:hover { color: #e0f7ff; text-decoration: underline; text-underline-offset: 3px; }
+.hiddenExpander:focus-visible { outline: 2px solid #7dd3fc; outline-offset: 3px; }
+.hiddenGroupPanel { display: grid; gap: 10px; padding: 12px; border: 1px dashed rgba(148, 196, 231, .2); border-radius: 13px; background: rgba(2, 12, 22, .28); }
+.hiddenGroupPanel > p { margin: 0; color: #91a6bb; font-size: .8rem; }
+.hiddenGroupPanel > .secondaryButton { width: fit-content; }
 
 .state, .skeletonList { margin: 8px 20px 24px; min-height: 180px; border: 1px dashed rgba(148, 196, 231, .14); border-radius: 15px; background: rgba(255,255,255,.02); display: grid; place-content: center; text-align: center; padding: 30px; }
 .summaryPanel > .state, .summaryPanel > .skeletonList { grid-column: 1 / -1; width: calc(100% - 40px); }
@@ -192,6 +218,8 @@
 .detailHero { display: grid; gap: 20px; padding: 24px; }
 .detailTopline { display: flex; justify-content: space-between; gap: 18px; align-items: start; }
 .detailTopline h1 { margin: 6px 0 0; color: #edf5ff; font-size: clamp(1.8rem, 4vw, 2.8rem); }
+.detailFlags { display: grid; justify-items: end; gap: 8px; }
+.detailFlags .episodeFlagActions { justify-content: flex-end; }
 .detailMetrics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
 .detailMetric { padding: 13px; border: 1px solid rgba(178, 209, 236, .06); border-radius: 12px; background: rgba(255, 255, 255, .03); }
 .detailMetric span { color: #768ba1; font-size: .7rem; display: block; margin-bottom: 6px; }
@@ -265,6 +293,8 @@
   .shell { padding: 0 14px; }
   .main { padding-top: 22px; }
   .hero, .cardHeader, .detailTopline, .eventHeader, .periodHeading { display: grid; }
+  .detailFlags { justify-items: start; }
+  .detailFlags .episodeFlagActions { justify-content: flex-start; }
   .securityNote { max-width: none; }
   .connectionStatus, .summaryPanel { grid-template-columns: 1fr; }
   .retentionPolicy header { display: grid; }
@@ -295,6 +325,9 @@
   .periodArrow { display: none; }
   .periodPresets { display: grid; grid-template-columns: repeat(3, 1fr); }
   .periodPresets button { padding: 0 8px; }
+  .episodeModeControls button { flex: 1 1 calc(50% - 8px); }
+  .episodeFlagActions button { flex: 1 1 100%; justify-content: center; }
+  .hiddenGroupPanel { padding: 9px; }
   .actionSummary { grid-template-columns: 1fr 1fr; }
   .fillDetails li time { min-width: 0; display: block; margin-bottom: 2px; }
   .chartCanvas { height: 300px; }
