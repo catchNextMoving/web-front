@@ -44,6 +44,8 @@ vi.mock('lightweight-charts', () => ({
 
 import { createTranslator } from '../../src/app/i18n.ts'
 import { JournalCandlestickChart } from '../../src/modules/trading-journal/components/JournalCandlestickChart.tsx'
+import { JournalSummaryChart } from '../../src/modules/trading-journal/components/JournalSummaryChart.tsx'
+import { createSummaryAxis, formatSummaryAxisAmount } from '../../src/modules/trading-journal/components/summaryAxis.ts'
 import {
   resolveJournalPriceFormat,
   resolveMarkerCandleTime,
@@ -114,6 +116,34 @@ test('selects the containing candle and derives market-appropriate price precisi
   expect(resolveJournalPriceFormat(candles, [])).toEqual({ minMove: 0.01, precision: 2, type: 'price' })
   expect(resolveJournalPriceFormat([{ ...candles[0], close: 0.004321, high: 0.0045, low: 0.004, open: 0.0042 }], []))
     .toEqual({ minMove: 0.00000001, precision: 8, type: 'price' })
+})
+
+test('summary chart always renders a right-side USDT amount axis', () => {
+  render(<JournalSummaryChart locale="ko" summary={{
+    from: '2026-09-01T00:00:00Z', to: '2026-10-01T00:00:00Z', realizedPnl: 1,
+    fee: 0, funding: 0, deposits: 0, withdrawals: 0, netChange: 0.0012,
+    cumulativeChanges: [
+      { at: '2026-09-01T00:00:00Z', realizedPnl: 0, fee: 0, funding: 0, deposits: 0, withdrawals: 0, netChange: -0.0004, value: -0.0004 },
+      { at: '2026-09-30T00:00:00Z', realizedPnl: 0, fee: 0, funding: 0, deposits: 0, withdrawals: 0, netChange: 0.0016, value: 0.0012 },
+    ],
+  }} t={t} />)
+  const chart = screen.getByRole('img', { name: '누적 순변화액 USDT 차트' })
+  expect(chart.querySelectorAll('text').length).toBeGreaterThanOrEqual(3)
+  expect(Array.from(chart.querySelectorAll('text')).every((label) => label.textContent?.endsWith('USDT'))).toBe(true)
+})
+
+test.each([
+  [[0, 100], 0, 100],
+  [[-100, 0], -100, 0],
+  [[0, 0], -0.5, 0.5],
+  [[-0.0004, 0.0012], -0.0004, 0.0012],
+] as const)('summary axis remains readable for values %j', (values, expectedMin, expectedMax) => {
+  const axis = createSummaryAxis([...values])
+  expect(axis.min).toBeLessThanOrEqual(expectedMin)
+  expect(axis.max).toBeGreaterThanOrEqual(expectedMax)
+  expect(axis.ticks).toContain(0)
+  expect(axis.ticks.length).toBeGreaterThanOrEqual(2)
+  expect(formatSummaryAxisAmount(axis.ticks[0], 'en')).toMatch(/USDT$/)
 })
 
 function createEventChart(timeframe: '5m' | '1h'): JournalEventChart {

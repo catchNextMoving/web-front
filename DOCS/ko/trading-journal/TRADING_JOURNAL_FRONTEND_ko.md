@@ -29,15 +29,17 @@
 | `DELETE` | `/connection` | credential 연결 해제. 가져온 데이터와 메모는 유지 |
 | `POST` | `/sync` | `202` sync 시작 |
 | `GET` | `/sync/{syncId}` | `QUEUED/RUNNING` 동안 3초 간격 polling, 6개 window 상태 표시 |
-| `GET` | `/episodes?from={epochMs}&to={epochMs}&limit=10&cursor={opaque}&symbol=&positionSide=&outcome=` | 필터 hash가 포함된 keyset 목록 |
+| `GET` | `/episodes?page=1&size=10&from=&to=&symbol=&positionSide=&outcome=` | 숫자 페이지 기반 포지션 목록. `from/to`는 `historyDate` 선택 시에만 전달 |
 | `GET` | `/episodes/{id}` | 이벤트와 timeframe별 차트 |
 | `PATCH` | `/episodes/{id}/memo` | `{"memo":"..."}`, 최대 4,000자, 성공 `204` |
 | `GET` | `/summary?from={epochMs}&to={epochMs}` | 기간 집계와 일별 누적 변화 |
-| `GET` | `/ledger?from={epochMs}&to={epochMs}&eventType=&limit=10&cursor={opaque}` | 개별 원장 이벤트 keyset 목록 |
+| `GET` | `/ledger?page=1&size=10&from=&to=&eventType=` | 숫자 페이지 기반 원장 목록. `from/to`는 `historyDate` 선택 시에만 전달 |
 
-공통 조회 기간은 기본 1개월이며 `1개월/3개월/6개월/1년/3년` 프리셋과 사용자 지정 범위를 제공한다. 선택 범위는 `from`, `to`, `range` URL 상태로 보존하고 최장 3년을 넘지 못한다. UI의 종료일은 포함으로 표시하며 요청 직전에 시작일 UTC 00:00과 종료일 다음 날 UTC 00:00의 exclusive epoch milliseconds로 변환한다. 같은 범위가 기간 요약, 포지션, 원장 이벤트에 함께 적용된다. 포지션은 진입일, 원장은 발생일, 요약은 기간 내 체결 및 자금 이동을 기준으로 한다. 포지션의 `symbol`, `positionSide(BOTH|LONG|SHORT)`, `outcome(PROFIT|LOSS|BREAKEVEN)`과 원장의 `eventType(FUNDING_FEE|FUTURES_WALLET_TRANSFER|OTHER)`도 URL 상태다.
+기간 요약은 기본 1개월이며 `1개월/3개월/6개월/1년/3년` 프리셋과 사용자 지정 범위를 제공한다. 선택 범위는 `summaryFrom`, `summaryTo`, `summaryRange` URL 상태로 보존하고 최장 3년을 넘지 못한다. UI의 종료일은 포함으로 표시하며 요청 직전에 시작일 UTC 00:00과 종료일 다음 날 UTC 00:00의 exclusive epoch milliseconds로 변환한다. 이 범위는 `/summary`에만 적용하며 목록 요청과 페이지 상태를 바꾸지 않는다.
 
-포지션은 `cursor/trail`, 원장은 `ledgerCursor/ledgerTrail`을 별도로 보존한다. 필터 조합은 서버 cursor hash에 포함되므로 기간이나 필터를 적용할 때 해당 cursor 상태를 제거한다. 공통 기간 변경은 두 목록의 cursor를 모두 초기화한다.
+포지션과 원장은 기본 전체 기간을 각각 `page`, `ledgerPage`로 조회하며 한 페이지는 10개다. 응답의 non-null `items,page,size,totalItems,totalPages,hasPrevious,hasNext`를 화면 페이지 모델로 사용하고 페이지 번호는 `1~10`, `11~20`처럼 최대 10개씩 표시한다. 탭 전환 또는 해당 목록 필터 변경은 대상 페이지를 1로 되돌리고, 두 목록의 페이지는 서로 독립적이다. 서버는 범위를 벗어난 요청 page와 정상 total을 함께 반환하므로 화면은 마지막 유효 페이지 또는 1로 복구한다. 숫자 페이지 요청에는 cursor/limit를 보내지 않는다.
+
+`historyDate`는 요약 범위와 독립적인 매매내역 날짜 URL 상태다. native date picker와 `YYYY-MM-DD` 직접 입력을 지원하고 유효한 날짜는 브라우저 로컬 자정부터 다음 날 로컬 자정 전까지를 exclusive `from/to` epoch milliseconds로 두 목록 API에 전달한다. 날짜 적용·해제는 목록 페이지만 1로 초기화하며, 해제하면 `from/to` 없이 전체 이력을 조회한다. 포지션의 `symbol`, `positionSide(BOTH|LONG|SHORT)`, `outcome(PROFIT|LOSS|BREAKEVEN)`과 원장의 `eventType(FUNDING_FEE|FUTURES_WALLET_TRANSFER|OTHER)`도 URL 상태다.
 
 ## 동기화 표시
 
@@ -81,7 +83,7 @@
 
 ## 금융 의미와 원장 화면
 
-summary의 `deposits/withdrawals`는 온체인 입출금이 아니라 USD-M Futures wallet transfer의 부호 방향이다. 원장 탭은 `/ledger`의 개별 이벤트를 cursor로 조회하고 `eventType`, `incomeType`, `asset`, `symbol`, `amount`, `occurredAt`, `transactionId`를 표시한다. `FUTURES_WALLET_TRANSFER`는 온체인 입출금으로 표현하지 않는다.
+summary의 `deposits/withdrawals`는 온체인 입출금이 아니라 USD-M Futures wallet transfer의 부호 방향이다. 누적 변화 차트의 오른쪽 Y축은 가격이 아닌 누적 순변화 USDT 금액 눈금을 항상 표시한다. 원장 탭은 `/ledger`의 개별 이벤트를 숫자 페이지로 조회하고 `eventType`, `incomeType`, `asset`, `symbol`, `amount`, `occurredAt`, `transactionId`를 표시한다. `FUTURES_WALLET_TRANSFER`는 온체인 입출금으로 표현하지 않는다.
 
 `financialsComplete=false`일 수 있고 다른 자산 수수료는 `commissionByAsset`에 남는다. Hedge funding 배분은 거래소가 제공한 정확한 position-side 귀속이 아니라 당시 절대 수량 비율의 결정적 추정이다.
 
@@ -94,4 +96,4 @@ npm.cmd run lint
 npm.cmd run build
 ```
 
-API 테스트는 포지션 필터 hash 입력, 독립 ledger cursor/필터, nullable memo 정규화, 확정 `actions` 계약 우선순위, orderId별 fallback 집계, 정확한 marker timestamp, `PATCH /memo` 204를 검증한다. 기간 테스트는 로컬 달력 날짜, UTC exclusive 종료 경계, 윤일, 3년 상한과 URL 복원을 검증한다. chart renderer 테스트는 240개 전체 전달, 오른쪽 가격축, 가격 좌표 point series, 같은 인스턴스의 데이터 교체와 누락 캔들 안전장치를 검증한다. flow 테스트는 공통 기간의 세 API 동시 반영, 두 목록의 URL cursor 이동, active sync 복원, 단일 차트 action 선택, 분할 최종 종료 하나/별도 부분 종료, 수익·손실의 비청산 문구, 빈 메모와 4,000자 메모 흐름을 검증한다.
+API 테스트는 숫자 페이지와 선택적 매매내역 날짜 범위, nullable memo 정규화, 확정 `actions` 계약 우선순위, orderId별 fallback 집계, 정확한 marker timestamp, `PATCH /memo` 204를 검증한다. 기간·페이지 테스트는 로컬 달력 날짜, UTC exclusive 요약 종료 경계, 3년 상한, summary URL 복원과 `0/1/10/11/20/21` 페이지 그룹을 검증한다. chart renderer 테스트는 240개 전체 전달, 가격축과 누적 순변화 USDT Y축, 가격 좌표 point series, 같은 인스턴스의 데이터 교체와 누락 캔들 안전장치를 검증한다. flow 테스트는 요약 범위와 목록 요청의 독립성, 날짜 필터·숫자 페이지 조합, 목록별 페이지 독립과 범위 이탈 복구, active sync 복원, 단일 차트 action 선택, 수익·손실의 비청산 문구, 빈 메모와 4,000자 메모 흐름을 검증한다.

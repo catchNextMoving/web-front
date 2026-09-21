@@ -136,20 +136,20 @@ export type JournalEpisodeDetail = JournalEpisode & {
 }
 
 export type JournalEpisodeFilters = {
-  fromEpochMs: number
-  toEpochMs: number
-  cursor?: string
-  limit: number
+  page: number
+  size: number
+  fromEpochMs?: number
+  toEpochMs?: number
   symbol?: string
   positionSide?: JournalEpisodePositionSide
   outcome?: JournalResult
 }
 
 export type JournalLedgerFilters = {
-  fromEpochMs: number
-  toEpochMs: number
-  cursor?: string
-  limit: number
+  page: number
+  size: number
+  fromEpochMs?: number
+  toEpochMs?: number
   eventType?: JournalLedgerEventType
 }
 
@@ -165,10 +165,14 @@ export type JournalLedgerEvent = {
   occurredAt: string
 }
 
-export type JournalCursorPage<T> = {
+export type JournalPage<T> = {
   items: T[]
-  nextCursor: string | null
-  hasMore: boolean
+  page: number
+  size: number
+  totalItems: number
+  totalPages: number
+  hasPrevious: boolean
+  hasNext: boolean
 }
 
 export type JournalSummaryPoint = {
@@ -202,8 +206,8 @@ export type TradingJournalClient = {
   disconnect(): Promise<void>
   startSync(): Promise<JournalSync>
   getSync(syncId: string, signal?: AbortSignal): Promise<JournalSync>
-  getEpisodes(filters: JournalEpisodeFilters, signal?: AbortSignal): Promise<JournalCursorPage<JournalEpisode>>
-  getLedger(filters: JournalLedgerFilters, signal?: AbortSignal): Promise<JournalCursorPage<JournalLedgerEvent>>
+  getEpisodes(filters: JournalEpisodeFilters, signal?: AbortSignal): Promise<JournalPage<JournalEpisode>>
+  getLedger(filters: JournalLedgerFilters, signal?: AbortSignal): Promise<JournalPage<JournalLedgerEvent>>
   getEpisode(id: string, signal?: AbortSignal): Promise<JournalEpisodeDetail>
   saveNote(id: string, note: string): Promise<void>
   getSummary(fromEpochMs: number, toEpochMs: number, signal?: AbortSignal): Promise<JournalSummary>
@@ -250,12 +254,16 @@ type WireEpisodeDetail = {
   actions?: WirePresentationAction[]
   events?: WireEvent[]
 }
-type WireEpisodeList = { items: WireEpisode[]; nextCursor: string | null; hasMore: boolean }
+type WireNumericPage<T> = {
+  items: T[]; page: number; size: number; totalItems: number; totalPages: number
+  hasPrevious: boolean; hasNext: boolean
+}
+type WireEpisodeList = WireNumericPage<WireEpisode>
 type WireLedgerEvent = {
   id: number; transactionId: number; eventType: JournalLedgerEventType; incomeType: string
   asset: string; symbol: string | null; amount: number; occurredAtEpochMs: number; occurredAt: string
 }
-type WireLedgerList = { items: WireLedgerEvent[]; nextCursor: string | null; hasMore: boolean }
+type WireLedgerList = WireNumericPage<WireLedgerEvent>
 type WireSummary = {
   from: string; to: string; realizedPnl: number; commission: number; fundingFee: number
   deposits: number; withdrawals: number; netChange: number
@@ -282,25 +290,27 @@ export const tradingJournalHttpClient: TradingJournalClient = {
   getSync: (syncId, signal) => requestJson(`/sync/${encodeURIComponent(syncId)}`, { signal }),
   async getEpisodes(filters, signal) {
     const query = new URLSearchParams({
-      from: String(filters.fromEpochMs), limit: String(filters.limit), to: String(filters.toEpochMs),
+      page: String(filters.page), size: String(filters.size),
     })
-    if (filters.cursor) query.set('cursor', filters.cursor)
+    if (filters.fromEpochMs !== undefined) query.set('from', String(filters.fromEpochMs))
+    if (filters.toEpochMs !== undefined) query.set('to', String(filters.toEpochMs))
     if (filters.symbol) query.set('symbol', filters.symbol)
     if (filters.positionSide) query.set('positionSide', filters.positionSide)
     if (filters.outcome) query.set('outcome', filters.outcome)
     const response = await requestJson<WireEpisodeList>(`/episodes?${query}`, { signal })
-    return { ...response, items: response.items.map(adaptEpisode) }
+    return adaptPage(response, adaptEpisode)
   },
   async getLedger(filters, signal) {
     const query = new URLSearchParams({
-      from: String(filters.fromEpochMs), limit: String(filters.limit), to: String(filters.toEpochMs),
+      page: String(filters.page), size: String(filters.size),
     })
-    if (filters.cursor) query.set('cursor', filters.cursor)
+    if (filters.fromEpochMs !== undefined) query.set('from', String(filters.fromEpochMs))
+    if (filters.toEpochMs !== undefined) query.set('to', String(filters.toEpochMs))
     if (filters.eventType) query.set('eventType', filters.eventType)
     const response = await requestJson<WireLedgerList>(`/ledger?${query}`, { signal })
-    return { ...response, items: response.items.map((item) => ({
+    return adaptPage(response, (item) => ({
       ...item, id: String(item.id), transactionId: String(item.transactionId),
-    })) }
+    }))
   },
   async getEpisode(id, signal) {
     return adaptEpisodeDetail(await requestJson<WireEpisodeDetail>(`/episodes/${encodeURIComponent(id)}`, { signal }))
@@ -312,6 +322,13 @@ export const tradingJournalHttpClient: TradingJournalClient = {
     const query = new URLSearchParams({ from: String(fromEpochMs), to: String(toEpochMs) })
     return adaptSummary(await requestJson<WireSummary>(`/summary?${query}`, { signal }))
   },
+}
+
+function adaptPage<TWire, T>(response: WireNumericPage<TWire>, adapt: (item: TWire) => T): JournalPage<T> {
+  return {
+    ...response,
+    items: response.items.map(adapt),
+  }
 }
 
 export function adaptEpisode(episode: WireEpisode): JournalEpisode {

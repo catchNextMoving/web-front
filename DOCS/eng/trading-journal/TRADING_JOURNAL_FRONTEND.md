@@ -29,15 +29,17 @@ All endpoints are under `/api/v1/trading-journal` and use the authenticated sess
 | `DELETE` | `/connection` | Destroy credentials while retaining imported data and memos |
 | `POST` | `/sync` | Start a sync and receive `202` |
 | `GET` | `/sync/{syncId}` | Poll every three seconds while queued/running and show six window states |
-| `GET` | `/episodes?from={epochMs}&to={epochMs}&limit=10&cursor={opaque}&symbol=&positionSide=&outcome=` | Filter-hashed keyset page |
+| `GET` | `/episodes?page=1&size=10&from=&to=&symbol=&positionSide=&outcome=` | Numeric position page; `from/to` are sent only for `historyDate` |
 | `GET` | `/episodes/{id}` | Events and timeframe charts |
 | `PATCH` | `/episodes/{id}/memo` | `{"memo":"..."}`, up to 4,000 characters, success `204` |
 | `GET` | `/summary?from={epochMs}&to={epochMs}` | Period totals and daily cumulative series |
-| `GET` | `/ledger?from={epochMs}&to={epochMs}&eventType=&limit=10&cursor={opaque}` | Individual ledger-event keyset page |
+| `GET` | `/ledger?page=1&size=10&from=&to=&eventType=` | Numeric ledger page; `from/to` are sent only for `historyDate` |
 
-The shared period defaults to one month and offers 1/3/6-month and 1/3-year presets plus a custom range. `from`, `to`, and `range` remain URL state, and a range cannot exceed three years. The UI presents the end date as inclusive; the request boundary converts the start date to UTC midnight and the end date to the following UTC midnight as an exclusive epoch-millisecond boundary. The same range controls the summary, positions, and ledger events. Positions use entry date, ledger events use occurrence date, and the summary uses fills and fund movements within the period. Position `symbol`, `positionSide(BOTH|LONG|SHORT)`, and `outcome(PROFIT|LOSS|BREAKEVEN)`, plus ledger `eventType(FUNDING_FEE|FUTURES_WALLET_TRANSFER|OTHER)`, are also URL state.
+The summary period defaults to one month and offers 1/3/6-month and 1/3-year presets plus a custom range. `summaryFrom`, `summaryTo`, and `summaryRange` remain URL state, and a range cannot exceed three years. The UI presents the end date as inclusive; the summary request converts the start date to UTC midnight and the end date to the following UTC midnight as an exclusive epoch-millisecond boundary. This range affects only `/summary`, never list requests or list pages.
 
-Positions use `cursor/trail`, while ledger events use independent `ledgerCursor/ledgerTrail` state. Filter combinations participate in the server cursor hash, so applying a period or filter clears the corresponding cursor state. A shared period change resets both lists.
+Positions and ledger events default to all history and use independent `page` and `ledgerPage` URL state with 10 items per request. The UI consumes non-null `items,page,size,totalItems,totalPages,hasPrevious,hasNext`, groups page buttons as `1–10`, `11–20`, and recovers the server's out-of-range requested page to the last valid page or page 1. A tab or list-filter change resets only the affected list page. Numeric-page requests never send cursor/limit.
+
+`historyDate` is a trade-history date filter independent of the summary range. A native date input also accepts direct `YYYY-MM-DD` entry. A valid date sends the browser-local day start and the next local day start as exclusive epoch-millisecond `from/to` boundaries to both list APIs; clearing it removes `from/to` and returns to all history at page 1. Position `symbol`, `positionSide(BOTH|LONG|SHORT)`, and `outcome(PROFIT|LOSS|BREAKEVEN)`, plus ledger `eventType(FUNDING_FEE|FUTURES_WALLET_TRANSFER|OTHER)`, are URL state.
 
 ## Sync presentation
 
@@ -70,7 +72,7 @@ The detail view keeps one shared chart instance and switches it through an order
 
 ## Financial semantics and ledger view
 
-Summary `deposits/withdrawals` are signed USD-M Futures wallet transfers, not on-chain deposits or withdrawals. The ledger tab pages individual `/ledger` events and displays `eventType`, `incomeType`, `asset`, `symbol`, `amount`, `occurredAt`, and `transactionId`. It never presents `FUTURES_WALLET_TRANSFER` as an on-chain transfer.
+Summary `deposits/withdrawals` are signed USD-M Futures wallet transfers, not on-chain deposits or withdrawals. The cumulative-change chart always displays a right Y-axis in USDT cumulative net-change amounts, not prices. The ledger tab uses numeric `/ledger` pages and displays `eventType`, `incomeType`, `asset`, `symbol`, `amount`, `occurredAt`, and `transactionId`. It never presents `FUTURES_WALLET_TRANSFER` as an on-chain transfer.
 
 `financialsComplete` may be false, with non-settlement commissions retained in `commissionByAsset`. Hedge funding attribution is a deterministic absolute-exposure allocation, not an exchange-provided exact position-side attribution.
 
@@ -83,4 +85,4 @@ npm.cmd run lint
 npm.cmd run build
 ```
 
-API tests cover position filter-hash inputs, independent ledger cursor/filter queries, nullable memo normalization, presentation-action priority, order-ID fallback aggregation, exact marker timestamps, and the `PATCH /memo` 204 response. Period tests cover browser-local calendar dates, exclusive UTC end boundaries, leap days, the three-year limit, and URL restoration. Chart renderer tests cover all 240 returned candles, the right axis, price-coordinate point series, data updates on one instance, and missing-candle safety. Flow tests cover the shared range across all three reads, both URL cursor flows, active-sync restoration, single-chart action selection, one split final action, distinct partial exits, non-liquidation profit/loss labels, empty memos, and the 4,000-character memo flow.
+API tests cover numeric pages, optional trade-history day boundaries, nullable memo normalization, presentation-action priority, order-ID fallback aggregation, exact marker timestamps, and the `PATCH /memo` 204 response. Period/page tests cover browser-local dates, the exclusive UTC summary end, the three-year cap, summary URL restoration, and `0/1/10/11/20/21` page groups. Chart tests cover all 240 candles, the price axis, the cumulative net-change USDT axis, price-coordinate points, stable-instance updates, and missing-candle safety. Flow tests cover summary/list independence, date-filter pagination, independent list pages and recovery, active-sync restoration, action selection, non-liquidation labels, empty memos, and the 4,000-character memo flow.

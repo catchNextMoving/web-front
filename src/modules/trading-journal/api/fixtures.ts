@@ -52,25 +52,21 @@ export function createFixtureTradingJournalClient(): TradingJournalClient {
     },
     async getSync() { return copy(fixtureSync) },
     async getEpisodes(filters: JournalEpisodeFilters) {
-      const start = filters.cursor ? Number(atob(filters.cursor)) : 0
       const filtered = baseEpisodes.filter((item) => {
         const opened = Date.parse(item.openedAt)
-        return opened >= filters.fromEpochMs && opened < filters.toEpochMs
+        return (filters.fromEpochMs === undefined || opened >= filters.fromEpochMs)
+          && (filters.toEpochMs === undefined || opened < filters.toEpochMs)
           && (!filters.symbol || item.symbol === filters.symbol)
           && (!filters.positionSide || item.positionSide === filters.positionSide)
           && (!filters.outcome || item.result === filters.outcome)
       })
-      const items = filtered.slice(start, start + filters.limit)
-      const next = start + items.length
-      return { items: copy(items), nextCursor: next < filtered.length ? btoa(String(next)) : null, hasMore: next < filtered.length }
+      return fixturePage(filtered, filters.page, filters.size)
     },
     async getLedger(filters: JournalLedgerFilters) {
-      const start = filters.cursor ? Number(atob(filters.cursor)) : 0
-      const filtered = fixtureLedger.filter((item) => item.occurredAtEpochMs >= filters.fromEpochMs
-        && item.occurredAtEpochMs < filters.toEpochMs && (!filters.eventType || item.eventType === filters.eventType))
-      const items = filtered.slice(start, start + filters.limit)
-      const next = start + items.length
-      return { items: copy(items), nextCursor: next < filtered.length ? btoa(String(next)) : null, hasMore: next < filtered.length }
+      const filtered = fixtureLedger.filter((item) => (filters.fromEpochMs === undefined || item.occurredAtEpochMs >= filters.fromEpochMs)
+        && (filters.toEpochMs === undefined || item.occurredAtEpochMs < filters.toEpochMs)
+        && (!filters.eventType || item.eventType === filters.eventType))
+      return fixturePage(filtered, filters.page, filters.size)
     },
     async getEpisode(id: string) {
       const value = baseEpisodes.find((item) => item.id === id) ?? baseEpisodes[0]
@@ -86,6 +82,20 @@ export function createFixtureTradingJournalClient(): TradingJournalClient {
     },
     async saveNote(id: string, note: string) { fixtureNotes.set(id, note) },
     async getSummary(fromEpochMs: number, toEpochMs: number) { return copy(summaryFixture(fromEpochMs, toEpochMs)) },
+  }
+}
+
+function fixturePage<T>(items: T[], page: number, size: number) {
+  const start = (page - 1) * size
+  const totalPages = Math.ceil(items.length / size)
+  return {
+    items: copy(items.slice(start, start + size)),
+    page,
+    size,
+    totalItems: items.length,
+    totalPages,
+    hasPrevious: page > 1 && totalPages > 0,
+    hasNext: page < totalPages,
   }
 }
 

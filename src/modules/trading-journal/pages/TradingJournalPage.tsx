@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import type { AuthUser } from '../../auth/api'
 import { AppHeader, BusinessFooter } from '../../shell/ui'
@@ -6,18 +6,21 @@ import type { Locale } from '../../../shared/i18n/schema'
 import type { Translator } from '../../../shared/types'
 import { useTradingJournalOverview } from '../model/useTradingJournalOverview.ts'
 import type {
-  JournalConnection, JournalCursorPage, JournalEpisode, JournalEpisodeFilters,
+  JournalConnection, JournalPage, JournalEpisode, JournalEpisodeFilters,
   JournalEpisodePositionSide, JournalLedgerEvent, JournalLedgerEventType, JournalLedgerFilters,
   JournalResult, JournalSummary, JournalSync,
 } from '../api/tradingJournal.ts'
 import { JournalSummaryChart } from '../components/JournalSummaryChart.tsx'
 import { JournalPeriodControls } from '../components/JournalPeriodControls.tsx'
+import { JournalPagination } from '../components/JournalPagination.tsx'
 import {
-  createPresetJournalPeriod,
-  journalPeriodToEpochRange,
-  readJournalPeriod,
-  type JournalPeriod,
+  createPresetJournalSummaryPeriod,
+  journalSummaryPeriodToEpochRange,
+  readJournalSummaryPeriod,
+  type JournalSummaryPeriod,
 } from '../model/journalPeriod.ts'
+import { historyDateToEpochRange, isValidHistoryDate } from '../model/historyDate.ts'
+import { getLastValidJournalPage, journalPageSize, readJournalPage } from '../model/journalPagination.ts'
 import styles from '../components/TradingJournal.module.css'
 
 type TradingJournalPageProps = {
@@ -28,64 +31,72 @@ type TradingJournalPageProps = {
 export function TradingJournalPage(props: TradingJournalPageProps) {
   const { locale, t } = props
   const [searchParams, setSearchParams] = useSearchParams()
-  const defaultPeriod = useMemo(() => createPresetJournalPeriod('1m'), [])
-  const period = readJournalPeriod(searchParams, defaultPeriod)
+  const defaultPeriod = useMemo(() => createPresetJournalSummaryPeriod('1m'), [])
+  const period = readJournalSummaryPeriod(searchParams, defaultPeriod)
   useEffect(() => {
-    if (searchParams.get('from') === period.from
-      && searchParams.get('to') === period.to
-      && searchParams.get('range') === period.preset) return
+    if (searchParams.get('summaryFrom') === period.from
+      && searchParams.get('summaryTo') === period.to
+      && searchParams.get('summaryRange') === period.preset) return
     const params = new URLSearchParams(searchParams)
-    params.set('from', period.from)
-    params.set('to', period.to)
-    params.set('range', period.preset)
+    params.set('summaryFrom', period.from)
+    params.set('summaryTo', period.to)
+    params.set('summaryRange', period.preset)
     setSearchParams(params, { replace: true })
   }, [period.from, period.preset, period.to, searchParams, setSearchParams])
   const symbol = searchParams.get('symbol')?.trim().toUpperCase() || undefined
   const positionSide = readPositionSide(searchParams.get('positionSide'))
   const outcome = readOutcome(searchParams.get('outcome'))
   const eventType = readLedgerEventType(searchParams.get('eventType'))
-  const episodeCursor = searchParams.get('cursor') || undefined
-  const ledgerCursor = searchParams.get('ledgerCursor') || undefined
-  const { fromEpochMs, toEpochMs } = journalPeriodToEpochRange(period)
+  const historyDateParam = searchParams.get('historyDate') ?? ''
+  const historyDate = isValidHistoryDate(historyDateParam) ? historyDateParam : ''
+  const historyRange = useMemo(() => historyDateToEpochRange(historyDate), [historyDate])
+  const episodePage = readJournalPage(searchParams.get('page'))
+  const ledgerPage = readJournalPage(searchParams.get('ledgerPage'))
+  const summaryRange = useMemo(() => journalSummaryPeriodToEpochRange({
+    from: period.from,
+    to: period.to,
+  }), [period.from, period.to])
   const episodeFilters = useMemo<JournalEpisodeFilters>(() => ({
-    cursor: episodeCursor,
-    fromEpochMs,
-    limit: 10,
+    page: episodePage,
+    size: journalPageSize,
+    ...(historyRange ?? {}),
     outcome,
     positionSide,
     symbol,
-    toEpochMs,
-  }), [episodeCursor, fromEpochMs, outcome, positionSide, symbol, toEpochMs])
+  }), [episodePage, historyRange, outcome, positionSide, symbol])
   const ledgerFilters = useMemo<JournalLedgerFilters>(() => ({
-    cursor: ledgerCursor,
+    page: ledgerPage,
+    size: journalPageSize,
+    ...(historyRange ?? {}),
     eventType,
-    fromEpochMs,
-    limit: 10,
-    toEpochMs,
-  }), [eventType, fromEpochMs, ledgerCursor, toEpochMs])
+  }), [eventType, historyRange, ledgerPage])
   const groupBy = searchParams.get('group') === 'week' ? 'week' : 'day'
   const activeTab = searchParams.get('tab') === 'ledger' ? 'ledger' : 'episodes'
-  const cursorTrail = readCursorTrail(searchParams.get('trail'))
-  const ledgerCursorTrail = readCursorTrail(searchParams.get('ledgerTrail'))
-  const flow = useTradingJournalOverview(episodeFilters, ledgerFilters)
+  const flow = useTradingJournalOverview(episodeFilters, ledgerFilters, summaryRange)
 
-  function updateParams(next: Record<string, string | undefined>) {
+  const updateParams = useCallback((next: Record<string, string | undefined>) => {
     const params = new URLSearchParams(searchParams)
     Object.entries(next).forEach(([key, value]) => value ? params.set(key, value) : params.delete(key))
     setSearchParams(params)
-  }
+  }, [searchParams, setSearchParams])
 
-  function applyPeriod(nextPeriod: JournalPeriod) {
+  function applyPeriod(nextPeriod: JournalSummaryPeriod) {
     updateParams({
-      cursor: undefined,
-      from: nextPeriod.from,
-      ledgerCursor: undefined,
-      ledgerTrail: undefined,
-      range: nextPeriod.preset,
-      to: nextPeriod.to,
-      trail: undefined,
+      summaryFrom: nextPeriod.from,
+      summaryRange: nextPeriod.preset,
+      summaryTo: nextPeriod.to,
     })
   }
+
+  useEffect(() => {
+    if (!flow.episodes || episodePage <= getLastValidJournalPage(flow.episodes.totalPages)) return
+    updateParams({ page: String(getLastValidJournalPage(flow.episodes.totalPages)) })
+  }, [episodePage, flow.episodes, updateParams])
+
+  useEffect(() => {
+    if (!flow.ledger || ledgerPage <= getLastValidJournalPage(flow.ledger.totalPages)) return
+    updateParams({ ledgerPage: String(getLastValidJournalPage(flow.ledger.totalPages)) })
+  }, [flow.ledger, ledgerPage, updateParams])
 
   return (
     <section className={styles.page}>
@@ -102,30 +113,29 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
           <SummaryPanel locale={locale} status={flow.summaryStatus} summary={flow.summary} t={t} />
           <section className={styles.contentPanel}>
             <nav aria-label={t('journal.title')} className={styles.tabs}>
-              <button className={activeTab === 'episodes' ? styles.activeTab : undefined} onClick={() => updateParams({ tab: undefined })} type="button">{t('journal.tab.episodes')}</button>
-              <button className={activeTab === 'ledger' ? styles.activeTab : undefined} onClick={() => updateParams({ tab: 'ledger' })} type="button">{t('journal.tab.ledger')}</button>
+              <button aria-current={activeTab === 'episodes' ? 'page' : undefined} className={activeTab === 'episodes' ? styles.activeTab : undefined} onClick={() => updateParams({ page: undefined, tab: undefined })} type="button">{t('journal.tab.episodes')}</button>
+              <button aria-current={activeTab === 'ledger' ? 'page' : undefined} className={activeTab === 'ledger' ? styles.activeTab : undefined} onClick={() => updateParams({ ledgerPage: undefined, tab: 'ledger' })} type="button">{t('journal.tab.ledger')}</button>
             </nav>
-            <JournalFilters activeTab={activeTab} eventType={eventType} groupBy={groupBy}
-              key={[activeTab, eventType, groupBy, outcome, positionSide, symbol].join('|')}
-              onApply={updateParams} outcome={outcome} positionSide={positionSide} symbol={symbol ?? ''} t={t} />
+            <JournalFilters activeTab={activeTab} eventType={eventType} groupBy={groupBy} historyDate={historyDate}
+              key={[activeTab, eventType, groupBy, historyDate, outcome, positionSide, symbol].join('|')}
+              onApply={(values) => {
+                const historyDateChanged = (values.historyDate ?? '') !== historyDate
+                updateParams({
+                  ...values,
+                  ...(historyDateChanged
+                    ? { ledgerPage: undefined, page: undefined }
+                    : { [activeTab === 'episodes' ? 'page' : 'ledgerPage']: undefined }),
+                })
+              }}
+              outcome={outcome} positionSide={positionSide} symbol={symbol ?? ''} t={t} />
             {activeTab === 'episodes' ? (
-              <EpisodesContent groupBy={groupBy} locale={locale} onNext={() => {
-                if (!flow.episodes?.nextCursor) return
-                updateParams({ cursor: flow.episodes.nextCursor, trail: JSON.stringify([...cursorTrail, episodeFilters.cursor ?? '']) })
-              }} onPrevious={() => {
-                const trail = [...cursorTrail]
-                const previous = trail.pop()
-                updateParams({ cursor: previous || undefined, trail: trail.length ? JSON.stringify(trail) : undefined })
-              }} onRetry={flow.reload} page={flow.episodes} status={flow.contentStatus} t={t} hasPrevious={cursorTrail.length > 0} />
+              <EpisodesContent currentPage={episodePage} groupBy={groupBy} locale={locale}
+                onPageChange={(page) => updateParams({ page: page === 1 ? undefined : String(page) })}
+                onRetry={flow.reload} page={flow.episodes} status={flow.contentStatus} t={t} />
             ) : (
-              <LedgerContent hasPrevious={ledgerCursorTrail.length > 0} locale={locale} onNext={() => {
-                if (!flow.ledger?.nextCursor) return
-                updateParams({ ledgerCursor: flow.ledger.nextCursor, ledgerTrail: JSON.stringify([...ledgerCursorTrail, ledgerFilters.cursor ?? '']) })
-              }} onPrevious={() => {
-                const trail = [...ledgerCursorTrail]
-                const previous = trail.pop()
-                updateParams({ ledgerCursor: previous || undefined, ledgerTrail: trail.length ? JSON.stringify(trail) : undefined })
-              }} onRetry={flow.reload} page={flow.ledger} status={flow.ledgerStatus} t={t} />
+              <LedgerContent currentPage={ledgerPage} locale={locale}
+                onPageChange={(page) => updateParams({ ledgerPage: page === 1 ? undefined : String(page) })}
+                onRetry={flow.reload} page={flow.ledger} status={flow.ledgerStatus} t={t} />
             )}
           </section>
         </main>
@@ -220,28 +230,46 @@ function SummaryPanel({ locale, status, summary, t }: {
   </div><JournalSummaryChart locale={locale} summary={summary} t={t} /></section>
 }
 
-function JournalFilters({ activeTab, eventType, groupBy, onApply, outcome, positionSide, symbol, t }: {
+function JournalFilters({ activeTab, eventType, groupBy, historyDate, onApply, outcome, positionSide, symbol, t }: {
   activeTab: 'episodes' | 'ledger'; eventType?: JournalLedgerEventType; groupBy: 'day' | 'week'
+  historyDate: string
   onApply: (values: Record<string, string | undefined>) => void; outcome?: JournalResult
   positionSide?: JournalEpisodePositionSide; symbol: string; t: Translator
 }) {
   const [draft, setDraft] = useState({
-    eventType: eventType ?? '', group: groupBy, outcome: outcome ?? '', positionSide: positionSide ?? '', symbol,
+    eventType: eventType ?? '', group: groupBy, historyDate,
+    outcome: outcome ?? '', positionSide: positionSide ?? '', symbol,
   })
-  return <form className={styles.filters} onSubmit={(event) => {
-    event.preventDefault()
-    onApply({
-      ...draft,
-      cursor: undefined,
-      eventType: draft.eventType || undefined,
-      ledgerCursor: undefined,
-      ledgerTrail: undefined,
+  const [dateInvalid, setDateInvalid] = useState(false)
+  const dateInput = useRef<HTMLInputElement>(null)
+  function values(nextHistoryDate = draft.historyDate) {
+    return activeTab === 'episodes' ? {
+      group: draft.group,
+      historyDate: nextHistoryDate || undefined,
       outcome: draft.outcome || undefined,
       positionSide: draft.positionSide || undefined,
       symbol: draft.symbol.trim().toUpperCase() || undefined,
-      trail: undefined,
-    })
+    } : {
+      eventType: draft.eventType || undefined,
+      historyDate: nextHistoryDate || undefined,
+    }
+  }
+  return <form className={styles.filters} noValidate onSubmit={(event) => {
+    event.preventDefault()
+    const invalid = Boolean(dateInput.current?.validity.badInput)
+      || (draft.historyDate !== '' && !isValidHistoryDate(draft.historyDate))
+    setDateInvalid(invalid)
+    if (!invalid) onApply(values())
   }}>
+    <label className={styles.field}><span>{t('journal.filters.historyDate')}</span><input
+      aria-describedby={dateInvalid ? 'journal-history-date-error' : undefined}
+      aria-invalid={dateInvalid || undefined}
+      onInput={(event) => setDateInvalid(event.currentTarget.validity.badInput)}
+      onChange={(event) => setDraft((value) => ({ ...value, historyDate: event.target.value }))}
+      ref={dateInput}
+      type="date"
+      value={draft.historyDate}
+    /></label>
     {activeTab === 'episodes' ? <>
       <label className={styles.field}><span>{t('journal.filters.symbol')}</span><input onChange={(event) => setDraft((value) => ({ ...value, symbol: event.target.value }))} placeholder="BTCUSDT" value={draft.symbol} /></label>
       <label className={styles.field}><span>{t('journal.filters.side')}</span><select onChange={(event) => setDraft((value) => ({ ...value, positionSide: event.target.value }))} value={draft.positionSide}>
@@ -256,13 +284,21 @@ function JournalFilters({ activeTab, eventType, groupBy, onApply, outcome, posit
     </> : <label className={styles.field}><span>{t('journal.filters.eventType')}</span><select onChange={(event) => setDraft((value) => ({ ...value, eventType: event.target.value }))} value={draft.eventType}>
       <option value="">{t('journal.filters.all')}</option><option value="FUNDING_FEE">{t('journal.ledger.FUNDING_FEE')}</option><option value="FUTURES_WALLET_TRANSFER">{t('journal.ledger.FUTURES_WALLET_TRANSFER')}</option><option value="OTHER">{t('journal.ledger.OTHER')}</option>
     </select></label>}
-    <div className={styles.filterActions}><button className={styles.primaryButton} type="submit">{t('journal.filters.apply')}</button></div>
+    <div className={styles.filterActions}>
+      {draft.historyDate ? <button className={styles.textButton} onClick={() => {
+        setDraft((value) => ({ ...value, historyDate: '' }))
+        setDateInvalid(false)
+        onApply(values(''))
+      }} type="button">{t('journal.filters.clearDate')}</button> : null}
+      <button className={styles.primaryButton} type="submit">{t('journal.filters.apply')}</button>
+    </div>
+    {dateInvalid ? <p className={styles.filterError} id="journal-history-date-error" role="alert">{t('journal.filters.invalidDate')}</p> : null}
   </form>
 }
 
-function EpisodesContent({ groupBy, hasPrevious, locale, onNext, onPrevious, onRetry, page, status, t }: {
-  groupBy: 'day' | 'week'; hasPrevious: boolean; locale: Locale; onNext: () => void; onPrevious: () => void; onRetry: () => void
-  page: JournalCursorPage<JournalEpisode> | null; status: 'loading' | 'success' | 'empty' | 'error'; t: Translator
+function EpisodesContent({ currentPage, groupBy, locale, onPageChange, onRetry, page, status, t }: {
+  currentPage: number; groupBy: 'day' | 'week'; locale: Locale; onPageChange: (page: number) => void; onRetry: () => void
+  page: JournalPage<JournalEpisode> | null; status: 'loading' | 'success' | 'empty' | 'error'; t: Translator
 }) {
   if (status === 'loading') return <Skeleton count={3} label={t('journal.episodes.loading')} />
   if (status === 'error') return <State title={t('journal.episodes.errorTitle')} description={t('journal.episodes.errorDescription')} onRetry={onRetry} t={t} />
@@ -271,10 +307,8 @@ function EpisodesContent({ groupBy, hasPrevious, locale, onNext, onPrevious, onR
     <div className={styles.episodeGroups}>{groupEpisodes(page.items, groupBy, locale).map(([label, episodes]) => <section className={styles.episodeGroup} key={label}>
       <h3 className={styles.groupLabel}>{label}</h3>{episodes.map((episode) => <EpisodeCard episode={episode} key={episode.id} locale={locale} t={t} />)}
     </section>)}</div>
-    <nav aria-label={t('journal.pagination.label')} className={styles.pagination}>
-      <button className={styles.textButton} disabled={!hasPrevious} onClick={onPrevious} type="button">{t('journal.pagination.previous')}</button>
-      <button className={styles.textButton} disabled={!page.hasMore || !page.nextCursor} onClick={onNext} type="button">{t('journal.pagination.next')}</button>
-    </nav>
+    <JournalPagination ariaLabel={t('journal.pagination.label')} currentPage={currentPage}
+      onPageChange={onPageChange} t={t} totalPages={page.totalPages} />
   </>
 }
 
@@ -294,9 +328,9 @@ function EpisodeCard({ episode, locale, t }: { episode: JournalEpisode; locale: 
   </article>
 }
 
-function LedgerContent({ hasPrevious, locale, onNext, onPrevious, onRetry, page, status, t }: {
-  hasPrevious: boolean; locale: Locale; onNext: () => void; onPrevious: () => void; onRetry: () => void
-  page: JournalCursorPage<JournalLedgerEvent> | null; status: 'loading' | 'success' | 'empty' | 'error'; t: Translator
+function LedgerContent({ currentPage, locale, onPageChange, onRetry, page, status, t }: {
+  currentPage: number; locale: Locale; onPageChange: (page: number) => void; onRetry: () => void
+  page: JournalPage<JournalLedgerEvent> | null; status: 'loading' | 'success' | 'empty' | 'error'; t: Translator
 }) {
   if (status === 'loading') return <Skeleton count={3} label={t('journal.episodes.loading')} />
   if (status === 'error') return <State title={t('journal.ledger.errorTitle')} description={t('journal.ledger.errorDescription')} onRetry={onRetry} t={t} />
@@ -308,10 +342,8 @@ function LedgerContent({ hasPrevious, locale, onNext, onPrevious, onRetry, page,
       <time dateTime={event.occurredAt}>{formatDateTime(event.occurredAt, locale)}</time>
       <p>{event.symbol ?? t('journal.ledger.accountWide')} · {event.incomeType} · {t('journal.ledger.transactionId')} {event.transactionId}</p>
     </article>)}</div> : <div className={styles.state}><p>{t('journal.ledger.empty')}</p></div>}
-    <nav aria-label={t('journal.ledger.paginationLabel')} className={styles.pagination}>
-      <button className={styles.textButton} disabled={!hasPrevious} onClick={onPrevious} type="button">{t('journal.pagination.previous')}</button>
-      <button className={styles.textButton} disabled={!page?.hasMore || !page.nextCursor} onClick={onNext} type="button">{t('journal.pagination.next')}</button>
-    </nav>
+    {page ? <JournalPagination ariaLabel={t('journal.ledger.paginationLabel')} currentPage={currentPage}
+      onPageChange={onPageChange} t={t} totalPages={page.totalPages} /> : null}
   </>
 }
 
@@ -327,7 +359,6 @@ function groupEpisodes(episodes: JournalEpisode[], groupBy: 'day' | 'week', loca
   })
   return Array.from(grouped, ([key, values]) => [new Intl.DateTimeFormat(locale === 'ko' ? 'ko-KR' : 'en-US', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${key}T00:00:00Z`)), values] as const)
 }
-function readCursorTrail(value: string | null): string[] { try { const parsed: unknown = JSON.parse(value ?? '[]'); return Array.isArray(parsed) && parsed.every((item) => typeof item === 'string') ? parsed : [] } catch { return [] } }
 function readPositionSide(value: string | null): JournalEpisodePositionSide | undefined { return value === 'BOTH' || value === 'LONG' || value === 'SHORT' ? value : undefined }
 function readOutcome(value: string | null): JournalResult | undefined { return value === 'PROFIT' || value === 'LOSS' || value === 'BREAKEVEN' ? value : undefined }
 function readLedgerEventType(value: string | null): JournalLedgerEventType | undefined { return value === 'FUNDING_FEE' || value === 'FUTURES_WALLET_TRANSFER' || value === 'OTHER' ? value : undefined }

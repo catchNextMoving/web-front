@@ -1,30 +1,30 @@
 import { useState, type FormEvent } from 'react'
 import type { Translator } from '../../../shared/types'
 import {
-  createPresetJournalPeriod,
-  journalPeriodPresets,
-  validateJournalPeriod,
-  type JournalPeriod,
-  type JournalPeriodPreset,
+  createPresetJournalSummaryPeriod,
+  journalSummaryPeriodPresets,
+  validateJournalSummaryPeriod,
+  type JournalSummaryPeriod,
+  type JournalSummaryPeriodPreset,
 } from '../model/journalPeriod.ts'
 import styles from './TradingJournal.module.css'
 
 export function JournalPeriodControls({ onApply, period, t }: {
-  onApply: (period: JournalPeriod) => void
-  period: JournalPeriod
+  onApply: (period: JournalSummaryPeriod) => void
+  period: JournalSummaryPeriod
   t: Translator
 }) {
   const [from, setFrom] = useState(period.from)
   const [to, setTo] = useState(period.to)
   const [validation, setValidation] = useState<'valid' | 'invalid' | 'too-long'>('valid')
 
-  function applyPreset(preset: JournalPeriodPreset) {
-    onApply(createPresetJournalPeriod(preset))
+  function applyPreset(preset: JournalSummaryPeriodPreset) {
+    onApply(createPresetJournalSummaryPeriod(preset))
   }
 
   function applyCustom(event: FormEvent) {
     event.preventDefault()
-    const nextValidation = validateJournalPeriod(from, to)
+    const nextValidation = validateJournalSummaryPeriod(from, to)
     setValidation(nextValidation)
     if (nextValidation === 'valid') onApply({ from, preset: 'custom', to })
   }
@@ -44,7 +44,7 @@ export function JournalPeriodControls({ onApply, period, t }: {
         </div>
       </div>
       <div aria-label={t('journal.period.presets')} className={styles.periodPresets} role="group">
-        {journalPeriodPresets.map((preset) => (
+        {journalSummaryPeriodPresets.map((preset) => (
           <button
             aria-pressed={period.preset === preset}
             key={preset}
@@ -72,11 +72,7 @@ export function JournalPeriodControls({ onApply, period, t }: {
           </p>
         ) : null}
       </form>
-      <div className={styles.periodContext}>
-        <p><strong>{t('journal.tab.episodes')}</strong><span>{t('journal.period.episodesBasis')}</span></p>
-        <p><strong>{t('journal.tab.ledger')}</strong><span>{t('journal.period.ledgerBasis')}</span></p>
-        <p><strong>{t('journal.summary.title')}</strong><span>{t('journal.period.summaryBasis')}</span></p>
-      </div>
+      <p className={styles.summaryPeriodNote}>{t('journal.period.summaryBasis')}</p>
     </section>
   )
 }

@@ -1,17 +1,19 @@
 import { describe, expect, test } from 'vitest'
 import {
-  createPresetJournalPeriod,
+  createPresetJournalSummaryPeriod,
   formatLocalCalendarDate,
-  journalPeriodToEpochRange,
-  readJournalPeriod,
-  validateJournalPeriod,
+  journalSummaryPeriodToEpochRange,
+  readJournalSummaryPeriod,
+  validateJournalSummaryPeriod,
 } from '../../src/modules/trading-journal/model/journalPeriod.ts'
+import { historyDateToEpochRange, isValidHistoryDate } from '../../src/modules/trading-journal/model/historyDate.ts'
+import { getJournalPageNumbers, readJournalPage } from '../../src/modules/trading-journal/model/journalPagination.ts'
 
 describe('trading journal period contract', () => {
   test('uses the browser-local calendar day for presets without leaking the UTC day', () => {
     const localEarlyMorning = new Date(2026, 8, 21, 0, 15, 0)
     expect(formatLocalCalendarDate(localEarlyMorning)).toBe('2026-09-21')
-    expect(createPresetJournalPeriod('1m', localEarlyMorning)).toEqual({
+    expect(createPresetJournalSummaryPeriod('1m', localEarlyMorning)).toEqual({
       from: '2026-08-22',
       preset: '1m',
       to: '2026-09-21',
@@ -19,27 +21,47 @@ describe('trading journal period contract', () => {
   })
 
   test('converts the inclusive UI end date to the next UTC midnight for APIs', () => {
-    expect(journalPeriodToEpochRange({ from: '2026-09-01', to: '2026-09-30' })).toEqual({
+    expect(journalSummaryPeriodToEpochRange({ from: '2026-09-01', to: '2026-09-30' })).toEqual({
       fromEpochMs: Date.parse('2026-09-01T00:00:00.000Z'),
       toEpochMs: Date.parse('2026-10-01T00:00:00.000Z'),
     })
-    expect(journalPeriodToEpochRange({ from: '2024-02-01', to: '2024-02-29' }).toEpochMs)
+    expect(journalSummaryPeriodToEpochRange({ from: '2024-02-01', to: '2024-02-29' }).toEpochMs)
       .toBe(Date.parse('2024-03-01T00:00:00.000Z'))
   })
 
   test('accepts exactly three years and rejects longer or malformed custom ranges', () => {
-    expect(validateJournalPeriod('2023-09-22', '2026-09-21')).toBe('valid')
-    expect(validateJournalPeriod('2023-09-21', '2026-09-21')).toBe('too-long')
-    expect(validateJournalPeriod('2026-10-01', '2026-09-21')).toBe('invalid')
-    expect(validateJournalPeriod('2026-02-30', '2026-09-21')).toBe('invalid')
+    expect(validateJournalSummaryPeriod('2023-09-22', '2026-09-21')).toBe('valid')
+    expect(validateJournalSummaryPeriod('2023-09-21', '2026-09-21')).toBe('too-long')
+    expect(validateJournalSummaryPeriod('2026-10-01', '2026-09-21')).toBe('invalid')
+    expect(validateJournalSummaryPeriod('2026-02-30', '2026-09-21')).toBe('invalid')
   })
 
   test('restores a valid custom range from URL state and falls back from invalid state', () => {
-    const fallback = createPresetJournalPeriod('1m', new Date(2026, 8, 21, 12))
-    expect(readJournalPeriod(new URLSearchParams(), fallback)).toEqual(fallback)
-    expect(readJournalPeriod(new URLSearchParams('from=2026-07-01&to=2026-09-21&range=custom'), fallback))
+    const fallback = createPresetJournalSummaryPeriod('1m', new Date(2026, 8, 21, 12))
+    expect(readJournalSummaryPeriod(new URLSearchParams(), fallback)).toEqual(fallback)
+    expect(readJournalSummaryPeriod(new URLSearchParams('summaryFrom=2026-07-01&summaryTo=2026-09-21&summaryRange=custom'), fallback))
       .toEqual({ from: '2026-07-01', preset: 'custom', to: '2026-09-21' })
-    expect(readJournalPeriod(new URLSearchParams('from=2020-01-01&to=2026-09-21&range=custom'), fallback))
+    expect(readJournalSummaryPeriod(new URLSearchParams('summaryFrom=2020-01-01&summaryTo=2026-09-21&summaryRange=custom'), fallback))
       .toEqual(fallback)
+  })
+
+  test('converts a valid local history day to an exclusive next-day range', () => {
+    expect(isValidHistoryDate('2026-09-21')).toBe(true)
+    expect(isValidHistoryDate('2026-02-30')).toBe(false)
+    const range = historyDateToEpochRange('2026-09-21')
+    expect(range?.toEpochMs - (range?.fromEpochMs ?? 0)).toBe(24 * 60 * 60 * 1_000)
+  })
+
+  test.each([
+    [0, 1, []], [1, 1, [1]], [10, 10, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]],
+    [11, 11, [11]], [20, 20, [11, 12, 13, 14, 15, 16, 17, 18, 19, 20]], [21, 21, [21]],
+  ])('builds page groups at totalPages=%i and currentPage=%i', (totalPages, currentPage, expected) => {
+    expect(getJournalPageNumbers(currentPage, totalPages)).toEqual(expected)
+  })
+
+  test('starts the next page group when page 10 advances to 11', () => {
+    expect(getJournalPageNumbers(11, 21)).toEqual([11, 12, 13, 14, 15, 16, 17, 18, 19, 20])
+    expect(readJournalPage('11')).toBe(11)
+    expect(readJournalPage('0')).toBe(1)
   })
 })
