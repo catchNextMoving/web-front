@@ -210,6 +210,8 @@
 .chartFrame { overflow: hidden; border: 1px solid rgba(148, 196, 231, .16); border-radius: 14px; background: #07131f; }
 .chartCanvas { width: 100%; height: 410px; min-width: 0; }
 .markerList { display: flex; flex-wrap: wrap; gap: 10px; padding: 12px 14px; border-top: 1px solid rgba(178, 209, 236, .1); background: rgba(3, 12, 21, .52); }
+.continuationLegend { display: inline-flex; align-items: center; gap: 8px; padding: 8px 11px; border: 1px solid rgba(148, 196, 231, .12); border-radius: 10px; color: #8fa5ba; font-size: .72rem; }
+.continuationLegend span { width: 18px; height: 10px; border: 1px solid rgba(45, 212, 191, .38); border-radius: 3px; background: rgba(45, 212, 191, .22); }
 .markerItem { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; padding: 8px 11px; border: 1px solid color-mix(in srgb, var(--marker-border) 38%, transparent); border-radius: 10px; background: rgba(255, 255, 255, .025); color: #dce9f5; font-size: .72rem; }
 .markerItem[data-available='false'] { border-style: dashed; opacity: .82; }
 .markerItem time { color: #9bb0c5; }
@@ -272,6 +274,7 @@
   .fillDetails li time { min-width: 0; display: block; margin-bottom: 2px; }
   .chartCanvas { height: 300px; }
   .markerItem { width: 100%; }
+  .continuationLegend { width: 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }

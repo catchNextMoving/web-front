@@ -74,7 +74,7 @@ test('detail adapter maps the concrete chart record and preserves exact fill mil
   expect(detail.note).toBe('')
 })
 
-test('legacy fill events aggregate only by orderId while keeping distinct partial exits', () => {
+test('legacy fill events aggregate consecutive same-order exits while keeping distinct partial exits', () => {
   const sameSecond = 1_789_691_500_000
   const detail = adaptEpisodeDetail({
     episode: wireEpisode,
@@ -99,6 +99,68 @@ test('legacy fill events aggregate only by orderId while keeping distinct partia
   expect(detail.events[2].charts[0].markers[0]).toMatchObject({
     eventType: 'FINAL_EXIT', executedAtEpochMs: sameSecond + 1_500, price: 60_787.5,
   })
+})
+
+test('legacy fallback keeps the first same-order split entry as INITIAL_ENTRY and preserves later runs', () => {
+  const baseTime = 1_789_691_400_000
+  const detail = adaptEpisodeDetail({
+    episode: wireEpisode,
+    events: [
+      legacyEvent(1, 6001, 'INITIAL_ENTRY', baseTime, 60_000, 0.1, 0.1),
+      legacyEvent(2, 6001, 'SCALE_IN', baseTime + 200, 60_100, 0.2, 0.3),
+      legacyEvent(3, 6002, 'SCALE_IN', baseTime + 400, 60_200, 0.1, 0.4),
+      legacyEvent(4, 6001, 'SCALE_IN', baseTime + 600, 60_300, 0.1, 0.5),
+    ],
+  })
+
+  expect(detail.events.map((action) => [action.orderId, action.type, action.fillCount])).toEqual([
+    ['6001', 'INITIAL_ENTRY', 2],
+    ['6002', 'SCALE_IN', 1],
+    ['6001', 'SCALE_IN', 1],
+  ])
+  expect(detail.events[0].averagePrice).toBeCloseTo(60_066.66666667)
+  expect(detail.events[0].charts[0].markers[0].eventType).toBe('INITIAL_ENTRY')
+})
+
+test('detail adapter accepts additive entry-continuation fields without breaking legacy charts', () => {
+  const entry = legacyEvent(1, 6101, 'INITIAL_ENTRY', 1_789_691_402_123, 60_100, 0.1, 0.1)
+  entry.charts['5m'] = {
+    ...entry.charts['5m'],
+    continuationStartIndex: 1,
+    continuationStatus: 'FINAL_EXIT_INCLUDED',
+    finalExitMarker: { executedAtEpochMs: 1_789_691_702_123, price: '60800.125', orderSide: 'SELL', quantity: 0.1 },
+    candles: [
+      entry.charts['5m'].candles[0],
+      { ...entry.charts['5m'].candles[0], openTimeEpochSeconds: 1_789_691_700, closeTimeEpochSeconds: 1_789_691_999 },
+    ],
+  }
+  const detail = adaptEpisodeDetail({ episode: wireEpisode, events: [entry] })
+
+  expect(detail.events[0].charts[0]).toMatchObject({
+    continuationStartIndex: 1,
+    continuationStatus: 'FINAL_EXIT_INCLUDED',
+  })
+  expect(detail.events[0].charts[0].markers.map((marker) => [marker.eventType, marker.price])).toEqual([
+    ['INITIAL_ENTRY', 60_100],
+    ['FINAL_EXIT', 60_800.125],
+  ])
+})
+
+test('legacy response derives a final-exit point only when the entry chart contains its candle', () => {
+  const entry = legacyEvent(1, 6201, 'INITIAL_ENTRY', 1_789_691_402_123, 60_100, 0.1, 0.1)
+  entry.charts['5m'].candles.push({
+    ...entry.charts['5m'].candles[0],
+    openTimeEpochSeconds: 1_789_691_700,
+    closeTimeEpochSeconds: 1_789_691_999,
+  })
+  const includedExit = legacyEvent(2, 6202, 'FINAL_EXIT', 1_789_691_702_123, 60_800, 0.1, 0)
+  const included = adaptEpisodeDetail({ episode: wireEpisode, events: [entry, includedExit] })
+  expect(included.events[0].charts[0].markers.map((marker) => marker.eventType)).toEqual(['INITIAL_ENTRY', 'FINAL_EXIT'])
+
+  const excludedEntry = legacyEvent(1, 6301, 'INITIAL_ENTRY', 1_789_691_402_123, 60_100, 0.1, 0.1)
+  const distantExit = legacyEvent(2, 6302, 'FINAL_EXIT', 1_789_791_702_123, 60_800, 0.1, 0)
+  const excluded = adaptEpisodeDetail({ episode: wireEpisode, events: [excludedEntry, distantExit] })
+  expect(excluded.events[0].charts[0].markers.map((marker) => marker.eventType)).toEqual(['INITIAL_ENTRY'])
 })
 
 test('confirmed backend actions take precedence and map the exact presentation-action contract', () => {
@@ -159,14 +221,15 @@ const syncResponse = {
   windows: [], createdAt: '2026-09-20T00:00:00Z', startedAt: null, completedAt: null,
 }
 
-function legacyEvent(sequence: number, orderId: number, type: 'PARTIAL_EXIT' | 'FINAL_EXIT', executedAtEpochMs: number,
+function legacyEvent(sequence: number, orderId: number, type: 'INITIAL_ENTRY' | 'SCALE_IN' | 'PARTIAL_EXIT' | 'FINAL_EXIT', executedAtEpochMs: number,
   price: number, allocatedQuantity: number, positionQuantityAfter: number) {
+  const entry = type === 'INITIAL_ENTRY' || type === 'SCALE_IN'
   return {
     sequence, type, allocatedQuantity, positionQuantityAfter,
     allocatedRealizedPnl: 10, allocatedCommission: 0.1,
     fill: {
       id: sequence, tradeId: sequence, orderId, executedAtEpochMs,
-      executedAt: new Date(executedAtEpochMs).toISOString(), side: 'SELL' as const, positionSide: 'BOTH',
+      executedAt: new Date(executedAtEpochMs).toISOString(), side: entry ? 'BUY' as const : 'SELL' as const, positionSide: 'BOTH',
       price, quantity: allocatedQuantity, quoteQuantity: price * allocatedQuantity,
       commission: 0.1, commissionAsset: 'USDT', realizedPnl: 10, maker: false,
     },

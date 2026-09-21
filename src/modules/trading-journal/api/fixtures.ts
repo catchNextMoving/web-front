@@ -118,13 +118,49 @@ function eventFixtures(value: JournalEpisode): JournalTradeEvent[] {
   const firstReduce = opened + Math.floor((closed - opened) * 0.68)
   const secondReduce = opened + Math.floor((closed - opened) * 0.76)
   const long = value.direction === 'LONG'
+  const initialEntry = event(1, 91_001, 'INITIAL_ENTRY', long ? 'BUY' : 'SELL', opened, 61240.5, 0.42, 0.42, allTimeframes())
+  initialEntry.charts = initialEntry.charts.map((chart) => {
+    const candles = continuationCandleFixtures(opened, closed, 61240.5, chart.timeframe)
+    const entryEpochSeconds = opened / 1000
+    const continuationStartIndex = candles.findIndex((candle) => candle.time <= entryEpochSeconds && candle.closeTime >= entryEpochSeconds) + 1
+    return {
+      ...chart,
+      candles,
+      continuationStartIndex,
+      continuationStatus: 'FINAL_EXIT_INCLUDED',
+      markers: [...chart.markers, {
+        id: `fixture-final-${chart.timeframe}`,
+        eventType: 'FINAL_EXIT',
+        executedAtEpochMs: closed,
+        orderSide: long ? 'SELL' : 'BUY',
+        price: 62810.1,
+        quantity: 0.4,
+      }],
+    }
+  })
   return [
-    event(1, 91_001, 'INITIAL_ENTRY', long ? 'BUY' : 'SELL', opened, 61240.5, 0.42, 0.42, allTimeframes()),
+    initialEntry,
     event(2, 91_002, 'SCALE_IN', long ? 'BUY' : 'SELL', middle, 61362.9, 0.18, 0.6, ['5m']),
     event(3, 91_003, 'PARTIAL_EXIT', long ? 'SELL' : 'BUY', firstReduce, 62491.2, 0.12, 0.48, ['5m']),
     event(4, 91_004, 'PARTIAL_EXIT', long ? 'SELL' : 'BUY', secondReduce, 62621.7, 0.08, 0.4, ['5m']),
     event(5, 91_005, 'FINAL_EXIT', long ? 'SELL' : 'BUY', closed, 62810.1, 0.4, 0, allTimeframes(), 3),
   ]
+}
+
+function continuationCandleFixtures(entryTime: number, finalExitTime: number, center: number, timeframe: JournalTimeframe) {
+  const interval = { '5m': 300_000, '1h': 3_600_000, '4h': 14_400_000, '1d': 86_400_000, '1w': 604_800_000 }[timeframe]
+  const entryOpen = Math.floor(entryTime / interval) * interval
+  const finalExitOpen = Math.floor(finalExitTime / interval) * interval
+  const continuationCount = Math.min(120, Math.max(0, Math.floor((finalExitOpen - entryOpen) / interval)))
+  const start = entryOpen - 119 * interval
+  return Array.from({ length: 120 + continuationCount }, (_, index) => {
+    const time = start + index * interval
+    const baseline = center * (0.985 + index * 0.0002 + Math.sin(index / 6) * 0.003)
+    const open = baseline * (1 + Math.sin(index * 1.7) * 0.0012)
+    const close = baseline * (1 + Math.cos(index * 1.31) * 0.0014)
+    return { time: Math.floor(time / 1000), closeTime: Math.floor((time + interval - 1) / 1000), open, close,
+      high: Math.max(open, close) * 1.0018, low: Math.min(open, close) * 0.9982, volume: 180 + index * 3 }
+  })
 }
 
 function event(sequence: number, orderId: number, type: JournalTradeEventType, orderSide: 'BUY' | 'SELL', executedAtEpochMs: number,
