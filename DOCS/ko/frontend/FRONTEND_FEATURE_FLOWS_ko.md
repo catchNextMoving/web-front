@@ -470,21 +470,21 @@ GA4 Measurement ID는 프론트 코드가 아니라 GTM 콘솔에서 관리한�
 - 새 API가 생기면 API 계약 문서에도 추가한다.
 - 사용자에게 보이는 정책/결제/본인인증 흐름은 PG 심사 문서와도 맞춰야 한다.
 
-## Binance USDⓈ-M 거래일지
+## Binance USDⓈ-M 매매일지
 
-로그인 사용자는 `/trading-journal`에서 읽기 전용 API 키 연결 상태와 서버가 확정한 거래일지 등급·보존 한도를 확인한다. 검색 `accountTier`와 거래일지 `journalTier`는 별도 계약이며 프론트가 역할로 등급을 추론하지 않는다. `activeSyncId`로 새로고침 뒤 실행을 복원하고 서버가 제공한 TRADE/INCOME/DEPOSIT/WITHDRAWAL window의 완료 수·상태·시도 횟수·공개 오류와 종류별 가져온 건수를 표시한다. 기본 1개월·최대 3년의 요약 전용 범위는 `summaryFrom/summaryTo/summaryRange`로 보존되며 목록 조회나 페이지를 바꾸지 않는다. 포지션·원장·실제 crypto 입출금은 기본 전체 이력을 10개 단위 숫자 페이지로 조회하고 `page/ledgerPage/walletPage`를 독립적으로 유지한다. 공통 `historyDate`를 선택하면 브라우저 로컬 1일의 시작과 다음 날 시작을 exclusive `from/to`로 세 목록에 보내며, 필터 또는 탭 변경은 해당 페이지를 1로 초기화한다. 페이지 버튼은 최대 10개씩 묶고 범위를 벗어나면 마지막 유효 페이지로 복구한다. 실제 입출금 탭은 방향·자산·금액·nullable 출금 수수료·네트워크·정규화 상태·발생/완료 시각만 보여주며 주소 계열 필드와 txId는 표시하지 않는다. 기간 요약의 `deposits/withdrawals`는 `선물 지갑 유입/유출`로 표시해 실제 입출금과 구분하고, 누적 변화 차트의 오른쪽 Y축은 가격이 아닌 USDT 순변화 금액 눈금이다. 상세 화면은 backend `actions`를 시간순 navigator로 표시하고 하나의 공용 차트에서 선택 action만 교체한다. 구형 fallback은 이벤트 순서의 연속·호환 same-order run만 묶어 첫 `INITIAL_ENTRY`를 보존하며, 다른 orderId의 추가진입과 부분 종료는 각각 유지한다. 최초 진입은 5개 주기에서 과거 context 뒤 진입 다음 캔들부터 최대 120봉을 흐리게 표시하고, 최종 종료가 그 범위에 포함되면 exact-price 점을 추가한다. 추가진입/부분 종료는 5분 차트를 최대 240개 표시한다. 오른쪽 가격축과 체결 가격 좌표의 원형 점, 정확한 체결 시각·가격, 메모 저장 상태를 함께 제공하며 캔들이 없으면 점을 과거 봉에 강제로 붙이지 않는다. `PROFIT/LOSS/BREAKEVEN`은 수익/손실/보합으로만 표시하고 명시적 사유 없이 강제청산을 추론하지 않는다. 원장 화면은 유형 필터로 개별 이벤트를 조회하며 Futures wallet transfer가 Binance 내부 이동이지 온체인 입출금이 아님을 명시한다.
+로그인 사용자는 `/trading-journal`에서 읽기 전용 API 키 연결 상태와 서버가 확정한 매매일지 등급·보존 한도를 확인한다. 검색 `accountTier`와 매매일지 `journalTier`는 별도 계약이며 프론트가 역할로 등급을 추론하지 않는다. `activeSyncId`로 새로고침 뒤 실행을 복원하고 서버가 제공한 TRADE/INCOME/DEPOSIT/WITHDRAWAL window의 완료 수·상태·시도 횟수·공개 오류와 종류별 가져온 건수를 표시한다. 기본 1개월·최대 3년의 요약 전용 범위는 `summaryFrom/summaryTo/summaryRange`로 보존되며 목록 조회나 페이지를 바꾸지 않는다. 포지션·원장·실제 crypto 입출금은 기본 전체 이력을 10개 단위 숫자 페이지로 조회하고 `page/ledgerPage/walletPage`를 독립적으로 유지한다. 공통 `historyDate`를 선택하면 브라우저 로컬 1일의 시작과 다음 날 시작을 exclusive `from/to`로 세 목록에 보내며, 필터 또는 탭 변경은 해당 페이지를 1로 초기화한다. 페이지 버튼은 최대 10개씩 묶고 범위를 벗어나면 마지막 유효 페이지로 복구한다. 실제 입출금 탭은 방향·자산·금액·nullable 출금 수수료·네트워크·정규화 상태·발생/완료 시각만 보여주며 주소 계열 필드와 txId는 표시하지 않는다. 기간 요약의 `deposits/withdrawals`는 `선물 지갑 유입/유출`로 표시해 실제 입출금과 구분하고, 누적 변화 차트의 오른쪽 Y축은 가격이 아닌 USDT 순변화 금액 눈금이다. 상세 화면은 backend `actions`를 시간순 navigator로 표시하고 하나의 공용 차트에서 선택 action만 교체한다. 구형 fallback은 이벤트 순서의 연속·호환 same-order run만 묶어 첫 `INITIAL_ENTRY`를 보존하며, 다른 orderId의 추가진입과 부분 종료는 각각 유지한다. 최초 진입은 5개 주기에서 과거 context 뒤 진입 다음 캔들부터 최대 120봉을 흐리게 표시하고, 최종 종료가 그 범위에 포함되면 exact-price 점을 추가한다. 추가진입/부분 종료는 5분 차트를 최대 240개 표시한다. 오른쪽 가격축과 체결 가격 좌표의 원형 점, 정확한 체결 시각·가격, 메모 저장 상태를 함께 제공하며 캔들이 없으면 점을 과거 봉에 강제로 붙이지 않는다. `PROFIT/LOSS/BREAKEVEN`은 수익/손실/보합으로만 표시하고 명시적 사유 없이 강제청산을 추론하지 않는다. 원장 화면은 유형 필터로 개별 이벤트를 조회하며 Futures wallet transfer가 Binance 내부 이동이지 온체인 입출금이 아님을 명시한다.
 
-세부 API 계약과 fixture 실행 방법은 [거래일지 프론트엔드 문서](../trading-journal/TRADING_JOURNAL_FRONTEND_ko.md)를 본다.
+세부 API 계약과 fixture 실행 방법은 [매매일지 프론트엔드 문서](../trading-journal/TRADING_JOURNAL_FRONTEND_ko.md)를 본다.
 
-## 관리자 거래일지 entitlement
+## 관리자 매매일지 entitlement
 
-1. ADMIN 사용자가 `/admin`의 거래일지 권한 관리 카드에서 `/admin/users`로 이동한다.
+1. ADMIN 사용자가 `/admin`의 매매일지 권한 관리 카드에서 `/admin/users`로 이동한다.
 2. 이메일·닉네임·이름으로 사용자를 검색하고 서버 페이지네이션 목록에서 대상을 선택한다. 원시 사용자 ID를 직접 입력하지 않는다.
-3. 검색 계정 등급, 거래일지 configured/effective 등급과 현재 보존 한도를 별도로 확인한다. 설정 없음은 명시적 FREE와 구분한다.
+3. 검색 계정 등급, 매매일지 configured/effective 등급과 현재 보존 한도를 별도로 확인한다. 설정 없음은 명시적 FREE와 구분한다.
 4. FREE 또는 PAID, 적용 시작·종료 시각, 최대 40자의 변경 출처를 입력하고 대상 ID·이메일이 표시된 확인란을 선택한 뒤 저장한다.
-5. 저장 성공·실패를 확인한다. PAID 과거 데이터 확장과 FREE 하향·만료 정리는 다음 거래일지 동기화에서 비동기로 적용된다.
+5. 저장 성공·실패를 확인한다. PAID 과거 데이터 확장과 FREE 하향·만료 정리는 다음 매매일지 동기화에서 비동기로 적용된다.
 
-세부 API 계약과 fixture 실행 방법은 [거래일지 관리자 entitlement 문서](../admin/trading-journal-entitlement_ko.md)를 본다.
+세부 API 계약과 fixture 실행 방법은 [매매일지 관리자 entitlement 문서](../admin/trading-journal-entitlement_ko.md)를 본다.
 
 ## 관리자 월별 누락분 복구
 

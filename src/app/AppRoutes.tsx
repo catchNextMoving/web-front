@@ -226,13 +226,13 @@ export function AppRoutes({
     />
   )
   const protectedWorkspacePage = chrome.user ? workspacePage : (
-    <WorkspaceLoginRequiredPage {...chrome} />
+    <LoginRequiredPage {...chrome} content="workspace" />
   )
   const tradingJournalPage = chrome.user || isTradingJournalFixtureMode ? <TradingJournalPage {...chrome} /> : (
-    <WorkspaceLoginRequiredPage {...chrome} />
+    <LoginRequiredPage {...chrome} content="tradingJournal" />
   )
   const tradingJournalDetailPage = chrome.user || isTradingJournalFixtureMode ? <TradingJournalDetailPage {...chrome} /> : (
-    <WorkspaceLoginRequiredPage {...chrome} />
+    <LoginRequiredPage {...chrome} content="tradingJournal" />
   )
   const communityBoardPage = <CommunityBoardPage {...chrome} />
   const communityPostPage = <CommunityPostPage showToast={showToast} {...chrome} />
@@ -299,7 +299,8 @@ export function AppRoutes({
   )
 }
 
-function WorkspaceLoginRequiredPage({
+export function LoginRequiredPage({
+  content,
   locale,
   onGoogleLogin,
   onLocaleChange,
@@ -308,6 +309,7 @@ function WorkspaceLoginRequiredPage({
   t,
   user,
 }: {
+  content: 'tradingJournal' | 'workspace'
   locale: Locale
   onGoogleLogin: () => void
   onLocaleChange: (locale: Locale) => void
@@ -316,6 +318,13 @@ function WorkspaceLoginRequiredPage({
   t: Translator
   user: AuthUser | null
 }) {
+  const title = content === 'tradingJournal'
+    ? t('journal.loginRequiredTitle')
+    : t('workspace.loginRequiredTitle')
+  const description = content === 'tradingJournal'
+    ? t('journal.loginRequiredDescription')
+    : t('workspace.loginRequiredDescription')
+
   return (
     <section className={styles.loginRequiredPage}>
       <div className={styles.loginRequiredShell}>
@@ -329,8 +338,8 @@ function WorkspaceLoginRequiredPage({
           user={user}
         />
         <section className={styles.loginRequiredCard}>
-          <h1>{t('workspace.loginRequiredTitle')}</h1>
-          <p>{t('workspace.loginRequiredDescription')}</p>
+          <h1>{title}</h1>
+          <p>{description}</p>
           <button className={styles.loginRequiredButton} onClick={onGoogleLogin} type="button">
             <span aria-hidden="true">G</span>
             {t('auth.google')}

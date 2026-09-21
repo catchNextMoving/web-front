@@ -6,6 +6,7 @@ import type { Locale } from '../../../shared/i18n/schema'
 import type { Translator } from '../../../shared/types'
 import type { JournalEpisodeDetail, JournalEpisodeUpdate, JournalTradeEvent, JournalTimeframe } from '../api/tradingJournal.ts'
 import { JournalCandlestickChart } from '../components/JournalCandlestickChart.tsx'
+import { createJournalLandmarkMarkers } from '../components/journalChartPresentation.ts'
 import { formatJournalPrice } from '../model/formatJournalPrice.ts'
 import { formatJournalDateTime, formatJournalExactTime, resolveJournalGroupTimeZone } from '../model/journalTimeZone.ts'
 import { useTradingJournalDetail } from '../model/useTradingJournalDetail.ts'
@@ -147,6 +148,7 @@ function ActionTimeline({ actions, locale, t, timeZone }: { actions: JournalTrad
   const [timeframe, setTimeframe] = useState<JournalTimeframe>(selectedAction?.charts[0]?.timeframe ?? '5m')
   const buttonRefs = useRef<Array<HTMLButtonElement | null>>([])
   const labels = actionLabels(orderedActions, t)
+  const landmarkMarkers = createJournalLandmarkMarkers(orderedActions)
 
   if (!selectedAction) {
     return <section className={styles.eventList}><div className={styles.chartEmpty}>{t('journal.chart.empty')}</div></section>
@@ -211,7 +213,7 @@ function ActionTimeline({ actions, locale, t, timeZone }: { actions: JournalTrad
           {available.map((value) => <button aria-pressed={value === selectedTimeframe} key={value} onClick={() => setTimeframe(value)} type="button">{value}</button>)}
         </div>
       </header>
-      {chart ? <JournalCandlestickChart chart={chart} locale={locale} t={t} timeZone={timeZone} /> : <div className={styles.chartEmpty}>{t('journal.chart.empty')}</div>}
+      {chart ? <JournalCandlestickChart chart={chart} landmarkMarkers={landmarkMarkers} locale={locale} t={t} timeZone={timeZone} /> : <div className={styles.chartEmpty}>{t('journal.chart.empty')}</div>}
       <dl className={styles.actionSummary}>
         <div><dt>{t('journal.action.remaining')}</dt><dd>{formatNumber(selectedAction.positionQuantityAfter, locale)}</dd></div>
         <div><dt>{t('journal.action.realizedPnl')}</dt><dd className={tone(selectedAction.allocatedRealizedPnl) === 'positive' ? styles.positive : tone(selectedAction.allocatedRealizedPnl) === 'negative' ? styles.negative : undefined}>{formatSigned(selectedAction.allocatedRealizedPnl, locale)}</dd></div>

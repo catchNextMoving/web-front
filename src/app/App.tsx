@@ -45,7 +45,7 @@ function App() {
 
   useEffect(() => {
     window.scrollTo({ top: 0 })
-  }, [location.pathname, location.search])
+  }, [location.pathname])
 
   function navigate(nextPage: Page) {
     const nextPath = pathFromPage(nextPage)
