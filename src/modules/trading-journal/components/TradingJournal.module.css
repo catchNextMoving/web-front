@@ -224,8 +224,6 @@
 .detailMetric { padding: 13px; border: 1px solid rgba(178, 209, 236, .06); border-radius: 12px; background: rgba(255, 255, 255, .03); }
 .detailMetric span { color: #768ba1; font-size: .7rem; display: block; margin-bottom: 6px; }
 .detailMetric strong { font-size: .9rem; }
-.policyNotes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.policyNotes p { margin: 0; border-left: 2px solid #38bdf8; padding: 7px 12px; color: #8da2b8; font-size: .82rem; line-height: 1.5; }
 .noteCard { padding: 22px; }
 .noteCard textarea { display: block; min-height: 112px; resize: vertical; margin-top: 14px; padding: 13px; line-height: 1.5; }
 .noteFooter { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
@@ -308,7 +306,6 @@
   .episodeCard { grid-template-columns: 1fr; }
   .episodeTimes, .episodeNumbers { grid-template-columns: 1fr 1fr; }
   .detailMetrics { grid-template-columns: 1fr 1fr; }
-  .policyNotes { grid-template-columns: 1fr; }
   .actionNavigator { margin-right: -14px; padding-right: 16px; }
   .chartCanvas { height: 330px; }
 }

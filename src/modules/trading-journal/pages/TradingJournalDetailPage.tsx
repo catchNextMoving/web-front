@@ -108,9 +108,6 @@ function DetailHero({ detail, feedback, locale, onUpdate, pending, t, timeZone }
           <span>{label}</span><strong className={valueTone === 'positive' ? styles.positive : valueTone === 'negative' ? styles.negative : undefined}>{value}</strong>
         </div>)}
       </div>
-      <div className={styles.policyNotes}>
-        <p>{t('journal.detail.chartPolicy')}</p><p>{t('journal.detail.noFuture')}</p>
-      </div>
     </header>
   )
 }
