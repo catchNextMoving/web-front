@@ -72,7 +72,7 @@ The detail view keeps one shared chart instance and switches it through an order
 
 ## Financial semantics and ledger view
 
-Summary `deposits/withdrawals` are signed USD-M Futures wallet transfers, not on-chain deposits or withdrawals. The cumulative-change chart always displays a right Y-axis in USDT cumulative net-change amounts, not prices. The ledger tab uses numeric `/ledger` pages and displays `eventType`, `incomeType`, `asset`, `symbol`, `amount`, `occurredAt`, and `transactionId`. It never presents `FUTURES_WALLET_TRANSFER` as an on-chain transfer.
+Summary `deposits/withdrawals` are signed USD-M Futures wallet transfers, not on-chain deposits or withdrawals. The UI labels them `Futures wallet inflow` and `Futures wallet outflow` to distinguish them from the separate actual deposits and withdrawals tab. The cumulative-change chart always displays a right Y-axis in USDT cumulative net-change amounts, not prices. The ledger tab uses numeric `/ledger` pages and displays `eventType`, `incomeType`, `asset`, `symbol`, `amount`, `occurredAt`, and `transactionId`. It never presents `FUTURES_WALLET_TRANSFER` as an on-chain transfer.
 
 `financialsComplete` may be false, with non-settlement commissions retained in `commissionByAsset`. Hedge funding attribution is a deterministic absolute-exposure allocation, not an exchange-provided exact position-side attribution.
 

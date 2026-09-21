@@ -45,6 +45,10 @@ test('overview keeps server filters and requests exactly one numeric page at a t
   const visitor = userEvent.setup()
   render(<MemoryRouter initialEntries={['/trading-journal?summaryFrom=2026-09-01&summaryTo=2026-09-30&summaryRange=custom&historyDate=2026-09-18&symbol=BTCUSDT&positionSide=BOTH&outcome=PROFIT&eventType=FUTURES_WALLET_TRANSFER']}><TradingJournalPage {...chrome} /></MemoryRouter>)
   expect(await screen.findByText('BTCUSDT')).toBeTruthy()
+  expect(screen.getByText('선물 지갑 유입')).toBeTruthy()
+  expect(screen.getByText('선물 지갑 유출')).toBeTruthy()
+  expect(createTranslator('en')('journal.summary.deposits')).toBe('Futures wallet inflow')
+  expect(createTranslator('en')('journal.summary.withdrawals')).toBe('Futures wallet outflow')
   const expectedHistoryRange = historyDateToEpochRange('2026-09-18')
   expect(api.getEpisodes).toHaveBeenCalledWith(expect.objectContaining({
     ...expectedHistoryRange, page: 1, size: 10,
@@ -67,6 +71,8 @@ test('overview keeps server filters and requests exactly one numeric page at a t
   expect(api.getLedger).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2, size: 10 }), expect.any(AbortSignal))
   await visitor.click(screen.getByRole('button', { name: '입출금' }))
   expect(await screen.findByText('실제 입출금')).toBeTruthy()
+  expect(screen.getByRole('option', { name: '입금' })).toBeTruthy()
+  expect(screen.getByRole('option', { name: '출금' })).toBeTruthy()
   expect(screen.getByText(/주소, 주소 태그, 출처 주소/)).toBeTruthy()
   expect(screen.getByText('250 USDT')).toBeTruthy()
   expect(screen.getByText('완료')).toBeTruthy()
