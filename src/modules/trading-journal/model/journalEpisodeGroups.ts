@@ -3,7 +3,7 @@ import type { JournalEpisode, JournalHiddenEpisodeCount } from '../api/tradingJo
 import { calendarDateKeyInTimeZone, calendarDateToEpochMs, shiftCalendarDate } from './journalTimeZone.ts'
 
 export type JournalEpisodeGroupBy = 'day' | 'week'
-export type JournalHiddenGroupScope = 'all' | 'newest' | 'oldest' | 'between'
+export type JournalHiddenGroupScope = 'all' | 'none' | 'newest' | 'oldest' | 'between'
 
 export type JournalEpisodeGroup = {
   key: string
@@ -38,6 +38,7 @@ export function groupsWithHiddenCounts(
   locale: Locale,
   timeZone: string,
   hiddenGroupScope: JournalHiddenGroupScope,
+  previousEpisodes: JournalEpisode[] = [],
 ) {
   const visibleGroups = groupJournalEpisodes(episodes, groupBy, locale, timeZone)
   const visibleByKey = new Map(visibleGroups.map((group) => [group.key, group]))
@@ -45,13 +46,15 @@ export function groupsWithHiddenCounts(
   const visibleKeys = visibleGroups.map((group) => group.key).sort((left, right) => right.localeCompare(left))
   const oldestVisibleKey = visibleKeys.at(-1)
   const newestVisibleKey = visibleKeys[0]
+  const previousOldestVisibleKey = groupKeys(previousEpisodes, groupBy, timeZone).at(-1)
   const hiddenKeys = Array.from(hiddenByKey.keys()).filter((key) => isOwnedHiddenGroup(
-    key, oldestVisibleKey, newestVisibleKey, hiddenGroupScope,
+    key, oldestVisibleKey, newestVisibleKey, previousOldestVisibleKey, hiddenGroupScope,
   ))
+  const ownedHiddenKeys = new Set(hiddenKeys)
   const keys = Array.from(new Set([...visibleKeys, ...hiddenKeys])).sort((left, right) => right.localeCompare(left))
   return keys.map((key) => ({
     episodes: visibleByKey.get(key)?.episodes ?? [],
-    hiddenCount: hiddenByKey.get(key) ?? 0,
+    hiddenCount: ownedHiddenKeys.has(key) ? hiddenByKey.get(key) ?? 0 : 0,
     key,
     label: journalEpisodeGroupLabel(key, locale),
   }))
@@ -61,13 +64,21 @@ function isOwnedHiddenGroup(
   key: string,
   oldestVisibleKey: string | undefined,
   newestVisibleKey: string | undefined,
+  previousOldestVisibleKey: string | undefined,
   scope: JournalHiddenGroupScope,
 ) {
   if (scope === 'all') return true
+  if (scope === 'none') return false
   if (!oldestVisibleKey || !newestVisibleKey) return false
   if (scope === 'newest') return key >= oldestVisibleKey
-  if (scope === 'oldest') return key <= newestVisibleKey
-  return key >= oldestVisibleKey && key <= newestVisibleKey
+  if (!previousOldestVisibleKey) return false
+  if (scope === 'oldest') return key < previousOldestVisibleKey
+  return key >= oldestVisibleKey && key < previousOldestVisibleKey
+}
+
+function groupKeys(episodes: JournalEpisode[], groupBy: JournalEpisodeGroupBy, timeZone: string) {
+  return Array.from(new Set(episodes.map((episode) => journalEpisodeGroupKey(episode.openedAt, groupBy, timeZone))))
+    .sort((left, right) => right.localeCompare(left))
 }
 
 export function journalEpisodeGroupKey(openedAt: string, groupBy: JournalEpisodeGroupBy, timeZone: string) {

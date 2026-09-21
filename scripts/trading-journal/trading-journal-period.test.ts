@@ -90,21 +90,33 @@ describe('trading journal period contract', () => {
     expect(formatJournalExactTime(Date.parse(instant), 'en', timeZone)).toContain('Sep 20, 2026')
   })
 
-  test('owns hidden-only date groups at page boundaries without duplicate recovery entries', () => {
-    const visible = [groupedEpisode('visible', '2026-09-20T12:00:00.000Z')]
-    const hiddenCounts = [
-      { count: 1, date: '2026-09-21' },
-      { count: 1, date: '2026-09-20' },
-      { count: 1, date: '2026-09-15' },
-    ]
-    const keys = (scope: 'all' | 'newest' | 'oldest' | 'between') => groupsWithHiddenCounts(
-      visible, hiddenCounts, 'day', 'en', 'UTC', scope,
-    ).map((group) => group.key)
+  test.each([
+    ['day', ['2026-09-21', '2026-09-20', '2026-09-19', '2026-09-18']],
+    ['week', ['2026-09-21', '2026-09-14', '2026-09-07', '2026-08-31']],
+  ] as const)('assigns each hidden %s group to one numeric page without gaps', (groupBy, dates) => {
+    const [newest, firstBoundary, secondBoundary, oldest] = dates
+    const hiddenCounts = dates.map((date) => ({ count: 1, date }))
+    const pageOne = groupsWithHiddenCounts(
+      [groupedEpisode('page-one-newest', newest), groupedEpisode('page-one-boundary', firstBoundary)],
+      hiddenCounts, groupBy, 'en', 'UTC', 'newest',
+    )
+    const pageTwo = groupsWithHiddenCounts(
+      [groupedEpisode('page-two-shared', firstBoundary), groupedEpisode('page-two-boundary', secondBoundary)],
+      hiddenCounts, groupBy, 'en', 'UTC', 'between',
+      [groupedEpisode('previous-one-newest', newest), groupedEpisode('previous-one-boundary', firstBoundary)],
+    )
+    const pageThree = groupsWithHiddenCounts(
+      [groupedEpisode('page-three-shared', secondBoundary), groupedEpisode('page-three-oldest', oldest)],
+      hiddenCounts, groupBy, 'en', 'UTC', 'oldest',
+      [groupedEpisode('previous-two-shared', firstBoundary), groupedEpisode('previous-two-boundary', secondBoundary)],
+    )
+    const ownedKeys = [pageOne, pageTwo, pageThree].flatMap((groups) => groups
+      .filter((group) => group.hiddenCount > 0).map((group) => group.key))
 
-    expect(keys('newest')).toEqual(['2026-09-21', '2026-09-20'])
-    expect(keys('oldest')).toEqual(['2026-09-20', '2026-09-15'])
-    expect(keys('between')).toEqual(['2026-09-20'])
-    expect(keys('all')).toEqual(['2026-09-21', '2026-09-20', '2026-09-15'])
+    expect(ownedKeys).toEqual(dates)
+    expect(new Set(ownedKeys)).toHaveLength(dates.length)
+    expect(pageTwo.find((group) => group.key === firstBoundary)?.hiddenCount).toBe(0)
+    expect(pageThree.find((group) => group.key === secondBoundary)?.hiddenCount).toBe(0)
   })
 
   test.each([
@@ -133,5 +145,5 @@ describe('trading journal period contract', () => {
 })
 
 function groupedEpisode(id: string, openedAt: string) {
-  return { id, openedAt } as JournalEpisode
+  return { id, openedAt: `${openedAt}T12:00:00.000Z` } as JournalEpisode
 }
