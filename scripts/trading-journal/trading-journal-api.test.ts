@@ -8,6 +8,7 @@ vi.mock('../../src/shared/api/request.ts', async (importOriginal) => ({
 }))
 
 import { adaptEpisodeDetail, tradingJournalHttpClient } from '../../src/modules/trading-journal/api/tradingJournal.ts'
+import { createFixtureTradingJournalClient } from '../../src/modules/trading-journal/api/fixtures.ts'
 
 afterEach(() => vi.resetAllMocks())
 
@@ -28,6 +29,62 @@ test('episode list uses the numeric page contract without summary dates', async 
     id: '4102', direction: 'LONG', averageEntryPrice: 60_123.45,
     averageExitPrice: 60_518.25, fee: 0.42, fillCount: 4, netPnl: 11.84,
   })
+})
+
+test('episode list serializes important and visibility filters and adapts both flags', async () => {
+  mocks.fetchSessionWithTimeout.mockResolvedValue(Response.json({
+    items: [{ ...wireEpisode, hidden: true }], page: 1, size: 10, totalItems: 1, totalPages: 1,
+    hasPrevious: false, hasNext: false,
+  }))
+  const result = await tradingJournalHttpClient.getEpisodes({
+    important: true, page: 1, size: 10, visibility: 'HIDDEN',
+  })
+  const url = new URL(String(mocks.fetchSessionWithTimeout.mock.calls[0][0]), 'https://example.test')
+  expect(Object.fromEntries(url.searchParams)).toEqual({
+    important: 'true', page: '1', size: '10', visibility: 'HIDDEN',
+  })
+  expect(result.items[0]).toMatchObject({ hidden: true, important: true })
+})
+
+test('hidden counts use the same optional episode filters with the KST group zone', async () => {
+  mocks.fetchSessionWithTimeout.mockResolvedValue(Response.json({
+    groupTimeZone: 'Asia/Seoul', counts: [{ date: '2026-09-21', count: 3 }],
+  }))
+  const result = await tradingJournalHttpClient.getHiddenEpisodeCounts({
+    fromEpochMs: 10, important: true, outcome: 'PROFIT', symbol: 'BTCUSDT', toEpochMs: 20,
+  })
+  const url = new URL(String(mocks.fetchSessionWithTimeout.mock.calls[0][0]), 'https://example.test')
+  expect(url.pathname).toBe('/api/v1/trading-journal/episodes/hidden-counts')
+  expect(Object.fromEntries(url.searchParams)).toEqual({
+    from: '10', groupTimeZone: 'Asia/Seoul', important: 'true', outcome: 'PROFIT', symbol: 'BTCUSDT', to: '20',
+  })
+  expect(result.counts).toEqual([{ date: '2026-09-21', count: 3 }])
+})
+
+test('episode flag updates use a partial PATCH body and adapt usage metadata', async () => {
+  mocks.fetchSessionWithTimeout.mockResolvedValue(Response.json({
+    episodeId: 4102, important: true, hidden: false,
+    importantUsage: { current: 17, limit: 100, unlimited: false },
+  }))
+  const result = await tradingJournalHttpClient.updateEpisode('4102', { important: true })
+  const [url, init] = mocks.fetchSessionWithTimeout.mock.calls[0]
+  expect(String(url)).toMatch(/\/episodes\/4102$/)
+  expect(init).toMatchObject({ method: 'PATCH', body: JSON.stringify({ important: true }) })
+  expect(result).toEqual({
+    episodeId: '4102', important: true, hidden: false,
+    importantUsage: { current: 17, limit: 100, unlimited: false },
+  })
+})
+
+test('fixture mode excludes hidden trades by default and supports restoring them', async () => {
+  const client = createFixtureTradingJournalClient()
+  const visible = await client.getEpisodes({ page: 1, size: 100 })
+  const hidden = await client.getEpisodes({ page: 1, size: 100, visibility: 'HIDDEN' })
+  expect(visible.items.every((item) => !item.hidden)).toBe(true)
+  expect(hidden.items).toHaveLength(1)
+  await client.updateEpisode(hidden.items[0].id, { hidden: false })
+  const restored = await client.getEpisodes({ page: 1, size: 100 })
+  expect(restored.items.some((item) => item.id === hidden.items[0].id)).toBe(true)
 })
 
 test('ledger list sends its own page, event type, and optional history-day range', async () => {
@@ -242,6 +299,7 @@ const wireEpisode = {
   averageExitPrice: 60_518.25, fillCount: 4, realizedPnl: 12.34, commission: 0.42,
   fundingFee: -0.08, netPnl: 11.84, pnlAsset: 'USDT', commissionByAsset: { USDT: '0.42' },
   financialsComplete: true, fundingAllocationStatus: 'ALLOCATED', outcome: 'PROFIT' as const, memo: 'review',
+  important: true, hidden: false,
 }
 const syncResponse = {
   syncId: 'sync-id', type: 'INITIAL', status: 'QUEUED', from: '2023-09-20T00:00:00Z', to: '2026-09-20T00:00:00Z',

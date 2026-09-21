@@ -11,8 +11,8 @@ Use `VITE_TRADING_JOURNAL_FIXTURES=true` only to exercise the flow without the b
 
 ## Routes and ownership
 
-- `/trading-journal`: connection/sync, period summary, server-filtered position pages, and ledger-event pages
-- `/trading-journal/:episodeId`: memo, order-based action navigator, and one shared selected-action chart
+- `/trading-journal`: connection/sync, period summary, important/hidden position state, and server-filtered position/ledger/wallet pages
+- `/trading-journal/:episodeId`: important/hidden state, memo, order-based action navigator, and one shared selected-action chart
 - `src/modules/trading-journal/api`: confirmed wire DTOs, adapter, HTTP/fixture clients
 - `src/modules/trading-journal/model`: async reads, sync polling, and mutations
 - `src/modules/trading-journal/components`: candle/cumulative charts and responsive styles
@@ -29,8 +29,10 @@ All endpoints are under `/api/v1/trading-journal` and use the authenticated sess
 | `DELETE` | `/connection` | Destroy credentials while retaining imported data and memos |
 | `POST` | `/sync` | Start a sync and receive `202` |
 | `GET` | `/sync/{syncId}` | Poll every three seconds while queued/running and show six window states |
-| `GET` | `/episodes?page=1&size=10&from=&to=&symbol=&positionSide=&outcome=` | Numeric position page; `from/to` are sent only for `historyDate` |
+| `GET` | `/episodes?page=1&size=10&from=&to=&symbol=&positionSide=&outcome=&important=&visibility=` | Numeric position page; normal mode uses `VISIBLE`, important mode adds `important=true`, hidden mode uses `HIDDEN` |
+| `GET` | `/episodes/hidden-counts?...&groupTimeZone=Asia/Seoul` | Count hidden episodes by KST entry date under the active position filters |
 | `GET` | `/episodes/{id}` | Events and timeframe charts |
+| `PATCH` | `/episodes/{id}` | Partially update independent `important`/`hidden` flags and receive important usage |
 | `PATCH` | `/episodes/{id}/memo` | `{"memo":"..."}`, up to 4,000 characters, success `204` |
 | `GET` | `/summary?from={epochMs}&to={epochMs}` | Period totals and daily cumulative series |
 | `GET` | `/ledger?page=1&size=10&from=&to=&eventType=` | Numeric ledger page; `from/to` are sent only for `historyDate` |
@@ -40,6 +42,10 @@ The summary period defaults to one month and offers 1/3/6-month and 1/3-year pre
 Positions and ledger events default to all history and use independent `page` and `ledgerPage` URL state with 10 items per request. The UI consumes non-null `items,page,size,totalItems,totalPages,hasPrevious,hasNext`, groups page buttons as `1–10`, `11–20`, and recovers the server's out-of-range requested page to the last valid page or page 1. A tab or list-filter change resets only the affected list page. Numeric-page requests never send cursor/limit.
 
 `historyDate` is a trade-history date filter independent of the summary range. A native date input also accepts direct `YYYY-MM-DD` entry. A valid date sends the browser-local day start and the next local day start as exclusive epoch-millisecond `from/to` boundaries to both list APIs; clearing it removes `from/to` and returns to all history at page 1. Position `symbol`, `positionSide(BOTH|LONG|SHORT)`, and `outcome(PROFIT|LOSS|BREAKEVEN)`, plus ledger `eventType(FUNDING_FEE|FUTURES_WALLET_TRANSFER|OTHER)`, are URL state.
+
+Position view mode is stored as `episodeMode`: normal uses `visibility=VISIBLE`, important-only uses `important=true&visibility=VISIBLE`, and hidden uses `visibility=HIDDEN`. Changing mode resets the position page. Card and detail controls expose labelled, titled, `aria-pressed` buttons; important and hidden remain independent. Each episode blocks repeated mutations while pending, updates optimistically, rolls back on failure, and distinguishes the free-plan `409 TRADING_IMPORTANT_EPISODE_LIMIT_EXCEEDED` from transport failures. A success refreshes the active page and hidden counts, after which the existing out-of-range page correction handles a removed last card.
+
+Visible and hidden grouping both convert `openedAt` to `Asia/Seoul`. Daily backend hidden counts are aggregated to Monday-based week keys for weekly grouping. A date group can expand up to ten matching hidden episodes at a time and load more safely; the dedicated hidden mode remains the complete recovery surface.
 
 ## Sync presentation
 
@@ -59,7 +65,8 @@ Wire types match `TradingJournalResponses`, while the view adapter normalizes na
 
 - `commission → fee`, `fundingFee → funding`, `outcome → result`
 - nullable detail `memo` values normalize to an empty editable string
-- list `averageEntryPrice`, `averageExitPrice`, and `fillCount` values render directly on cards
+- list `averageEntryPrice`, `averageExitPrice`, and `fillCount` values render on cards. Prices normally round at three decimal places, while values below `0.1` extend precision far enough to retain three significant decimal digits after leading zeroes.
+- additive list/detail `important` and `hidden` values remain explicit UI state, with older fixture/response values defaulting safely to `false`
 - detail prefers the backend's presentation-only `actions`. For older responses that do not yet include `actions`, the adapter alone preserves event order and aggregates only compatible consecutive runs.
 - the legacy fallback never merges by time distance or globally by `orderId`. Different order IDs stay separate even in the same second; only consecutive events with one order ID and the same entry/exit family become one action. An opening order split across `INITIAL_ENTRY + SCALE_IN` remains `INITIAL_ENTRY`; the same order ID appearing again later starts a new run.
 - an action uses the allocated-quantity-weighted fill price, final fill time, and original `fillCount`.
@@ -85,4 +92,4 @@ npm.cmd run lint
 npm.cmd run build
 ```
 
-API tests cover numeric pages, optional trade-history day boundaries, nullable memo normalization, presentation-action priority, consecutive same-order fallback aggregation with `INITIAL_ENTRY` preservation, additive continuation fields, exact marker timestamps, and the `PATCH /memo` 204 response. Period/page tests cover browser-local dates, the exclusive UTC summary end, the three-year cap, summary URL restoration, and `0/1/10/11/20/21` page groups. Chart tests cover a vivid entry candle, dimmed continuation, the 120-candle cap, included/omitted final-exit markers, the price axis, the cumulative net-change USDT axis, price-coordinate points, stable-instance updates, and missing-candle safety. Flow tests cover summary/list independence, date-filter pagination, independent list pages and recovery, active-sync restoration, action selection, non-liquidation labels, empty memos, and the 4,000-character memo flow.
+API tests cover important/visibility serialization, KST hidden counts, partial flag PATCH responses, fixture-mode hiding/restoration, and the existing numeric-page/chart/memo adapters. Period tests cover KST midnight-adjacent entry grouping and weekly hidden-count aggregation. Flow tests cover important/hidden modes, card/detail toggles, per-episode pending protection, free-plan 409 rollback, inline hidden expansion/restoration, mutation-driven page correction, and the existing list, memo, and chart behavior.

@@ -6,6 +6,7 @@ const journalBasePath = '/api/v1/trading-journal'
 export type JournalPositionSide = 'LONG' | 'SHORT'
 export type JournalEpisodePositionSide = 'BOTH' | 'LONG' | 'SHORT'
 export type JournalResult = 'PROFIT' | 'LOSS' | 'BREAKEVEN'
+export type JournalEpisodeVisibility = 'VISIBLE' | 'HIDDEN' | 'ALL'
 export type JournalTradeEventType = 'INITIAL_ENTRY' | 'SCALE_IN' | 'PARTIAL_EXIT' | 'FINAL_EXIT'
 export type JournalOrderSide = 'BUY' | 'SELL'
 export type JournalTimeframe = '5m' | '1h' | '4h' | '1d' | '1w'
@@ -87,6 +88,8 @@ export type JournalEpisode = {
   result: JournalResult
   fillCount: number
   notePreview: string | null
+  important: boolean
+  hidden: boolean
 }
 
 export type JournalCandle = {
@@ -159,6 +162,37 @@ export type JournalEpisodeFilters = {
   symbol?: string
   positionSide?: JournalEpisodePositionSide
   outcome?: JournalResult
+  important?: boolean
+  visibility?: JournalEpisodeVisibility
+}
+
+export type JournalHiddenEpisodeCountFilters = Omit<JournalEpisodeFilters, 'page' | 'size' | 'visibility'> & {
+  groupTimeZone?: string
+}
+
+export type JournalHiddenEpisodeCount = { date: string; count: number }
+
+export type JournalHiddenEpisodeCounts = {
+  groupTimeZone: string
+  counts: JournalHiddenEpisodeCount[]
+}
+
+export type JournalEpisodeUpdate = {
+  important?: boolean
+  hidden?: boolean
+}
+
+export type JournalImportantUsage = {
+  current: number
+  limit: number | null
+  unlimited: boolean
+}
+
+export type JournalEpisodeUpdateResult = {
+  episodeId: string
+  important: boolean
+  hidden: boolean
+  importantUsage: JournalImportantUsage
 }
 
 export type JournalLedgerFilters = {
@@ -245,10 +279,12 @@ export type TradingJournalClient = {
   startSync(): Promise<JournalSync>
   getSync(syncId: string, signal?: AbortSignal): Promise<JournalSync>
   getEpisodes(filters: JournalEpisodeFilters, signal?: AbortSignal): Promise<JournalPage<JournalEpisode>>
+  getHiddenEpisodeCounts(filters: JournalHiddenEpisodeCountFilters, signal?: AbortSignal): Promise<JournalHiddenEpisodeCounts>
   getLedger(filters: JournalLedgerFilters, signal?: AbortSignal): Promise<JournalPage<JournalLedgerEvent>>
   getWalletTransactions(filters: JournalWalletFilters, signal?: AbortSignal): Promise<JournalPage<JournalWalletTransaction>>
   getEpisode(id: string, signal?: AbortSignal): Promise<JournalEpisodeDetail>
   saveNote(id: string, note: string): Promise<void>
+  updateEpisode(id: string, input: JournalEpisodeUpdate): Promise<JournalEpisodeUpdateResult>
   getSummary(fromEpochMs: number, toEpochMs: number, signal?: AbortSignal): Promise<JournalSummary>
 }
 
@@ -259,6 +295,17 @@ type WireEpisode = {
   realizedPnl: number; commission: number; fundingFee: number; netPnl: number; pnlAsset: string
   commissionByAsset: Record<string, string>; financialsComplete: boolean
   fundingAllocationStatus: string; outcome: JournalResult; memo: string | null
+  important?: boolean; hidden?: boolean
+}
+type WireHiddenEpisodeCounts = {
+  groupTimeZone: string
+  counts: Array<{ date: string; count: number }>
+}
+type WireEpisodeUpdateResult = {
+  episodeId: number
+  important: boolean
+  hidden: boolean
+  importantUsage: JournalImportantUsage
 }
 type WireCandle = {
   openTimeEpochSeconds: number; closeTimeEpochSeconds: number; open: number; high: number
@@ -359,8 +406,21 @@ export const tradingJournalHttpClient: TradingJournalClient = {
     if (filters.symbol) query.set('symbol', filters.symbol)
     if (filters.positionSide) query.set('positionSide', filters.positionSide)
     if (filters.outcome) query.set('outcome', filters.outcome)
+    if (filters.important !== undefined) query.set('important', String(filters.important))
+    if (filters.visibility) query.set('visibility', filters.visibility)
     const response = await requestJson<WireEpisodeList>(`/episodes?${query}`, { signal })
     return adaptPage(response, adaptEpisode)
+  },
+  async getHiddenEpisodeCounts(filters, signal) {
+    const query = new URLSearchParams()
+    if (filters.fromEpochMs !== undefined) query.set('from', String(filters.fromEpochMs))
+    if (filters.toEpochMs !== undefined) query.set('to', String(filters.toEpochMs))
+    if (filters.symbol) query.set('symbol', filters.symbol)
+    if (filters.positionSide) query.set('positionSide', filters.positionSide)
+    if (filters.outcome) query.set('outcome', filters.outcome)
+    if (filters.important !== undefined) query.set('important', String(filters.important))
+    query.set('groupTimeZone', filters.groupTimeZone ?? 'Asia/Seoul')
+    return requestJson<WireHiddenEpisodeCounts>(`/episodes/hidden-counts?${query}`, { signal })
   },
   async getLedger(filters, signal) {
     const query = new URLSearchParams({
@@ -402,6 +462,12 @@ export const tradingJournalHttpClient: TradingJournalClient = {
   saveNote: (id, note) => requestVoid(`/episodes/${encodeURIComponent(id)}/memo`, {
     body: JSON.stringify({ memo: note }), headers: { 'content-type': 'application/json' }, method: 'PATCH',
   }),
+  async updateEpisode(id, input) {
+    const response = await requestJson<WireEpisodeUpdateResult>(`/episodes/${encodeURIComponent(id)}`, {
+      body: JSON.stringify(input), headers: { 'content-type': 'application/json' }, method: 'PATCH',
+    })
+    return { ...response, episodeId: String(response.episodeId) }
+  },
   async getSummary(fromEpochMs, toEpochMs, signal) {
     const query = new URLSearchParams({ from: String(fromEpochMs), to: String(toEpochMs) })
     return adaptSummary(await requestJson<WireSummary>(`/summary?${query}`, { signal }))
@@ -444,6 +510,7 @@ export function adaptEpisode(episode: WireEpisode): JournalEpisode {
     pnlAsset: episode.pnlAsset, commissionByAsset: episode.commissionByAsset,
     financialsComplete: episode.financialsComplete, fundingAllocationStatus: episode.fundingAllocationStatus,
     result: episode.outcome, fillCount: episode.fillCount, notePreview: episode.memo || null,
+    important: episode.important ?? false, hidden: episode.hidden ?? false,
   }
 }
 

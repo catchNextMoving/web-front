@@ -11,8 +11,8 @@
 
 ## 경로와 소유권
 
-- `/trading-journal`: 연결·동기화, 거래일지 등급·보존 한도, 기간 요약, 서버 필터가 적용된 포지션·원장 이벤트·실제 입출금 목록
-- `/trading-journal/:episodeId`: 메모, order 기반 action navigator, 선택 action 공용 차트
+- `/trading-journal`: 연결·동기화, 거래일지 등급·보존 한도, 기간 요약, 중요/숨김 상태와 서버 필터가 적용된 포지션·원장 이벤트·실제 입출금 목록
+- `/trading-journal/:episodeId`: 중요/숨김 상태, 메모, order 기반 action navigator, 선택 action 공용 차트
 - `src/modules/trading-journal/api`: 확정 wire DTO, adapter, HTTP/fixture client
 - `src/modules/trading-journal/model`: 비동기 조회, sync polling, mutation
 - `src/modules/trading-journal/components`: 캔들·누적 변화 차트와 반응형 스타일
@@ -29,8 +29,10 @@
 | `DELETE` | `/connection` | credential 연결 해제. 가져온 데이터와 메모는 유지 |
 | `POST` | `/sync` | `202` sync 시작 |
 | `GET` | `/sync/{syncId}` | `QUEUED/RUNNING` 동안 3초 간격 polling, 6개 window 상태 표시 |
-| `GET` | `/episodes?page=1&size=10&from=&to=&symbol=&positionSide=&outcome=` | 숫자 페이지 기반 포지션 목록. `from/to`는 `historyDate` 선택 시에만 전달 |
+| `GET` | `/episodes?page=1&size=10&from=&to=&symbol=&positionSide=&outcome=&important=&visibility=` | 숫자 페이지 기반 포지션 목록. 기본 `visibility=VISIBLE`, 중요 보기 `important=true`, 숨김 보기 `visibility=HIDDEN` |
+| `GET` | `/episodes/hidden-counts?...&groupTimeZone=Asia/Seoul` | 현재 포지션 필터와 동일한 조건의 숨김 거래를 진입일 KST 날짜별로 집계 |
 | `GET` | `/episodes/{id}` | 이벤트와 timeframe별 차트 |
+| `PATCH` | `/episodes/{id}` | `important`/`hidden` 부분 업데이트와 중요 거래 사용량 수신 |
 | `PATCH` | `/episodes/{id}/memo` | `{"memo":"..."}`, 최대 4,000자, 성공 `204` |
 | `GET` | `/summary?from={epochMs}&to={epochMs}` | 기간 집계와 일별 누적 변화 |
 | `GET` | `/ledger?page=1&size=10&from=&to=&eventType=` | 숫자 페이지 기반 원장 목록. `from/to`는 `historyDate` 선택 시에만 전달 |
@@ -41,6 +43,10 @@
 포지션·원장·실제 입출금은 기본 전체 기간을 각각 `page`, `ledgerPage`, `walletPage`로 조회하며 한 페이지는 10개다. 응답의 non-null `items,page,size,totalItems,totalPages,hasPrevious,hasNext`를 화면 페이지 모델로 사용하고 페이지 번호는 `1~10`, `11~20`처럼 최대 10개씩 표시한다. 탭 전환 또는 해당 목록 필터 변경은 대상 페이지를 1로 되돌리고, 세 목록의 페이지는 서로 독립적이다. 서버는 범위를 벗어난 요청 page와 정상 total을 함께 반환하므로 화면은 마지막 유효 페이지 또는 1로 복구한다. 숫자 페이지 요청에는 cursor/limit를 보내지 않는다.
 
 `historyDate`는 요약 범위와 독립적인 매매내역 날짜 URL 상태다. native date picker와 `YYYY-MM-DD` 직접 입력을 지원하고 유효한 날짜는 브라우저 로컬 자정부터 다음 날 로컬 자정 전까지를 exclusive `from/to` epoch milliseconds로 세 목록 API에 전달한다. 날짜 적용·해제는 목록 페이지만 1로 초기화하며, 해제하면 `from/to` 없이 전체 이력을 조회한다. 포지션의 `symbol`, `positionSide(BOTH|LONG|SHORT)`, `outcome(PROFIT|LOSS|BREAKEVEN)`, 원장의 `eventType(FUNDING_FEE|FUTURES_WALLET_TRANSFER|OTHER)`, 입출금의 `walletDirection(DEPOSIT|WITHDRAWAL)`도 URL 상태다.
+
+포지션 보기 모드는 `전체 거래`, `중요 거래만 보기`, `숨김 거래`를 URL의 `episodeMode`로 보존한다. 전체 거래는 `visibility=VISIBLE`, 중요 거래는 `important=true&visibility=VISIBLE`, 숨김 거래는 `visibility=HIDDEN`을 사용하며 모드 변경 시 포지션 페이지를 1로 초기화한다. 목록·상세의 중요/숨김 버튼은 서로 독립적인 `PATCH /episodes/{id}` 요청이고 에피소드별 pending 동안 재입력을 막는다. 변경은 먼저 화면에 반영하고 실패 시 이전 상태로 되돌리며, 무료 100개 한도 `409 TRADING_IMPORTANT_EPISODE_LIMIT_EXCEEDED`는 일반 네트워크 오류와 분리해 안내한다. 성공 후 목록과 날짜별 숨김 개수를 다시 조회하고 마지막 카드가 사라져 현재 페이지가 비면 기존 페이지 보정 규칙을 적용한다.
+
+포지션 날짜 그룹과 카드 시각은 모두 `openedAt`을 `Asia/Seoul`로 변환한다. `hidden-counts`도 같은 zone을 명시하며, 주별 보기에서는 서버의 일별 count를 월요일 시작 주 키로 합산한다. 보이는 날짜 그룹 아래의 `숨긴 거래 N개 보기`는 그 일/주의 숨김 목록을 10개씩 inline 조회하고 더보기로 확장한다. 숨김 거래가 현재 페이지의 어떤 보이는 날짜 그룹에도 속하지 않으면 전용 `숨김 거래` 모드에서 복구한다.
 
 `GET /connection`의 `journalTier`와 `limits`가 거래일지 보존 정책의 단일 진실 원천이다. 인증 사용자의 검색 등급인 `accountTier`와 결합하거나 관리자 역할을 프론트에서 추론하지 않는다. `FREE`는 최근 1년·fills 10,000개·ledger events 15,000개, `PAID`(ADMIN의 effective tier 포함)는 최근 3년·fills 50,000개·ledger events 100,000개다. 상향 후 다음 동기화는 3년 범위를 backfill하고, 하향 후 다음 동기화는 1년 초과 또는 무료 한도 초과 데이터를 영구 정리한다. 정책 범위 초과 `400 TRADING_JOURNAL_POLICY_RANGE_EXCEEDED`의 details에는 `journalTier`, `historyYears`, `maxFills`, `maxLedgerEvents`, `earliestAllowedAt`이 온다. 현재 connection 응답은 사용량 count를 제공하지 않으므로 화면은 서버가 준 한도만 표시한다.
 
@@ -63,7 +69,8 @@
 
 - `commission → fee`, `fundingFee → funding`, `outcome → result`
 - 상세 응답의 nullable `memo`는 편집 모델에서 빈 문자열로 정규화
-- 목록 DTO의 `averageEntryPrice`, `averageExitPrice`, `fillCount`를 카드에 그대로 표시
+- 목록 DTO의 `averageEntryPrice`, `averageExitPrice`, `fillCount`를 카드에 표시한다. 가격은 일반적으로 소수 3자리에서 반올림하고, 0.1 미만은 선행 0 뒤의 유효 소수 3자리가 사라지지 않도록 정밀도를 확장한다.
+- 목록·상세 DTO의 additive `important`, `hidden`을 화면 상태로 보존하며 구형 fixture/응답은 `false`로 안전하게 정규화
 - 상세는 백엔드의 표시 전용 `actions`를 우선 사용한다. `actions`가 아직 없는 구형 응답의 `events`는 adapter에서만 이벤트 순서를 보존한 연속 run으로 집계한다.
 - 구형 fallback도 시간 간격이나 전역 `orderId`로 병합하지 않는다. 같은 시각이어도 다른 `orderId`는 별도 action이며, 연속된 같은 `orderId`와 같은 진입/종료 계열만 한 action이 된다. 첫 주문의 `INITIAL_ENTRY + SCALE_IN` 분할 체결은 `INITIAL_ENTRY`를 유지하고, 뒤에 다시 나타난 같은 주문 ID는 새 run으로 남긴다.
 - 한 action의 가격은 `allocatedQuantity × fill.price` 수량가중 평균, 시각은 마지막 체결 시각, `fillCount`는 원본 체결 수다.
@@ -106,4 +113,4 @@ npm.cmd run lint
 npm.cmd run build
 ```
 
-API 테스트는 숫자 페이지와 선택적 매매내역 날짜 범위, 실제 입출금 wire adapter의 주소·내부 필드 차단, nullable memo 정규화, 확정 `actions` 계약 우선순위, 연속 same-order fallback 집계와 첫 `INITIAL_ENTRY` 유지, continuation additive 필드, 정확한 marker timestamp, `PATCH /memo` 204를 검증한다. 기간·페이지 테스트는 로컬 달력 날짜, UTC exclusive 요약 종료 경계, 3년 상한, summary URL 복원과 `0/1/10/11/20/21` 페이지 그룹을 검증한다. chart renderer 테스트는 진입 봉 선명도, 이후 dim, 120봉 cap, 종료 marker 포함/미포함, 가격축과 누적 순변화 USDT Y축, 가격 좌표 point series, 같은 인스턴스의 데이터 교체와 누락 캔들 안전장치를 검증한다. flow 테스트는 요약 범위와 목록 요청의 독립성, 날짜 필터·숫자 페이지 조합, 목록별 페이지 독립과 범위 이탈 복구, 거래일지 등급·한도, 실제 입출금 필터·개별 페이지, active sync의 입출금 window 복원, 단일 차트 action 선택, 수익·손실의 비청산 문구, 빈 메모와 4,000자 메모 흐름을 검증한다.
+API 테스트는 숫자 페이지와 `important/visibility` 직렬화, KST 숨김 count, 플래그 PATCH/사용량, fixture의 기본 숨김 제외·복구, 실제 입출금 wire adapter의 주소·내부 필드 차단, nullable memo 정규화, 확정 `actions` 계약 우선순위, continuation additive 필드와 `PATCH /memo` 204를 검증한다. 기간·페이지 테스트는 KST 자정 인접 진입일과 주별 숨김 count 합산, 로컬 달력 날짜, UTC exclusive 요약 종료 경계, 3년 상한, summary URL 복원과 페이지 그룹을 검증한다. flow 테스트는 중요/숨김 모드와 페이지 초기화, 카드·상세 토글, 에피소드별 pending, 무료 100개 409 롤백, 날짜별 숨김 펼치기·해제, mutation 후 빈 페이지 보정과 기존 목록·메모·차트 흐름을 검증한다.

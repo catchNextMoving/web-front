@@ -3,10 +3,12 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { ApiResponseError } from '../../src/shared/api/request.ts'
 
 const api = vi.hoisted(() => ({
   connect: vi.fn(), disconnect: vi.fn(), getConnection: vi.fn(), getEpisode: vi.fn(), getEpisodes: vi.fn(),
-  getLedger: vi.fn(), getSummary: vi.fn(), getSync: vi.fn(), getWalletTransactions: vi.fn(), saveNote: vi.fn(), startSync: vi.fn(),
+  getHiddenEpisodeCounts: vi.fn(), getLedger: vi.fn(), getSummary: vi.fn(), getSync: vi.fn(),
+  getWalletTransactions: vi.fn(), saveNote: vi.fn(), startSync: vi.fn(), updateEpisode: vi.fn(),
 }))
 vi.mock('../../src/modules/trading-journal/api/client.ts', () => ({ tradingJournalClient: api }))
 vi.mock('../../src/modules/trading-journal/components/JournalCandlestickChart.tsx', () => ({
@@ -31,6 +33,7 @@ beforeEach(() => {
     journalTier: 'PAID', limits: { historyYears: 3, maxFills: 50_000, maxLedgerEvents: 100_000 },
   })
   api.getEpisodes.mockResolvedValue({ items: [episode], page: 1, size: 10, totalItems: 21, totalPages: 3, hasPrevious: false, hasNext: true })
+  api.getHiddenEpisodeCounts.mockResolvedValue({ groupTimeZone: 'Asia/Seoul', counts: [] })
   api.getLedger.mockResolvedValue({ items: [ledgerEvent], page: 1, size: 10, totalItems: 21, totalPages: 3, hasPrevious: false, hasNext: true })
   api.getWalletTransactions.mockResolvedValue({ items: [walletTransaction], page: 1, size: 10, totalItems: 21, totalPages: 3, hasPrevious: false, hasNext: true })
   api.getSummary.mockResolvedValue(summary)
@@ -38,6 +41,12 @@ beforeEach(() => {
   api.saveNote.mockResolvedValue(undefined)
   api.startSync.mockResolvedValue(sync)
   api.disconnect.mockResolvedValue(undefined)
+  api.updateEpisode.mockImplementation(async (id: string, input: { important?: boolean; hidden?: boolean }) => ({
+    episodeId: id,
+    important: input.important ?? episode.important,
+    hidden: input.hidden ?? episode.hidden,
+    importantUsage: { current: input.important ? 1 : 0, limit: 100, unlimited: false },
+  }))
 })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
@@ -85,6 +94,102 @@ test('overview keeps server filters and requests exactly one numeric page at a t
   api.getWalletTransactions.mockClear()
   await visitor.click(screen.getByRole('button', { name: '2페이지' }))
   await waitFor(() => expect(api.getWalletTransactions).toHaveBeenLastCalledWith(expect.objectContaining({ direction: 'WITHDRAWAL', page: 2 }), expect.any(AbortSignal)))
+})
+
+test('important-only and hidden modes reset the episode page and use explicit server filters', async () => {
+  const visitor = userEvent.setup()
+  render(<MemoryRouter initialEntries={['/trading-journal?page=3']}><TradingJournalPage {...chrome} /></MemoryRouter>)
+  expect(await screen.findByText('BTCUSDT')).toBeTruthy()
+  api.getEpisodes.mockClear()
+
+  await visitor.click(screen.getByRole('button', { name: '중요 거래만 보기' }))
+  await waitFor(() => expect(api.getEpisodes).toHaveBeenLastCalledWith(expect.objectContaining({
+    important: true, page: 1, visibility: 'VISIBLE',
+  }), expect.any(AbortSignal)))
+
+  await visitor.click(screen.getByRole('button', { name: '숨김 거래' }))
+  await waitFor(() => expect(api.getEpisodes).toHaveBeenLastCalledWith(expect.objectContaining({
+    page: 1, visibility: 'HIDDEN',
+  }), expect.any(AbortSignal)))
+  expect(api.getEpisodes.mock.calls.at(-1)?.[0].important).toBeUndefined()
+})
+
+test('card flag controls are optimistic, episode-scoped, and block repeated clicks while pending', async () => {
+  const visitor = userEvent.setup()
+  let current = { ...episode }
+  let resolveUpdate: ((value: unknown) => void) | undefined
+  api.getEpisodes.mockImplementation(async () => ({ items: [current], page: 1, size: 10, totalItems: 1, totalPages: 1, hasPrevious: false, hasNext: false }))
+  api.updateEpisode.mockImplementation((id: string) => new Promise((resolve) => { resolveUpdate = resolve }).then(() => {
+    current = { ...current, important: true }
+    return { episodeId: id, important: true, hidden: false, importantUsage: { current: 1, limit: 100, unlimited: false } }
+  }))
+  render(<MemoryRouter initialEntries={['/trading-journal']}><TradingJournalPage {...chrome} /></MemoryRouter>)
+
+  const button = await screen.findByRole('button', { name: '중요 거래로 표시' })
+  await visitor.click(button)
+  expect(button.getAttribute('aria-pressed')).toBe('true')
+  expect((button as HTMLButtonElement).disabled).toBe(true)
+  await visitor.click(button)
+  expect(api.updateEpisode).toHaveBeenCalledTimes(1)
+  resolveUpdate?.({})
+  await waitFor(() => expect((screen.getByRole('button', { name: '중요 거래 해제' }) as HTMLButtonElement).disabled).toBe(false))
+})
+
+test('free-plan important limit rolls the optimistic star back and shows dedicated copy', async () => {
+  const visitor = userEvent.setup()
+  api.updateEpisode.mockRejectedValue(new ApiResponseError('TradingJournalApiError', {
+    code: 'TRADING_IMPORTANT_EPISODE_LIMIT_EXCEEDED', details: { current: 100, limit: 100 },
+    message: 'limit', status: 409,
+  }))
+  render(<MemoryRouter initialEntries={['/trading-journal']}><TradingJournalPage {...chrome} /></MemoryRouter>)
+
+  await visitor.click(await screen.findByRole('button', { name: '중요 거래로 표시' }))
+  expect((await screen.findByRole('alert')).textContent).toContain('무료 플랜은 중요 거래를 최대 100개까지 보관할 수 있습니다')
+  expect(screen.getByRole('button', { name: '중요 거래로 표시' }).getAttribute('aria-pressed')).toBe('false')
+})
+
+test('a date group expands hidden trades in KST and can restore them inline', async () => {
+  const visitor = userEvent.setup()
+  const hiddenEpisode = { ...episode, hidden: true, id: 'hidden-1', symbol: 'ETHUSDT' }
+  api.getHiddenEpisodeCounts.mockResolvedValue({ groupTimeZone: 'Asia/Seoul', counts: [{ date: '2026-09-18', count: 1 }] })
+  api.getEpisodes.mockImplementation(async (filters: { visibility?: string }) => filters.visibility === 'HIDDEN'
+    ? { items: [hiddenEpisode], page: 1, size: 10, totalItems: 1, totalPages: 1, hasPrevious: false, hasNext: false }
+    : { items: [episode], page: 1, size: 10, totalItems: 1, totalPages: 1, hasPrevious: false, hasNext: false })
+  api.updateEpisode.mockResolvedValue({
+    episodeId: hiddenEpisode.id, important: false, hidden: false,
+    importantUsage: { current: 0, limit: 100, unlimited: false },
+  })
+  render(<MemoryRouter initialEntries={['/trading-journal']}><TradingJournalPage {...chrome} /></MemoryRouter>)
+
+  await visitor.click(await screen.findByRole('button', { name: '숨긴 거래 1개 보기' }))
+  expect(await screen.findByText('ETHUSDT')).toBeTruthy()
+  expect(api.getEpisodes).toHaveBeenCalledWith(expect.objectContaining({
+    fromEpochMs: Date.parse('2026-09-17T15:00:00Z'),
+    toEpochMs: Date.parse('2026-09-18T15:00:00Z'),
+    visibility: 'HIDDEN',
+  }))
+  await visitor.click(screen.getByRole('button', { name: '숨김 해제' }))
+  await waitFor(() => expect(screen.queryByText('ETHUSDT')).toBeNull())
+  expect(api.updateEpisode).toHaveBeenCalledWith('hidden-1', { hidden: false })
+})
+
+test('hiding the last episode on a page refetches and corrects the now-empty page', async () => {
+  const visitor = userEvent.setup()
+  let hidden = false
+  api.getEpisodes.mockImplementation(async (filters: { page: number }) => {
+    if (filters.page === 3) return hidden
+      ? { items: [], page: 3, size: 10, totalItems: 20, totalPages: 2, hasPrevious: true, hasNext: false }
+      : { items: [episode], page: 3, size: 10, totalItems: 21, totalPages: 3, hasPrevious: true, hasNext: false }
+    return { items: [{ ...episode, id: 'page-2' }], page: 2, size: 10, totalItems: 20, totalPages: 2, hasPrevious: true, hasNext: false }
+  })
+  api.updateEpisode.mockImplementation(async (id: string) => {
+    hidden = true
+    return { episodeId: id, important: false, hidden: true, importantUsage: { current: 0, limit: 100, unlimited: false } }
+  })
+  render(<MemoryRouter initialEntries={['/trading-journal?page=3']}><TradingJournalPage {...chrome} /></MemoryRouter>)
+
+  await visitor.click(await screen.findByRole('button', { name: '거래 숨기기' }))
+  await waitFor(() => expect(api.getEpisodes.mock.calls.some((call) => call[0].page === 2)).toBe(true))
 })
 
 test('summary period refreshes only the summary and preserves list pages and date filters', async () => {
@@ -239,6 +344,22 @@ test('detail treats a nullable backend memo as an empty editable note', async ()
   expect(screen.getByText('0/4,000 · 최대 4,000자')).toBeTruthy()
 })
 
+test('detail exposes accessible important and hidden toggles and persists their independent states', async () => {
+  const visitor = userEvent.setup()
+  api.updateEpisode
+    .mockResolvedValueOnce({ episodeId: '4102', important: true, hidden: false, importantUsage: { current: 1, limit: 100, unlimited: false } })
+    .mockResolvedValueOnce({ episodeId: '4102', important: true, hidden: true, importantUsage: { current: 1, limit: 100, unlimited: false } })
+  render(<MemoryRouter initialEntries={['/trading-journal/4102']}><Routes><Route path="/trading-journal/:episodeId" element={<TradingJournalDetailPage {...chrome} />} /></Routes></MemoryRouter>)
+
+  await visitor.click(await screen.findByRole('button', { name: '중요 거래로 표시' }))
+  await waitFor(() => expect(screen.getByRole('button', { name: '중요 거래 해제' }).getAttribute('aria-pressed')).toBe('true'))
+  await visitor.click(screen.getByRole('button', { name: '거래 숨기기' }))
+  await waitFor(() => expect(screen.getByRole('button', { name: '숨김 해제' }).getAttribute('aria-pressed')).toBe('true'))
+  expect(api.updateEpisode).toHaveBeenNthCalledWith(1, '4102', { important: true })
+  expect(api.updateEpisode).toHaveBeenNthCalledWith(2, '4102', { hidden: true })
+  expect(createTranslator('en')('journal.flags.limitError')).toBe('The free plan can retain up to 100 important trades.')
+})
+
 test.each([
   ['PROFIT', '수익'],
   ['LOSS', '손실'],
@@ -254,6 +375,7 @@ const episode = {
   openedAt: '2026-09-18T02:15:41.382Z', closedAt: '2026-09-18T03:15:41.382Z', entryQuantity: 0.1, exitQuantity: 0.1,
   averageEntryPrice: 61_000, averageExitPrice: 61_100, realizedPnl: 100, fee: 4, funding: -1, netPnl: 95, pnlAsset: 'USDT',
   commissionByAsset: { USDT: '4' }, financialsComplete: true, fundingAllocationStatus: 'ALLOCATED', result: 'PROFIT', fillCount: 4, notePreview: null,
+  important: false, hidden: false,
 } as const
 const summary = {
   from: '2026-09-01T00:00:00Z', to: '2026-10-01T00:00:00Z', realizedPnl: 100, fee: 4, funding: -1, deposits: 500, withdrawals: 250, netChange: 345,

@@ -1,8 +1,10 @@
 import type {
   ConnectBinanceInput, JournalConnection, JournalEpisode, JournalEpisodeFilters,
+  JournalHiddenEpisodeCountFilters,
   JournalEventChart, JournalLedgerEvent, JournalLedgerFilters, JournalSummary, JournalSync, JournalTimeframe, JournalTradeEvent,
   JournalTradeEventType, JournalWalletFilters, JournalWalletTransaction, TradingJournalClient,
 } from './tradingJournal.ts'
+import { ApiResponseError } from '../../../shared/api/request.ts'
 
 const baseEpisodes: JournalEpisode[] = [
   episode('4102', 'BTCUSDT', 'LONG', '2026-09-18T02:15:41.382Z', '2026-09-18T11:45:09.104Z', 753.2, 14.84, -2.1, 736.26, 'Breakout retest held above the session VWAP.'),
@@ -68,15 +70,21 @@ export function createFixtureTradingJournalClient(): TradingJournalClient {
     },
     async getSync() { return copy(fixtureSync) },
     async getEpisodes(filters: JournalEpisodeFilters) {
-      const filtered = baseEpisodes.filter((item) => {
-        const opened = Date.parse(item.openedAt)
-        return (filters.fromEpochMs === undefined || opened >= filters.fromEpochMs)
-          && (filters.toEpochMs === undefined || opened < filters.toEpochMs)
-          && (!filters.symbol || item.symbol === filters.symbol)
-          && (!filters.positionSide || item.positionSide === filters.positionSide)
-          && (!filters.outcome || item.result === filters.outcome)
-      })
+      const visibility = filters.visibility ?? 'VISIBLE'
+      const filtered = baseEpisodes.filter((item) => matchesEpisodeFilters(item, filters)
+        && (visibility === 'ALL' || (visibility === 'HIDDEN' ? item.hidden : !item.hidden)))
       return fixturePage(filtered, filters.page, filters.size)
+    },
+    async getHiddenEpisodeCounts(filters: JournalHiddenEpisodeCountFilters) {
+      const counts = new Map<string, number>()
+      baseEpisodes.filter((item) => item.hidden && matchesEpisodeFilters(item, filters)).forEach((item) => {
+        const date = kstDateKey(item.openedAt)
+        counts.set(date, (counts.get(date) ?? 0) + 1)
+      })
+      return {
+        groupTimeZone: filters.groupTimeZone ?? 'Asia/Seoul',
+        counts: Array.from(counts, ([date, count]) => ({ date, count })),
+      }
     },
     async getLedger(filters: JournalLedgerFilters) {
       const filtered = fixtureLedger.filter((item) => (filters.fromEpochMs === undefined || item.occurredAtEpochMs >= filters.fromEpochMs)
@@ -105,6 +113,24 @@ export function createFixtureTradingJournalClient(): TradingJournalClient {
       })
     },
     async saveNote(id: string, note: string) { fixtureNotes.set(id, note) },
+    async updateEpisode(id, input) {
+      const value = baseEpisodes.find((item) => item.id === id)
+      if (!value) throw fixtureError(404, 'TRADING_EPISODE_NOT_FOUND')
+      if (input.important === true && !value.important && fixtureConnection?.journalTier === 'FREE') {
+        const current = baseEpisodes.filter((item) => item.important).length
+        if (current >= 100) throw fixtureError(409, 'TRADING_IMPORTANT_EPISODE_LIMIT_EXCEEDED', { current, limit: 100 })
+      }
+      if (input.important !== undefined) value.important = input.important
+      if (input.hidden !== undefined) value.hidden = input.hidden
+      const current = baseEpisodes.filter((item) => item.important).length
+      const unlimited = fixtureConnection?.journalTier !== 'FREE'
+      return copy({
+        episodeId: id,
+        important: value.important,
+        hidden: value.hidden,
+        importantUsage: { current, limit: unlimited ? null : 100, unlimited },
+      })
+    },
     async getSummary(fromEpochMs: number, toEpochMs: number) { return copy(summaryFixture(fromEpochMs, toEpochMs)) },
   }
 }
@@ -132,7 +158,30 @@ function episode(id: string, symbol: string, direction: 'LONG' | 'SHORT', opened
     financialsComplete: true, fundingAllocationStatus: 'ALLOCATED',
     result: netPnl > 0.01 ? 'PROFIT' : netPnl < -0.01 ? 'LOSS' : 'BREAKEVEN',
     fillCount: 4, notePreview: notePreview || null,
+    important: id === '4102', hidden: id === '4094',
   }
+}
+
+function matchesEpisodeFilters(item: JournalEpisode, filters: JournalHiddenEpisodeCountFilters) {
+  const opened = Date.parse(item.openedAt)
+  return (filters.fromEpochMs === undefined || opened >= filters.fromEpochMs)
+    && (filters.toEpochMs === undefined || opened < filters.toEpochMs)
+    && (!filters.symbol || item.symbol === filters.symbol)
+    && (!filters.positionSide || item.positionSide === filters.positionSide)
+    && (!filters.outcome || item.result === filters.outcome)
+    && (filters.important === undefined || item.important === filters.important)
+}
+
+function kstDateKey(value: string) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    day: '2-digit', month: '2-digit', timeZone: 'Asia/Seoul', year: 'numeric',
+  }).formatToParts(new Date(value))
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]))
+  return `${values.year}-${values.month}-${values.day}`
+}
+
+function fixtureError(status: number, code: string, details: Record<string, unknown> | null = null) {
+  return new ApiResponseError('TradingJournalFixtureError', { code, details, message: code, status })
 }
 
 function eventFixtures(value: JournalEpisode): JournalTradeEvent[] {
