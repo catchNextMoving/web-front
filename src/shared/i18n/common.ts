@@ -46,7 +46,7 @@ export const commonMessages: LocalizedMessages<CommonMessageKey> = {
     'nav.marketChart': '차트',
     'nav.analysis': '작업실',
     'nav.community': '커뮤니티',
-    'nav.tradingJournal': '거래일지',
+    'nav.tradingJournal': '매매일지',
     'nav.account': '마이페이지',
   },
   en: {

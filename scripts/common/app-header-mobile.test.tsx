@@ -21,6 +21,18 @@ function renderHeader(user: AuthUser | null = null) {
   return handlers
 }
 
+test('primary navigation follows the product order with a section divider', () => {
+  renderHeader({
+    accountTier: 'FREE', id: 'admin-user', email: 'admin@example.com', emailVerified: true,
+    name: '관리자', nickname: '관리자', provider: 'google', role: 'ADMIN',
+  })
+  const navigation = screen.getByRole('navigation', { name: 'Primary navigation' })
+  expect(within(navigation).getAllByRole('link').map((link) => link.textContent)).toEqual([
+    '요금제', '차트', '커뮤니티', '매매일지', '작업실',
+  ])
+  expect(navigation.textContent).toBe('요금제차트커뮤니티|매매일지작업실')
+})
+
 test('mobile menu focuses its controls and Escape returns focus to the trigger', async () => {
   const user = userEvent.setup()
   renderHeader()
