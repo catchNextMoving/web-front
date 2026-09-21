@@ -10,6 +10,8 @@ import type {
   JournalLedgerFilters,
   JournalSummary,
   JournalSync,
+  JournalWalletFilters,
+  JournalWalletTransaction,
 } from '../api/tradingJournal.ts'
 
 export type JournalLoadStatus = 'loading' | 'success' | 'empty' | 'error'
@@ -17,6 +19,7 @@ export type JournalLoadStatus = 'loading' | 'success' | 'empty' | 'error'
 export function useTradingJournalOverview(
   episodeFilters: JournalEpisodeFilters,
   ledgerFilters: JournalLedgerFilters,
+  walletFilters: JournalWalletFilters,
   summaryRange: { fromEpochMs: number; toEpochMs: number },
 ) {
   const [connection, setConnection] = useState<JournalConnection | null>(null)
@@ -26,6 +29,7 @@ export function useTradingJournalOverview(
   const [reloadKey, setReloadKey] = useState(0)
   const episodeRequestKey = requestKey(reloadKey, episodeFilters)
   const ledgerRequestKey = requestKey(reloadKey, ledgerFilters)
+  const walletRequestKey = requestKey(reloadKey, walletFilters)
   const summaryRequestKey = requestKey(reloadKey, summaryRange)
   const [episodeResult, setEpisodeResult] = useState<{
     key: string; page: JournalPage<JournalEpisode> | null; status: JournalLoadStatus
@@ -36,10 +40,15 @@ export function useTradingJournalOverview(
   const [summaryResult, setSummaryResult] = useState<{
     key: string; summary: JournalSummary | null; status: JournalLoadStatus
   }>({ key: '', status: 'loading', summary: null })
+  const [walletResult, setWalletResult] = useState<{
+    key: string; page: JournalPage<JournalWalletTransaction> | null; status: JournalLoadStatus
+  }>({ key: '', page: null, status: 'loading' })
   const episodes = episodeResult.key === episodeRequestKey ? episodeResult.page : null
   const contentStatus = episodeResult.key === episodeRequestKey ? episodeResult.status : 'loading'
   const ledger = ledgerResult.key === ledgerRequestKey ? ledgerResult.page : null
   const ledgerStatus = ledgerResult.key === ledgerRequestKey ? ledgerResult.status : 'loading'
+  const walletTransactions = walletResult.key === walletRequestKey ? walletResult.page : null
+  const walletStatus = walletResult.key === walletRequestKey ? walletResult.status : 'loading'
   const summary = summaryResult.key === summaryRequestKey ? summaryResult.summary : null
   const summaryStatus = summaryResult.key === summaryRequestKey ? summaryResult.status : 'loading'
 
@@ -100,6 +109,20 @@ export function useTradingJournalOverview(
     })
     return () => controller.abort()
   }, [ledgerFilters, ledgerRequestKey])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void tradingJournalClient.getWalletTransactions(walletFilters, controller.signal).then((page) => {
+      setWalletResult({
+        key: walletRequestKey,
+        page,
+        status: page.items.length ? 'success' : 'empty',
+      })
+    }).catch((error: unknown) => {
+      if (!isAbort(error)) setWalletResult({ key: walletRequestKey, page: null, status: 'error' })
+    })
+    return () => controller.abort()
+  }, [walletFilters, walletRequestKey])
 
   useEffect(() => {
     if (!sync || (sync.status !== 'QUEUED' && sync.status !== 'RUNNING')) return
@@ -172,6 +195,8 @@ export function useTradingJournalOverview(
     summary,
     summaryStatus,
     sync,
+    walletStatus,
+    walletTransactions,
   }
 }
 

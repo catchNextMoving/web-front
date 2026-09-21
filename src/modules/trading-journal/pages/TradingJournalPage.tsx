@@ -8,7 +8,8 @@ import { useTradingJournalOverview } from '../model/useTradingJournalOverview.ts
 import type {
   JournalConnection, JournalPage, JournalEpisode, JournalEpisodeFilters,
   JournalEpisodePositionSide, JournalLedgerEvent, JournalLedgerEventType, JournalLedgerFilters,
-  JournalResult, JournalSummary, JournalSync,
+  JournalResult, JournalSummary, JournalSync, JournalWalletDirection, JournalWalletFilters,
+  JournalWalletTransaction,
 } from '../api/tradingJournal.ts'
 import { JournalSummaryChart } from '../components/JournalSummaryChart.tsx'
 import { JournalPeriodControls } from '../components/JournalPeriodControls.tsx'
@@ -47,11 +48,13 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
   const positionSide = readPositionSide(searchParams.get('positionSide'))
   const outcome = readOutcome(searchParams.get('outcome'))
   const eventType = readLedgerEventType(searchParams.get('eventType'))
+  const walletDirection = readWalletDirection(searchParams.get('walletDirection'))
   const historyDateParam = searchParams.get('historyDate') ?? ''
   const historyDate = isValidHistoryDate(historyDateParam) ? historyDateParam : ''
   const historyRange = useMemo(() => historyDateToEpochRange(historyDate), [historyDate])
   const episodePage = readJournalPage(searchParams.get('page'))
   const ledgerPage = readJournalPage(searchParams.get('ledgerPage'))
+  const walletPage = readJournalPage(searchParams.get('walletPage'))
   const summaryRange = useMemo(() => journalSummaryPeriodToEpochRange({
     from: period.from,
     to: period.to,
@@ -70,9 +73,16 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
     ...(historyRange ?? {}),
     eventType,
   }), [eventType, historyRange, ledgerPage])
+  const walletFilters = useMemo<JournalWalletFilters>(() => ({
+    page: walletPage,
+    size: journalPageSize,
+    ...(historyRange ?? {}),
+    direction: walletDirection,
+  }), [historyRange, walletDirection, walletPage])
   const groupBy = searchParams.get('group') === 'week' ? 'week' : 'day'
-  const activeTab = searchParams.get('tab') === 'ledger' ? 'ledger' : 'episodes'
-  const flow = useTradingJournalOverview(episodeFilters, ledgerFilters, summaryRange)
+  const activeTab = searchParams.get('tab') === 'ledger' ? 'ledger'
+    : searchParams.get('tab') === 'wallet' ? 'wallet' : 'episodes'
+  const flow = useTradingJournalOverview(episodeFilters, ledgerFilters, walletFilters, summaryRange)
 
   const updateParams = useCallback((next: Record<string, string | undefined>) => {
     const params = new URLSearchParams(searchParams)
@@ -98,6 +108,11 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
     updateParams({ ledgerPage: String(getLastValidJournalPage(flow.ledger.totalPages)) })
   }, [flow.ledger, ledgerPage, updateParams])
 
+  useEffect(() => {
+    if (!flow.walletTransactions || walletPage <= getLastValidJournalPage(flow.walletTransactions.totalPages)) return
+    updateParams({ walletPage: String(getLastValidJournalPage(flow.walletTransactions.totalPages)) })
+  }, [flow.walletTransactions, updateParams, walletPage])
+
   return (
     <section className={styles.page}>
       <div className={styles.shell}>
@@ -115,27 +130,32 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
             <nav aria-label={t('journal.title')} className={styles.tabs}>
               <button aria-current={activeTab === 'episodes' ? 'page' : undefined} className={activeTab === 'episodes' ? styles.activeTab : undefined} onClick={() => updateParams({ page: undefined, tab: undefined })} type="button">{t('journal.tab.episodes')}</button>
               <button aria-current={activeTab === 'ledger' ? 'page' : undefined} className={activeTab === 'ledger' ? styles.activeTab : undefined} onClick={() => updateParams({ ledgerPage: undefined, tab: 'ledger' })} type="button">{t('journal.tab.ledger')}</button>
+              <button aria-current={activeTab === 'wallet' ? 'page' : undefined} className={activeTab === 'wallet' ? styles.activeTab : undefined} onClick={() => updateParams({ tab: 'wallet', walletPage: undefined })} type="button">{t('journal.tab.wallet')}</button>
             </nav>
             <JournalFilters activeTab={activeTab} eventType={eventType} groupBy={groupBy} historyDate={historyDate}
-              key={[activeTab, eventType, groupBy, historyDate, outcome, positionSide, symbol].join('|')}
+              key={[activeTab, eventType, groupBy, historyDate, outcome, positionSide, symbol, walletDirection].join('|')}
               onApply={(values) => {
                 const historyDateChanged = (values.historyDate ?? '') !== historyDate
                 updateParams({
                   ...values,
                   ...(historyDateChanged
-                    ? { ledgerPage: undefined, page: undefined }
-                    : { [activeTab === 'episodes' ? 'page' : 'ledgerPage']: undefined }),
+                    ? { ledgerPage: undefined, page: undefined, walletPage: undefined }
+                    : { [activeTab === 'episodes' ? 'page' : activeTab === 'ledger' ? 'ledgerPage' : 'walletPage']: undefined }),
                 })
               }}
-              outcome={outcome} positionSide={positionSide} symbol={symbol ?? ''} t={t} />
+              outcome={outcome} positionSide={positionSide} symbol={symbol ?? ''} t={t} walletDirection={walletDirection} />
             {activeTab === 'episodes' ? (
               <EpisodesContent currentPage={episodePage} groupBy={groupBy} locale={locale}
                 onPageChange={(page) => updateParams({ page: page === 1 ? undefined : String(page) })}
                 onRetry={flow.reload} page={flow.episodes} status={flow.contentStatus} t={t} />
-            ) : (
+            ) : activeTab === 'ledger' ? (
               <LedgerContent currentPage={ledgerPage} locale={locale}
                 onPageChange={(page) => updateParams({ ledgerPage: page === 1 ? undefined : String(page) })}
                 onRetry={flow.reload} page={flow.ledger} status={flow.ledgerStatus} t={t} />
+            ) : (
+              <WalletContent currentPage={walletPage} locale={locale}
+                onPageChange={(page) => updateParams({ walletPage: page === 1 ? undefined : String(page) })}
+                onRetry={flow.reload} page={flow.walletTransactions} status={flow.walletStatus} t={t} />
             )}
           </section>
         </main>
@@ -161,6 +181,10 @@ function ConnectionCard({ connection, locale, mutationStatus, onConnect, onDisco
   }
   const syncActive = sync?.status === 'QUEUED' || sync?.status === 'RUNNING'
   const syncProgress = sync?.totalWindows ? Math.round((sync.completedWindows / sync.totalWindows) * 100) : 0
+  const policy = connection ? {
+    tier: connection.journalTier,
+    ...connection.limits,
+  } : null
   return <section className={styles.connectionCard}>
     <header className={styles.cardHeader}>
       <div><h2>{t('journal.connection.title')}</h2></div>
@@ -185,8 +209,19 @@ function ConnectionCard({ connection, locale, mutationStatus, onConnect, onDisco
       <dl className={styles.statusMeta}>
         <div><dt>{t('journal.connection.importFrom')}</dt><dd>{formatDateTime(sync?.from, locale)}</dd></div>
         <div><dt>{t('journal.connection.lastSynced')}</dt><dd>{formatDateTime(connection.lastSyncedAt, locale)}</dd></div>
-        {sync ? <><div><dt>{t('journal.connection.importedFills')}</dt><dd>{sync.importedFills.toLocaleString()}</dd></div><div><dt>{t('journal.connection.importedLedger')}</dt><dd>{sync.importedLedgerEvents.toLocaleString()}</dd></div></> : null}
+        {sync ? <><div><dt>{t('journal.connection.importedFills')}</dt><dd>{sync.importedFills.toLocaleString()}</dd></div><div><dt>{t('journal.connection.importedLedger')}</dt><dd>{sync.importedLedgerEvents.toLocaleString()}</dd></div>
+          {sync.importedDeposits !== undefined ? <div><dt>{t('journal.connection.importedDeposits')}</dt><dd>{sync.importedDeposits.toLocaleString()}</dd></div> : null}
+          {sync.importedWithdrawals !== undefined ? <div><dt>{t('journal.connection.importedWithdrawals')}</dt><dd>{sync.importedWithdrawals.toLocaleString()}</dd></div> : null}</> : null}
       </dl>
+      {policy ? <section className={styles.retentionPolicy} aria-labelledby="journal-retention-policy-title">
+        <header><div><span>{t('journal.connection.policyTitle')}</span><strong id="journal-retention-policy-title">{t(policy.tier === 'FREE' ? 'journal.connection.policyFREE' : 'journal.connection.policyPAID')}</strong></div>
+          <p>{t(policy.tier === 'FREE' ? 'journal.connection.freePolicyNote' : 'journal.connection.paidPolicyNote')}</p></header>
+        <dl>
+          <div><dt>{t('journal.connection.historyPolicy')}</dt><dd>{formatMessage(t('journal.connection.historyYears'), { years: policy.historyYears })}</dd></div>
+          <div><dt>{t('journal.connection.fillPolicy')}</dt><dd>{formatNumber(policy.maxFills, locale)}</dd></div>
+          <div><dt>{t('journal.connection.ledgerPolicy')}</dt><dd>{formatNumber(policy.maxLedgerEvents, locale)}</dd></div>
+        </dl>
+      </section> : null}
       {sync?.windows.length ? <ol className={styles.syncWindows}>
         {sync.windows.map((window, index) => <li data-status={window.status} key={`${window.kind}-${window.from}`}>
           <div><strong>{t(`journal.syncWindow.${window.kind}`)} {index + 1}</strong><span>{formatDateTime(window.from, locale)} – {formatDateTime(window.to, locale)}</span></div>
@@ -230,15 +265,15 @@ function SummaryPanel({ locale, status, summary, t }: {
   </div><JournalSummaryChart locale={locale} summary={summary} t={t} /></section>
 }
 
-function JournalFilters({ activeTab, eventType, groupBy, historyDate, onApply, outcome, positionSide, symbol, t }: {
-  activeTab: 'episodes' | 'ledger'; eventType?: JournalLedgerEventType; groupBy: 'day' | 'week'
+function JournalFilters({ activeTab, eventType, groupBy, historyDate, onApply, outcome, positionSide, symbol, t, walletDirection }: {
+  activeTab: 'episodes' | 'ledger' | 'wallet'; eventType?: JournalLedgerEventType; groupBy: 'day' | 'week'
   historyDate: string
   onApply: (values: Record<string, string | undefined>) => void; outcome?: JournalResult
-  positionSide?: JournalEpisodePositionSide; symbol: string; t: Translator
+  positionSide?: JournalEpisodePositionSide; symbol: string; t: Translator; walletDirection?: JournalWalletDirection
 }) {
   const [draft, setDraft] = useState({
     eventType: eventType ?? '', group: groupBy, historyDate,
-    outcome: outcome ?? '', positionSide: positionSide ?? '', symbol,
+    outcome: outcome ?? '', positionSide: positionSide ?? '', symbol, walletDirection: walletDirection ?? '',
   })
   const [dateInvalid, setDateInvalid] = useState(false)
   const dateInput = useRef<HTMLInputElement>(null)
@@ -249,9 +284,12 @@ function JournalFilters({ activeTab, eventType, groupBy, historyDate, onApply, o
       outcome: draft.outcome || undefined,
       positionSide: draft.positionSide || undefined,
       symbol: draft.symbol.trim().toUpperCase() || undefined,
-    } : {
+    } : activeTab === 'ledger' ? {
       eventType: draft.eventType || undefined,
       historyDate: nextHistoryDate || undefined,
+    } : {
+      historyDate: nextHistoryDate || undefined,
+      walletDirection: draft.walletDirection || undefined,
     }
   }
   return <form className={styles.filters} noValidate onSubmit={(event) => {
@@ -281,8 +319,10 @@ function JournalFilters({ activeTab, eventType, groupBy, historyDate, onApply, o
       <label className={styles.field}><span>{t('journal.filters.group')}</span><select onChange={(event) => setDraft((value) => ({ ...value, group: event.target.value as 'day' | 'week' }))} value={draft.group}>
         <option value="day">{t('journal.filters.day')}</option><option value="week">{t('journal.filters.week')}</option>
       </select></label>
-    </> : <label className={styles.field}><span>{t('journal.filters.eventType')}</span><select onChange={(event) => setDraft((value) => ({ ...value, eventType: event.target.value }))} value={draft.eventType}>
+    </> : activeTab === 'ledger' ? <label className={styles.field}><span>{t('journal.filters.eventType')}</span><select onChange={(event) => setDraft((value) => ({ ...value, eventType: event.target.value }))} value={draft.eventType}>
       <option value="">{t('journal.filters.all')}</option><option value="FUNDING_FEE">{t('journal.ledger.FUNDING_FEE')}</option><option value="FUTURES_WALLET_TRANSFER">{t('journal.ledger.FUTURES_WALLET_TRANSFER')}</option><option value="OTHER">{t('journal.ledger.OTHER')}</option>
+    </select></label> : <label className={styles.field}><span>{t('journal.wallet.direction')}</span><select onChange={(event) => setDraft((value) => ({ ...value, walletDirection: event.target.value }))} value={draft.walletDirection}>
+      <option value="">{t('journal.filters.all')}</option><option value="DEPOSIT">{t('journal.wallet.DEPOSIT')}</option><option value="WITHDRAWAL">{t('journal.wallet.WITHDRAWAL')}</option>
     </select></label>}
     <div className={styles.filterActions}>
       {draft.historyDate ? <button className={styles.textButton} onClick={() => {
@@ -347,6 +387,30 @@ function LedgerContent({ currentPage, locale, onPageChange, onRetry, page, statu
   </>
 }
 
+function WalletContent({ currentPage, locale, onPageChange, onRetry, page, status, t }: {
+  currentPage: number; locale: Locale; onPageChange: (page: number) => void; onRetry: () => void
+  page: JournalPage<JournalWalletTransaction> | null; status: 'loading' | 'success' | 'empty' | 'error'; t: Translator
+}) {
+  if (status === 'loading') return <Skeleton count={3} label={t('journal.wallet.loading')} />
+  if (status === 'error') return <State title={t('journal.wallet.errorTitle')} description={t('journal.wallet.errorDescription')} onRetry={onRetry} t={t} />
+  return <>
+    <header className={styles.contentHeading}><div><h2>{t('journal.wallet.title')}</h2><p>{t('journal.wallet.description')}</p></div></header>
+    <p className={styles.walletPrivacyNote}>{t('journal.wallet.privacy')}</p>
+    {page?.items.length ? <div className={styles.walletList}>{page.items.map((item) => <article className={styles.walletItem} key={item.id}>
+      <header><span className={styles.badge} data-direction={item.direction}>{t(`journal.wallet.${item.direction}`)}</span><strong>{formatNumber(item.amount, locale)} {item.asset}</strong></header>
+      <dl>
+        <div><dt>{t('journal.wallet.fee')}</dt><dd>{item.withdrawalFee === null ? '—' : `${formatNumber(item.withdrawalFee, locale)} ${item.asset}`}</dd></div>
+        <div><dt>{t('journal.wallet.network')}</dt><dd>{item.network ?? '—'}</dd></div>
+        <div><dt>{t('journal.wallet.status')}</dt><dd>{t(`journal.wallet.status.${item.status}`)}</dd></div>
+        <div><dt>{t('journal.wallet.occurredAt')}</dt><dd><time dateTime={item.occurredAt}>{formatDateTime(item.occurredAt, locale)}</time></dd></div>
+        <div><dt>{t('journal.wallet.completedAt')}</dt><dd>{item.completedAt ? <time dateTime={item.completedAt}>{formatDateTime(item.completedAt, locale)}</time> : '—'}</dd></div>
+      </dl>
+    </article>)}</div> : <div className={styles.state}><p>{t('journal.wallet.empty')}</p></div>}
+    {page ? <JournalPagination ariaLabel={t('journal.wallet.paginationLabel')} currentPage={currentPage}
+      onPageChange={onPageChange} t={t} totalPages={page.totalPages} /> : null}
+  </>
+}
+
 function Skeleton({ count, label }: { count: number; label: string }) { return <div aria-label={label} aria-live="polite" className={styles.skeletonList}>{Array.from({ length: count }, (_, index) => <div className={styles.skeleton} key={index} />)}</div> }
 function State({ description, onRetry, t, title }: { description: string; onRetry?: () => void; t: Translator; title: string }) { return <div className={styles.state} role="status"><strong>{title}</strong><p>{description}</p>{onRetry ? <button className={styles.secondaryButton} onClick={onRetry} type="button">{t('journal.episodes.retry')}</button> : null}</div> }
 
@@ -362,7 +426,11 @@ function groupEpisodes(episodes: JournalEpisode[], groupBy: 'day' | 'week', loca
 function readPositionSide(value: string | null): JournalEpisodePositionSide | undefined { return value === 'BOTH' || value === 'LONG' || value === 'SHORT' ? value : undefined }
 function readOutcome(value: string | null): JournalResult | undefined { return value === 'PROFIT' || value === 'LOSS' || value === 'BREAKEVEN' ? value : undefined }
 function readLedgerEventType(value: string | null): JournalLedgerEventType | undefined { return value === 'FUNDING_FEE' || value === 'FUTURES_WALLET_TRANSFER' || value === 'OTHER' ? value : undefined }
+function readWalletDirection(value: string | null): JournalWalletDirection | undefined { return value === 'DEPOSIT' || value === 'WITHDRAWAL' ? value : undefined }
 function formatDateTime(value: string | null | undefined, locale: Locale) { return value ? new Intl.DateTimeFormat(locale === 'ko' ? 'ko-KR' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—' }
 function formatNumber(value: number, locale: Locale) { return new Intl.NumberFormat(locale === 'ko' ? 'ko-KR' : 'en-US', { maximumFractionDigits: 8 }).format(value) }
 function formatOptionalNumber(value: number | null, locale: Locale) { return value === null ? '—' : formatNumber(value, locale) }
 function formatSigned(value: number, locale: Locale) { return new Intl.NumberFormat(locale === 'ko' ? 'ko-KR' : 'en-US', { maximumFractionDigits: 2, signDisplay: 'always' }).format(value) }
+function formatMessage(message: string, values: Record<string, string | number>) {
+  return Object.entries(values).reduce((result, [key, value]) => result.replace(`{${key}}`, String(value)), message)
+}

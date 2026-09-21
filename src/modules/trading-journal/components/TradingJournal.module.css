@@ -54,6 +54,16 @@
 .syncWindows span { color: #71869c; font-size: .68rem; overflow-wrap: anywhere; }
 .windowStatus { justify-items: end; text-align: right; }
 .windowStatus code { color: #fda4af; font-size: .68rem; overflow-wrap: anywhere; }
+.retentionPolicy { display: grid; gap: 12px; padding: 15px; border: 1px solid rgba(94, 234, 212, .16); border-radius: 14px; background: rgba(45, 212, 191, .045); }
+.retentionPolicy header { display: flex; justify-content: space-between; gap: 18px; align-items: start; }
+.retentionPolicy header span, .retentionPolicy header strong { display: block; }
+.retentionPolicy header span { margin-bottom: 4px; color: #7690a6; font-size: .7rem; text-transform: uppercase; }
+.retentionPolicy header strong { color: #d9fbf5; }
+.retentionPolicy header p { max-width: 560px; margin: 0; color: #8da6b9; font-size: .76rem; line-height: 1.5; }
+.retentionPolicy dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin: 0; }
+.retentionPolicy dl div { padding: 10px 12px; border-radius: 10px; background: rgba(2, 12, 22, .36); }
+.retentionPolicy dt { margin-bottom: 5px; color: #71869c; font-size: .7rem; }
+.retentionPolicy dd { margin: 0; color: #d9e6f2; font-size: .84rem; font-weight: 800; }
 
 .connectionForm, .filters { display: grid; gap: 14px; }
 .connectionForm { grid-template-columns: 1fr 1fr auto; align-items: end; }
@@ -167,6 +177,18 @@
 .ledgerItem p, .ledgerItem time { margin: 0; color: #7f94aa; font-size: .78rem; }
 .ledgerAmount { grid-row: 1 / span 2; grid-column: 2; align-self: center; font-weight: 900; }
 
+.walletPrivacyNote { margin: 0 20px 16px; padding: 12px 14px; border-left: 2px solid rgba(56, 189, 248, .52); background: rgba(56, 189, 248, .04); color: #8fa7bc; font-size: .8rem; line-height: 1.55; }
+.walletList { display: grid; gap: 10px; padding: 8px 20px 24px; }
+.walletItem { display: grid; gap: 14px; padding: 17px; border: 1px solid rgba(148, 196, 231, .12); border-radius: 14px; background: rgba(255, 255, 255, .018); }
+.walletItem header { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.walletItem header strong { color: #e4f3ff; font-size: 1.05rem; }
+.walletItem .badge[data-direction='DEPOSIT'] { background: rgba(52, 211, 153, .1); color: #6ee7b7; }
+.walletItem .badge[data-direction='WITHDRAWAL'] { background: rgba(251, 113, 133, .1); color: #fda4af; }
+.walletItem dl { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.walletItem dl div { min-width: 0; }
+.walletItem dt { margin-bottom: 4px; color: #71869c; font-size: .7rem; }
+.walletItem dd { margin: 0; color: #c6d5e4; font-size: .8rem; overflow-wrap: anywhere; }
+
 .detailHero { display: grid; gap: 20px; padding: 24px; }
 .detailTopline { display: flex; justify-content: space-between; gap: 18px; align-items: start; }
 .detailTopline h1 { margin: 6px 0 0; color: #edf5ff; font-size: clamp(1.8rem, 4vw, 2.8rem); }
@@ -236,6 +258,7 @@
   .episodeAction { justify-items: start; }
   .detailMetrics { grid-template-columns: repeat(3, 1fr); }
   .actionSummary { grid-template-columns: repeat(3, 1fr); }
+  .walletItem dl { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 @media (max-width: 760px) {
@@ -244,6 +267,7 @@
   .hero, .cardHeader, .detailTopline, .eventHeader, .periodHeading { display: grid; }
   .securityNote { max-width: none; }
   .connectionStatus, .summaryPanel { grid-template-columns: 1fr; }
+  .retentionPolicy header { display: grid; }
   .syncWindows { grid-template-columns: 1fr; }
   .summaryChart { border-left: 0; border-top: 1px solid rgba(178, 209, 236, .1); }
   .summaryGrid { grid-template-columns: 1fr 1fr; }
@@ -261,6 +285,7 @@
 
 @media (max-width: 480px) {
   .connectionForm, .filters, .summaryGrid, .detailMetrics, .customPeriodForm { grid-template-columns: 1fr; }
+  .retentionPolicy dl { grid-template-columns: 1fr; }
   .connectionForm button, .filterActions button { width: 100%; }
   .filterActions { display: grid; gap: 8px; }
   .pagination { justify-content: flex-start; overflow-x: auto; padding-bottom: 22px; }
@@ -275,6 +300,7 @@
   .chartCanvas { height: 300px; }
   .markerItem { width: 100%; }
   .continuationLegend { width: 100%; }
+  .walletItem dl { grid-template-columns: 1fr 1fr; }
 }
 
 @media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
