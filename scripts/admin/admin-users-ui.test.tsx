@@ -69,7 +69,7 @@ test('admin effective paid is explained even when the configured tier is explici
   api.getEntitlement.mockResolvedValue({ ...noSettingEntitlement, userId: 1, configuredTier: 'FREE' })
   render(<MemoryRouter initialEntries={['/admin/users?userId=1']}><AdminUsersPage {...props} /></MemoryRouter>)
   expect(await screen.findByText('admin@example.com')).toBeTruthy()
-  expect(screen.getByText(/ADMIN 사용자는 설정된 등급과 관계없이/)).toBeTruthy()
+  expect(await screen.findByText(/ADMIN 사용자는 설정된 등급과 관계없이/)).toBeTruthy()
   expect(screen.getByText('설정된 등급').parentElement?.textContent).toContain('FREE')
   expect(screen.getByText('현재 적용 등급').parentElement?.textContent).toContain('PAID')
 })
