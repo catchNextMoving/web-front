@@ -178,6 +178,29 @@ test('detail adapter maps the concrete chart record and preserves exact fill mil
   expect(detail.note).toBe('')
 })
 
+test('detail requests only presentation charts while preserving original fills', async () => {
+  const rawEvent = legacyEvent(1, 7001, 'INITIAL_ENTRY', 1_789_691_402_123, 60_100, 0.1, 0.1)
+  mocks.fetchSessionWithTimeout.mockResolvedValue(Response.json({
+    episode: wireEpisode,
+    events: [{ ...rawEvent, charts: {} }],
+    actions: [{
+      id: '4102:1-1', sequence: 1, type: 'INITIAL_ENTRY', orderId: 7001, fillCount: 1,
+      totalAllocatedQuantity: 0.1, weightedAveragePrice: 60_100,
+      summedAllocatedRealizedPnl: 0, summedAllocatedCommission: 0,
+      firstExecutedAtEpochMs: rawEvent.fill.executedAtEpochMs,
+      lastExecutedAtEpochMs: rawEvent.fill.executedAtEpochMs,
+      positionQuantityAfter: 0.1, aggregated: false, representativeEventSequence: 1,
+      charts: rawEvent.charts,
+    }],
+  }))
+
+  const detail = await tradingJournalHttpClient.getEpisode('4102')
+  const url = new URL(String(mocks.fetchSessionWithTimeout.mock.calls[0][0]), 'https://example.test')
+  expect(url.searchParams.get('includeEventCharts')).toBe('false')
+  expect(detail.events[0].fills).toHaveLength(1)
+  expect(detail.events[0].charts).toHaveLength(1)
+})
+
 test('legacy fill events aggregate consecutive same-order exits while keeping distinct partial exits', () => {
   const sameSecond = 1_789_691_500_000
   const detail = adaptEpisodeDetail({

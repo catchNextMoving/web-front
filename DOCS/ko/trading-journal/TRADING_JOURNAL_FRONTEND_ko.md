@@ -32,7 +32,7 @@
 | `GET` | `/episodes?page=1&size=10&from=&to=&symbol=&positionSide=&outcome=&important=&visibility=` | 숫자 페이지 기반 포지션 목록. 기본 `visibility=VISIBLE`, 중요 보기 `important=true`, 숨김 보기 `visibility=HIDDEN` |
 | `GET` | `/episodes?from=&to=&limit=10&cursor=&...&visibility=HIDDEN` | 날짜/주 그룹 안의 숨김 거래를 조회하는 legacy cursor 목록. 숫자 `page/size`와 섞지 않음 |
 | `GET` | `/episodes/hidden-counts?...&groupTimeZone=` | 현재 포지션 필터와 동일한 조건의 숨김 거래를 브라우저 IANA timezone의 진입일별로 집계 |
-| `GET` | `/episodes/{id}` | 이벤트와 timeframe별 차트 |
+| `GET` | `/episodes/{id}?includeEventCharts=false` | 원본 fill과 표시용 action 차트. 원본 이벤트 차트는 전송하지 않음 |
 | `PATCH` | `/episodes/{id}` | `important`/`hidden` 부분 업데이트와 중요 거래 사용량 수신 |
 | `PATCH` | `/episodes/{id}/memo` | `{"memo":"..."}`, 최대 4,000자, 성공 `204` |
 | `GET` | `/summary?from={epochMs}&to={epochMs}` | 기간 집계와 일별 누적 변화 |

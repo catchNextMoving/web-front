@@ -490,7 +490,9 @@ export const tradingJournalHttpClient: TradingJournalClient = {
     }))
   },
   async getEpisode(id, signal) {
-    return adaptEpisodeDetail(await requestJson<WireEpisodeDetail>(`/episodes/${encodeURIComponent(id)}`, { signal }))
+    return adaptEpisodeDetail(await requestJson<WireEpisodeDetail>(
+      `/episodes/${encodeURIComponent(id)}?includeEventCharts=false`, { signal },
+    ))
   },
   saveNote: (id, note) => requestVoid(`/episodes/${encodeURIComponent(id)}/memo`, {
     body: JSON.stringify({ memo: note }), headers: { 'content-type': 'application/json' }, method: 'PATCH',
