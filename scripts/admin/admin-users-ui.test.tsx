@@ -41,7 +41,7 @@ test('search, selection, target confirmation, validation, and entitlement save s
   await visitor.click(screen.getByRole('button', { name: /권한 관리 · trader@example.com · ID 108/ }))
   expect(await screen.findByText('설정 없음')).toBeTruthy()
   expect(screen.getByRole('heading', { name: '선택한 사용자' }).parentElement?.textContent).toContain('ID 108')
-  expect(screen.getByText(/다음 동기화에서 최근 3년을 backfill/)).toBeTruthy()
+  expect(screen.getByText(/무료·유료 플랜 모두 최근 3년·체결 50,000건·금융 이벤트 100,000건/)).toBeTruthy()
 
   await visitor.selectOptions(screen.getByLabelText('설정할 매매일지 등급'), 'PAID')
   fireEvent.change(screen.getByLabelText('적용 시작 시각 (선택)'), { target: { value: '2026-10-01T10:00' } })

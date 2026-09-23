@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import type { Locale } from '../../../shared/i18n/schema'
 import type { Translator } from '../../../shared/types'
 import type {
@@ -15,6 +15,7 @@ import {
   type JournalHiddenGroupScope,
 } from '../model/journalEpisodeGroups.ts'
 import { formatJournalPrice } from '../model/formatJournalPrice.ts'
+import { formatJournalHoldingDuration } from '../model/formatJournalHoldingDuration.ts'
 import { formatJournalDateTime } from '../model/journalTimeZone.ts'
 import type {
   JournalEpisodeMutationFeedback,
@@ -23,9 +24,11 @@ import type {
 } from '../model/journalOverviewTypes.ts'
 import { JournalPagination } from './JournalPagination.tsx'
 import { JournalEpisodeFlagActions } from './JournalEpisodeFlagActions.tsx'
+import { JournalEpisodePreview } from './JournalEpisodePreview.tsx'
 import styles from './TradingJournal.module.css'
 
 export type JournalEpisodeMode = 'visible' | 'important' | 'hidden'
+export type EpisodeViewMode = 'compact' | 'detailed'
 
 type JournalEpisodeListProps = {
   currentPage: number
@@ -50,12 +53,13 @@ type JournalEpisodeListProps = {
   previousEpisodesStatus: JournalLoadStatus
   status: JournalLoadStatus
   t: Translator
+  viewMode: EpisodeViewMode
 }
 
 export function JournalEpisodeList({ currentPage, episodeMode, feedback, groupBy, hiddenCounts, hiddenCountsStatus,
   hiddenGroupScopeKey, hiddenGroups, groupTimeZone, hasDateFilter, locale, onLoadHiddenGroup, onPageChange, onRetry,
   onShowHidden, onUpdate, page,
-  pendingEpisodeIds, previousEpisodes, previousEpisodesStatus, status, t }: JournalEpisodeListProps) {
+  pendingEpisodeIds, previousEpisodes, previousEpisodesStatus, status, t, viewMode }: JournalEpisodeListProps) {
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => new Set())
   if (status === 'loading') return <EpisodeSkeleton label={t('journal.episodes.loading')} />
   if (status === 'error') return <EpisodeState title={t('journal.episodes.errorTitle')}
@@ -77,7 +81,6 @@ export function JournalEpisodeList({ currentPage, episodeMode, feedback, groupBy
   if (!groups.length) return <EpisodeState title={t('journal.episodes.emptyTitle')}
     description={t('journal.episodes.emptyDescription')} t={t} />
   return <>
-    <header className={styles.contentHeading}><div><h2>{t(episodeMode === 'hidden' ? 'journal.hidden.title' : 'journal.episodes.title')}</h2></div></header>
     {feedback ? <p aria-live="polite" className={styles.episodeFeedback} data-error={feedback !== 'success'} role={feedback === 'success' ? 'status' : 'alert'}>
       {t(feedback === 'limit' ? 'journal.flags.limitError' : feedback === 'error' ? 'journal.flags.error' : 'journal.flags.saved')}
     </p> : null}
@@ -91,9 +94,15 @@ export function JournalEpisodeList({ currentPage, episodeMode, feedback, groupBy
       const hiddenGroup = hiddenGroups[stateKey]
       const panelId = `journal-hidden-${groupBy}-${group.key}`
       return <section className={styles.episodeGroup} key={group.key}>
-        <h3 className={styles.groupLabel}>{group.label}</h3>
-        {group.episodes.map((episode) => <EpisodeCard episode={episode} groupTimeZone={groupTimeZone} key={episode.id} locale={locale}
-          onUpdate={onUpdate} pending={pendingEpisodeIds.has(episode.id)} t={t} />)}
+        {viewMode === 'compact' ? <div className={styles.compactGroupHeading}><h3 className={styles.groupLabel}>{group.label}</h3>
+          <span>{t('journal.episodes.entryNotional')}</span>
+          <span>{t('journal.episodes.timeRange')}</span><span>{t('journal.episodes.holding')}</span><span>{t('journal.episodes.priceRange')}</span>
+          <span>{t('journal.episodes.netPnl')}</span><span aria-hidden="true" />
+        </div> : <h3 className={styles.groupLabel}>{group.label}</h3>}
+        <div className={viewMode === 'compact' ? styles.compactRows : styles.episodeRows}>
+          {group.episodes.map((episode) => <EpisodeCard episode={episode} groupTimeZone={groupTimeZone} key={episode.id} locale={locale}
+            onUpdate={onUpdate} pending={pendingEpisodeIds.has(episode.id)} t={t} viewMode={viewMode} />)}
+        </div>
         {episodeMode !== 'hidden' && hiddenCount > 0 ? <div className={styles.hiddenGroup}>
           <button
             aria-controls={panelId}
@@ -119,7 +128,7 @@ export function JournalEpisodeList({ currentPage, episodeMode, feedback, groupBy
                 hiddenGroup.collection?.nextCursor ?? undefined,
               )} type="button">{t('journal.episodes.retry')}</button></p> : null}
             {hiddenGroup?.collection?.items.map((episode) => <EpisodeCard episode={episode} groupTimeZone={groupTimeZone} key={episode.id} locale={locale}
-              onUpdate={onUpdate} pending={pendingEpisodeIds.has(episode.id)} t={t} />)}
+              onUpdate={onUpdate} pending={pendingEpisodeIds.has(episode.id)} t={t} viewMode={viewMode} />)}
             {hiddenGroup?.collection?.hasMore && hiddenGroup.collection.nextCursor ? <button className={styles.secondaryButton} disabled={hiddenGroup.status === 'loading'}
               onClick={() => void onLoadHiddenGroup(stateKey, hiddenGroup.range, hiddenGroup.collection?.nextCursor ?? undefined)} type="button">
               {t('journal.hidden.more')}
@@ -133,44 +142,79 @@ export function JournalEpisodeList({ currentPage, episodeMode, feedback, groupBy
   </>
 }
 
-function EpisodeCard({ episode, groupTimeZone, locale, onUpdate, pending, t }: {
+function EpisodeCard({ episode, groupTimeZone, locale, onUpdate, pending, t, viewMode }: {
   episode: JournalEpisode
   groupTimeZone: string
   locale: Locale
   onUpdate: (id: string, input: JournalEpisodeUpdate) => Promise<boolean>
   pending: boolean
   t: Translator
+  viewMode: EpisodeViewMode
 }) {
   const navigate = useNavigate()
-  const openEpisode = () => navigate(`/trading-journal/${episode.id}`)
+  const location = useLocation()
+  const openEpisode = () => navigate(`/trading-journal/${episode.id}`, {
+    state: { returnTo: `${location.pathname}${location.search}` },
+  })
   const handleCardKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.currentTarget !== event.target || (event.key !== 'Enter' && event.key !== ' ')) return
     event.preventDefault()
     openEpisode()
   }
+  if (viewMode === 'compact') return <article aria-label={`${episode.symbol} · ${t('journal.episodes.open')}`}
+    className={`${styles.episodeCard} ${styles.compactCard}`} onClick={openEpisode} onKeyDown={handleCardKeyDown} role="link" tabIndex={0}>
+    <div className={styles.compactIdentity}>
+      <div className={styles.compactSymbol}><h3>{episode.symbol}</h3>
+        <span className={styles.badge} data-side={episode.direction}>{t(`journal.side.${episode.direction}`)}</span>
+        <span className={styles.badge} data-result={episode.closedAt === null ? 'UNREALIZED' : episode.result}>
+          {episode.closedAt === null ? t('journal.episodes.unrealized') : episode.result ? t(`journal.result.${episode.result}`) : '-'}
+        </span>
+      </div>
+    </div>
+    <div className={styles.compactNotional}><span className={styles.compactNotionalLabel}>{t('journal.episodes.entryNotional')}</span>
+      <strong>{formatEntryNotional(episode, locale)}</strong></div>
+    <div className={styles.compactRange}><time dateTime={episode.openedAt}>{formatCompactTimestamp(episode.openedAt, locale, groupTimeZone)}</time>
+      <span aria-hidden="true">→</span>{episode.closedAt ? <time dateTime={episode.closedAt}>{formatCompactTimestamp(episode.closedAt, locale, groupTimeZone)}</time> : <span>-</span>}</div>
+    <div className={styles.holdingDuration}>{formatJournalHoldingDuration(episode.openedAt, episode.closedAt, t)}</div>
+    <div className={styles.compactRange}><span>{formatJournalPrice(episode.averageEntryPrice, locale)}</span><span aria-hidden="true">→</span><span>{episode.closedAt ? formatJournalPrice(episode.averageExitPrice, locale) : '-'}</span></div>
+    <strong className={`${styles.compactPnl} ${episode.closedAt && episode.netPnl > 0 ? styles.positive : episode.closedAt && episode.netPnl < 0 ? styles.negative : ''}`}>
+      {episode.closedAt ? `${formatSigned(episode.netPnl, locale)} ${episode.pnlAsset}` : '-'}
+    </strong>
+    <JournalEpisodeFlagActions hidden={episode.hidden} important={episode.important}
+      onUpdate={(input) => onUpdate(episode.id, input)} pending={pending} t={t} />
+  </article>
   return <article aria-label={`${episode.symbol} · ${t('journal.episodes.open')}`} className={styles.episodeCard}
     onClick={openEpisode} onKeyDown={handleCardKeyDown} role="link" tabIndex={0}>
     <div className={styles.episodeIdentity}>
-      <div><h3>{episode.symbol}</h3><span className={styles.badge} data-side={episode.direction}>{t(`journal.side.${episode.direction}`)}</span></div>
-      <div className={styles.episodeStateBadges}>
+      <div className={styles.episodeSymbolRow}><span aria-hidden="true" className={styles.symbolAvatar}>{episode.symbol.slice(0, 1)}</span>
+        <h3>{episode.symbol}</h3><span className={styles.badge} data-side={episode.direction}>{t(`journal.side.${episode.direction}`)}</span>
         {episode.closedAt === null
           ? <span className={styles.badge} data-result="UNREALIZED">{t('journal.episodes.unrealized')}</span>
-          : <span className={styles.badge} data-result={episode.result}>{t(`journal.result.${episode.result}`)}</span>}
-        {episode.important ? <span className={styles.importantBadge}>★ {t('journal.flags.important')}</span> : null}
+          : <span className={styles.badge} data-result={episode.result}>{episode.result ? t(`journal.result.${episode.result}`) : '-'}</span>}
+      </div>
+      <div className={styles.episodeStateBadges}>
         {episode.hidden ? <span className={styles.hiddenBadge}>{t('journal.flags.hidden')}</span> : null}
       </div>
+      <dl className={styles.episodePriceGrid}>
+        <div><dt>{t('journal.episodes.openedAt')}</dt><dd title={formatJournalDateTime(episode.openedAt, locale, groupTimeZone)}>{formatClock(episode.openedAt, locale, groupTimeZone)}</dd></div>
+        <div><dt>{t('journal.episodes.closedAt')}</dt><dd title={formatJournalDateTime(episode.closedAt, locale, groupTimeZone)}>{episode.closedAt ? formatClock(episode.closedAt, locale, groupTimeZone, episode.openedAt) : '-'}</dd></div>
+        <div><dt>{t('journal.episodes.holding')}</dt><dd>{formatJournalHoldingDuration(episode.openedAt, episode.closedAt, t)}</dd></div>
+        <div><dt>{t('journal.episodes.entryPrice')}</dt><dd>{formatJournalPrice(episode.averageEntryPrice, locale)}</dd></div>
+        <div><dt>{t('journal.episodes.exitPrice')}</dt><dd>{episode.closedAt ? formatJournalPrice(episode.averageExitPrice, locale) : '-'}</dd></div>
+      </dl>
+      <dl className={styles.episodeMinorMetrics}>
+        <div><dt>{t('journal.episodes.realizedPnl')}</dt><dd>{formatSigned(episode.realizedPnl, locale)}</dd></div>
+        <div><dt>{t('journal.episodes.fee')}</dt><dd>{formatSigned(-Math.abs(episode.fee), locale)}</dd></div>
+        <div><dt>{t('journal.episodes.entryNotional')}</dt><dd>{formatEntryNotional(episode, locale)}</dd></div>
+      </dl>
+    </div>
+    <JournalEpisodePreview groupTimeZone={groupTimeZone} locale={locale} preview={episode.preview} t={t} />
+    <div className={styles.episodeResult}>
       <JournalEpisodeFlagActions hidden={episode.hidden} important={episode.important}
         onUpdate={(input) => onUpdate(episode.id, input)} pending={pending} t={t} />
+      <div className={styles.episodeAction}><span>{t('journal.episodes.netPnl')}</span><strong className={episode.closedAt && episode.netPnl > 0 ? styles.positive : episode.closedAt && episode.netPnl < 0 ? styles.negative : undefined}>{episode.closedAt ? `${formatSigned(episode.netPnl, locale)} ${episode.pnlAsset}` : '-'}</strong></div>
+      <div className={styles.episodeResultFoot}><span>{t('journal.episodes.fills')} {episode.fillCount}</span><span>{t('journal.episodes.funding')} {formatSigned(episode.funding, locale)}</span></div>
     </div>
-    <dl className={styles.episodeTimes}>
-      <div><dt>{t('journal.episodes.openedAt')}</dt><dd>{formatJournalDateTime(episode.openedAt, locale, groupTimeZone)}</dd></div><div><dt>{t('journal.episodes.closedAt')}</dt><dd>{formatJournalDateTime(episode.closedAt, locale, groupTimeZone)}</dd></div>
-      <div><dt>{t('journal.episodes.entryPrice')}</dt><dd>{formatJournalPrice(episode.averageEntryPrice, locale)}</dd></div><div><dt>{t('journal.episodes.exitPrice')}</dt><dd>{formatJournalPrice(episode.averageExitPrice, locale)}</dd></div>
-    </dl>
-    <dl className={styles.episodeNumbers}>
-      <div><dt>{t('journal.episodes.realizedPnl')}</dt><dd>{formatSigned(episode.realizedPnl, locale)}</dd></div><div><dt>{t('journal.episodes.fee')}</dt><dd>{formatSigned(-Math.abs(episode.fee), locale)}</dd></div>
-      <div><dt>{t('journal.episodes.funding')}</dt><dd>{formatSigned(episode.funding, locale)}</dd></div><div><dt>{t('journal.episodes.fills')}</dt><dd>{episode.fillCount}</dd></div>
-    </dl>
-    <div className={styles.episodeAction}><span>{t('journal.episodes.netPnl')}</span><strong className={episode.netPnl > 0 ? styles.positive : episode.netPnl < 0 ? styles.negative : undefined}>{formatSigned(episode.netPnl, locale)} {episode.pnlAsset}</strong></div>
     {episode.notePreview ? <p className={styles.notePreview}>{episode.notePreview}</p> : null}
   </article>
 }
@@ -196,6 +240,27 @@ function EpisodeState({ actionLabel, description, onAction, onRetry, t, title }:
 
 function formatSigned(value: number, locale: Locale) {
   return new Intl.NumberFormat(locale === 'ko' ? 'ko-KR' : 'en-US', { maximumFractionDigits: 2, signDisplay: 'always' }).format(value)
+}
+function formatClock(value: string | null, locale: Locale, timeZone: string, compareWith?: string) {
+  if (!value) return '—'
+  const otherDay = compareWith && new Intl.DateTimeFormat('en-CA', {
+    year: 'numeric', month: '2-digit', day: '2-digit', timeZone,
+  }).format(new Date(value)) !== new Intl.DateTimeFormat('en-CA', {
+    year: 'numeric', month: '2-digit', day: '2-digit', timeZone,
+  }).format(new Date(compareWith))
+  return new Intl.DateTimeFormat(locale === 'ko' ? 'ko-KR' : 'en-US', {
+    ...(otherDay ? { month: 'numeric', day: 'numeric' } : {}),
+    hour: '2-digit', minute: '2-digit', hour12: false, timeZone,
+  }).format(new Date(value))
+}
+function formatCompactTimestamp(value: string, locale: Locale, timeZone: string) {
+  return new Intl.DateTimeFormat(locale === 'ko' ? 'ko-KR' : 'en-US', {
+    month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false, timeZone,
+  }).format(new Date(value))
+}
+function formatEntryNotional(episode: JournalEpisode, locale: Locale) {
+  if (episode.entryNotional === null || !Number.isFinite(episode.entryNotional)) return '—'
+  return `${formatJournalPrice(episode.entryNotional, locale)} ${episode.pnlAsset}`
 }
 function formatMessage(message: string, values: Record<string, string | number>) {
   return Object.entries(values).reduce((result, [key, value]) => result.replace(`{${key}}`, String(value)), message)

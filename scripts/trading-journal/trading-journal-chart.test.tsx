@@ -52,6 +52,8 @@ vi.mock('lightweight-charts', () => ({
 import { createTranslator } from '../../src/app/i18n.ts'
 import { JournalCandlestickChart } from '../../src/modules/trading-journal/components/JournalCandlestickChart.tsx'
 import { JournalSummaryChart } from '../../src/modules/trading-journal/components/JournalSummaryChart.tsx'
+import { JournalEpisodePreview } from '../../src/modules/trading-journal/components/JournalEpisodePreview.tsx'
+import { selectPreviewCandles } from '../../src/modules/trading-journal/model/journalPreviewCandles.ts'
 import { createSummaryAxis, formatSummaryAxisAmount } from '../../src/modules/trading-journal/components/summaryAxis.ts'
 import {
   JOURNAL_CONTINUATION_CANDLE_LIMIT,
@@ -66,6 +68,23 @@ import {
 import type { JournalCandle, JournalEventChart } from '../../src/modules/trading-journal/api/tradingJournal.ts'
 
 const t = createTranslator('ko')
+
+test('focuses the episode preview around nearby fills and draws only one guide for fills in the same candle', () => {
+  const candles: JournalCandle[] = Array.from({ length: 120 }, (_, index) => ({
+    time: index * 300, closeTime: index * 300 + 299, open: 100, high: 101, low: 99, close: 100, volume: 1,
+  }))
+  const entryMarker = { executedAtEpochMs: candles[118].time * 1000, price: 100 }
+  const exitMarker = { executedAtEpochMs: candles[119].time * 1000, price: 100 }
+  const preview = { timeframe: '5m' as const, candles, entryMarker, exitMarker }
+  expect(selectPreviewCandles(preview)).toHaveLength(24)
+  const { container, rerender } = render(<JournalEpisodePreview groupTimeZone="Asia/Seoul" locale="ko" preview={preview} t={t} />)
+  const guides = Array.from(container.querySelectorAll('svg g > line')).slice(-2)
+  expect(Number(guides[1].getAttribute('x1')) - Number(guides[0].getAttribute('x1'))).toBeGreaterThan(20)
+
+  rerender(<JournalEpisodePreview groupTimeZone="Asia/Seoul" locale="ko"
+    preview={{ ...preview, exitMarker: { ...exitMarker, executedAtEpochMs: entryMarker.executedAtEpochMs } }} t={t} />)
+  expect(container.querySelectorAll('svg g > line')).toHaveLength(25)
+})
 
 beforeEach(() => {
   chartMocks.reset()
@@ -264,6 +283,8 @@ test('summary chart keeps its title and endpoint dates inside the SVG axes witho
   expect(labels).toContain('2026. 9. 1.')
   expect(labels).toContain('2026. 9. 30.')
   expect(screen.getByText('누적 변화').closest('svg')).toBe(chart)
+  expect(chart.querySelector('line[x1="1092"][y1="8"]')).not.toBeNull()
+  expect(chart.querySelector('rect[x="18"][y="7"]')).not.toBeNull()
   expect(screen.getByText('2026. 9. 1.').closest('svg')).toBe(chart)
   expect(screen.getByText('2026. 9. 30.').closest('svg')).toBe(chart)
   expect(document.querySelector('[data-tone]')).toBeNull()
@@ -277,6 +298,34 @@ test('summary chart keeps its title and endpoint dates inside the SVG axes witho
   expect(screen.getAllByText('+0.0012 USDT').length).toBeGreaterThanOrEqual(1)
   fireEvent.pointerLeave(chart)
   expect(screen.queryByText('+0.0012 USDT')).toBeNull()
+})
+
+test('summary chart shows both gross wallet transfer directions on the same day', () => {
+  const { container } = render(<JournalSummaryChart locale="ko" summary={{
+    from: '2026-09-01T00:00:00Z', to: '2026-10-01T00:00:00Z', realizedPnl: 0,
+    fee: 0, funding: 0, deposits: 500, withdrawals: 600, netChange: -100,
+    cumulativeChanges: [
+      { at: '2026-09-01T00:00:00Z', realizedPnl: 0, fee: 0, funding: 0, deposits: 500, withdrawals: 500, netChange: 0, value: 0 },
+      { at: '2026-09-02T00:00:00Z', realizedPnl: 0, fee: 0, funding: 0, deposits: 0, withdrawals: 0, netChange: 0, value: 0 },
+      { at: '2026-09-03T00:00:00Z', realizedPnl: 0, fee: 0, funding: 0, deposits: 0, withdrawals: 100, netChange: -100, value: -100 },
+    ],
+  }} t={t} />)
+  const chart = screen.getByRole('img', { name: '누적 순변화액 USDT 차트' })
+  expect(container.querySelectorAll('[data-transfer="deposit"]')).toHaveLength(1)
+  expect(container.querySelectorAll('[data-transfer="withdrawal"]')).toHaveLength(2)
+  expect(chart.getAttribute('aria-description')).toContain('초록색 더하기')
+  expect(container.querySelector('[data-transfer="deposit"]')?.getAttribute('transform')).toMatch(/^translate\(12 /)
+  expect(container.querySelector('[data-transfer="withdrawal"]')?.getAttribute('transform')).toMatch(/^translate\(30 /)
+  fireEvent.focus(chart)
+  fireEvent.keyDown(chart, { key: 'ArrowLeft' })
+  fireEvent.keyDown(chart, { key: 'ArrowLeft' })
+  expect(screen.getByText('선물 지갑 유입')).toBeTruthy()
+  expect(screen.getByText('+500 USDT')).toBeTruthy()
+  expect(screen.getByText('선물 지갑 유출')).toBeTruthy()
+  expect(screen.getByText('-500 USDT')).toBeTruthy()
+  fireEvent.pointerMove(container.querySelectorAll('[data-transfer="withdrawal"]')[1])
+  expect(screen.getByText('2026. 9. 3.')).toBeTruthy()
+  expect(screen.getAllByText('-100 USDT').length).toBeGreaterThanOrEqual(2)
 })
 
 test.each([

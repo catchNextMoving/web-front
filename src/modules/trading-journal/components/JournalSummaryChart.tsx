@@ -19,7 +19,7 @@ export function JournalSummaryChart({ locale, summary, t }: {
   const axis = createSummaryAxis(values)
   const range = axis.max - axis.min
   const viewBoxWidth = 1200
-  const plot = { bottom: 232, left: 12, right: 1074, top: 44 }
+  const plot = { bottom: 232, left: 12, right: 1074, top: 8 }
   const zeroY = plot.bottom - ((0 - axis.min) / range) * (plot.bottom - plot.top)
   const chartPoints = summary.cumulativeChanges.map((point, index) => {
     const x = summary.cumulativeChanges.length === 1
@@ -30,6 +30,10 @@ export function JournalSummaryChart({ locale, summary, t }: {
   })
   const points = chartPoints.map(({ x, y }) => `${x},${y}`).join(' ')
   const activePoint = activeIndex === null ? null : chartPoints[activeIndex] ?? null
+  const activeTransfers = activePoint ? [
+    ...(activePoint.point.deposits > 0 ? [{ direction: 'deposit', label: t('journal.summary.deposits'), amount: activePoint.point.deposits }] : []),
+    ...(activePoint.point.withdrawals > 0 ? [{ direction: 'withdrawal', label: t('journal.summary.withdrawals'), amount: -activePoint.point.withdrawals }] : []),
+  ] : []
 
   function selectNearestPoint(event: PointerEvent<SVGSVGElement>) {
     const bounds = event.currentTarget.getBoundingClientRect()
@@ -49,8 +53,8 @@ export function JournalSummaryChart({ locale, summary, t }: {
     setActiveIndex((current) => Math.max(0, Math.min(chartPoints.length - 1, (current ?? chartPoints.length - 1) + direction)))
   }
 
-  const tooltipWidth = 220
-  const tooltipHeight = 60
+  const tooltipWidth = activeTransfers.length ? 300 : 220
+  const tooltipHeight = 60 + activeTransfers.length * 22
   const tooltipX = activePoint
     ? activePoint.x > (plot.left + plot.right) / 2 ? activePoint.x - tooltipWidth - 14 : activePoint.x + 14
     : 0
@@ -62,6 +66,7 @@ export function JournalSummaryChart({ locale, summary, t }: {
     <figure className={styles.summaryChart}>
       <svg
         aria-label={t('journal.summary.chartAria')}
+        aria-description={t('journal.summary.chartTransferLegend')}
         onBlur={() => setActiveIndex(null)}
         onFocus={() => setActiveIndex(chartPoints.length - 1)}
         onKeyDown={moveActivePoint}
@@ -81,13 +86,32 @@ export function JournalSummaryChart({ locale, summary, t }: {
             <stop offset="1" stopColor="#5eead4" />
           </linearGradient>
         </defs>
-        <text className={styles.summaryChartTitle} x={plot.left} y="24">{t('journal.summary.chart')}</text>
         {axis.ticks.map((tick) => {
           const y = plot.bottom - ((tick - axis.min) / range) * (plot.bottom - plot.top)
           return <line className={tick === 0 ? styles.zeroLine : styles.summaryGridLine} key={`grid-${tick}`} x1={plot.left} x2={plot.right} y1={y} y2={y} />
         })}
         <polygon fill="url(#journal-area)" points={`${plot.left},${zeroY} ${points} ${plot.right},${zeroY}`} />
         <polyline className={styles.summaryLine} points={points} />
+        {chartPoints.map(({ point, x, y }, index) => {
+          const hasDeposit = point.deposits > 0
+          const hasWithdrawal = point.withdrawals > 0
+          if (!hasDeposit && !hasWithdrawal) return null
+          const both = hasDeposit && hasWithdrawal
+          const pairOffset = x <= plot.left + 22 ? 0 : x >= plot.right - 22 ? -18 : -9
+          const depositX = both ? x + pairOffset : x
+          const withdrawalX = both ? x + pairOffset + 18 : x
+          return <g key={`transfer-${index}`} onPointerEnter={() => setActiveIndex(index)}
+            onPointerMove={(event) => { event.stopPropagation(); setActiveIndex(index) }}>
+            {hasDeposit ? <g className={styles.summaryTransferDeposit} data-transfer="deposit" transform={`translate(${depositX} ${y})`}>
+              <circle r="7.5" /><path d="M-3 0h6M0-3v6" />
+            </g> : null}
+            {hasWithdrawal ? <g className={styles.summaryTransferWithdrawal} data-transfer="withdrawal" transform={`translate(${withdrawalX} ${y})`}>
+              <circle r="7.5" /><path d="M-3 0h6" />
+            </g> : null}
+          </g>
+        })}
+        <rect className={styles.summaryChartTitleBackground} height="27" rx="5" width="94" x={plot.left + 6} y="7" />
+        <text className={styles.summaryChartTitle} x={plot.left + 14} y="26">{t('journal.summary.chart')}</text>
         <line className={styles.summaryXAxisLine} x1={plot.left} x2={plot.right} y1={plot.bottom} y2={plot.bottom} />
         <line className={styles.summaryAxisLine} x1="1092" x2="1092" y1={plot.top} y2={plot.bottom} />
         {axis.ticks.map((tick) => {
@@ -105,6 +129,10 @@ export function JournalSummaryChart({ locale, summary, t }: {
               <rect height={tooltipHeight} rx="10" width={tooltipWidth} />
               <text className={styles.summaryTooltipDate} x="12" y="22">{formatDate(activePoint.point.at, locale)}</text>
               <text className={styles.summaryTooltipValue} x="12" y="45">{formatSigned(activePoint.point.value, locale)} USDT</text>
+              {activeTransfers.map((transfer, index) => <g className={transfer.direction === 'deposit' ? styles.summaryTooltipDeposit : styles.summaryTooltipWithdrawal} key={transfer.direction}>
+                <text x="12" y={69 + index * 22}>{transfer.label}</text>
+                <text textAnchor="end" x={tooltipWidth - 12} y={69 + index * 22}>{formatSigned(transfer.amount, locale)} USDT</text>
+              </g>)}
             </g>
           </g>
         ) : null}

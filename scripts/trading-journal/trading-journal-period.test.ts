@@ -15,10 +15,25 @@ import {
   journalEpisodeGroupRange,
 } from '../../src/modules/trading-journal/model/journalEpisodeGroups.ts'
 import { formatJournalPrice } from '../../src/modules/trading-journal/model/formatJournalPrice.ts'
+import { formatJournalHoldingDuration } from '../../src/modules/trading-journal/model/formatJournalHoldingDuration.ts'
+import { createTranslator } from '../../src/app/i18n.ts'
 import { formatJournalDateTime, formatJournalExactTime } from '../../src/modules/trading-journal/model/journalTimeZone.ts'
 import type { JournalEpisode } from '../../src/modules/trading-journal/api/tradingJournal.ts'
 
 describe('trading journal period contract', () => {
+  test('formats holding time from exact entry and exit timestamps in both languages', () => {
+    const openedAt = '2026-09-18T00:00:00.000Z'
+    const ko = createTranslator('ko')
+    const en = createTranslator('en')
+    expect(formatJournalHoldingDuration(openedAt, '2026-09-18T00:00:07.000Z', ko)).toBe('7초')
+    expect(formatJournalHoldingDuration(openedAt, '2026-09-18T00:05:10.000Z', ko)).toBe('5분 10초')
+    expect(formatJournalHoldingDuration(openedAt, '2026-09-18T01:05:59.000Z', ko)).toBe('1시간 5분')
+    expect(formatJournalHoldingDuration(openedAt, '2026-09-19T09:36:00.000Z', ko)).toBe('1.4일')
+    expect(formatJournalHoldingDuration(openedAt, '2026-09-19T09:36:00.000Z', en)).toBe('1.4d')
+    expect(formatJournalHoldingDuration(openedAt, null, ko)).toBe('-')
+    expect(formatJournalHoldingDuration(openedAt, '2026-09-17T00:00:00.000Z', ko)).toBe('-')
+  })
+
   test('rounds ordinary prices while preserving significant decimals for small prices', () => {
     expect(formatJournalPrice(8.231654, 'ko')).toBe('8.232')
     expect(formatJournalPrice(0.123654, 'ko')).toBe('0.124')

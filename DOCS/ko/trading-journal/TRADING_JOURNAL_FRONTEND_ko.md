@@ -1,4 +1,4 @@
-# Binance USDⓈ-M 거래일지 프론트엔드
+# Binance USDⓈ-M 매매일지 프론트엔드
 
 ## 상태
 
@@ -11,7 +11,7 @@
 
 ## 경로와 소유권
 
-- `/trading-journal`: 연결·동기화, 거래일지 등급·보존 한도, 기간 요약, 중요/숨김 상태와 서버 필터가 적용된 포지션·원장 이벤트·실제 입출금 목록
+- `/trading-journal`: 연결·동기화, 매매일지 등급·보존 한도, 기간 요약, 연간 거래 캘린더, 중요/숨김 상태가 적용된 포지션 간편/상세 목록, 심볼 손익·원장 이벤트·실제 입출금 목록
 - `/trading-journal/:episodeId`: 중요/숨김 상태, 메모, order 기반 action navigator, 선택 action 공용 차트
 - `src/modules/trading-journal/api`: 확정 wire DTO, adapter, HTTP/fixture client
 - `src/modules/trading-journal/model`: 연결·동기화, 기간 요약, 포지션·숨김 그룹, 원장·입출금 조회 훅과 mutation
@@ -29,13 +29,15 @@
 | `DELETE` | `/connection` | credential 연결 해제. 가져온 데이터와 메모는 유지 |
 | `POST` | `/sync` | `202` sync 시작 |
 | `GET` | `/sync/{syncId}` | `QUEUED/RUNNING` 동안 3초 간격 polling, 서버가 반환한 window 상태 표시 |
-| `GET` | `/episodes?page=1&size=10&from=&to=&symbol=&positionSide=&outcome=&important=&visibility=` | 숫자 페이지 기반 포지션 목록. 기본 `visibility=VISIBLE`, 중요 보기 `important=true`, 숨김 보기 `visibility=HIDDEN` |
+| `GET` | `/episodes?page=1&size=10&from=&to=&symbol=&positionSide=&outcome=&important=&visibility=&includePreview=` | 숫자 페이지 기반 포지션 목록. 간편보기는 preview를 생략하고 상세보기는 `includePreview=true`로 최대 120봉 미리보기를 요청 |
+| `GET` | `/episodes/calendar?year=&groupTimeZone=&symbol=&positionSide=&outcome=&important=&visibility=` | 연간 날짜별 거래 수와 자산별 순손익 및 날짜 조회용 `fromEpochMs/toEpochMs` |
 | `GET` | `/episodes?from=&to=&limit=10&cursor=&...&visibility=HIDDEN` | 날짜/주 그룹 안의 숨김 거래를 조회하는 legacy cursor 목록. 숫자 `page/size`와 섞지 않음 |
 | `GET` | `/episodes/hidden-counts?...&groupTimeZone=` | 현재 포지션 필터와 동일한 조건의 숨김 거래를 브라우저 IANA timezone의 진입일별로 집계 |
 | `GET` | `/episodes/{id}?includeEventCharts=false` | 원본 fill과 표시용 action 차트. 원본 이벤트 차트는 전송하지 않음 |
 | `PATCH` | `/episodes/{id}` | `important`/`hidden` 부분 업데이트와 중요 거래 사용량 수신 |
 | `PATCH` | `/episodes/{id}/memo` | `{"memo":"..."}`, 최대 4,000자, 성공 `204` |
 | `GET` | `/summary?from={epochMs}&to={epochMs}` | 기간 집계와 일별 누적 변화 |
+| `GET` | `/summary/symbols` | 보유 중인 전체 종료 에피소드의 심볼·손익 자산별 총 이익·총 손실·순손익 |
 | `GET` | `/ledger?page=1&size=10&from=&to=&eventType=` | 숫자 페이지 기반 원장 목록. `from/to`는 `historyDate` 선택 시에만 전달 |
 | `GET` | `/wallet-transactions?page=1&size=10&from=&to=&direction=` | 실제 crypto 입출금 목록. `direction`은 `DEPOSIT\|WITHDRAWAL`이며 주소 필드는 응답·화면에 없음 |
 
@@ -43,21 +45,21 @@
 
 기간 요약은 기본 1개월이며 `1개월/3개월/6개월/1년/3년` 프리셋과 사용자 지정 범위를 제공한다. 선택 범위는 `summaryFrom`, `summaryTo`, `summaryRange` URL 상태로 보존하고 최장 3년을 넘지 못한다. UI의 종료일은 포함으로 표시하며 요청 직전에 시작일 UTC 00:00과 종료일 다음 날 UTC 00:00의 exclusive epoch milliseconds로 변환한다. 이 범위는 `/summary`에만 적용하며 목록 요청과 페이지 상태를 바꾸지 않는다.
 
-기간 선택과 기간 요약은 하나의 카드에 배치한다. 프리셋을 누르면 시작일·종료일 입력값도 함께 갱신하며, URL의 기간 쿼리만 바뀔 때는 페이지를 위로 이동시키지 않는다. 요약을 새로 불러오는 동안에는 직전 요약을 유지한다. 누적 변화 차트는 카드 폭을 채우고 제목·양 끝 날짜·오른쪽 USDT 축을 SVG 안에 표시한다. 마우스 또는 키보드 포커스는 가장 가까운 지점을 선택해 날짜와 누적 금액을 보여준다.
+기간 선택과 기간 요약은 하나의 카드에 배치한다. 프리셋을 누르면 시작일·종료일 입력값도 함께 갱신하며, URL의 기간 쿼리만 바뀔 때는 페이지를 위로 이동시키지 않는다. 요약을 새로 불러오는 동안에는 직전 요약을 유지한다. 누적 변화 차트는 카드 폭을 채우고 제목·양 끝 날짜·오른쪽 USDT 축을 SVG 안에 표시한다. 마우스 또는 키보드 포커스는 가장 가까운 지점을 선택해 날짜와 누적 금액을 보여준다. 일별 입금과 출금은 순액으로 합치지 않고 각각 초록·빨강 마커로 표시하며, 같은 날 둘 다 있으면 두 마커와 금액을 따로 보여준다.
 
 포지션·원장·실제 입출금은 기본 전체 기간을 각각 `page`, `ledgerPage`, `walletPage`로 조회하며 한 페이지는 10개다. 활성 탭의 목록만 요청하고 탭으로 돌아오면 해당 목록을 다시 조회한다. 응답의 non-null `items,page,size,totalItems,totalPages,hasPrevious,hasNext`를 화면 페이지 모델로 사용하고 페이지 번호는 `1~10`, `11~20`처럼 최대 10개씩 표시한다. 탭 전환 또는 해당 목록 필터 변경은 대상 페이지를 1로 되돌리고, 세 목록의 페이지는 서로 독립적이다. 서버는 범위를 벗어난 요청 page와 정상 total을 함께 반환하므로 화면은 마지막 유효 페이지 또는 1로 복구한다. 숫자 페이지 요청에는 cursor/limit를 보내지 않는다.
 
-`historyDate`는 요약 범위와 독립적인 매매내역 날짜 URL 상태다. native date picker와 `YYYY-MM-DD` 직접 입력을 지원하고 유효한 날짜는 브라우저 로컬 자정부터 다음 날 로컬 자정 전까지를 exclusive `from/to` epoch milliseconds로 세 목록 API에 전달한다. 날짜 적용·해제는 목록 페이지만 1로 초기화하며, 해제하면 `from/to` 없이 전체 이력을 조회한다. 포지션의 `symbol`, `positionSide(BOTH|LONG|SHORT)`, `outcome(PROFIT|LOSS|BREAKEVEN)`, 원장의 `eventType(FUNDING_FEE|FUTURES_WALLET_TRANSFER|OTHER)`, 입출금의 `walletDirection(DEPOSIT|WITHDRAWAL)`도 URL 상태다.
+`historyDate`는 요약 범위와 독립적인 매매내역 날짜 URL 상태다. 연간 캘린더는 탭 위에 항상 표시하고, 포지션 날짜를 선택하면 캘린더 응답의 exclusive `fromEpochMs/toEpochMs`를 `/episodes`에 전달한다. 캘린더는 요일 전체, 거래 횟수, 해당 날짜의 순손익 부호에 따른 색과 즉시 뜨는 상세 정보를 표시한다. 손익 자산이 섞여 하나의 합계를 낼 수 없는 날짜는 임의로 합산하지 않는다. 다른 탭으로 전환하면 날짜 선택을 해제한다. 원장과 입출금의 날짜 입력은 브라우저 로컬 자정부터 다음 날 로컬 자정까지 exclusive `from/to`를 사용한다. 날짜 적용·해제는 대상 목록 페이지를 1로 초기화한다. 포지션의 `symbol`, `positionSide(BOTH|LONG|SHORT)`, `outcome(PROFIT|LOSS|BREAKEVEN)`, 원장의 `eventType(FUNDING_FEE|FUTURES_WALLET_TRANSFER|OTHER)`, 입출금의 `walletDirection(DEPOSIT|WITHDRAWAL)`도 URL 상태다.
 
-포지션 보기 모드는 `전체 거래`, `중요 거래만 보기`, `숨김 거래`를 URL의 `episodeMode`로 보존한다. 전체 거래는 `visibility=VISIBLE`, 중요 거래는 `important=true&visibility=VISIBLE`, 숨김 거래는 `visibility=HIDDEN`을 사용하며 모드 변경 시 포지션 페이지를 1로 초기화한다. 카드와 상세는 별 아이콘으로 중요 상태를 즉시 전환하고, `거래 표시 메뉴`에서 숨김/숨김 해제를 제공한다. 모든 제어는 레이블·tooltip·별의 `aria-pressed`, menu checkbox의 `aria-checked`, 키보드 Escape 닫기를 제공하며 카드 이동을 막는다. 요청은 서로 독립적인 `PATCH /episodes/{id}`이고 에피소드별 pending 동안 재입력을 막는다. 변경은 먼저 화면에 반영하고 실패 시 이전 상태로 되돌리며, 무료 100개 한도 `409 TRADING_IMPORTANT_EPISODE_LIMIT_EXCEEDED`는 일반 네트워크 오류와 분리해 안내한다. 성공 후 목록과 날짜별 숨김 개수를 다시 조회하고 마지막 카드가 사라져 현재 페이지가 비면 기존 페이지 보정 규칙을 적용한다.
+포지션 보기 모드는 `전체 거래`, `중요 거래만 보기`, `숨김 거래`를 URL의 `episodeMode`로 보존한다. 전체 거래는 `visibility=VISIBLE`, 중요 거래는 `important=true&visibility=VISIBLE`, 숨김 거래는 `visibility=HIDDEN`을 사용하며 모드 변경 시 포지션 페이지를 1로 초기화한다. 별·눈 아이콘만 있는 독립 버튼으로 중요/숨김 상태를 전환하며 두 버튼 모두 접근성 레이블·tooltip·`aria-pressed`를 제공하고 카드 이동을 막는다. 요청은 서로 독립적인 `PATCH /episodes/{id}`이고 에피소드별 pending 동안 재입력을 막는다. 변경은 먼저 화면에 반영하고 실패 시 이전 상태로 되돌리며, 무료 100개 한도 `409 TRADING_IMPORTANT_EPISODE_LIMIT_EXCEEDED`는 일반 네트워크 오류와 분리해 안내한다. 성공 후 목록·캘린더·날짜별 숨김 개수를 다시 조회하고 마지막 카드가 사라져 현재 페이지가 비면 기존 페이지 보정 규칙을 적용한다.
 
-포지션 카드는 포인터·Enter·Space로 바로 상세 경로를 열며, 중요/숨김 버튼은 카드 이동을 막고 해당 동작만 수행한다. 종료 시각이 없는 포지션은 손익 결과 대신 `미실현` 배지를 표시하고, 카드 그룹은 항상 진입 시각을 기준으로 한다.
+`episodeView`는 간편보기·상세보기 상태를 URL에 보존하므로 상세 경로에서 돌아와도 이전 목록 형태가 유지된다. 두 보기는 같은 `/episodes`를 사용하며 총 진입 명목금액 `entryNotional`과 `direction` 기반 롱/숏을 표시한다. 간편보기는 명목금액→진입/종료 시각→진입/종료가→Net PnL 순으로 표시하고, 상세보기는 서버가 내려준 최대 120봉 캔들 미리보기 및 5m/1h/4h/1d/1w 봉 간격을 표시한다. 열린 거래는 종료·종료가·최종 손익을 `-`로 표시한다. 보유 시간은 프론트에서 진입/종료 시각의 차이로 계산해, 1시간 미만은 초까지, 1시간 이상은 분까지, 1일 이상은 소수 첫째 자리의 일 단위로 보여준다. 포지션 카드는 포인터·Enter·Space로 상세 경로를 열며, 중요/숨김 버튼은 카드 이동을 막고 해당 동작만 수행한다. 종료 시각이 없는 포지션은 `미실현` 배지를 표시하고, 카드 그룹은 항상 진입 시각을 기준으로 한다.
 
 브라우저의 `Intl.DateTimeFormat().resolvedOptions().timeZone`을 포지션 그룹의 단일 timezone으로 사용하며 값이 없으면 `Asia/Seoul`로 대체한다. 선택 날짜의 `from/to`, 카드·그룹의 `openedAt`, 상세 진입·종료 시각, action·차트 마커의 정확한 체결 시각, `hidden-counts.groupTimeZone`, 날짜/주 cursor 범위를 모두 이 zone으로 계산한다. DST 날짜는 고정 24시간을 더하지 않고 다음 local calendar 자정을 다시 변환한다. 주별 보기에서는 서버의 일별 count를 월요일 시작 주 키로 합산한다.
 
 날짜·주 footer의 숨김 목록은 숫자 페이지가 아니라 최대 3년 범위를 허용하는 legacy cursor 모드로 10개씩 조회하고 `nextCursor`로만 더 본다. 서버가 `TRADING_JOURNAL_POLICY_RANGE_EXCEEDED`와 `earliestAllowedAt`을 반환하면 cutoff가 요청 중 전진해도 안전하도록 5초 여유를 더한 값으로 `from`만 clamp하여 정확히 한 번 재시도하며, 성공한 실제 범위는 그룹 상태에 보존해 다음 cursor·새로고침·네트워크 오류 뒤 재시도도 동일한 `from/to/cursor` filter를 사용한다. mutation 성공 후 열린 패널은 기존 offset을 이어가지 않고 cursor 첫 페이지부터 함께 다시 조회해 숨김 추가·해제·중요 필터 변경 뒤 누락과 중복을 막는다. 선택 날짜에서는 보이는 거래가 0개여도 hidden count의 그룹을 합쳐 footer를 렌더한다. 숫자 페이지는 직전 페이지의 마지막 날짜/주 그룹을 경계로 함께 조회해, 앞 페이지가 공유 그룹을 소유하고 첫·중간·마지막 페이지의 hidden-only 날짜/주가 정확히 한 번만 귀속되도록 한다. 보이는 거래가 전혀 없는 일반 목록은 전체 숨김 개수와 전용 `숨김 거래` 보기 이동을 제공한다.
 
-`GET /connection`의 `journalTier`와 `limits`가 거래일지 보존 정책의 단일 진실 원천이다. 인증 사용자의 검색 등급인 `accountTier`와 결합하거나 관리자 역할을 프론트에서 추론하지 않는다. `FREE`는 최근 1년·fills 10,000개·ledger events 15,000개, `PAID`(ADMIN의 effective tier 포함)는 최근 3년·fills 50,000개·ledger events 100,000개다. 상향 후 다음 동기화는 3년 범위를 backfill하고, 하향 후 다음 동기화는 1년 초과 또는 무료 한도 초과 데이터를 영구 정리한다. 정책 범위 초과 `400 TRADING_JOURNAL_POLICY_RANGE_EXCEEDED`의 details에는 `journalTier`, `historyYears`, `maxFills`, `maxLedgerEvents`, `earliestAllowedAt`이 온다. 현재 connection 응답은 사용량 count를 제공하지 않으므로 화면은 서버가 준 한도만 표시한다.
+`GET /connection`의 `journalTier`와 `limits`가 매매일지 보존 정책의 단일 진실 원천이다. 인증 사용자의 검색 등급인 `accountTier`와 결합하거나 관리자 역할을 프론트에서 추론하지 않는다. 현재 `FREE`와 `PAID`(ADMIN의 effective tier 포함)는 모두 최근 3년·fills 50,000개·금융 이벤트 100,000개다. 등급 변경만으로 기존 데이터를 즉시 복구하거나 정리하지 않으며, 범위 밖·한도 초과 데이터 정리는 다음 동기화에서 적용된다. 정책 범위 초과 `400 TRADING_JOURNAL_POLICY_RANGE_EXCEEDED`의 details에는 `journalTier`, `historyYears`, `maxFills`, `maxLedgerEvents`, `earliestAllowedAt`이 온다. 현재 connection 응답은 사용량 count를 제공하지 않으므로 화면은 서버가 준 한도만 표시한다.
 
 ## 동기화 표시
 
@@ -78,7 +80,7 @@
 
 - `commission → fee`, `fundingFee → funding`, `outcome → result`
 - 상세 응답의 nullable `memo`는 편집 모델에서 빈 문자열로 정규화
-- 목록 DTO의 `averageEntryPrice`, `averageExitPrice`, `fillCount`를 카드에 표시한다. 가격은 일반적으로 소수 3자리에서 반올림하고, 0.1 미만은 선행 0 뒤의 유효 소수 3자리가 사라지지 않도록 정밀도를 확장한다.
+- 목록 DTO의 `averageEntryPrice`, `averageExitPrice`, `fillCount`, `entryNotional`을 카드에 표시한다. 가격은 일반적으로 소수 3자리에서 반올림하고, 0.1 미만은 선행 0 뒤의 유효 소수 3자리가 사라지지 않도록 정밀도를 확장한다.
 - 목록·상세 DTO의 additive `important`, `hidden`을 화면 상태로 보존하며 구형 fixture/응답은 `false`로 안전하게 정규화
 - 상세는 백엔드의 표시 전용 `actions`를 우선 사용한다. `actions`가 아직 없는 구형 응답의 `events`는 adapter에서만 이벤트 순서를 보존한 연속 run으로 집계한다.
 - 구형 fallback도 시간 간격이나 전역 `orderId`로 병합하지 않는다. 같은 시각이어도 다른 `orderId`는 별도 action이며, 연속된 같은 `orderId`와 같은 진입/종료 계열만 한 action이 된다. 첫 주문의 `INITIAL_ENTRY + SCALE_IN` 분할 체결은 `INITIAL_ENTRY`를 유지하고, 뒤에 다시 나타난 같은 주문 ID는 새 run으로 남긴다.
@@ -110,6 +112,8 @@
 ## 금융 의미와 원장 화면
 
 summary의 `deposits/withdrawals`는 온체인 입출금이 아니라 USD-M Futures wallet transfer의 부호 방향이다. 화면에는 각각 `선물 지갑 유입`과 `선물 지갑 유출`로 표시해 별도 `실제 입출금` 탭과 구분한다. 누적 변화 차트의 오른쪽 Y축은 가격이 아닌 누적 순변화 USDT 금액 눈금을 항상 표시한다. 원장 탭은 `/ledger`의 개별 이벤트를 숫자 페이지로 조회하고 `eventType`, `incomeType`, `asset`, `symbol`, `amount`, `occurredAt`, `transactionId`를 표시한다. `FUTURES_WALLET_TRANSFER`는 Binance 내부 Futures 지갑 이동이며 온체인 입출금으로 표현하지 않는다.
+
+캘린더 아래 두 번째 탭의 심볼별 손익은 `/summary/symbols`를 사용하며, 목록의 날짜·중요·숨김 필터와 무관한 보유 범위 전체의 종료 에피소드를 집계한다. 심볼과 손익 자산별 종료 거래 수, 양의 순손익 합인 총 이익, 음의 순손익 절댓값인 총 손실, 부호 있는 순손익을 표시한다. 다른 자산 수수료 등으로 완전하지 않은 에피소드 수는 별도 경고로 보여주며, 서로 다른 손익 자산은 합산하지 않는다.
 
 실제 crypto 입출금은 별도 입출금 탭에서 `/wallet-transactions`를 조회한다. 화면은 방향, 자산, 금액, 출금 수수료, 네트워크, 정규화된 상태, 발생 시각, 완료 시각을 표시한다. 입금의 수수료는 `0`으로 추정하지 않고 nullable `withdrawalFee`를 `—`로 표시한다. 백엔드 응답에 주소·주소 태그·출처 주소는 없으며 프론트 adapter와 UI에도 추가하지 않는다. `recordId`, `statusOriginal`, `txId`는 wire 계약에 존재하지만 현재 화면에서는 표시하지 않고, 상태는 `statusNormalized`를 한국어·영어 메시지로 변환한다.
 

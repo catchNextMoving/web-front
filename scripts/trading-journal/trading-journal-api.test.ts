@@ -12,6 +12,30 @@ import { createFixtureTradingJournalClient } from '../../src/modules/trading-jou
 
 afterEach(() => vi.resetAllMocks())
 
+test('symbol summary uses the unfiltered endpoint and preserves separate P&L assets and incomplete counts', async () => {
+  const items = [
+    { symbol: 'BTCUSDT', pnlAsset: 'USDT', closedEpisodeCount: 3, grossProfit: 13, grossLoss: 4, netPnl: 9, incompleteFinancialEpisodeCount: 1 },
+    { symbol: 'BTCUSDT', pnlAsset: 'BNB', closedEpisodeCount: 1, grossProfit: 0, grossLoss: 2, netPnl: -2, incompleteFinancialEpisodeCount: 0 },
+  ]
+  mocks.fetchSessionWithTimeout.mockResolvedValue(Response.json({ items }))
+  const result = await tradingJournalHttpClient.getSymbolSummary()
+  const url = new URL(String(mocks.fetchSessionWithTimeout.mock.calls[0][0]), 'https://example.test')
+  expect(url.pathname).toBe('/api/v1/trading-journal/summary/symbols')
+  expect(url.search).toBe('')
+  expect(result.items).toEqual(items)
+})
+
+test('summary adapter preserves separate daily inflow and outflow totals on the same day', async () => {
+  mocks.fetchSessionWithTimeout.mockResolvedValue(Response.json({
+    from: '2026-09-01T00:00:00Z', to: '2026-10-01T00:00:00Z', realizedPnl: 0,
+    commission: 0, fundingFee: 0, deposits: 500, withdrawals: 300, netChange: 200,
+    cumulative: [{ time: '2026-09-18T00:00:00Z', realizedPnl: 0, commission: 0,
+      fundingFee: 0, deposits: 500, withdrawals: 300, netChange: 200, cumulativeNetChange: 200 }],
+  }))
+  const summary = await tradingJournalHttpClient.getSummary(Date.parse('2026-09-01T00:00:00Z'), Date.parse('2026-10-01T00:00:00Z'))
+  expect(summary.cumulativeChanges[0]).toMatchObject({ deposits: 500, withdrawals: 300, netChange: 200, value: 200 })
+})
+
 test('episode list uses the numeric page contract without summary dates', async () => {
   mocks.fetchSessionWithTimeout.mockResolvedValue(Response.json({
     items: [wireEpisode], page: 2, size: 10, totalItems: 21, totalPages: 3, hasPrevious: true, hasNext: true,
@@ -44,6 +68,36 @@ test('episode list serializes important and visibility filters and adapts both f
     important: 'true', page: '1', size: '10', visibility: 'HIDDEN',
   })
   expect(result.items[0]).toMatchObject({ hidden: true, important: true })
+})
+
+test('detailed list requests preview and maps server notional, candles, and exact fill markers', async () => {
+  mocks.fetchSessionWithTimeout.mockResolvedValue(Response.json({
+    items: [{ ...wireEpisode, entryNotional: 1803.0075, preview: {
+      timeframe: '5m', candles: [{ openTimeEpochSeconds: 1789701000, closeTimeEpochSeconds: 1789701299,
+        open: 60100, high: 60200, low: 60050, close: 60150, volume: 10 }],
+      entryMarker: { executedAtEpochMs: 1789701012345, price: 60123.45 }, exitMarker: null,
+    } }], page: 1, size: 10, totalItems: 1, totalPages: 1, hasPrevious: false, hasNext: false,
+  }))
+  const response = await tradingJournalHttpClient.getEpisodes({ page: 1, size: 10, includePreview: true })
+  const url = new URL(String(mocks.fetchSessionWithTimeout.mock.calls[0][0]), 'https://example.test')
+  expect(url.searchParams.get('includePreview')).toBe('true')
+  expect(response.items[0]).toMatchObject({ entryNotional: 1803.0075, preview: {
+    timeframe: '5m', candles: [{ time: 1789701000, closeTime: 1789701299, close: 60150 }],
+    entryMarker: { executedAtEpochMs: 1789701012345, price: 60123.45 }, exitMarker: null,
+  } })
+})
+
+test('calendar sends matching episode filters and preserves backend day boundaries', async () => {
+  const day = { date: '2026-09-18', fromEpochMs: 1789676400000, toEpochMs: 1789762800000,
+    episodeCount: 2, netPnlByAsset: { USDT: 11.84 } }
+  mocks.fetchSessionWithTimeout.mockResolvedValue(Response.json({ year: 2026, groupTimeZone: 'Asia/Seoul', days: [day] }))
+  const result = await tradingJournalHttpClient.getEpisodeCalendar({ year: 2026, groupTimeZone: 'Asia/Seoul',
+    symbol: 'BTCUSDT', important: true, visibility: 'HIDDEN' })
+  const url = new URL(String(mocks.fetchSessionWithTimeout.mock.calls[0][0]), 'https://example.test')
+  expect(url.pathname).toBe('/api/v1/trading-journal/episodes/calendar')
+  expect(Object.fromEntries(url.searchParams)).toEqual({ year: '2026', groupTimeZone: 'Asia/Seoul',
+    symbol: 'BTCUSDT', important: 'true', visibility: 'HIDDEN' })
+  expect(result.days[0]).toEqual(day)
 })
 
 test('hidden group cursor requests never mix numeric pagination and continue with nextCursor', async () => {
@@ -104,6 +158,16 @@ test('fixture mode excludes hidden trades by default and supports restoring them
   await client.updateEpisode(hidden.items[0].id, { hidden: false })
   const restored = await client.getEpisodes({ page: 1, size: 100 })
   expect(restored.items.some((item) => item.id === hidden.items[0].id)).toBe(true)
+})
+
+test('fixture serves the same episode metadata in both views and only detailed view includes up to 120 candles', async () => {
+  const client = createFixtureTradingJournalClient()
+  const compact = await client.getEpisodes({ page: 1, size: 10 })
+  const detailed = await client.getEpisodes({ page: 1, size: 10, includePreview: true })
+  expect(compact.items[0].entryNotional).toBe(detailed.items[0].entryNotional)
+  expect(compact.items[0].preview).toBeNull()
+  expect(detailed.items[0].preview?.candles.length).toBeLessThanOrEqual(120)
+  expect(['5m', '1h', '4h', '1d', '1w']).toContain(detailed.items[0].preview?.timeframe)
 })
 
 test('ledger list sends its own page, event type, and optional history-day range', async () => {

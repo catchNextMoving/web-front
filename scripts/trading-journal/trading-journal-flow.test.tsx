@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import { ApiResponseError, RequestTimeoutError } from '../../src/shared/api/request.ts'
 
 const api = vi.hoisted(() => ({
-  connect: vi.fn(), disconnect: vi.fn(), getConnection: vi.fn(), getEpisode: vi.fn(), getEpisodeCursor: vi.fn(), getEpisodes: vi.fn(),
-  getHiddenEpisodeCounts: vi.fn(), getLedger: vi.fn(), getSummary: vi.fn(), getSync: vi.fn(),
+  connect: vi.fn(), disconnect: vi.fn(), getConnection: vi.fn(), getEpisode: vi.fn(), getEpisodeCursor: vi.fn(), getEpisodes: vi.fn(), getEpisodeCalendar: vi.fn(),
+  getHiddenEpisodeCounts: vi.fn(), getLedger: vi.fn(), getSummary: vi.fn(), getSymbolSummary: vi.fn(), getSync: vi.fn(),
   getWalletTransactions: vi.fn(), saveNote: vi.fn(), startSync: vi.fn(), updateEpisode: vi.fn(),
 }))
 vi.mock('../../src/modules/trading-journal/api/client.ts', () => ({ tradingJournalClient: api }))
@@ -19,6 +19,7 @@ import { createTranslator } from '../../src/app/i18n.ts'
 import type { AuthUser } from '../../src/modules/auth/api/auth.ts'
 import { TradingJournalPage } from '../../src/modules/trading-journal/pages/TradingJournalPage.tsx'
 import { TradingJournalDetailPage } from '../../src/modules/trading-journal/pages/TradingJournalDetailPage.tsx'
+import { JournalYearCalendar } from '../../src/modules/trading-journal/components/JournalYearCalendar.tsx'
 import { useJournalConnectionSync } from '../../src/modules/trading-journal/model/useJournalConnectionSync.ts'
 import { createPresetJournalSummaryPeriod, journalSummaryPeriodToEpochRange } from '../../src/modules/trading-journal/model/journalPeriod.ts'
 import { historyDateToEpochRange } from '../../src/modules/trading-journal/model/historyDate.ts'
@@ -36,11 +37,19 @@ beforeEach(() => {
     journalTier: 'PAID', limits: { historyYears: 3, maxFills: 50_000, maxLedgerEvents: 100_000 },
   })
   api.getEpisodes.mockResolvedValue({ items: [episode], page: 1, size: 10, totalItems: 21, totalPages: 3, hasPrevious: false, hasNext: true })
+  api.getEpisodeCalendar.mockImplementation(async ({ year, groupTimeZone }: { year: number; groupTimeZone: string }) => ({
+    year, groupTimeZone, days: ['2026-09-18'].map((date) => ({ date,
+      ...historyDateToEpochRange(date, groupTimeZone), episodeCount: 1, netPnlByAsset: { USDT: 95 } })),
+  }))
   api.getEpisodeCursor.mockResolvedValue({ items: [], nextCursor: null, hasMore: false })
   api.getHiddenEpisodeCounts.mockResolvedValue({ groupTimeZone: 'Asia/Seoul', counts: [] })
   api.getLedger.mockResolvedValue({ items: [ledgerEvent], page: 1, size: 10, totalItems: 21, totalPages: 3, hasPrevious: false, hasNext: true })
   api.getWalletTransactions.mockResolvedValue({ items: [walletTransaction], page: 1, size: 10, totalItems: 21, totalPages: 3, hasPrevious: false, hasNext: true })
   api.getSummary.mockResolvedValue(summary)
+  api.getSymbolSummary.mockResolvedValue({ items: [
+    { symbol: 'BTCUSDT', pnlAsset: 'USDT', closedEpisodeCount: 3, grossProfit: 13, grossLoss: 4, netPnl: 9, incompleteFinancialEpisodeCount: 1 },
+    { symbol: 'BTCUSDT', pnlAsset: 'BNB', closedEpisodeCount: 1, grossProfit: 0, grossLoss: 2, netPnl: -2, incompleteFinancialEpisodeCount: 0 },
+  ] })
   api.getEpisode.mockResolvedValue({ ...episode, averageEntryPrice: 61_000, averageExitPrice: 61_100, note: '기존 메모', events: detailActions })
   api.saveNote.mockResolvedValue(undefined)
   api.startSync.mockResolvedValue(sync)
@@ -53,6 +62,40 @@ beforeEach(() => {
   }))
 })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
+
+test('symbol P&L is the second tab and keeps separate asset totals without episode filters', async () => {
+  const visitor = userEvent.setup()
+  render(<MemoryRouter initialEntries={['/trading-journal?historyDate=2026-09-18&symbol=ETHUSDT&summaryFrom=2026-09-01&summaryTo=2026-09-30&summaryRange=custom']}>
+    <TradingJournalPage {...chrome} />
+  </MemoryRouter>)
+  const tab = screen.getByRole('button', { name: '심볼별 손익' })
+  expect(Array.from(tab.parentElement!.children, (item) => item.textContent)).toEqual(['포지션', '심볼별 손익', '원장 이벤트', '입출금'])
+  await visitor.click(tab)
+  await waitFor(() => expect(api.getSymbolSummary).toHaveBeenCalledWith(expect.any(AbortSignal)))
+  expect(tab.getAttribute('aria-current')).toBe('page')
+  expect(screen.queryByLabelText('심볼')).toBeNull()
+  const table = screen.getByRole('table', { name: '심볼별 손익' })
+  const rows = within(table).getAllByRole('row')
+  expect(rows).toHaveLength(3)
+  expect(within(rows[1]).getByText('+13 USDT')).toBeTruthy()
+  expect(within(rows[1]).getByText('-4 USDT')).toBeTruthy()
+  expect(within(rows[1]).getByText('+9 USDT')).toBeTruthy()
+  expect(within(rows[1]).getByText(/다른 자산 수수료 미포함 거래 1/)).toBeTruthy()
+  expect(within(rows[2]).getAllByText('-2 BNB')).toHaveLength(2)
+  expect(screen.getByText(/날짜·숨김 필터와 무관합니다/)).toBeTruthy()
+  await visitor.click(screen.getByRole('button', { name: '원장 이벤트' }))
+  await waitFor(() => expect(api.getLedger).toHaveBeenCalledWith(expect.objectContaining({ page: 1 }), expect.any(AbortSignal)))
+})
+
+test('symbol P&L reports errors with retry and handles an empty result', async () => {
+  const visitor = userEvent.setup()
+  api.getSymbolSummary.mockRejectedValueOnce(new Error('network')).mockResolvedValueOnce({ items: [] })
+  render(<MemoryRouter initialEntries={['/trading-journal?tab=symbols']}><TradingJournalPage {...chrome} /></MemoryRouter>)
+  expect(await screen.findByText('심볼별 손익을 불러오지 못했습니다.')).toBeTruthy()
+  await visitor.click(screen.getByRole('button', { name: '다시 불러오기' }))
+  expect(await screen.findByText('집계할 종료 거래가 없습니다.')).toBeTruthy()
+  expect(api.getSymbolSummary).toHaveBeenCalledTimes(2)
+})
 
 test('overview keeps server filters and loads the preceding numeric boundary for hidden-group ownership', async () => {
   const visitor = userEvent.setup()
@@ -73,6 +116,31 @@ test('overview keeps server filters and loads the preceding numeric boundary for
   }), expect.any(AbortSignal))
   expect(screen.getByText('61,000')).toBeTruthy()
   expect(screen.getByText('61,100')).toBeTruthy()
+  expect(screen.getByText(/6,100 USDT/)).toBeTruthy()
+  const compactCard = screen.getByRole('link', { name: /BTCUSDT/ })
+  expect(compactCard.children[1].textContent).toContain('6,100 USDT')
+  expect(compactCard.children[2].textContent).toContain('→')
+  expect(compactCard.children[3].textContent).toBe('1시간')
+  expect(compactCard.children[4].textContent).toContain('61,000')
+  expect(screen.getByText('보유')).toBeTruthy()
+  expect(Array.from(compactCard.querySelectorAll('button'), (button) => button.textContent?.trim())).toEqual(['', ''])
+  expect(compactCard.querySelectorAll('button')[0].getAttribute('aria-label')).toBe('중요 거래로 표시')
+  expect(compactCard.children[0].textContent).not.toContain('진입 명목금액')
+  const episodeFilters = document.querySelector<HTMLFormElement>('form[data-tab="episodes"]')!
+  expect(Array.from(episodeFilters.children, (child) => child.tagName)).toEqual([
+    'FIELDSET', 'LABEL', 'LABEL', 'LABEL', 'LABEL', 'DIV',
+  ])
+  expect(screen.getByRole('button', { name: '간편보기' }).getAttribute('aria-pressed')).toBe('true')
+  expect(screen.queryByText('캔들 데이터 연동 후 표시됩니다.')).toBeNull()
+  api.getEpisodes.mockClear()
+  await visitor.click(screen.getByRole('button', { name: '상세보기' }))
+  expect(await screen.findByText('이 거래의 미리보기 캔들이 없습니다.')).toBeTruthy()
+  expect(screen.getByText('1시간')).toBeTruthy()
+  expect(screen.getByRole('button', { name: '상세보기' }).getAttribute('aria-pressed')).toBe('true')
+  expect(api.getEpisodes).toHaveBeenCalledWith(expect.objectContaining({ includePreview: true }), expect.any(AbortSignal))
+  expect(api.getEpisodes.mock.calls.at(-1)?.[0]).toMatchObject({
+    ...expectedHistoryRange, page: 1, symbol: 'BTCUSDT', includePreview: true,
+  })
   api.getEpisodes.mockClear()
   await visitor.click(screen.getByRole('button', { name: '2페이지' }))
   await waitFor(() => expect(api.getEpisodes).toHaveBeenCalledTimes(2))
@@ -178,8 +246,7 @@ test('a date group expands hidden trades in the active group timezone and can re
     ...journalEpisodeGroupRange('2026-09-18', 'day', resolveJournalGroupTimeZone()),
     limit: 10, visibility: 'HIDDEN',
   }))
-  await visitor.click(screen.getAllByRole('button', { name: '거래 표시 메뉴' })[1])
-  await visitor.click(screen.getByRole('menuitemcheckbox', { name: '숨김 해제' }))
+  await visitor.click(screen.getByRole('button', { name: '숨김 해제' }))
   await waitFor(() => expect(screen.queryByText('ETHUSDT')).toBeNull())
   expect(api.updateEpisode).toHaveBeenCalledWith('hidden-1', { hidden: false })
   expect(api.getEpisodeCursor).toHaveBeenCalledTimes(2)
@@ -334,8 +401,7 @@ test('hiding a visible trade refreshes the open date panel and hidden count with
   render(<MemoryRouter initialEntries={['/trading-journal?historyDate=2026-09-18']}><TradingJournalPage {...chrome} /></MemoryRouter>)
 
   await visitor.click(await screen.findByRole('button', { name: '숨긴 거래 1개 보기' }))
-  await visitor.click(screen.getAllByRole('button', { name: '거래 표시 메뉴' })[0])
-  await visitor.click(screen.getByRole('menuitemcheckbox', { name: '거래 숨기기' }))
+  await visitor.click(screen.getByRole('button', { name: '거래 숨기기' }))
   await waitFor(() => expect(api.getEpisodeCursor).toHaveBeenCalledTimes(2))
   expect(await screen.findByRole('button', { name: '숨긴 거래 2개 접기' })).toBeTruthy()
   expect(screen.getAllByText('BTCUSDT')).toHaveLength(1)
@@ -393,8 +459,7 @@ test('hiding the last episode on a page refetches and corrects the now-empty pag
   })
   render(<MemoryRouter initialEntries={['/trading-journal?page=3']}><TradingJournalPage {...chrome} /></MemoryRouter>)
 
-  await visitor.click(await screen.findByRole('button', { name: '거래 표시 메뉴' }))
-  await visitor.click(screen.getByRole('menuitemcheckbox', { name: '거래 숨기기' }))
+  await visitor.click(await screen.findByRole('button', { name: '거래 숨기기' }))
   await waitFor(() => expect(api.getEpisodes.mock.calls.some((call) => call[0].page === 2)).toBe(true))
 })
 
@@ -419,39 +484,136 @@ test('summary period refreshes only the summary and preserves list pages and dat
   expect((screen.getByLabelText('종료일') as HTMLInputElement).value).toBe(period.to)
 })
 
-test('history date is independent, resets list pages, and clearing returns to full history', async () => {
+test('year calendar selects a day and other views return to full history', async () => {
   const visitor = userEvent.setup()
   render(<MemoryRouter initialEntries={['/trading-journal?page=3&ledgerPage=2']}><TradingJournalPage {...chrome} /></MemoryRouter>)
   expect(await screen.findByText('BTCUSDT')).toBeTruthy()
   api.getEpisodes.mockClear()
   api.getLedger.mockClear()
   api.getWalletTransactions.mockClear()
-  fireEvent.change(screen.getByLabelText('매매내역 날짜'), { target: { value: '2026-09-18' } })
-  await visitor.click(screen.getByRole('button', { name: '필터 적용' }))
+  await visitor.click(document.querySelector<HTMLButtonElement>('[data-date="2026-09-18"]')!)
   const expected = historyDateToEpochRange('2026-09-18')
   await waitFor(() => expect(api.getEpisodes).toHaveBeenLastCalledWith(expect.objectContaining({ ...expected, page: 1 }), expect.any(AbortSignal)))
   expect(api.getLedger).not.toHaveBeenCalled()
   expect(api.getWalletTransactions).not.toHaveBeenCalled()
 
   await visitor.click(screen.getByRole('button', { name: '원장 이벤트' }))
-  await waitFor(() => expect(api.getLedger).toHaveBeenLastCalledWith(expect.objectContaining({ ...expected, page: 1 }), expect.any(AbortSignal)))
+  const calendar = screen.getByRole('region', { name: '날짜별 거래' })
+  expect(calendar.compareDocumentPosition(screen.getByRole('navigation', { name: '매매일지' }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  await waitFor(() => expect(api.getLedger).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }), expect.any(AbortSignal)))
+  expect(api.getLedger.mock.calls.at(-1)?.[0]).not.toHaveProperty('fromEpochMs')
   await visitor.click(screen.getByRole('button', { name: '입출금' }))
-  await waitFor(() => expect(api.getWalletTransactions).toHaveBeenLastCalledWith(expect.objectContaining({ ...expected, page: 1 }), expect.any(AbortSignal)))
+  expect(screen.getByRole('region', { name: '날짜별 거래' })).toBe(calendar)
+  await waitFor(() => expect(api.getWalletTransactions).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }), expect.any(AbortSignal)))
 
   api.getEpisodes.mockClear()
   api.getLedger.mockClear()
   api.getWalletTransactions.mockClear()
-  await visitor.click(screen.getByRole('button', { name: '날짜 해제' }))
-  await waitFor(() => expect(api.getWalletTransactions).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }), expect.any(AbortSignal)))
-  expect(api.getEpisodes).not.toHaveBeenCalled()
-  expect(api.getLedger).not.toHaveBeenCalled()
   await visitor.click(screen.getByRole('button', { name: '포지션' }))
+  await visitor.click(document.querySelector<HTMLButtonElement>('[data-date="2026-09-18"]')!)
+  await visitor.click(screen.getByRole('button', { name: '일별 보기 해제' }))
   await waitFor(() => expect(api.getEpisodes).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }), expect.any(AbortSignal)))
+  expect(api.getLedger).not.toHaveBeenCalled()
   expect(api.getEpisodes.mock.calls.at(-1)?.[0]).not.toHaveProperty('fromEpochMs')
   await visitor.click(screen.getByRole('button', { name: '원장 이벤트' }))
   await waitFor(() => expect(api.getLedger).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }), expect.any(AbortSignal)))
   expect(api.getLedger.mock.calls.at(-1)?.[0]).not.toHaveProperty('toEpochMs')
-  expect(api.getWalletTransactions.mock.calls.at(-1)?.[0]).not.toHaveProperty('fromEpochMs')
+  expect(api.getWalletTransactions).not.toHaveBeenCalled()
+})
+
+test.each(['compact', 'detailed'] as const)('%s episode view survives opening a trade and returning to the list', async (mode) => {
+  const visitor = userEvent.setup()
+  render(<MemoryRouter initialEntries={['/trading-journal?symbol=BTCUSDT']}><Routes>
+    <Route path="/trading-journal" element={<TradingJournalPage {...chrome} />} />
+    <Route path="/trading-journal/:episodeId" element={<TradingJournalDetailPage {...chrome} />} />
+  </Routes></MemoryRouter>)
+
+  await screen.findByRole('link', { name: /BTCUSDT/ })
+  if (mode === 'detailed') {
+    await visitor.click(screen.getByRole('button', { name: '상세보기' }))
+    await waitFor(() => expect(api.getEpisodes).toHaveBeenLastCalledWith(
+      expect.objectContaining({ includePreview: true, symbol: 'BTCUSDT' }), expect.any(AbortSignal),
+    ))
+  }
+  await visitor.click(await screen.findByRole('link', { name: /BTCUSDT/ }))
+  const back = screen.getByRole('link', { name: /매매일지로 돌아가기/ })
+  expect(back.getAttribute('href')).toContain('symbol=BTCUSDT')
+  expect(back.getAttribute('href')?.includes('episodeView=detailed')).toBe(mode === 'detailed')
+  await visitor.click(back)
+  expect((await screen.findByRole('button', { name: mode === 'detailed' ? '상세보기' : '간편보기' })).getAttribute('aria-pressed')).toBe('true')
+  await waitFor(() => expect(api.getEpisodes).toHaveBeenLastCalledWith(
+    expect.objectContaining({ includePreview: mode === 'detailed', symbol: 'BTCUSDT' }), expect.any(AbortSignal),
+  ))
+})
+
+test('year calendar renders every day including leap day without inventing activity', async () => {
+  const visitor = userEvent.setup()
+  const onSelectDate = vi.fn()
+  const onYearChange = vi.fn()
+  const props = { calendar: null, historyYears: 3, locale: 'ko' as const, onRetry: vi.fn(), onSelectDate,
+    onYearChange, selectedDate: '', status: 'loading' as const, t, year: 2026 }
+  const { rerender } = render(<JournalYearCalendar {...props} />)
+  await visitor.selectOptions(screen.getByLabelText('연도'), '2024')
+  expect(onYearChange).toHaveBeenCalledWith(2024)
+  const date = '2024-02-29'
+  rerender(<JournalYearCalendar {...props} calendar={{ year: 2024, groupTimeZone: 'Asia/Seoul',
+    days: [{ date, fromEpochMs: 1, toEpochMs: 2, episodeCount: 1, netPnlByAsset: { USDT: 3 } }] }} status="success" year={2024} />)
+  expect(document.querySelectorAll('[data-date^="2024-"]')).toHaveLength(366)
+  expect(document.querySelector('[class*="calendarWeekdays"]')?.textContent).toBe('일월화수목금토')
+  await visitor.click(document.querySelector<HTMLButtonElement>('[data-date="2024-02-29"]')!)
+  expect(onSelectDate).toHaveBeenLastCalledWith('2024-02-29')
+})
+
+test('calendar cells show trade counts, net profit and loss tones, and immediate hover details', () => {
+  const days = [
+    { date: '2026-09-18', fromEpochMs: 1, toEpochMs: 2, episodeCount: 2, netPnlByAsset: { USDT: 95 } },
+    { date: '2026-09-19', fromEpochMs: 2, toEpochMs: 3, episodeCount: 3, netPnlByAsset: { USDT: -12 } },
+    { date: '2026-09-20', fromEpochMs: 3, toEpochMs: 4, episodeCount: 4, netPnlByAsset: { USDT: 10, BTC: -1 } },
+  ]
+  render(<JournalYearCalendar calendar={{ year: 2026, groupTimeZone: 'Asia/Seoul', days }} historyYears={3}
+    locale="ko" onRetry={vi.fn()} onSelectDate={vi.fn()} onYearChange={vi.fn()}
+    selectedDate="" status="success" t={t} year={2026} />)
+  const profit = document.querySelector<HTMLButtonElement>('[data-date="2026-09-18"]')!
+  const loss = document.querySelector<HTMLButtonElement>('[data-date="2026-09-19"]')!
+  const mixed = document.querySelector<HTMLButtonElement>('[data-date="2026-09-20"]')!
+  expect([profit.textContent, loss.textContent, mixed.textContent]).toEqual(['2', '3', '4'])
+  expect([profit.dataset.tone, loss.dataset.tone, mixed.dataset.tone]).toEqual(['profit', 'loss', 'neutral'])
+  expect(profit.hasAttribute('title')).toBe(false)
+  fireEvent.mouseEnter(profit)
+  expect(screen.getByRole('tooltip').textContent).toContain('+95 USDT')
+  fireEvent.mouseLeave(profit)
+  expect(screen.queryByRole('tooltip')).toBeNull()
+  fireEvent.mouseEnter(mixed)
+  expect(screen.getByRole('tooltip').textContent).toContain('자산 간 합계 없음')
+})
+
+test('calendar selection uses returned epoch boundaries, not a recomputed local day', async () => {
+  const visitor = userEvent.setup()
+  api.getEpisodeCalendar.mockImplementation(async ({ year, groupTimeZone }: { year: number; groupTimeZone: string }) => ({
+    year, groupTimeZone, days: [{ date: '2026-09-18', fromEpochMs: 111, toEpochMs: 222,
+      episodeCount: 1, netPnlByAsset: { USDT: 95 } }],
+  }))
+  render(<MemoryRouter initialEntries={['/trading-journal']}><TradingJournalPage {...chrome} /></MemoryRouter>)
+  await waitFor(() => expect(document.querySelector<HTMLButtonElement>('[data-date="2026-09-18"]')?.disabled).toBe(false))
+  await visitor.click(document.querySelector<HTMLButtonElement>('[data-date="2026-09-18"]')!)
+  await waitFor(() => expect(api.getEpisodes).toHaveBeenLastCalledWith(expect.objectContaining({
+    fromEpochMs: 111, toEpochMs: 222, page: 1, includePreview: false,
+  }), expect.any(AbortSignal)))
+})
+
+test('open episodes keep entry notional but omit unconfirmed final values in both views', async () => {
+  const visitor = userEvent.setup()
+  api.getEpisodes.mockResolvedValue({ items: [{ ...episode, closedAt: null, averageExitPrice: null,
+    result: null, netPnl: 7, entryNotional: 12345.67, preview: null }], page: 1, size: 10,
+    totalItems: 1, totalPages: 1, hasPrevious: false, hasNext: false })
+  render(<MemoryRouter initialEntries={['/trading-journal']}><TradingJournalPage {...chrome} /></MemoryRouter>)
+  const card = await screen.findByRole('link', { name: /BTCUSDT/ })
+  expect(card.textContent).toContain('12,345.67 USDT')
+  expect(card.textContent).not.toContain('+7 USDT')
+  await visitor.click(screen.getByRole('button', { name: '상세보기' }))
+  const detailCard = await screen.findByRole('link', { name: /BTCUSDT/ })
+  expect(detailCard.textContent).toContain('12,345.67 USDT')
+  expect(detailCard.textContent).not.toContain('+7 USDT')
 })
 
 test('invalid directly entered history dates show an actionable error without requesting data', async () => {
@@ -461,6 +623,9 @@ test('invalid directly entered history dates show an actionable error without re
   api.getEpisodes.mockClear()
   api.getLedger.mockClear()
   api.getWalletTransactions.mockClear()
+  await visitor.click(screen.getByRole('button', { name: '원장 이벤트' }))
+  await waitFor(() => expect(api.getLedger).toHaveBeenCalled())
+  api.getLedger.mockClear()
   const dateInput = screen.getByLabelText('매매내역 날짜') as HTMLInputElement
   vi.spyOn(dateInput, 'validity', 'get').mockReturnValue({ badInput: true } as ValidityState)
   fireEvent.input(dateInput)
@@ -498,7 +663,7 @@ test('a position filter resets only the position page while ledger pagination re
 })
 
 test('active sync is restored from the connection and renders server window progress', async () => {
-  api.getConnection.mockResolvedValue({ exchange: 'BINANCE', marketType: 'USD_M_FUTURES', apiKeyFingerprint: 'ABCD••••12', status: 'ACTIVE', lastSyncedAt: null, connectedAt: '2026-09-19T00:00:00Z', activeSyncId: 'sync-id', journalTier: 'FREE', limits: { historyYears: 1, maxFills: 10_000, maxLedgerEvents: 15_000 } })
+  api.getConnection.mockResolvedValue({ exchange: 'BINANCE', marketType: 'USD_M_FUTURES', apiKeyFingerprint: 'ABCD••••12', status: 'ACTIVE', lastSyncedAt: null, connectedAt: '2026-09-19T00:00:00Z', activeSyncId: 'sync-id', journalTier: 'FREE', limits: { historyYears: 3, maxFills: 50_000, maxLedgerEvents: 100_000 } })
   api.getSync.mockResolvedValue(sync)
   render(<MemoryRouter initialEntries={['/trading-journal?summaryFrom=2026-09-01&summaryTo=2026-09-30&summaryRange=custom']}><TradingJournalPage {...chrome} /></MemoryRouter>)
   expect(await screen.findByText('3 / 8')).toBeTruthy()
@@ -506,7 +671,8 @@ test('active sync is restored from the connection and renders server window prog
   expect(screen.getByText('요청 결과 확인 필요')).toBeTruthy()
   expect(screen.getByText('REQUEST_UNCERTAIN')).toBeTruthy()
   expect(screen.getByText('매매일지 무료')).toBeTruthy()
-  expect(screen.getByText('최근 1년')).toBeTruthy()
+  expect(screen.getByText('최근 3년')).toBeTruthy()
+  expect(screen.getByText('무료 플랜도 최근 3년 데이터를 보존합니다. 동기화 시 보존 범위와 한도가 적용됩니다.')).toBeTruthy()
   expect(screen.getByText(/^실제 입금 archive/)).toBeTruthy()
   expect(screen.getByText(/^실제 출금 archive/)).toBeTruthy()
   expect(screen.getByText('가져온 실제 입금')).toBeTruthy()
@@ -520,7 +686,7 @@ test('a transient sync status failure retries and reaches the completed state', 
     const connected = {
       exchange: 'BINANCE', marketType: 'USD_M_FUTURES', apiKeyFingerprint: 'ABCD••••12', status: 'ACTIVE',
       lastSyncedAt: null, connectedAt: '2026-09-19T00:00:00Z', activeSyncId: 'sync-id',
-      journalTier: 'FREE', limits: { historyYears: 1, maxFills: 10_000, maxLedgerEvents: 15_000 },
+      journalTier: 'FREE', limits: { historyYears: 3, maxFills: 50_000, maxLedgerEvents: 100_000 },
     }
     api.getConnection.mockResolvedValueOnce(connected).mockResolvedValue({ ...connected, activeSyncId: null })
     api.getSync.mockResolvedValueOnce(sync).mockRejectedValueOnce(new RequestTimeoutError())
@@ -548,7 +714,7 @@ test('a failed initial sync status lookup can be retried without starting a new 
   api.getConnection.mockResolvedValue({
     exchange: 'BINANCE', marketType: 'USD_M_FUTURES', apiKeyFingerprint: 'ABCD••••12', status: 'ACTIVE',
     lastSyncedAt: null, connectedAt: '2026-09-19T00:00:00Z', activeSyncId: 'sync-id',
-    journalTier: 'FREE', limits: { historyYears: 1, maxFills: 10_000, maxLedgerEvents: 15_000 },
+    journalTier: 'FREE', limits: { historyYears: 3, maxFills: 50_000, maxLedgerEvents: 100_000 },
   })
   api.getSync.mockRejectedValueOnce(new ApiResponseError('TradingJournalApiError', {
     code: 'NOT_FOUND', message: 'Not found', status: 404,
@@ -638,7 +804,7 @@ test('changing the detail route removes the previous episode before the next req
   expect(screen.getByRole('heading', { name: /ETHUSDT/ })).toBeTruthy()
 })
 
-test('detail exposes a compact accessible important action and hide menu with independent persisted states', async () => {
+test('detail exposes accessible important and hide actions with independent persisted states', async () => {
   const visitor = userEvent.setup()
   api.updateEpisode
     .mockResolvedValueOnce({ episodeId: '4102', important: true, hidden: false, importantUsage: { current: 1, limit: 100, unlimited: false } })
@@ -647,13 +813,9 @@ test('detail exposes a compact accessible important action and hide menu with in
 
   await visitor.click(await screen.findByRole('button', { name: '중요 거래로 표시' }))
   await waitFor(() => expect(screen.getByRole('button', { name: '중요 거래 해제' }).getAttribute('aria-pressed')).toBe('true'))
-  const menuButton = screen.getByRole('button', { name: '거래 표시 메뉴' })
-  await visitor.click(menuButton)
-  expect(menuButton.getAttribute('aria-expanded')).toBe('true')
-  await visitor.click(screen.getByRole('menuitemcheckbox', { name: '거래 숨기기' }))
+  await visitor.click(screen.getByRole('button', { name: '거래 숨기기' }))
   await waitFor(() => expect(screen.getByText('숨김')).toBeTruthy())
-  await visitor.click(menuButton)
-  expect(screen.getByRole('menuitemcheckbox', { name: '숨김 해제' }).getAttribute('aria-checked')).toBe('true')
+  expect(screen.getByRole('button', { name: '숨김 해제' }).getAttribute('aria-pressed')).toBe('true')
   expect(api.updateEpisode).toHaveBeenNthCalledWith(1, '4102', { important: true })
   expect(api.updateEpisode).toHaveBeenNthCalledWith(2, '4102', { hidden: true })
   expect(createTranslator('en')('journal.flags.limitError')).toBe('The free plan can retain up to 100 important trades.')
@@ -671,10 +833,10 @@ test.each([
 
 const episode = {
   id: '4102', symbol: 'BTCUSDT', positionSide: 'BOTH', direction: 'LONG', status: 'CLOSED',
-  openedAt: '2026-09-18T02:15:41.382Z', closedAt: '2026-09-18T03:15:41.382Z', entryQuantity: 0.1, exitQuantity: 0.1,
+  openedAt: '2026-09-18T02:15:41.382Z', closedAt: '2026-09-18T03:15:41.382Z', entryQuantity: 0.1, entryNotional: 6100, exitQuantity: 0.1,
   averageEntryPrice: 61_000, averageExitPrice: 61_100, realizedPnl: 100, fee: 4, funding: -1, netPnl: 95, pnlAsset: 'USDT',
   commissionByAsset: { USDT: '4' }, financialsComplete: true, fundingAllocationStatus: 'ALLOCATED', result: 'PROFIT', fillCount: 4, notePreview: null,
-  important: false, hidden: false,
+  important: false, hidden: false, preview: null,
 } as const
 const summary = {
   from: '2026-09-01T00:00:00Z', to: '2026-10-01T00:00:00Z', realizedPnl: 100, fee: 4, funding: -1, deposits: 500, withdrawals: 250, netChange: 345,

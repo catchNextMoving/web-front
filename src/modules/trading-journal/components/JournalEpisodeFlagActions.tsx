@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react'
+import type { KeyboardEvent, MouseEvent } from 'react'
 import type { Translator } from '../../../shared/types'
 import type { JournalEpisodeUpdate } from '../api/tradingJournal.ts'
 import styles from './TradingJournal.module.css'
@@ -11,48 +11,28 @@ type JournalEpisodeFlagActionsProps = {
   t: Translator
 }
 
-/** Keeps the card affordances compact without making the two state changes undiscoverable. */
 export function JournalEpisodeFlagActions({ hidden, important, onUpdate, pending, t }: JournalEpisodeFlagActionsProps) {
-  const [menuOpen, setMenuOpen] = useState(false)
-  const menuId = useId()
-  const rootRef = useRef<HTMLDivElement>(null)
   const importantLabel = t(important ? 'journal.flags.unmarkImportant' : 'journal.flags.markImportant')
   const hiddenLabel = t(hidden ? 'journal.flags.unhide' : 'journal.flags.hide')
-
   function stopCardNavigation(event: MouseEvent<HTMLDivElement> | KeyboardEvent<HTMLDivElement>) {
     event.stopPropagation()
   }
 
-  function handleBlur(event: FocusEvent<HTMLDivElement>) {
-    if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false)
-  }
-
-  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    stopCardNavigation(event)
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      setMenuOpen(false)
-      rootRef.current?.querySelector<HTMLButtonElement>('[data-flag-menu-trigger]')?.focus()
-    }
-  }
-
-  return <div className={styles.episodeFlagActions} onBlur={handleBlur} onClick={stopCardNavigation} onKeyDown={handleKeyDown} ref={rootRef}>
-    <button aria-label={importantLabel} aria-pressed={important} className={styles.flagIconButton} disabled={pending}
+  return <div className={styles.episodeFlagActions} onClick={stopCardNavigation} onKeyDown={stopCardNavigation}>
+    <button aria-label={importantLabel} aria-pressed={important} className={styles.flagActionButton} disabled={pending}
       onClick={() => void onUpdate({ important: !important })} title={importantLabel} type="button">
-      <span aria-hidden="true">{important ? '★' : '☆'}</span>
+      <svg aria-hidden="true" className={styles.flagIcon} fill={important ? 'currentColor' : 'none'} stroke="currentColor"
+        strokeLinejoin="round" strokeWidth="1.7" viewBox="0 0 24 24">
+        <path d="m12 2.5 2.9 6.1 6.7.9-4.8 4.7 1.2 6.8-6-3.5-6 3.5 1.2-6.8-4.8-4.7 6.7-.9Z" />
+      </svg>
     </button>
-    <div className={styles.flagMenu}>
-      <button aria-controls={menuId} aria-expanded={menuOpen} aria-haspopup="menu" aria-label={t('journal.flags.moreActions')}
-        className={styles.flagIconButton} data-flag-menu-trigger disabled={pending} onClick={() => setMenuOpen((value) => !value)}
-        title={t('journal.flags.moreActions')} type="button"><span aria-hidden="true">⋯</span></button>
-      {menuOpen ? <div aria-label={t('journal.flags.moreActions')} className={styles.flagMenuPopover} id={menuId} role="menu">
-        <button aria-checked={hidden} disabled={pending} onClick={() => {
-          setMenuOpen(false)
-          void onUpdate({ hidden: !hidden })
-        }} role="menuitemcheckbox" title={hiddenLabel} type="button">
-          <span aria-hidden="true">{hidden ? '↩' : '⊘'}</span>{hiddenLabel}
-        </button>
-      </div> : null}
-    </div>
+    <button aria-label={hiddenLabel} aria-pressed={hidden} className={styles.flagActionButton} disabled={pending}
+      onClick={() => void onUpdate({ hidden: !hidden })} title={hiddenLabel} type="button">
+      <svg aria-hidden="true" className={styles.flagIcon} fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.7" viewBox="0 0 24 24">
+        <path d="M2.5 12c2.4-4.1 5.6-6.2 9.5-6.2s7.1 2.1 9.5 6.2c-2.4 4.1-5.6 6.2-9.5 6.2S4.9 16.1 2.5 12Z" />
+        <circle cx="12" cy="12" r="3" />
+        {hidden ? <path d="m3 21 18-18" /> : null}
+      </svg>
+    </button>
   </div>
 }
