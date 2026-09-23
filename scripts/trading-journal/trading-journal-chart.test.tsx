@@ -197,13 +197,21 @@ test('shows every action from the initial entry through the selected action with
   const selectedMarkers = createJournalCumulativeMarkers([selected, finalExit, entry], selected.id)
   const finalMarkers = createJournalCumulativeMarkers([selected, finalExit, entry], finalExit.id)
   const merged = mergeJournalChartMarkers([{
-    eventType: selected.type, executedAtEpochMs: selected.executedAtEpochMs, id: selected.id,
+    actionId: selected.id, eventType: selected.type, executedAtEpochMs: selected.executedAtEpochMs, id: selected.id,
     orderSide: selected.orderSide, price: selected.averagePrice, quantity: selected.quantity,
   }, { ...finalMarkers[2], id: 'duplicate-final' }], finalMarkers)
 
   expect(selectedMarkers.map((marker) => marker.eventType)).toEqual(['INITIAL_ENTRY', 'PARTIAL_EXIT'])
   expect(finalMarkers.map((marker) => marker.eventType)).toEqual(['INITIAL_ENTRY', 'PARTIAL_EXIT', 'FINAL_EXIT'])
   expect(merged.map((marker) => marker.eventType)).toEqual(['INITIAL_ENTRY', 'PARTIAL_EXIT', 'FINAL_EXIT'])
+})
+
+test('keeps distinct actions even when their type, millisecond, and price match', () => {
+  const first = actionEvent('order-one', 1, 'SCALE_IN', 36_750_123, 61_123.45)
+  const second = actionEvent('order-two', 2, 'SCALE_IN', 36_750_123, 61_123.45)
+  const landmarks = createJournalCumulativeMarkers([first, second], second.id)
+
+  expect(mergeJournalChartMarkers([], landmarks).map((marker) => marker.actionId)).toEqual(['order-one', 'order-two'])
 })
 
 test('separates markers that share one candle while retaining their exact legend prices', () => {

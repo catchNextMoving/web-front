@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { ApiResponseError } from '../../src/shared/api/request.ts'
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
+import { ApiResponseError, RequestTimeoutError } from '../../src/shared/api/request.ts'
 
 const api = vi.hoisted(() => ({
   connect: vi.fn(), disconnect: vi.fn(), getConnection: vi.fn(), getEpisode: vi.fn(), getEpisodeCursor: vi.fn(), getEpisodes: vi.fn(),
@@ -19,6 +19,7 @@ import { createTranslator } from '../../src/app/i18n.ts'
 import type { AuthUser } from '../../src/modules/auth/api/auth.ts'
 import { TradingJournalPage } from '../../src/modules/trading-journal/pages/TradingJournalPage.tsx'
 import { TradingJournalDetailPage } from '../../src/modules/trading-journal/pages/TradingJournalDetailPage.tsx'
+import { useJournalConnectionSync } from '../../src/modules/trading-journal/model/useJournalConnectionSync.ts'
 import { createPresetJournalSummaryPeriod, journalSummaryPeriodToEpochRange } from '../../src/modules/trading-journal/model/journalPeriod.ts'
 import { historyDateToEpochRange } from '../../src/modules/trading-journal/model/historyDate.ts'
 import { journalEpisodeGroupRange } from '../../src/modules/trading-journal/model/journalEpisodeGroups.ts'
@@ -429,15 +430,26 @@ test('history date is independent, resets list pages, and clearing returns to fu
   await visitor.click(screen.getByRole('button', { name: '필터 적용' }))
   const expected = historyDateToEpochRange('2026-09-18')
   await waitFor(() => expect(api.getEpisodes).toHaveBeenLastCalledWith(expect.objectContaining({ ...expected, page: 1 }), expect.any(AbortSignal)))
-  expect(api.getLedger).toHaveBeenLastCalledWith(expect.objectContaining({ ...expected, page: 1 }), expect.any(AbortSignal))
-  expect(api.getWalletTransactions).toHaveBeenLastCalledWith(expect.objectContaining({ ...expected, page: 1 }), expect.any(AbortSignal))
+  expect(api.getLedger).not.toHaveBeenCalled()
+  expect(api.getWalletTransactions).not.toHaveBeenCalled()
+
+  await visitor.click(screen.getByRole('button', { name: '원장 이벤트' }))
+  await waitFor(() => expect(api.getLedger).toHaveBeenLastCalledWith(expect.objectContaining({ ...expected, page: 1 }), expect.any(AbortSignal)))
+  await visitor.click(screen.getByRole('button', { name: '입출금' }))
+  await waitFor(() => expect(api.getWalletTransactions).toHaveBeenLastCalledWith(expect.objectContaining({ ...expected, page: 1 }), expect.any(AbortSignal)))
 
   api.getEpisodes.mockClear()
   api.getLedger.mockClear()
   api.getWalletTransactions.mockClear()
   await visitor.click(screen.getByRole('button', { name: '날짜 해제' }))
+  await waitFor(() => expect(api.getWalletTransactions).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }), expect.any(AbortSignal)))
+  expect(api.getEpisodes).not.toHaveBeenCalled()
+  expect(api.getLedger).not.toHaveBeenCalled()
+  await visitor.click(screen.getByRole('button', { name: '포지션' }))
   await waitFor(() => expect(api.getEpisodes).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }), expect.any(AbortSignal)))
   expect(api.getEpisodes.mock.calls.at(-1)?.[0]).not.toHaveProperty('fromEpochMs')
+  await visitor.click(screen.getByRole('button', { name: '원장 이벤트' }))
+  await waitFor(() => expect(api.getLedger).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }), expect.any(AbortSignal)))
   expect(api.getLedger.mock.calls.at(-1)?.[0]).not.toHaveProperty('toEpochMs')
   expect(api.getWalletTransactions.mock.calls.at(-1)?.[0]).not.toHaveProperty('fromEpochMs')
 })
@@ -501,6 +513,59 @@ test('active sync is restored from the connection and renders server window prog
   expect(screen.getByText('가져온 실제 출금')).toBeTruthy()
 })
 
+test('a transient sync status failure retries and reaches the completed state', async () => {
+  vi.useFakeTimers()
+  try {
+    const onSyncSettled = vi.fn()
+    const connected = {
+      exchange: 'BINANCE', marketType: 'USD_M_FUTURES', apiKeyFingerprint: 'ABCD••••12', status: 'ACTIVE',
+      lastSyncedAt: null, connectedAt: '2026-09-19T00:00:00Z', activeSyncId: 'sync-id',
+      journalTier: 'FREE', limits: { historyYears: 1, maxFills: 10_000, maxLedgerEvents: 15_000 },
+    }
+    api.getConnection.mockResolvedValueOnce(connected).mockResolvedValue({ ...connected, activeSyncId: null })
+    api.getSync.mockResolvedValueOnce(sync).mockRejectedValueOnce(new RequestTimeoutError())
+      .mockResolvedValue({ ...sync, status: 'COMPLETED' })
+    function SyncStatus() {
+      const flow = useJournalConnectionSync(onSyncSettled)
+      return <span>{flow.syncPollStatus}</span>
+    }
+    render(<SyncStatus />)
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(3_000) })
+    expect(screen.getByText('retrying')).toBeTruthy()
+    await act(async () => { await vi.advanceTimersByTimeAsync(3_000) })
+    expect(screen.getByText('idle')).toBeTruthy()
+    expect(api.getSync).toHaveBeenCalledTimes(3)
+    expect(onSyncSettled).toHaveBeenCalledTimes(1)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('a failed initial sync status lookup can be retried without starting a new sync', async () => {
+  const visitor = userEvent.setup()
+  api.getConnection.mockResolvedValue({
+    exchange: 'BINANCE', marketType: 'USD_M_FUTURES', apiKeyFingerprint: 'ABCD••••12', status: 'ACTIVE',
+    lastSyncedAt: null, connectedAt: '2026-09-19T00:00:00Z', activeSyncId: 'sync-id',
+    journalTier: 'FREE', limits: { historyYears: 1, maxFills: 10_000, maxLedgerEvents: 15_000 },
+  })
+  api.getSync.mockRejectedValueOnce(new ApiResponseError('TradingJournalApiError', {
+    code: 'NOT_FOUND', message: 'Not found', status: 404,
+  })).mockResolvedValue(sync)
+  const onSyncSettled = vi.fn()
+  function SyncStatus() {
+    const flow = useJournalConnectionSync(onSyncSettled)
+    return <><span>{flow.syncPollStatus}</span><button onClick={flow.retrySyncStatus} type="button">다시 조회</button></>
+  }
+  render(<SyncStatus />)
+  expect(await screen.findByText('error')).toBeTruthy()
+  await visitor.click(screen.getByRole('button', { name: '다시 조회' }))
+  await waitFor(() => expect(api.getSync).toHaveBeenCalledTimes(2))
+  expect(screen.getByText('idle')).toBeTruthy()
+  expect(api.startSync).not.toHaveBeenCalled()
+})
+
 test('connected users see only their session-scoped key fingerprint and never receive reusable credentials', async () => {
   render(<MemoryRouter initialEntries={['/trading-journal?summaryFrom=2026-09-01&summaryTo=2026-09-30&summaryRange=custom']}><TradingJournalPage {...chrome} /></MemoryRouter>)
   expect(await screen.findByText(/ABCD••••12/)).toBeTruthy()
@@ -548,6 +613,29 @@ test('detail treats a nullable backend memo as an empty editable note', async ()
   const note = await screen.findByRole('textbox', { name: '포지션 메모' })
   expect((note as HTMLTextAreaElement).value).toBe('')
   expect(screen.getByText('0/4,000 · 최대 4,000자')).toBeTruthy()
+})
+
+test('changing the detail route removes the previous episode before the next request resolves', async () => {
+  const visitor = userEvent.setup()
+  let resolveNext: (value: unknown) => void = () => undefined
+  api.getEpisode.mockImplementation((id: string) => id === '4102'
+    ? Promise.resolve({ ...episode, note: '이전 메모', events: detailActions })
+    : new Promise((resolve) => { resolveNext = resolve }))
+  function NextEpisode() {
+    const navigate = useNavigate()
+    return <button onClick={() => navigate('/trading-journal/4103')} type="button">다음 거래</button>
+  }
+  render(<MemoryRouter initialEntries={['/trading-journal/4102']}><NextEpisode /><Routes>
+    <Route path="/trading-journal/:episodeId" element={<TradingJournalDetailPage {...chrome} />} />
+  </Routes></MemoryRouter>)
+  expect(await screen.findByRole('textbox', { name: '포지션 메모' })).toHaveProperty('value', '이전 메모')
+
+  await visitor.click(screen.getByRole('button', { name: '다음 거래' }))
+  expect(screen.queryByRole('textbox', { name: '포지션 메모' })).toBeNull()
+  expect(api.getEpisode).toHaveBeenLastCalledWith('4103', expect.any(AbortSignal))
+  await act(async () => { resolveNext({ ...episode, id: '4103', symbol: 'ETHUSDT', note: '다음 메모', events: [] }) })
+  expect(await screen.findByRole('textbox', { name: '포지션 메모' })).toHaveProperty('value', '다음 메모')
+  expect(screen.getByRole('heading', { name: /ETHUSDT/ })).toBeTruthy()
 })
 
 test('detail exposes a compact accessible important action and hide menu with independent persisted states', async () => {

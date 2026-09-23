@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { ApiResponseError } from '../../../shared/api/request.ts'
 import { tradingJournalClient } from '../api/client.ts'
 import type { JournalEpisodeDetail, JournalEpisodeUpdate } from '../api/tradingJournal.ts'
-import type { JournalEpisodeMutationFeedback, JournalLoadStatus } from './useTradingJournalOverview.ts'
+import type { JournalEpisodeMutationFeedback, JournalLoadStatus } from './journalOverviewTypes.ts'
 
 export function useTradingJournalDetail(id: string) {
   const [detail, setDetail] = useState<JournalEpisodeDetail | null>(null)

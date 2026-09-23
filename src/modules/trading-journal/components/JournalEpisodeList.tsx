@@ -20,7 +20,7 @@ import type {
   JournalEpisodeMutationFeedback,
   JournalHiddenGroupResult,
   JournalLoadStatus,
-} from '../model/useTradingJournalOverview.ts'
+} from '../model/journalOverviewTypes.ts'
 import { JournalPagination } from './JournalPagination.tsx'
 import { JournalEpisodeFlagActions } from './JournalEpisodeFlagActions.tsx'
 import styles from './TradingJournal.module.css'

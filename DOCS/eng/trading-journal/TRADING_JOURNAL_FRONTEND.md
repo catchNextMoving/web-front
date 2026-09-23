@@ -14,7 +14,7 @@ Use `VITE_TRADING_JOURNAL_FIXTURES=true` only to exercise the flow without the b
 - `/trading-journal`: connection/sync, period summary, important/hidden position state, and server-filtered position/ledger/wallet pages
 - `/trading-journal/:episodeId`: important/hidden state, memo, order-based action navigator, and one shared selected-action chart
 - `src/modules/trading-journal/api`: confirmed wire DTOs, adapter, HTTP/fixture clients
-- `src/modules/trading-journal/model`: async reads, sync polling, and mutations
+- `src/modules/trading-journal/model`: separate connection/sync, summary, position/hidden-group, and ledger/wallet hooks with mutations
 - `src/modules/trading-journal/components`: candle/cumulative charts and responsive styles
 - `src/modules/trading-journal/pages`: route composition and URL state
 
@@ -28,7 +28,7 @@ All endpoints are under `/api/v1/trading-journal` and use the authenticated sess
 | `GET` | `/connection` | Show fingerprint/state/last sync and restore `activeSyncId` |
 | `DELETE` | `/connection` | Destroy credentials while retaining imported data and memos |
 | `POST` | `/sync` | Start a sync and receive `202` |
-| `GET` | `/sync/{syncId}` | Poll every three seconds while queued/running and show six window states |
+| `GET` | `/sync/{syncId}` | Poll every three seconds while queued/running and show the server-provided window states |
 | `GET` | `/episodes?page=1&size=10&from=&to=&symbol=&positionSide=&outcome=&important=&visibility=` | Numeric position page; normal mode uses `VISIBLE`, important mode adds `important=true`, hidden mode uses `HIDDEN` |
 | `GET` | `/episodes?from=&to=&limit=10&cursor=&...&visibility=HIDDEN` | Legacy cursor list for hidden episodes inside one date/week group; never mixed with numeric `page/size` |
 | `GET` | `/episodes/hidden-counts?...&groupTimeZone=` | Count hidden episodes by entry date in the browser IANA timezone under the active filters |
@@ -37,6 +37,7 @@ All endpoints are under `/api/v1/trading-journal` and use the authenticated sess
 | `PATCH` | `/episodes/{id}/memo` | `{"memo":"..."}`, up to 4,000 characters, success `204` |
 | `GET` | `/summary?from={epochMs}&to={epochMs}` | Period totals and daily cumulative series |
 | `GET` | `/ledger?page=1&size=10&from=&to=&eventType=` | Numeric ledger page; `from/to` are sent only for `historyDate` |
+| `GET` | `/wallet-transactions?page=1&size=10&from=&to=&direction=` | Numeric deposit/withdrawal page; address fields are absent from the response and UI |
 
 Display-state changes send only `{"important":boolean}` or `{"hidden":boolean}` to `PATCH /episodes/{id}`. The shared session transport applies `credentials: include` and the `X-XSRF-TOKEN` header from the `XSRF-TOKEN` cookie. A success response must include `episodeId`, final `important`/`hidden`, and `importantUsage`; the free important-trade limit must use `409 TRADING_IMPORTANT_EPISODE_LIMIT_EXCEEDED`.
 
@@ -44,9 +45,9 @@ The summary period defaults to one month and offers 1/3/6-month and 1/3-year pre
 
 The period controls and period summary share one card. Presets update the visible start/end inputs, URL-only period changes do not scroll the page, and a summary refresh retains the previous summary until replacement data arrives. The cumulative-change chart fills its available card width; its title, range endpoints, and right USDT axis are inside the SVG. Pointer and keyboard focus select a nearest data point and show its date and cumulative value.
 
-Positions and ledger events default to all history and use independent `page` and `ledgerPage` URL state with 10 items per request. The UI consumes non-null `items,page,size,totalItems,totalPages,hasPrevious,hasNext`, groups page buttons as `1–10`, `11–20`, and recovers the server's out-of-range requested page to the last valid page or page 1. A tab or list-filter change resets only the affected list page. Numeric-page requests never send cursor/limit.
+Positions, ledger events, and actual deposits/withdrawals default to all history and use independent `page`, `ledgerPage`, and `walletPage` URL state with 10 items per request. Only the active tab's list is requested; returning to a tab refetches its list. The UI consumes non-null `items,page,size,totalItems,totalPages,hasPrevious,hasNext`, groups page buttons as `1–10`, `11–20`, and recovers the server's out-of-range requested page to the last valid page or page 1. A tab or list-filter change resets only the affected list page. Numeric-page requests never send cursor/limit.
 
-`historyDate` is a trade-history date filter independent of the summary range. A native date input also accepts direct `YYYY-MM-DD` entry. A valid date sends the browser-local day start and the next local day start as exclusive epoch-millisecond `from/to` boundaries to both list APIs; clearing it removes `from/to` and returns to all history at page 1. Position `symbol`, `positionSide(BOTH|LONG|SHORT)`, and `outcome(PROFIT|LOSS|BREAKEVEN)`, plus ledger `eventType(FUNDING_FEE|FUTURES_WALLET_TRANSFER|OTHER)`, are URL state.
+`historyDate` is a trade-history date filter independent of the summary range. A native date input also accepts direct `YYYY-MM-DD` entry. A valid date sends the browser-local day start and the next local day start as exclusive epoch-millisecond `from/to` boundaries to the three list APIs when their tabs are active; clearing it removes `from/to` and returns to all history at page 1. Position `symbol`, `positionSide(BOTH|LONG|SHORT)`, and `outcome(PROFIT|LOSS|BREAKEVEN)`, ledger `eventType(FUNDING_FEE|FUTURES_WALLET_TRANSFER|OTHER)`, and wallet `direction(DEPOSIT|WITHDRAWAL)` are URL state.
 
 Position view mode is stored as `episodeMode`: normal uses `visibility=VISIBLE`, important-only uses `important=true&visibility=VISIBLE`, and hidden uses `visibility=HIDDEN`. Changing mode resets the position page. Cards and details use a compact star for the important state and a trade-display menu for hide/unhide. All controls have labels, tooltips, `aria-pressed` for the star, `aria-checked` for the menu checkbox, and Escape-to-close keyboard behavior; card controls stop detail navigation. Each episode blocks repeated mutations while pending, updates optimistically, rolls back on failure, and distinguishes the free-plan `409 TRADING_IMPORTANT_EPISODE_LIMIT_EXCEEDED` from transport failures. A success refreshes the active page and hidden counts, after which the existing out-of-range page correction handles a removed last card.
 
@@ -58,7 +59,7 @@ Date/week footers load hidden episodes ten at a time through the legacy cursor c
 
 ## Sync presentation
 
-The initial sync divides up to three years into three annual ranges and processes TRADE and INCOME archives separately: six windows. The frontend renders the server-provided:
+The sync uses the range and archive windows selected by the server for the user's journal tier, including TRADE, INCOME, DEPOSIT, and WITHDRAWAL. The frontend renders the server-provided:
 
 - `QUEUED`, `RUNNING`, `COMPLETED`, and `FAILED`
 - fixed `from/to`
@@ -66,7 +67,7 @@ The initial sync divides up to three years into three annual ranges and processe
 - determinate `completedWindows / totalWindows` progress
 - each window's `kind`, `from/to`, `status`, `attemptCount`, and `errorCode`
 
-When `GET /connection` returns `activeSyncId`, the frontend immediately fetches that job and resumes polling after refresh. `REQUEST_UNCERTAIN` and `FAILED` windows are emphasized with their public error code.
+When `GET /connection` returns `activeSyncId`, the frontend immediately fetches that job and resumes polling after refresh. Network failures, timeouts, 429, and 502/503/504 responses during status polling receive up to three spaced retries. Other errors or exhausted retries show a manual status-refresh action. A terminal sync refreshes connection state, the active list, and the period summary. `REQUEST_UNCERTAIN` and `FAILED` windows are emphasized with their public error code.
 
 ## DTO adapter and chart policy
 
@@ -86,7 +87,7 @@ Wire types match `TradingJournalResponses`, while the view adapter normalizes na
 
 The detail view keeps one shared chart instance and switches it through an ordered Entry, Scale in N, Partial exit N, and Full exit navigator. It supports arrow/Home/End keyboard movement and horizontal scrolling on mobile. `INITIAL_ENTRY` provides up to 240 context candles for `5m`, `1h`, `4h`, `1d`, and `1w`, followed by at most 120 continuation candles; `FINAL_EXIT` provides up to 240 candles for those timeframes. `SCALE_IN` and `PARTIAL_EXIT` provide up to 240 `5m` candles. The entry candle remains vivid and candles from `continuationStartIndex` are dimmed; the frontend also caps that segment at 120. `continuationStatus` is `NONE | FINAL_EXIT_INCLUDED | CAPPED_120 | OPEN_POSITION_120`. Older responses safely infer the first continuation index from the candle after the entry marker. When nullable `finalExitMarker` is inside the displayed range, a second coordinate-bound point is placed at its exact exit price. Older responses derive it only when the final-exit action and entry chart share the containing candle. No marker uses an above/below-bar arrow. A visible right price axis uses market-appropriate precision and an 84px minimum width. If no candle contains a fill time, the UI does not snap the point to a stale candle and shows a data-availability note. The legend retains the exact millisecond timestamp and price. This does not reconstruct the intrabar tick path. The selected-action summary shows time, quantity, weighted price, remaining position, allocated PnL/fee, order ID, and fill count; original fills remain collapsed by default.
 
-The chart merges every episode landmark from the initial entry through the selected action when its containing candle is available. Markers that share one candle receive a small display-price offset so they remain distinct, while the legend preserves the exact execution price. Intraday charts also draw a dashed vertical boundary at each 09:00 KST candle open.
+The chart merges every episode landmark from the initial entry through the selected action when its containing candle is available. Only a chart marker and landmark belonging to the same action ID are deduplicated, so distinct actions remain visible even when type, millisecond, and price match. Markers that share one candle receive a small display-price offset so they remain distinct, while the legend preserves the exact execution price. Changing the detail route's episode ID discards the previous episode's memo, controls, and chart state before loading the next one. Intraday charts also draw a dashed vertical boundary at each 09:00 KST candle open.
 
 ## Financial semantics and ledger view
 
@@ -103,4 +104,4 @@ npm.cmd run lint
 npm.cmd run build
 ```
 
-API tests cover numeric important/visibility serialization, page/size-free hidden cursors with `nextCursor`, timezone hidden counts, partial flag PATCH responses, fixtures, and existing adapters. Period tests cover IANA-zone midnight and DST boundaries, list/detail/action time consistency, and duplicate-free first/interior/final numeric-page ownership for daily and weekly hidden groups. Flow tests cover a moving day/week retention cutoff with a one-time safety-margin retry, a failed next cursor retried with the saved range/cursor and accumulated items, preceding numeric-page boundary loading, seven-day weekly cursor expansion, post-mutation first-page synchronization for open panels, visible-zero/hidden-N date recovery, page correction, and the existing list, memo, and chart behavior.
+API tests cover numeric important/visibility serialization, page/size-free hidden cursors with `nextCursor`, timezone hidden counts, partial flag PATCH responses, fixtures, and existing adapters. Period tests cover IANA-zone midnight and DST boundaries, list/detail/action time consistency, and duplicate-free first/interior/final numeric-page ownership for daily and weekly hidden groups. Flow tests cover a moving day/week retention cutoff with a one-time safety-margin retry, a failed next cursor retried with the saved range/cursor and accumulated items, preceding numeric-page boundary loading, seven-day weekly cursor expansion, post-mutation first-page synchronization for open panels, visible-zero/hidden-N date recovery, page correction, inactive-tab lazy loading, sync-status recovery, and detail-route changes. Chart tests also ensure distinct actions remain visible when their type, millisecond, and price match.
