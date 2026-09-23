@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import type { AuthUser } from '../../auth/api'
 import { AppHeader, BusinessFooter } from '../../shell/ui'
 import type { Locale } from '../../../shared/i18n/schema'
@@ -31,6 +31,10 @@ export function TradingJournalDetailPage(props: TradingJournalDetailPageProps) {
 function TradingJournalDetailContent({ episodeId, ...props }: TradingJournalDetailPageProps & { episodeId: string }) {
   const { detail, episodeMutationFeedback, episodeMutationPending, noteStatus, reload, saveNote, status, updateEpisode } = useTradingJournalDetail(episodeId)
   const { locale, t } = props
+  const location = useLocation()
+  const returnTo = (location.state as { returnTo?: unknown } | null)?.returnTo
+  const listPath = typeof returnTo === 'string' && /^\/trading-journal(?:\?|$)/.test(returnTo)
+    ? returnTo : '/trading-journal'
   const [groupTimeZone] = useState(resolveJournalGroupTimeZone)
 
   return (
@@ -38,7 +42,7 @@ function TradingJournalDetailContent({ episodeId, ...props }: TradingJournalDeta
       <div className={styles.shell}>
         <AppHeader {...props} />
         <main className={styles.main}>
-          <Link className={styles.backLink} to="/trading-journal">← {t('journal.detail.back')}</Link>
+          <Link className={styles.backLink} to={listPath}>← {t('journal.detail.back')}</Link>
           {status === 'loading' ? <DetailSkeleton label={t('journal.detail.loading')} /> : null}
           {status === 'error' || !detail && status !== 'loading' ? (
             <div className={styles.state} role="alert">
@@ -87,7 +91,8 @@ function DetailHero({ detail, feedback, locale, onUpdate, pending, t, timeZone }
           <h1>{detail.symbol} · {t(`journal.side.${detail.direction}`)}</h1>
         </div>
         <div className={styles.detailFlags}>
-          <span className={styles.badge} data-result={detail.result}>{t(`journal.result.${detail.result}`)}</span>
+          <span className={styles.badge} data-result={detail.closedAt === null ? 'UNREALIZED' : detail.result}>{detail.closedAt === null
+            ? t('journal.episodes.unrealized') : detail.result ? t(`journal.result.${detail.result}`) : '-'}</span>
           {detail.important ? <span className={styles.importantBadge}>★ {t('journal.flags.important')}</span> : null}
           {detail.hidden ? <span className={styles.hiddenBadge}>{t('journal.flags.hidden')}</span> : null}
           <JournalEpisodeFlagActions hidden={detail.hidden} important={detail.important} onUpdate={onUpdate} pending={pending} t={t} />

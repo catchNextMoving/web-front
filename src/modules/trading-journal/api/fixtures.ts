@@ -1,10 +1,11 @@
 import type {
   ConnectBinanceInput, JournalConnection, JournalEpisode, JournalEpisodeCursorFilters, JournalEpisodeFilters,
-  JournalHiddenEpisodeCountFilters,
-  JournalEventChart, JournalLedgerEvent, JournalLedgerFilters, JournalSummary, JournalSync, JournalTimeframe, JournalTradeEvent,
+  JournalHiddenEpisodeCountFilters, JournalEpisodeCalendarFilters, JournalEpisodePreview,
+  JournalEventChart, JournalLedgerEvent, JournalLedgerFilters, JournalSummary, JournalSymbolSummary, JournalSync, JournalTimeframe, JournalTradeEvent,
   JournalTradeEventType, JournalWalletFilters, JournalWalletTransaction, TradingJournalClient,
 } from './tradingJournal.ts'
 import { ApiResponseError } from '../../../shared/api/request.ts'
+import { calendarDateToEpochMs, shiftCalendarDate } from '../model/journalTimeZone.ts'
 
 const baseEpisodes: JournalEpisode[] = [
   episode('4102', 'BTCUSDT', 'LONG', '2026-09-18T02:15:41.382Z', '2026-09-18T11:45:09.104Z', 753.2, 14.84, -2.1, 736.26, 'Breakout retest held above the session VWAP.'),
@@ -58,7 +59,7 @@ export function createFixtureTradingJournalClient(): TradingJournalClient {
         status: 'ACTIVE', lastSyncedAt: null, connectedAt: new Date().toISOString(),
         activeSyncId: null,
         journalTier: 'FREE',
-        limits: { historyYears: 1, maxFills: 10_000, maxLedgerEvents: 15_000 },
+        limits: { historyYears: 3, maxFills: 50_000, maxLedgerEvents: 100_000 },
       }
       return copy(fixtureConnection)
     },
@@ -73,7 +74,21 @@ export function createFixtureTradingJournalClient(): TradingJournalClient {
       const visibility = filters.visibility ?? 'VISIBLE'
       const filtered = baseEpisodes.filter((item) => matchesEpisodeFilters(item, filters)
         && (visibility === 'ALL' || (visibility === 'HIDDEN' ? item.hidden : !item.hidden)))
-      return fixturePage(filtered, filters.page, filters.size)
+      return fixturePage(filtered.map((item) => ({ ...item, preview: filters.includePreview ? fixturePreview(item) : null })), filters.page, filters.size)
+    },
+    async getEpisodeCalendar(filters: JournalEpisodeCalendarFilters) {
+      const visibility = filters.visibility ?? 'VISIBLE'
+      const days = []
+      for (let date = `${filters.year}-01-01`; date < `${filters.year + 1}-01-01`; date = shiftCalendarDate(date, 1)) {
+        const fromEpochMs = calendarDateToEpochMs(date, filters.groupTimeZone)
+        const toEpochMs = calendarDateToEpochMs(shiftCalendarDate(date, 1), filters.groupTimeZone)
+        const matches = baseEpisodes.filter((item) => matchesEpisodeFilters(item, { ...filters, fromEpochMs, toEpochMs })
+          && (visibility === 'ALL' || (visibility === 'HIDDEN' ? item.hidden : !item.hidden)))
+        const netPnlByAsset: Record<string, number> = {}
+        matches.forEach((item) => { netPnlByAsset[item.pnlAsset] = (netPnlByAsset[item.pnlAsset] ?? 0) + item.netPnl })
+        days.push({ date, fromEpochMs, toEpochMs, episodeCount: matches.length, netPnlByAsset })
+      }
+      return { year: filters.year, groupTimeZone: filters.groupTimeZone, days }
     },
     async getEpisodeCursor(filters: JournalEpisodeCursorFilters) {
       const visibility = filters.visibility ?? 'VISIBLE'
@@ -83,7 +98,8 @@ export function createFixtureTradingJournalClient(): TradingJournalClient {
       const items = filtered.slice(start, start + filters.limit)
       const nextOffset = start + items.length
       const hasMore = nextOffset < filtered.length
-      return copy({ items, nextCursor: hasMore ? String(nextOffset) : null, hasMore })
+      return copy({ items: items.map((item) => ({ ...item, preview: filters.includePreview ? fixturePreview(item) : null })),
+        nextCursor: hasMore ? String(nextOffset) : null, hasMore })
     },
     async getHiddenEpisodeCounts(filters: JournalHiddenEpisodeCountFilters) {
       const counts = new Map<string, number>()
@@ -142,7 +158,26 @@ export function createFixtureTradingJournalClient(): TradingJournalClient {
       })
     },
     async getSummary(fromEpochMs: number, toEpochMs: number) { return copy(summaryFixture(fromEpochMs, toEpochMs)) },
+    async getSymbolSummary() { return copy(symbolSummaryFixture()) },
   }
+}
+
+function symbolSummaryFixture(): JournalSymbolSummary {
+  const rows = new Map<string, JournalSymbolSummary['items'][number]>()
+  baseEpisodes.filter((item) => item.closedAt !== null).forEach((item) => {
+    const key = `${item.symbol}:${item.pnlAsset}`
+    const row = rows.get(key) ?? {
+      symbol: item.symbol, pnlAsset: item.pnlAsset, closedEpisodeCount: 0,
+      grossProfit: 0, grossLoss: 0, netPnl: 0, incompleteFinancialEpisodeCount: 0,
+    }
+    row.closedEpisodeCount += 1
+    row.grossProfit += Math.max(0, item.netPnl)
+    row.grossLoss += Math.max(0, -item.netPnl)
+    row.netPnl += item.netPnl
+    if (!item.financialsComplete) row.incompleteFinancialEpisodeCount += 1
+    rows.set(key, row)
+  })
+  return { items: [...rows.values()].sort((a, b) => a.symbol.localeCompare(b.symbol) || a.pnlAsset.localeCompare(b.pnlAsset)) }
 }
 
 function fixturePage<T>(items: T[], page: number, size: number) {
@@ -161,15 +196,38 @@ function fixturePage<T>(items: T[], page: number, size: number) {
 
 function episode(id: string, symbol: string, direction: 'LONG' | 'SHORT', openedAt: string, closedAt: string,
   realizedPnl: number, fee: number, funding: number, netPnl: number, notePreview: string): JournalEpisode {
+  const entryPrice = symbol.startsWith('BTC') ? 61_240.5 : symbol.startsWith('ETH') ? 3_180.25
+    : symbol.startsWith('SOL') ? 182.4 : 0.58
   return {
     id, symbol, positionSide: 'BOTH', direction, status: 'CLOSED', openedAt, closedAt,
-    entryQuantity: 0.6, exitQuantity: 0.6, averageEntryPrice: null, averageExitPrice: null,
+    entryQuantity: 0.6, entryNotional: 0.6 * entryPrice, exitQuantity: 0.6,
+    averageEntryPrice: entryPrice, averageExitPrice: entryPrice * (direction === 'LONG' ? 1.01 : .99),
     realizedPnl, fee, funding, netPnl, pnlAsset: 'USDT', commissionByAsset: { USDT: String(fee) },
     financialsComplete: true, fundingAllocationStatus: 'ALLOCATED',
     result: netPnl > 0.01 ? 'PROFIT' : netPnl < -0.01 ? 'LOSS' : 'BREAKEVEN',
     fillCount: 4, notePreview: notePreview || null,
-    important: id === '4102', hidden: id === '4094',
+    important: id === '4102', hidden: id === '4094', preview: null,
   }
+}
+
+function fixturePreview(item: JournalEpisode): JournalEpisodePreview {
+  const from = Date.parse(item.openedAt)
+  const to = Date.parse(item.closedAt ?? item.openedAt)
+  const candidates: Array<[JournalTimeframe, number]> = [['5m', 300_000], ['1h', 3_600_000], ['4h', 14_400_000], ['1d', 86_400_000], ['1w', 604_800_000]]
+  const [timeframe, interval] = candidates.find(([, duration]) => Math.ceil((to - from) / duration) + 16 <= 120) ?? candidates.at(-1)!
+  const count = Math.min(120, Math.max(32, Math.ceil((to - from) / interval) + 16))
+  const first = Math.floor(from / interval) * interval - interval * 8
+  const center = item.symbol.startsWith('BTC') ? 60_100 : item.symbol.startsWith('ETH') ? 3_200 : 120
+  const candles = Array.from({ length: count }, (_, index) => {
+    const time = first + index * interval
+    const baseline = center * (1 + index * .0004 + Math.sin(index / 5) * .002)
+    const open = baseline * (1 + Math.sin(index) * .001)
+    const close = baseline * (1 + Math.cos(index * 1.2) * .001)
+    return { time: Math.floor(time / 1000), closeTime: Math.floor((time + interval - 1) / 1000), open, close,
+      high: Math.max(open, close) * 1.001, low: Math.min(open, close) * .999, volume: 100 + index }
+  })
+  return { timeframe, candles, entryMarker: { executedAtEpochMs: from, price: candles[8].close },
+    exitMarker: item.closedAt ? { executedAtEpochMs: to, price: candles[Math.min(count - 1, Math.floor((to - first) / interval))].close } : null }
 }
 
 function matchesEpisodeFilters(item: JournalEpisode, filters: JournalHiddenEpisodeCountFilters) {

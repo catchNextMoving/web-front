@@ -74,6 +74,7 @@ export type JournalEpisode = {
   openedAt: string
   closedAt: string | null
   entryQuantity: number
+  entryNotional: number | null
   exitQuantity: number
   averageEntryPrice: number | null
   averageExitPrice: number | null
@@ -85,11 +86,12 @@ export type JournalEpisode = {
   commissionByAsset: Record<string, string>
   financialsComplete: boolean
   fundingAllocationStatus: string
-  result: JournalResult
+  result: JournalResult | null
   fillCount: number
   notePreview: string | null
   important: boolean
   hidden: boolean
+  preview: JournalEpisodePreview | null
 }
 
 export type JournalCandle = {
@@ -100,6 +102,13 @@ export type JournalCandle = {
   low: number
   close: number
   volume: number
+}
+
+export type JournalEpisodePreview = {
+  timeframe: JournalTimeframe
+  candles: JournalCandle[]
+  entryMarker: { executedAtEpochMs: number; price: number } | null
+  exitMarker: { executedAtEpochMs: number; price: number } | null
 }
 
 export type JournalFillMarker = {
@@ -165,6 +174,7 @@ export type JournalEpisodeFilters = {
   outcome?: JournalResult
   important?: boolean
   visibility?: JournalEpisodeVisibility
+  includePreview?: boolean
 }
 
 export type JournalEpisodeCursorFilters = Omit<JournalEpisodeFilters, 'page' | 'size'> & {
@@ -174,7 +184,7 @@ export type JournalEpisodeCursorFilters = Omit<JournalEpisodeFilters, 'page' | '
   cursor?: string
 }
 
-export type JournalHiddenEpisodeCountFilters = Omit<JournalEpisodeFilters, 'page' | 'size' | 'visibility'> & {
+export type JournalHiddenEpisodeCountFilters = Omit<JournalEpisodeFilters, 'page' | 'size' | 'visibility' | 'includePreview'> & {
   groupTimeZone?: string
 }
 
@@ -183,6 +193,25 @@ export type JournalHiddenEpisodeCount = { date: string; count: number }
 export type JournalHiddenEpisodeCounts = {
   groupTimeZone: string
   counts: JournalHiddenEpisodeCount[]
+}
+
+export type JournalEpisodeCalendarFilters = Pick<JournalEpisodeFilters, 'symbol' | 'positionSide' | 'outcome' | 'important' | 'visibility'> & {
+  year: number
+  groupTimeZone: string
+}
+
+export type JournalEpisodeCalendarDay = {
+  date: string
+  fromEpochMs: number | null
+  toEpochMs: number | null
+  episodeCount: number
+  netPnlByAsset: Record<string, number>
+}
+
+export type JournalEpisodeCalendar = {
+  year: number
+  groupTimeZone: string
+  days: JournalEpisodeCalendarDay[]
 }
 
 export type JournalEpisodeUpdate = {
@@ -284,6 +313,18 @@ export type JournalSummary = {
   cumulativeChanges: JournalSummaryPoint[]
 }
 
+export type JournalSymbolProfitLoss = {
+  symbol: string
+  pnlAsset: string
+  closedEpisodeCount: number
+  grossProfit: number
+  grossLoss: number
+  netPnl: number
+  incompleteFinancialEpisodeCount: number
+}
+
+export type JournalSymbolSummary = { items: JournalSymbolProfitLoss[] }
+
 export type ConnectBinanceInput = { apiKey: string; apiSecret: string }
 
 export type TradingJournalClient = {
@@ -293,6 +334,7 @@ export type TradingJournalClient = {
   startSync(): Promise<JournalSync>
   getSync(syncId: string, signal?: AbortSignal): Promise<JournalSync>
   getEpisodes(filters: JournalEpisodeFilters, signal?: AbortSignal): Promise<JournalPage<JournalEpisode>>
+  getEpisodeCalendar(filters: JournalEpisodeCalendarFilters, signal?: AbortSignal): Promise<JournalEpisodeCalendar>
   getEpisodeCursor(filters: JournalEpisodeCursorFilters, signal?: AbortSignal): Promise<JournalCursorPage<JournalEpisode>>
   getHiddenEpisodeCounts(filters: JournalHiddenEpisodeCountFilters, signal?: AbortSignal): Promise<JournalHiddenEpisodeCounts>
   getLedger(filters: JournalLedgerFilters, signal?: AbortSignal): Promise<JournalPage<JournalLedgerEvent>>
@@ -301,6 +343,7 @@ export type TradingJournalClient = {
   saveNote(id: string, note: string): Promise<void>
   updateEpisode(id: string, input: JournalEpisodeUpdate): Promise<JournalEpisodeUpdateResult>
   getSummary(fromEpochMs: number, toEpochMs: number, signal?: AbortSignal): Promise<JournalSummary>
+  getSymbolSummary(signal?: AbortSignal): Promise<JournalSymbolSummary>
 }
 
 type WireEpisode = {
@@ -310,7 +353,10 @@ type WireEpisode = {
   realizedPnl: number; commission: number; fundingFee: number; netPnl: number; pnlAsset: string
   commissionByAsset: Record<string, string>; financialsComplete: boolean
   fundingAllocationStatus: string; outcome: JournalResult; memo: string | null
-  important?: boolean; hidden?: boolean
+  important?: boolean; hidden?: boolean; entryNotional?: number | null
+  preview?: { timeframe: JournalTimeframe; candles: WireCandle[]
+    entryMarker: { executedAtEpochMs: number; price: number } | null
+    exitMarker: { executedAtEpochMs: number; price: number } | null } | null
 }
 type WireHiddenEpisodeCounts = {
   groupTimeZone: string
@@ -424,8 +470,18 @@ export const tradingJournalHttpClient: TradingJournalClient = {
     if (filters.outcome) query.set('outcome', filters.outcome)
     if (filters.important !== undefined) query.set('important', String(filters.important))
     if (filters.visibility) query.set('visibility', filters.visibility)
+    if (filters.includePreview) query.set('includePreview', 'true')
     const response = await requestJson<WireEpisodeList>(`/episodes?${query}`, { signal })
     return adaptPage(response, adaptEpisode)
+  },
+  getEpisodeCalendar(filters, signal) {
+    const query = new URLSearchParams({ year: String(filters.year), groupTimeZone: filters.groupTimeZone })
+    if (filters.symbol) query.set('symbol', filters.symbol)
+    if (filters.positionSide) query.set('positionSide', filters.positionSide)
+    if (filters.outcome) query.set('outcome', filters.outcome)
+    if (filters.important !== undefined) query.set('important', String(filters.important))
+    if (filters.visibility) query.set('visibility', filters.visibility)
+    return requestJson<JournalEpisodeCalendar>(`/episodes/calendar?${query}`, { signal })
   },
   async getEpisodeCursor(filters, signal) {
     const query = new URLSearchParams({
@@ -437,6 +493,7 @@ export const tradingJournalHttpClient: TradingJournalClient = {
     if (filters.outcome) query.set('outcome', filters.outcome)
     if (filters.important !== undefined) query.set('important', String(filters.important))
     if (filters.visibility) query.set('visibility', filters.visibility)
+    if (filters.includePreview) query.set('includePreview', 'true')
     const response = await requestJson<WireEpisodeCursorList>(`/episodes?${query}`, { signal })
     return {
       hasMore: response.hasMore,
@@ -507,6 +564,7 @@ export const tradingJournalHttpClient: TradingJournalClient = {
     const query = new URLSearchParams({ from: String(fromEpochMs), to: String(toEpochMs) })
     return adaptSummary(await requestJson<WireSummary>(`/summary?${query}`, { signal }))
   },
+  getSymbolSummary: (signal) => requestJson<JournalSymbolSummary>('/summary/symbols', { signal }),
 }
 
 function adaptPage<TWire, T>(response: WireNumericPage<TWire>, adapt: (item: TWire) => T): JournalPage<T> {
@@ -538,7 +596,8 @@ export function adaptEpisode(episode: WireEpisode): JournalEpisode {
   return {
     id: String(episode.id), symbol: episode.symbol, positionSide: episode.positionSide,
     direction: episode.direction, status: episode.status, openedAt: episode.openedAt,
-    closedAt: episode.closedAt, entryQuantity: episode.entryQuantity, exitQuantity: episode.exitQuantity,
+    closedAt: episode.closedAt, entryQuantity: episode.entryQuantity, entryNotional: episode.entryNotional ?? null,
+    exitQuantity: episode.exitQuantity,
     averageEntryPrice: episode.averageEntryPrice, averageExitPrice: episode.averageExitPrice,
     realizedPnl: episode.realizedPnl,
     fee: episode.commission, funding: episode.fundingFee, netPnl: episode.netPnl,
@@ -546,6 +605,16 @@ export function adaptEpisode(episode: WireEpisode): JournalEpisode {
     financialsComplete: episode.financialsComplete, fundingAllocationStatus: episode.fundingAllocationStatus,
     result: episode.outcome, fillCount: episode.fillCount, notePreview: episode.memo || null,
     important: episode.important ?? false, hidden: episode.hidden ?? false,
+    preview: episode.preview ? {
+      timeframe: episode.preview.timeframe,
+      candles: episode.preview.candles.map((candle) => ({
+        time: candle.openTimeEpochSeconds, closeTime: candle.closeTimeEpochSeconds,
+        open: Number(candle.open), high: Number(candle.high), low: Number(candle.low),
+        close: Number(candle.close), volume: Number(candle.volume),
+      })),
+      entryMarker: episode.preview.entryMarker,
+      exitMarker: episode.preview.exitMarker,
+    } : null,
   }
 }
 

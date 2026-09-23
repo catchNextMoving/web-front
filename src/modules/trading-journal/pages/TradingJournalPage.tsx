@@ -12,9 +12,12 @@ import type {
   JournalWalletTransaction,
 } from '../api/tradingJournal.ts'
 import { JournalSummaryChart } from '../components/JournalSummaryChart.tsx'
+import { JournalSymbolSummary } from '../components/JournalSymbolSummary.tsx'
 import { JournalPeriodControls } from '../components/JournalPeriodControls.tsx'
 import { JournalPagination } from '../components/JournalPagination.tsx'
-import { JournalEpisodeList, type JournalEpisodeMode } from '../components/JournalEpisodeList.tsx'
+import { JournalEpisodeList, type EpisodeViewMode, type JournalEpisodeMode } from '../components/JournalEpisodeList.tsx'
+import { JournalYearCalendar } from '../components/JournalYearCalendar.tsx'
+import { useJournalEpisodeCalendar } from '../model/useJournalEpisodeCalendar.ts'
 import {
   createPresetJournalSummaryPeriod,
   journalSummaryPeriodToEpochRange,
@@ -57,6 +60,25 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
   const historyDateParam = searchParams.get('historyDate') ?? ''
   const historyDate = isValidHistoryDate(historyDateParam) ? historyDateParam : ''
   const historyRange = useMemo(() => historyDateToEpochRange(historyDate, groupTimeZone), [groupTimeZone, historyDate])
+  const episodeViewMode: EpisodeViewMode = searchParams.get('episodeView') === 'detailed' ? 'detailed' : 'compact'
+  const [calendarYear, setCalendarYear] = useState(() => Number(historyDate.slice(0, 4)) || new Date().getFullYear())
+  const activeTab = searchParams.get('tab') === 'symbols' ? 'symbols'
+    : searchParams.get('tab') === 'ledger' ? 'ledger'
+    : searchParams.get('tab') === 'wallet' ? 'wallet' : 'episodes'
+  const calendarFilters = useMemo(() => ({
+    year: historyDate ? Number(historyDate.slice(0, 4)) : calendarYear,
+    groupTimeZone,
+    important: episodeMode === 'important' ? true : undefined,
+    outcome,
+    positionSide,
+    symbol,
+    visibility: episodeMode === 'hidden' ? 'HIDDEN' as const : 'VISIBLE' as const,
+  }), [calendarYear, episodeMode, groupTimeZone, historyDate, outcome, positionSide, symbol])
+  const { calendar, calendarStatus, reloadCalendar } = useJournalEpisodeCalendar(calendarFilters, true)
+  const selectedCalendarDay = historyDate ? calendar?.days.find((day) => day.date === historyDate) : undefined
+  const calendarRange = useMemo(() => selectedCalendarDay?.fromEpochMs != null && selectedCalendarDay.toEpochMs != null
+    ? { fromEpochMs: selectedCalendarDay.fromEpochMs, toEpochMs: selectedCalendarDay.toEpochMs } : null,
+  [selectedCalendarDay])
   const episodePage = readJournalPage(searchParams.get('page'))
   const ledgerPage = readJournalPage(searchParams.get('ledgerPage'))
   const walletPage = readJournalPage(searchParams.get('walletPage'))
@@ -67,13 +89,14 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
   const episodeFilters = useMemo<JournalEpisodeFilters>(() => ({
     page: episodePage,
     size: journalPageSize,
-    ...(historyRange ?? {}),
+    ...(calendarRange ?? {}),
+    includePreview: episodeViewMode === 'detailed',
     outcome,
     important: episodeMode === 'important' ? true : undefined,
     positionSide,
     symbol,
     visibility: episodeMode === 'hidden' ? 'HIDDEN' : 'VISIBLE',
-  }), [episodeMode, episodePage, historyRange, outcome, positionSide, symbol])
+  }), [calendarRange, episodeMode, episodePage, episodeViewMode, outcome, positionSide, symbol])
   const ledgerFilters = useMemo<JournalLedgerFilters>(() => ({
     page: ledgerPage,
     size: journalPageSize,
@@ -87,14 +110,13 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
     direction: walletDirection,
   }), [historyRange, walletDirection, walletPage])
   const groupBy = searchParams.get('group') === 'week' ? 'week' : 'day'
-  const activeTab = searchParams.get('tab') === 'ledger' ? 'ledger'
-    : searchParams.get('tab') === 'wallet' ? 'wallet' : 'episodes'
-  const flow = useTradingJournalOverview(episodeFilters, ledgerFilters, walletFilters, summaryRange, groupTimeZone, activeTab)
+  const flow = useTradingJournalOverview(episodeFilters, ledgerFilters, walletFilters, summaryRange, groupTimeZone, activeTab,
+    !historyDate || Boolean(calendarRange))
 
   const updateParams = useCallback((next: Record<string, string | undefined>) => {
     const params = new URLSearchParams(searchParams)
     Object.entries(next).forEach(([key, value]) => value ? params.set(key, value) : params.delete(key))
-    setSearchParams(params)
+    setSearchParams(params, { preventScrollReset: true })
   }, [searchParams, setSearchParams])
 
   function applyPeriod(nextPeriod: JournalSummaryPeriod) {
@@ -137,12 +159,17 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
             <SummaryPanel locale={locale} status={flow.summaryStatus} summary={flow.summary} t={t} />
           </section>
           <section className={styles.contentPanel}>
+            <JournalYearCalendar calendar={calendar} historyYears={flow.connection?.limits.historyYears ?? 3} locale={locale}
+              onRetry={reloadCalendar} onYearChange={setCalendarYear} status={calendarStatus} year={calendarFilters.year} onSelectDate={(date) => updateParams({
+                historyDate: date, page: undefined, tab: undefined,
+              })} selectedDate={historyDate} t={t} />
             <nav aria-label={t('journal.title')} className={styles.tabs}>
               <button aria-current={activeTab === 'episodes' ? 'page' : undefined} className={activeTab === 'episodes' ? styles.activeTab : undefined} onClick={() => updateParams({ page: undefined, tab: undefined })} type="button">{t('journal.tab.episodes')}</button>
-              <button aria-current={activeTab === 'ledger' ? 'page' : undefined} className={activeTab === 'ledger' ? styles.activeTab : undefined} onClick={() => updateParams({ ledgerPage: undefined, tab: 'ledger' })} type="button">{t('journal.tab.ledger')}</button>
-              <button aria-current={activeTab === 'wallet' ? 'page' : undefined} className={activeTab === 'wallet' ? styles.activeTab : undefined} onClick={() => updateParams({ tab: 'wallet', walletPage: undefined })} type="button">{t('journal.tab.wallet')}</button>
+              <button aria-current={activeTab === 'symbols' ? 'page' : undefined} className={activeTab === 'symbols' ? styles.activeTab : undefined} onClick={() => updateParams({ historyDate: undefined, tab: 'symbols' })} type="button">{t('journal.tab.symbols')}</button>
+              <button aria-current={activeTab === 'ledger' ? 'page' : undefined} className={activeTab === 'ledger' ? styles.activeTab : undefined} onClick={() => updateParams({ historyDate: undefined, ledgerPage: undefined, tab: 'ledger' })} type="button">{t('journal.tab.ledger')}</button>
+              <button aria-current={activeTab === 'wallet' ? 'page' : undefined} className={activeTab === 'wallet' ? styles.activeTab : undefined} onClick={() => updateParams({ historyDate: undefined, tab: 'wallet', walletPage: undefined })} type="button">{t('journal.tab.wallet')}</button>
             </nav>
-            <JournalFilters activeTab={activeTab} episodeMode={episodeMode} eventType={eventType} groupBy={groupBy} historyDate={historyDate}
+            {activeTab !== 'symbols' ? <JournalFilters activeTab={activeTab} episodeMode={episodeMode} eventType={eventType} groupBy={groupBy} historyDate={historyDate}
               key={[activeTab, episodeMode, eventType, groupBy, historyDate, outcome, positionSide, symbol, walletDirection].join('|')}
               onApply={(values) => {
                 const historyDateChanged = (values.historyDate ?? '') !== historyDate
@@ -153,11 +180,18 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
                     : { [activeTab === 'episodes' ? 'page' : activeTab === 'ledger' ? 'ledgerPage' : 'walletPage']: undefined }),
                 })
               }}
-              outcome={outcome} positionSide={positionSide} symbol={symbol ?? ''} t={t} walletDirection={walletDirection} />
-            {activeTab === 'episodes' ? (
+              outcome={outcome} positionSide={positionSide} symbol={symbol ?? ''} t={t} walletDirection={walletDirection} /> : null}
+            {activeTab === 'episodes' ? (<>
+              <header className={styles.contentHeading}><h2>{t(episodeMode === 'hidden' ? 'journal.hidden.title' : 'journal.episodes.title')}</h2>
+                <div aria-label={t('journal.episodes.viewMode')} className={styles.episodeViewSwitch} role="group">
+                  <button aria-pressed={episodeViewMode === 'compact'} onClick={() => updateParams({ episodeView: undefined })} type="button">{t('journal.episodes.compactView')}</button>
+                  <button aria-pressed={episodeViewMode === 'detailed'} onClick={() => updateParams({ episodeView: 'detailed' })} type="button">{t('journal.episodes.detailedView')}</button>
+                </div>
+              </header>
+              {historyDate && !calendarRange ? <p className={styles.state} role="status">{t(calendarStatus === 'loading' ? 'journal.calendar.loading' : 'journal.calendar.unavailable')}</p> :
               <JournalEpisodeList currentPage={episodePage} episodeMode={episodeMode}
                 feedback={flow.episodeMutationFeedback} groupBy={groupBy}
-                groupTimeZone={groupTimeZone} hasDateFilter={Boolean(historyRange)}
+                groupTimeZone={groupTimeZone} hasDateFilter={Boolean(calendarRange)}
                 hiddenCounts={flow.hiddenCounts} hiddenCountsStatus={flow.hiddenCountsStatus}
                 hiddenGroupScopeKey={flow.hiddenGroupScopeKey} hiddenGroups={flow.hiddenGroups} locale={locale}
                 onLoadHiddenGroup={flow.loadHiddenGroup}
@@ -165,7 +199,11 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
                 onRetry={flow.reloadEpisodes} onUpdate={flow.updateEpisode} page={flow.episodes}
                 onShowHidden={() => updateParams({ episodeMode: 'hidden', page: undefined })}
                 pendingEpisodeIds={flow.pendingEpisodeIds} previousEpisodes={flow.previousEpisodes}
-                previousEpisodesStatus={flow.previousEpisodesStatus} status={flow.contentStatus} t={t} />
+                previousEpisodesStatus={flow.previousEpisodesStatus} status={flow.contentStatus} t={t} viewMode={episodeViewMode} />}
+            </>
+            ) : activeTab === 'symbols' ? (
+              <JournalSymbolSummary locale={locale} onRetry={flow.reloadSymbolSummary}
+                status={flow.symbolSummaryStatus} summary={flow.symbolSummary} t={t} />
             ) : activeTab === 'ledger' ? (
               <LedgerContent currentPage={ledgerPage} locale={locale}
                 onPageChange={(page) => updateParams({ ledgerPage: page === 1 ? undefined : String(page) })}
@@ -286,8 +324,9 @@ function SummaryPanel({ locale, status, summary, t }: {
     ['journal.summary.withdrawals', -Math.abs(summary.withdrawals)], ['journal.summary.netChange', summary.netChange],
   ]
   return <section aria-busy={status === 'loading'} className={styles.summaryPanel}><div className={styles.summaryCopy}>
-    {status === 'loading' ? <span className={styles.summaryRefreshing} role="status">{t('journal.summary.loading')}</span> : null}
-    <header className={styles.cardHeader}><div><h2>{t('journal.summary.title')}</h2><p>{t('journal.summary.description')}</p></div></header>
+    <header className={styles.cardHeader}><h2>{t('journal.summary.title')}</h2>
+      {status === 'loading' ? <span className={styles.summaryRefreshing} role="status">{t('journal.summary.loading')}</span> : null}
+    </header>
     <div className={styles.summaryGrid}>{metrics.map(([label, value]) => <div className={styles.summaryMetric} key={label}>
       <span>{t(label)}</span><strong className={value > 0 ? styles.positive : value < 0 ? styles.negative : undefined}>{formatSigned(value, locale)} USDT</strong>
     </div>)}</div>
@@ -310,7 +349,7 @@ function JournalFilters({ activeTab, episodeMode, eventType, groupBy, historyDat
   function values(nextHistoryDate = draft.historyDate) {
     return activeTab === 'episodes' ? {
       group: draft.group,
-      historyDate: nextHistoryDate || undefined,
+      historyDate: undefined,
       outcome: draft.outcome || undefined,
       positionSide: draft.positionSide || undefined,
       symbol: draft.symbol.trim().toUpperCase() || undefined,
@@ -322,7 +361,7 @@ function JournalFilters({ activeTab, episodeMode, eventType, groupBy, historyDat
       walletDirection: draft.walletDirection || undefined,
     }
   }
-  return <form className={styles.filters} noValidate onSubmit={(event) => {
+  return <form className={styles.filters} data-tab={activeTab} noValidate onSubmit={(event) => {
     event.preventDefault()
     const invalid = Boolean(dateInput.current?.validity.badInput)
       || (draft.historyDate !== '' && !isValidHistoryDate(draft.historyDate))
@@ -334,11 +373,11 @@ function JournalFilters({ activeTab, episodeMode, eventType, groupBy, historyDat
       {(['visible', 'important', 'hidden'] as const).map((mode) => <button
         aria-pressed={episodeMode === mode}
         key={mode}
-        onClick={() => onApply({ episodeMode: mode === 'visible' ? undefined : mode })}
+        onClick={() => onApply({ episodeMode: mode === 'visible' ? undefined : mode, historyDate: undefined })}
         type="button"
       >{t(`journal.filters.view.${mode}`)}</button>)}
     </fieldset> : null}
-    <label className={styles.field}><span>{t('journal.filters.historyDate')}</span><input
+    {activeTab !== 'episodes' ? <label className={styles.field}><span>{t('journal.filters.historyDate')}</span><input
       aria-describedby={dateInvalid ? 'journal-history-date-error' : undefined}
       aria-invalid={dateInvalid || undefined}
       onInput={(event) => setDateInvalid(event.currentTarget.validity.badInput)}
@@ -346,7 +385,7 @@ function JournalFilters({ activeTab, episodeMode, eventType, groupBy, historyDat
       ref={dateInput}
       type="date"
       value={draft.historyDate}
-    /></label>
+    /></label> : null}
     {activeTab === 'episodes' ? <>
       <label className={styles.field}><span>{t('journal.filters.symbol')}</span><input onChange={(event) => setDraft((value) => ({ ...value, symbol: event.target.value }))} placeholder="BTCUSDT" value={draft.symbol} /></label>
       <label className={styles.field}><span>{t('journal.filters.side')}</span><select onChange={(event) => setDraft((value) => ({ ...value, positionSide: event.target.value }))} value={draft.positionSide}>
@@ -364,7 +403,7 @@ function JournalFilters({ activeTab, episodeMode, eventType, groupBy, historyDat
       <option value="">{t('journal.filters.all')}</option><option value="DEPOSIT">{t('journal.wallet.DEPOSIT')}</option><option value="WITHDRAWAL">{t('journal.wallet.WITHDRAWAL')}</option>
     </select></label>}
     <div className={styles.filterActions}>
-      {draft.historyDate ? <button className={styles.textButton} onClick={() => {
+      {activeTab !== 'episodes' && draft.historyDate ? <button className={styles.textButton} onClick={() => {
         setDraft((value) => ({ ...value, historyDate: '' }))
         setDateInvalid(false)
         onApply(values(''))

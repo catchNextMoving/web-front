@@ -3,7 +3,7 @@
 ## Status
 
 - Frontend implementation: complete for the currently confirmed contract
-- Backend source of truth: controller/response DTOs and `DOCS/eng/trading-journal/frontend-api.md` in `C:/Users/user/.codex/worktrees/615e/weasel`
+- Backend source of truth: controller/response DTOs and `DOCS/eng/trading-journal/frontend-api.md` in the Weasel repository
 - Search/analysis dependency: none
 - Charts: existing `lightweight-charts`; no new dependency
 
@@ -11,7 +11,7 @@ Use `VITE_TRADING_JOURNAL_FIXTURES=true` only to exercise the flow without the b
 
 ## Routes and ownership
 
-- `/trading-journal`: connection/sync, period summary, important/hidden position state, and server-filtered position/ledger/wallet pages
+- `/trading-journal`: connection/sync, retention limits, period summary, annual trade calendar, compact/detailed position lists, symbol P&L, ledger, and wallet pages
 - `/trading-journal/:episodeId`: important/hidden state, memo, order-based action navigator, and one shared selected-action chart
 - `src/modules/trading-journal/api`: confirmed wire DTOs, adapter, HTTP/fixture clients
 - `src/modules/trading-journal/model`: separate connection/sync, summary, position/hidden-group, and ledger/wallet hooks with mutations
@@ -29,13 +29,15 @@ All endpoints are under `/api/v1/trading-journal` and use the authenticated sess
 | `DELETE` | `/connection` | Destroy credentials while retaining imported data and memos |
 | `POST` | `/sync` | Start a sync and receive `202` |
 | `GET` | `/sync/{syncId}` | Poll every three seconds while queued/running and show the server-provided window states |
-| `GET` | `/episodes?page=1&size=10&from=&to=&symbol=&positionSide=&outcome=&important=&visibility=` | Numeric position page; normal mode uses `VISIBLE`, important mode adds `important=true`, hidden mode uses `HIDDEN` |
+| `GET` | `/episodes?page=1&size=10&from=&to=&symbol=&positionSide=&outcome=&important=&visibility=&includePreview=` | Numeric position page; compact mode omits preview, detailed mode sends `includePreview=true` for up to 120 preview candles |
+| `GET` | `/episodes/calendar?year=&groupTimeZone=&symbol=&positionSide=&outcome=&important=&visibility=` | Annual counts, P&L by asset, and server-provided `fromEpochMs/toEpochMs` for day selection |
 | `GET` | `/episodes?from=&to=&limit=10&cursor=&...&visibility=HIDDEN` | Legacy cursor list for hidden episodes inside one date/week group; never mixed with numeric `page/size` |
 | `GET` | `/episodes/hidden-counts?...&groupTimeZone=` | Count hidden episodes by entry date in the browser IANA timezone under the active filters |
 | `GET` | `/episodes/{id}?includeEventCharts=false` | Original fills and presentation-action charts, without raw event charts |
 | `PATCH` | `/episodes/{id}` | Partially update independent `important`/`hidden` flags and receive important usage |
 | `PATCH` | `/episodes/{id}/memo` | `{"memo":"..."}`, up to 4,000 characters, success `204` |
 | `GET` | `/summary?from={epochMs}&to={epochMs}` | Period totals and daily cumulative series |
+| `GET` | `/summary/symbols` | Gross profit, gross loss, and net P&L by symbol and P&L asset across retained closed episodes |
 | `GET` | `/ledger?page=1&size=10&from=&to=&eventType=` | Numeric ledger page; `from/to` are sent only for `historyDate` |
 | `GET` | `/wallet-transactions?page=1&size=10&from=&to=&direction=` | Numeric deposit/withdrawal page; address fields are absent from the response and UI |
 
@@ -43,19 +45,21 @@ Display-state changes send only `{"important":boolean}` or `{"hidden":boolean}` 
 
 The summary period defaults to one month and offers 1/3/6-month and 1/3-year presets plus a custom range. `summaryFrom`, `summaryTo`, and `summaryRange` remain URL state, and a range cannot exceed three years. The UI presents the end date as inclusive; the summary request converts the start date to UTC midnight and the end date to the following UTC midnight as an exclusive epoch-millisecond boundary. This range affects only `/summary`, never list requests or list pages.
 
-The period controls and period summary share one card. Presets update the visible start/end inputs, URL-only period changes do not scroll the page, and a summary refresh retains the previous summary until replacement data arrives. The cumulative-change chart fills its available card width; its title, range endpoints, and right USDT axis are inside the SVG. Pointer and keyboard focus select a nearest data point and show its date and cumulative value.
+The period controls and period summary share one card. Presets update the visible start/end inputs, URL-only period changes do not scroll the page, and a summary refresh retains the previous summary until replacement data arrives. The cumulative-change chart fills its available card width; its title, range endpoints, and right USDT axis are inside the SVG. Pointer and keyboard focus select a nearest data point and show its date and cumulative value. Daily deposits and withdrawals remain separate green/red markers instead of being netted; both markers and amounts are shown when they occur on the same day.
 
 Positions, ledger events, and actual deposits/withdrawals default to all history and use independent `page`, `ledgerPage`, and `walletPage` URL state with 10 items per request. Only the active tab's list is requested; returning to a tab refetches its list. The UI consumes non-null `items,page,size,totalItems,totalPages,hasPrevious,hasNext`, groups page buttons as `1–10`, `11–20`, and recovers the server's out-of-range requested page to the last valid page or page 1. A tab or list-filter change resets only the affected list page. Numeric-page requests never send cursor/limit.
 
-`historyDate` is a trade-history date filter independent of the summary range. A native date input also accepts direct `YYYY-MM-DD` entry. A valid date sends the browser-local day start and the next local day start as exclusive epoch-millisecond `from/to` boundaries to the three list APIs when their tabs are active; clearing it removes `from/to` and returns to all history at page 1. Position `symbol`, `positionSide(BOTH|LONG|SHORT)`, and `outcome(PROFIT|LOSS|BREAKEVEN)`, ledger `eventType(FUNDING_FEE|FUTURES_WALLET_TRANSFER|OTHER)`, and wallet `direction(DEPOSIT|WITHDRAWAL)` are URL state.
+`historyDate` is a trade-history date filter independent of the summary range. The annual calendar stays above every tab. Selecting a position day sends the calendar response's exclusive `fromEpochMs/toEpochMs` to `/episodes`. It shows all weekdays, trade counts, sign-colored daily net P&L, and an immediate hover detail; amounts in different P&L assets are never summed into a fabricated total. Switching to another tab clears the selected day. Ledger and wallet date inputs use exclusive browser-local midnight-to-next-midnight `from/to` ranges. Applying or clearing a date resets the affected list page to 1. Position `symbol`, `positionSide(BOTH|LONG|SHORT)`, and `outcome(PROFIT|LOSS|BREAKEVEN)`, ledger `eventType(FUNDING_FEE|FUTURES_WALLET_TRANSFER|OTHER)`, and wallet `direction(DEPOSIT|WITHDRAWAL)` are URL state.
 
-Position view mode is stored as `episodeMode`: normal uses `visibility=VISIBLE`, important-only uses `important=true&visibility=VISIBLE`, and hidden uses `visibility=HIDDEN`. Changing mode resets the position page. Cards and details use a compact star for the important state and a trade-display menu for hide/unhide. All controls have labels, tooltips, `aria-pressed` for the star, `aria-checked` for the menu checkbox, and Escape-to-close keyboard behavior; card controls stop detail navigation. Each episode blocks repeated mutations while pending, updates optimistically, rolls back on failure, and distinguishes the free-plan `409 TRADING_IMPORTANT_EPISODE_LIMIT_EXCEEDED` from transport failures. A success refreshes the active page and hidden counts, after which the existing out-of-range page correction handles a removed last card.
+Position view mode is stored as `episodeMode`: normal uses `visibility=VISIBLE`, important-only uses `important=true&visibility=VISIBLE`, and hidden uses `visibility=HIDDEN`. Changing mode resets the position page. Independent icon-only star and eye buttons toggle important/hidden state; both provide accessible labels, tooltips, and `aria-pressed` while stopping card navigation. Each episode blocks repeated mutations while pending, updates optimistically, rolls back on failure, and distinguishes the free-plan `409 TRADING_IMPORTANT_EPISODE_LIMIT_EXCEEDED` from transport failures. A success refreshes the active page, calendar, and hidden counts, after which the existing out-of-range page correction handles a removed last card.
 
-An episode card opens its detail route directly by pointer, Enter, or Space. Its important/hidden controls stop that navigation. Open episodes show an `Unrealized` badge rather than a realized result, and cards use the entry timestamp for their date group.
+`episodeView` preserves compact/detailed mode in the URL so returning from an episode detail restores the former list view. Both modes use `/episodes`, show total entry notional (`entryNotional`), and derive Long/Short from `direction`, not `positionSide`. Compact mode presents notional, entry/exit times, entry/exit prices, and Net P&L in that order. Detailed mode shows the server's up-to-120-candle preview with its `5m/1h/4h/1d/1w` timeframe. Open episodes show `-` for exit, exit price, and final P&L. Holding duration is calculated from entry and exit timestamps in the frontend: seconds below one hour, minutes from one hour, and days rounded to one decimal place from one day. A card opens its detail route directly by pointer, Enter, or Space; its flag controls stop that navigation. Open episodes show an `Unrealized` badge, and cards use the entry timestamp for their date group.
 
 The browser's `Intl.DateTimeFormat().resolvedOptions().timeZone` is the single position-group timezone, with `Asia/Seoul` as fallback. Selected-date `from/to`, card/group `openedAt`, detail entry/exit times, action and chart-marker exact times, `hidden-counts.groupTimeZone`, and date/week cursor ranges all use that zone. DST boundaries convert the next local calendar midnight instead of adding a fixed 24 hours. Daily hidden counts aggregate into Monday-based week keys.
 
 Date/week footers load hidden episodes ten at a time through the legacy cursor contract, which allows the seven-day weekly range, and continue only with `nextCursor`. If the server returns `TRADING_JOURNAL_POLICY_RANGE_EXCEEDED` with `earliestAllowedAt`, the UI adds a five-second safety margin, clamps only `from`, and retries exactly once so a moving cutoff cannot invalidate the retry. The successful effective range remains in group state, so later cursor calls, refreshes, and retries after a network failure use the identical `from/to/cursor` filter. After a successful mutation every open panel atomically refreshes from its first cursor page, avoiding offset gaps, stale totals, and duplicates after hide, unhide, or important-filter changes. A selected date merges hidden-only keys even when no visible episode exists. Numeric pages also load the preceding page boundary: the earlier page owns a shared date/week group, and first, interior, and final pages each own their hidden-only groups exactly once. An empty unfiltered visible page instead exposes the total hidden count and a route into the dedicated recovery mode.
+
+`GET /connection` supplies the authoritative `journalTier` and `limits`; the UI does not infer journal retention from search tier or admin role. Both FREE and PAID currently retain three years, up to 50,000 fills and 100,000 financial events. Changing tier alone does not instantly restore or prune historical data; out-of-range or over-limit data is pruned during the next sync. A `400 TRADING_JOURNAL_POLICY_RANGE_EXCEEDED` response includes `journalTier`, `historyYears`, `maxFills`, `maxLedgerEvents`, and `earliestAllowedAt`. The connection response does not supply current usage counts, so the UI displays server-provided limits only.
 
 ## Sync presentation
 
@@ -75,7 +79,7 @@ Wire types match `TradingJournalResponses`, while the view adapter normalizes na
 
 - `commission → fee`, `fundingFee → funding`, `outcome → result`
 - nullable detail `memo` values normalize to an empty editable string
-- list `averageEntryPrice`, `averageExitPrice`, and `fillCount` values render on cards. Prices normally round at three decimal places, while values below `0.1` extend precision far enough to retain three significant decimal digits after leading zeroes.
+- list `averageEntryPrice`, `averageExitPrice`, `fillCount`, and `entryNotional` values render on cards. Prices normally round at three decimal places, while values below `0.1` extend precision far enough to retain three significant decimal digits after leading zeroes.
 - additive list/detail `important` and `hidden` values remain explicit UI state, with older fixture/response values defaulting safely to `false`
 - detail prefers the backend's presentation-only `actions`. For older responses that do not yet include `actions`, the adapter alone preserves event order and aggregates only compatible consecutive runs.
 - the legacy fallback never merges by time distance or globally by `orderId`. Different order IDs stay separate even in the same second; only consecutive events with one order ID and the same entry/exit family become one action. An opening order split across `INITIAL_ENTRY + SCALE_IN` remains `INITIAL_ENTRY`; the same order ID appearing again later starts a new run.
@@ -92,6 +96,8 @@ The chart merges every episode landmark from the initial entry through the selec
 ## Financial semantics and ledger view
 
 Summary `deposits/withdrawals` are signed USD-M Futures wallet transfers, not on-chain deposits or withdrawals. The UI labels them `Futures wallet inflow` and `Futures wallet outflow` to distinguish them from the separate actual deposits and withdrawals tab. The cumulative-change chart always displays a right Y-axis in USDT cumulative net-change amounts, not prices. The ledger tab uses numeric `/ledger` pages and displays `eventType`, `incomeType`, `asset`, `symbol`, `amount`, `occurredAt`, and `transactionId`. It never presents `FUTURES_WALLET_TRANSFER` as an on-chain transfer.
+
+The second tab beneath the calendar uses `/summary/symbols` for retained closed episodes across all list dates and important/hidden modes. For each symbol and P&L asset it shows closed episode count, gross profit (sum of positive net results), gross loss (absolute sum of negative net results), and signed net P&L. An incomplete-financials count warns when non-settlement-asset fees may be omitted; different P&L assets are not summed together.
 
 `financialsComplete` may be false, with non-settlement commissions retained in `commissionByAsset`. Hedge funding attribution is a deterministic absolute-exposure allocation, not an exchange-provided exact position-side attribution.
 

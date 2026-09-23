@@ -42,7 +42,7 @@ export function useJournalEpisodeHistory(
     ? journalRequestKey(`${reloadKey}:${episodeReloadKey}`, previousEpisodeFilters)
     : ''
   const hiddenCountRequestKey = journalRequestKey(`${reloadKey}:${episodeReloadKey}`, hiddenCountFilters)
-  const hiddenGroupFilterKey = journalRequestKey(0, hiddenCountFilters)
+  const hiddenGroupFilterKey = journalRequestKey(0, { ...hiddenCountFilters, includePreview: episodeFilters.includePreview })
   const [episodeResult, setEpisodeResult] = useState<{
     key: string; page: JournalPage<JournalEpisode> | null; status: JournalLoadStatus
   }>({ key: '', page: null, status: 'loading' })
@@ -109,6 +109,7 @@ export function useJournalEpisodeHistory(
       cursor,
       fromEpochMs: requestRange.fromEpochMs,
       important: episodeFilters.important,
+      includePreview: episodeFilters.includePreview,
       limit: 10,
       outcome: episodeFilters.outcome,
       positionSide: episodeFilters.positionSide,

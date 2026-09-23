@@ -9,7 +9,7 @@ export function useJournalSecondaryHistory(
   ledgerFilters: JournalLedgerFilters,
   walletFilters: JournalWalletFilters,
   reloadKey: number,
-  activeTab: 'episodes' | 'ledger' | 'wallet',
+  activeTab: 'episodes' | 'symbols' | 'ledger' | 'wallet',
 ) {
   const [ledgerReloadKey, setLedgerReloadKey] = useState(0)
   const [walletReloadKey, setWalletReloadKey] = useState(0)
