@@ -66,6 +66,8 @@ npm.cmd run build
 npm.cmd run lint
 ```
 
+로컬 로그인은 `http://localhost:5173`으로 접속해야 합니다. `127.0.0.1:5173`은 백엔드의 허용 origin 및 세션 쿠키 호스트와 달라 로그인 요청이 실패할 수 있습니다. 개발 서버는 `localhost:5173`을 기본으로 사용하며, 잘못된 로컬 호스트·포트 조합은 시작 시 오류로 알려줍니다. 새 Git 워크트리에 `.env.local`이 없으면 기본 워크트리의 `.env.local`을 개발 서버가 읽습니다(파일을 복사하지 않습니다). 두 곳 모두 없으면 `VITE_API_BASE_URL`을 설정해야 합니다.
+
 ## 프론트엔드 가이드
 
 - UI 컴포넌트 안에서 API를 직접 호출하지 않고 `src/modules/{domain}/api` 같은 API 레이어를 사용합니다.
@@ -142,6 +144,8 @@ npm.cmd run dev
 npm.cmd run build
 npm.cmd run lint
 ```
+
+Open local login at `http://localhost:5173`. `127.0.0.1:5173` uses a different origin and cookie host from the backend's allowed `localhost` origin, so sign-in can fail. The dev server defaults to `localhost:5173` and rejects an incompatible local host or port at startup. If a new Git worktree lacks `.env.local`, the dev server reads the primary worktree's file without copying it. Set `VITE_API_BASE_URL` if neither worktree has one.
 
 ## Frontend Guidelines
 
