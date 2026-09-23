@@ -30,7 +30,7 @@ export default defineConfig(({ command }) => ({
   plugins: [react(), {
     name: 'dev-login-origin-guard',
     configResolved(config) {
-      if (config.command !== 'serve') return
+      if (config.command !== 'serve' || config.mode === 'test') return
 
       const apiBase = loadEnv(config.mode, config.envDir, 'VITE_').VITE_API_BASE_URL
       if (!apiBase) {

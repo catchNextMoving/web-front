@@ -34,6 +34,7 @@ test('local dev server uses the login-compatible origin and rejects incompatible
 
     process.env.VITE_API_BASE_URL = 'not-a-url'
     assert.throws(() => guard.configResolved(config), /absolute HTTP\(S\) URL/)
+    assert.doesNotThrow(() => guard.configResolved({ ...config, mode: 'test' }))
   } finally {
     if (previousApiBase === undefined) delete process.env.VITE_API_BASE_URL
     else process.env.VITE_API_BASE_URL = previousApiBase
