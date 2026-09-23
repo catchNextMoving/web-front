@@ -116,6 +116,39 @@ test('updates one stable chart instance when timeframe and marker data change', 
   expect(chartMocks.series[1].setData).toHaveBeenLastCalledWith([{ time: 36_700, value: 62_000 }])
 })
 
+test('clears later marker series when moving from final exit back to an earlier action', () => {
+  const candles = createCandles()
+  const entry = {
+    eventType: 'INITIAL_ENTRY' as const, executedAtEpochMs: (candles[10].time + 50) * 1000, id: 'entry',
+    orderSide: 'BUY' as const, price: 61_010, quantity: 1,
+  }
+  const scaleIn = {
+    eventType: 'SCALE_IN' as const, executedAtEpochMs: (candles[60].time + 50) * 1000, id: 'scale-in',
+    orderSide: 'BUY' as const, price: 61_060, quantity: 1,
+  }
+  const finalExit = {
+    eventType: 'FINAL_EXIT' as const, executedAtEpochMs: (candles[120].time + 50) * 1000, id: 'final-exit',
+    orderSide: 'SELL' as const, price: 61_120, quantity: 1,
+  }
+  const { rerender } = render(<JournalCandlestickChart chart={{ candles, markers: [finalExit], timeframe: '5m' }}
+    landmarkMarkers={[entry, scaleIn]} locale="ko" markerCapacity={3} t={t} />)
+
+  expect(chartMocks.series[3].setData).toHaveBeenLastCalledWith([{ time: candles[120].time, value: 61_120 }])
+  rerender(<JournalCandlestickChart chart={{ candles, markers: [entry], timeframe: '5m' }}
+    landmarkMarkers={[]} locale="ko" markerCapacity={3} t={t} />)
+
+  expect(chartMocks.series[2].setData).toHaveBeenLastCalledWith([])
+  expect(chartMocks.series[3].setData).toHaveBeenLastCalledWith([])
+  expect(chartMocks.series[5].setData).toHaveBeenLastCalledWith([])
+  expect(chartMocks.series[6].setData).toHaveBeenLastCalledWith([])
+
+  rerender(<JournalCandlestickChart chart={{ candles, markers: [scaleIn], timeframe: '5m' }}
+    landmarkMarkers={[entry]} locale="ko" markerCapacity={3} t={t} />)
+  expect(chartMocks.series[2].setData).toHaveBeenLastCalledWith([{ time: candles[60].time, value: 61_060 }])
+  expect(chartMocks.series[3].setData).toHaveBeenLastCalledWith([])
+  expect(chartMocks.series[6].setData).toHaveBeenLastCalledWith([])
+})
+
 test('does not snap a fill point onto stale candles when its timestamp is unavailable', () => {
   const chart = createEventChart('5m')
   chart.markers[0].executedAtEpochMs = 999_999_000

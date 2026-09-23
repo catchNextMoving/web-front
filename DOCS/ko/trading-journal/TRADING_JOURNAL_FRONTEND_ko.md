@@ -49,7 +49,7 @@
 
 `historyDate`는 요약 범위와 독립적인 매매내역 날짜 URL 상태다. native date picker와 `YYYY-MM-DD` 직접 입력을 지원하고 유효한 날짜는 브라우저 로컬 자정부터 다음 날 로컬 자정 전까지를 exclusive `from/to` epoch milliseconds로 세 목록 API에 전달한다. 날짜 적용·해제는 목록 페이지만 1로 초기화하며, 해제하면 `from/to` 없이 전체 이력을 조회한다. 포지션의 `symbol`, `positionSide(BOTH|LONG|SHORT)`, `outcome(PROFIT|LOSS|BREAKEVEN)`, 원장의 `eventType(FUNDING_FEE|FUTURES_WALLET_TRANSFER|OTHER)`, 입출금의 `walletDirection(DEPOSIT|WITHDRAWAL)`도 URL 상태다.
 
-포지션 보기 모드는 `전체 거래`, `중요 거래만 보기`, `숨김 거래`를 URL의 `episodeMode`로 보존한다. 전체 거래는 `visibility=VISIBLE`, 중요 거래는 `important=true&visibility=VISIBLE`, 숨김 거래는 `visibility=HIDDEN`을 사용하며 모드 변경 시 포지션 페이지를 1로 초기화한다. 카드와 상세는 별 아이콘으로 중요 상태를 즉시 전환하고, `거래 표시 메뉴`에서 숨김/숨김 해제를 제공한다. 모든 제어는 레이블·tooltip·`aria-pressed`와 키보드 Escape 닫기를 제공하며 카드 이동을 막는다. 요청은 서로 독립적인 `PATCH /episodes/{id}`이고 에피소드별 pending 동안 재입력을 막는다. 변경은 먼저 화면에 반영하고 실패 시 이전 상태로 되돌리며, 무료 100개 한도 `409 TRADING_IMPORTANT_EPISODE_LIMIT_EXCEEDED`는 일반 네트워크 오류와 분리해 안내한다. 성공 후 목록과 날짜별 숨김 개수를 다시 조회하고 마지막 카드가 사라져 현재 페이지가 비면 기존 페이지 보정 규칙을 적용한다.
+포지션 보기 모드는 `전체 거래`, `중요 거래만 보기`, `숨김 거래`를 URL의 `episodeMode`로 보존한다. 전체 거래는 `visibility=VISIBLE`, 중요 거래는 `important=true&visibility=VISIBLE`, 숨김 거래는 `visibility=HIDDEN`을 사용하며 모드 변경 시 포지션 페이지를 1로 초기화한다. 카드와 상세는 별 아이콘으로 중요 상태를 즉시 전환하고, `거래 표시 메뉴`에서 숨김/숨김 해제를 제공한다. 모든 제어는 레이블·tooltip·별의 `aria-pressed`, menu checkbox의 `aria-checked`, 키보드 Escape 닫기를 제공하며 카드 이동을 막는다. 요청은 서로 독립적인 `PATCH /episodes/{id}`이고 에피소드별 pending 동안 재입력을 막는다. 변경은 먼저 화면에 반영하고 실패 시 이전 상태로 되돌리며, 무료 100개 한도 `409 TRADING_IMPORTANT_EPISODE_LIMIT_EXCEEDED`는 일반 네트워크 오류와 분리해 안내한다. 성공 후 목록과 날짜별 숨김 개수를 다시 조회하고 마지막 카드가 사라져 현재 페이지가 비면 기존 페이지 보정 규칙을 적용한다.
 
 포지션 카드는 포인터·Enter·Space로 바로 상세 경로를 열며, 중요/숨김 버튼은 카드 이동을 막고 해당 동작만 수행한다. 종료 시각이 없는 포지션은 손익 결과 대신 `미실현` 배지를 표시하고, 카드 그룹은 항상 진입 시각을 기준으로 한다.
 

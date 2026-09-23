@@ -565,7 +565,7 @@ test('detail exposes a compact accessible important action and hide menu with in
   await visitor.click(screen.getByRole('menuitemcheckbox', { name: '거래 숨기기' }))
   await waitFor(() => expect(screen.getByText('숨김')).toBeTruthy())
   await visitor.click(menuButton)
-  expect(screen.getByRole('menuitemcheckbox', { name: '숨김 해제' }).getAttribute('aria-pressed')).toBe('true')
+  expect(screen.getByRole('menuitemcheckbox', { name: '숨김 해제' }).getAttribute('aria-checked')).toBe('true')
   expect(api.updateEpisode).toHaveBeenNthCalledWith(1, '4102', { important: true })
   expect(api.updateEpisode).toHaveBeenNthCalledWith(2, '4102', { hidden: true })
   expect(createTranslator('en')('journal.flags.limitError')).toBe('The free plan can retain up to 100 important trades.')

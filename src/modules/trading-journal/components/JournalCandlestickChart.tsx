@@ -165,6 +165,10 @@ export function JournalCandlestickChart({ chart, landmarkMarkers = [], locale, m
         fillSeries[index].setData([])
       }
     })
+    for (let index = displayedMarkers.length; index < borderSeries.length; index += 1) {
+      borderSeries[index].setData([])
+      fillSeries[index].setData([])
+    }
     sessionBoundaryPrimitiveRef.current?.setTimes(createKstSessionBoundaryTimes(presentedCandles, chart.timeframe))
     instance.timeScale().applyOptions({ secondsVisible: chart.timeframe === '5m' })
     instance.timeScale().fitContent()

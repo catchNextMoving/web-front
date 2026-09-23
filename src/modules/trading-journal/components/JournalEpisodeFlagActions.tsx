@@ -46,7 +46,7 @@ export function JournalEpisodeFlagActions({ hidden, important, onUpdate, pending
         className={styles.flagIconButton} data-flag-menu-trigger disabled={pending} onClick={() => setMenuOpen((value) => !value)}
         title={t('journal.flags.moreActions')} type="button"><span aria-hidden="true">⋯</span></button>
       {menuOpen ? <div aria-label={t('journal.flags.moreActions')} className={styles.flagMenuPopover} id={menuId} role="menu">
-        <button aria-pressed={hidden} disabled={pending} onClick={() => {
+        <button aria-checked={hidden} disabled={pending} onClick={() => {
           setMenuOpen(false)
           void onUpdate({ hidden: !hidden })
         }} role="menuitemcheckbox" title={hiddenLabel} type="button">
