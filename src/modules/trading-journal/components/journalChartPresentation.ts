@@ -14,11 +14,11 @@ export type JournalCandlePresentation = JournalCandle & {
   continuation: boolean
 }
 
-export function createJournalLandmarkMarkers(actions: JournalTradeEvent[]) {
+export function createJournalCumulativeMarkers(actions: JournalTradeEvent[], selectedActionId: string) {
   const ordered = [...actions].sort((left, right) => left.sequence - right.sequence)
-  const entry = ordered.find((action) => action.type === 'INITIAL_ENTRY')
-  const finalExit = ordered.filter((action) => action.type === 'FINAL_EXIT').at(-1)
-  return [entry, finalExit].filter((action): action is JournalTradeEvent => Boolean(action)).map((action) => ({
+  const selectedIndex = ordered.findIndex((action) => action.id === selectedActionId)
+  const visibleActions = selectedIndex >= 0 ? ordered.slice(0, selectedIndex + 1) : []
+  return visibleActions.map((action) => ({
     eventType: action.type,
     executedAtEpochMs: action.executedAtEpochMs,
     id: `landmark-${action.id}`,
@@ -26,6 +26,34 @@ export function createJournalLandmarkMarkers(actions: JournalTradeEvent[]) {
     price: action.averagePrice,
     quantity: action.quantity,
   }))
+}
+
+export type JournalMarkerPoint = {
+  displayPrice: number
+  marker: JournalFillMarker
+  time: number
+}
+
+/** Separates markers sharing one candle so every completed action remains visible. */
+export function createJournalMarkerPoints(candles: JournalCandle[], markers: JournalFillMarker[]): JournalMarkerPoint[] {
+  const resolved = markers.flatMap((marker) => {
+    const time = resolveMarkerCandleTime(candles, marker.executedAtEpochMs)
+    return time === null ? [] : [{ marker, time }]
+  })
+  const byTime = new Map<number, Array<{ marker: JournalFillMarker; time: number }>>()
+  resolved.forEach((item) => byTime.set(item.time, [...(byTime.get(item.time) ?? []), item]))
+
+  return Array.from(byTime.values()).flatMap((items) => {
+    if (items.length === 1) return [{ ...items[0], displayPrice: items[0].marker.price }]
+    const candle = candles.find((item) => item.time === items[0].time)
+    const referencePrice = items.reduce((sum, item) => sum + item.marker.price, 0) / items.length
+    const candleRange = candle ? Math.max(candle.high - candle.low, 0) : 0
+    const offset = Math.max(candleRange * 0.16, Math.abs(referencePrice) * 0.0008, 10 ** -8)
+    return [...items].sort((left, right) => left.marker.id.localeCompare(right.marker.id)).map((item, index) => ({
+      ...item,
+      displayPrice: item.marker.price + (index - (items.length - 1) / 2) * offset,
+    }))
+  })
 }
 
 export function mergeJournalChartMarkers(markers: JournalFillMarker[], landmarks: JournalFillMarker[]) {

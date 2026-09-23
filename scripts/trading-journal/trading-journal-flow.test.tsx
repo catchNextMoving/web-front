@@ -177,7 +177,8 @@ test('a date group expands hidden trades in the active group timezone and can re
     ...journalEpisodeGroupRange('2026-09-18', 'day', resolveJournalGroupTimeZone()),
     limit: 10, visibility: 'HIDDEN',
   }))
-  await visitor.click(screen.getByRole('button', { name: '숨김 해제' }))
+  await visitor.click(screen.getAllByRole('button', { name: '거래 표시 메뉴' })[1])
+  await visitor.click(screen.getByRole('menuitemcheckbox', { name: '숨김 해제' }))
   await waitFor(() => expect(screen.queryByText('ETHUSDT')).toBeNull())
   expect(api.updateEpisode).toHaveBeenCalledWith('hidden-1', { hidden: false })
   expect(api.getEpisodeCursor).toHaveBeenCalledTimes(2)
@@ -332,7 +333,8 @@ test('hiding a visible trade refreshes the open date panel and hidden count with
   render(<MemoryRouter initialEntries={['/trading-journal?historyDate=2026-09-18']}><TradingJournalPage {...chrome} /></MemoryRouter>)
 
   await visitor.click(await screen.findByRole('button', { name: '숨긴 거래 1개 보기' }))
-  await visitor.click(screen.getAllByRole('button', { name: '거래 숨기기' })[0])
+  await visitor.click(screen.getAllByRole('button', { name: '거래 표시 메뉴' })[0])
+  await visitor.click(screen.getByRole('menuitemcheckbox', { name: '거래 숨기기' }))
   await waitFor(() => expect(api.getEpisodeCursor).toHaveBeenCalledTimes(2))
   expect(await screen.findByRole('button', { name: '숨긴 거래 2개 접기' })).toBeTruthy()
   expect(screen.getAllByText('BTCUSDT')).toHaveLength(1)
@@ -390,7 +392,8 @@ test('hiding the last episode on a page refetches and corrects the now-empty pag
   })
   render(<MemoryRouter initialEntries={['/trading-journal?page=3']}><TradingJournalPage {...chrome} /></MemoryRouter>)
 
-  await visitor.click(await screen.findByRole('button', { name: '거래 숨기기' }))
+  await visitor.click(await screen.findByRole('button', { name: '거래 표시 메뉴' }))
+  await visitor.click(screen.getByRole('menuitemcheckbox', { name: '거래 숨기기' }))
   await waitFor(() => expect(api.getEpisodes.mock.calls.some((call) => call[0].page === 2)).toBe(true))
 })
 
@@ -547,7 +550,7 @@ test('detail treats a nullable backend memo as an empty editable note', async ()
   expect(screen.getByText('0/4,000 · 최대 4,000자')).toBeTruthy()
 })
 
-test('detail exposes accessible important and hidden toggles and persists their independent states', async () => {
+test('detail exposes a compact accessible important action and hide menu with independent persisted states', async () => {
   const visitor = userEvent.setup()
   api.updateEpisode
     .mockResolvedValueOnce({ episodeId: '4102', important: true, hidden: false, importantUsage: { current: 1, limit: 100, unlimited: false } })
@@ -556,8 +559,13 @@ test('detail exposes accessible important and hidden toggles and persists their 
 
   await visitor.click(await screen.findByRole('button', { name: '중요 거래로 표시' }))
   await waitFor(() => expect(screen.getByRole('button', { name: '중요 거래 해제' }).getAttribute('aria-pressed')).toBe('true'))
-  await visitor.click(screen.getByRole('button', { name: '거래 숨기기' }))
-  await waitFor(() => expect(screen.getByRole('button', { name: '숨김 해제' }).getAttribute('aria-pressed')).toBe('true'))
+  const menuButton = screen.getByRole('button', { name: '거래 표시 메뉴' })
+  await visitor.click(menuButton)
+  expect(menuButton.getAttribute('aria-expanded')).toBe('true')
+  await visitor.click(screen.getByRole('menuitemcheckbox', { name: '거래 숨기기' }))
+  await waitFor(() => expect(screen.getByText('숨김')).toBeTruthy())
+  await visitor.click(menuButton)
+  expect(screen.getByRole('menuitemcheckbox', { name: '숨김 해제' }).getAttribute('aria-pressed')).toBe('true')
   expect(api.updateEpisode).toHaveBeenNthCalledWith(1, '4102', { important: true })
   expect(api.updateEpisode).toHaveBeenNthCalledWith(2, '4102', { hidden: true })
   expect(createTranslator('en')('journal.flags.limitError')).toBe('The free plan can retain up to 100 important trades.')

@@ -6,7 +6,8 @@ import type { Locale } from '../../../shared/i18n/schema'
 import type { Translator } from '../../../shared/types'
 import type { JournalEpisodeDetail, JournalEpisodeUpdate, JournalTradeEvent, JournalTimeframe } from '../api/tradingJournal.ts'
 import { JournalCandlestickChart } from '../components/JournalCandlestickChart.tsx'
-import { createJournalLandmarkMarkers } from '../components/journalChartPresentation.ts'
+import { JournalEpisodeFlagActions } from '../components/JournalEpisodeFlagActions.tsx'
+import { createJournalCumulativeMarkers } from '../components/journalChartPresentation.ts'
 import { formatJournalPrice } from '../model/formatJournalPrice.ts'
 import { formatJournalDateTime, formatJournalExactTime, resolveJournalGroupTimeZone } from '../model/journalTimeZone.ts'
 import { useTradingJournalDetail } from '../model/useTradingJournalDetail.ts'
@@ -85,20 +86,7 @@ function DetailHero({ detail, feedback, locale, onUpdate, pending, t, timeZone }
           <span className={styles.badge} data-result={detail.result}>{t(`journal.result.${detail.result}`)}</span>
           {detail.important ? <span className={styles.importantBadge}>★ {t('journal.flags.important')}</span> : null}
           {detail.hidden ? <span className={styles.hiddenBadge}>{t('journal.flags.hidden')}</span> : null}
-          <div className={styles.episodeFlagActions}>
-            <button aria-label={t(detail.important ? 'journal.flags.unmarkImportant' : 'journal.flags.markImportant')}
-              aria-pressed={detail.important} disabled={pending} onClick={() => void onUpdate({ important: !detail.important })}
-              title={t(detail.important ? 'journal.flags.unmarkImportant' : 'journal.flags.markImportant')} type="button">
-              <span aria-hidden="true">{detail.important ? '★' : '☆'}</span>
-              {t(detail.important ? 'journal.flags.unmarkImportant' : 'journal.flags.markImportant')}
-            </button>
-            <button aria-label={t(detail.hidden ? 'journal.flags.unhide' : 'journal.flags.hide')}
-              aria-pressed={detail.hidden} disabled={pending} onClick={() => void onUpdate({ hidden: !detail.hidden })}
-              title={t(detail.hidden ? 'journal.flags.unhide' : 'journal.flags.hide')} type="button">
-              <span aria-hidden="true">{detail.hidden ? '↩' : '⊘'}</span>
-              {t(detail.hidden ? 'journal.flags.unhide' : 'journal.flags.hide')}
-            </button>
-          </div>
+          <JournalEpisodeFlagActions hidden={detail.hidden} important={detail.important} onUpdate={onUpdate} pending={pending} t={t} />
         </div>
       </div>
       {feedback ? <p aria-live="polite" className={styles.episodeFeedback} data-error={feedback !== 'success'} role={feedback === 'success' ? 'status' : 'alert'}>
@@ -148,7 +136,6 @@ function ActionTimeline({ actions, locale, t, timeZone }: { actions: JournalTrad
   const [timeframe, setTimeframe] = useState<JournalTimeframe>(selectedAction?.charts[0]?.timeframe ?? '5m')
   const buttonRefs = useRef<Array<HTMLButtonElement | null>>([])
   const labels = actionLabels(orderedActions, t)
-  const landmarkMarkers = createJournalLandmarkMarkers(orderedActions)
 
   if (!selectedAction) {
     return <section className={styles.eventList}><div className={styles.chartEmpty}>{t('journal.chart.empty')}</div></section>
@@ -157,6 +144,8 @@ function ActionTimeline({ actions, locale, t, timeZone }: { actions: JournalTrad
   const available = selectedAction.charts.map((chart) => chart.timeframe)
   const selectedTimeframe = available.includes(timeframe) ? timeframe : available[0] ?? '5m'
   const chart = selectedAction.charts.find((item) => item.timeframe === selectedTimeframe) ?? selectedAction.charts[0]
+  const landmarkMarkers = createJournalCumulativeMarkers(orderedActions, selectedAction.id)
+  const markerCapacity = orderedActions.length + Math.max(0, ...orderedActions.flatMap((action) => action.charts.map((item) => item.markers.length)))
 
   function selectAction(action: JournalTradeEvent) {
     setSelectedId(action.id)
@@ -213,7 +202,7 @@ function ActionTimeline({ actions, locale, t, timeZone }: { actions: JournalTrad
           {available.map((value) => <button aria-pressed={value === selectedTimeframe} key={value} onClick={() => setTimeframe(value)} type="button">{value}</button>)}
         </div>
       </header>
-      {chart ? <JournalCandlestickChart chart={chart} landmarkMarkers={landmarkMarkers} locale={locale} t={t} timeZone={timeZone} /> : <div className={styles.chartEmpty}>{t('journal.chart.empty')}</div>}
+      {chart ? <JournalCandlestickChart chart={chart} landmarkMarkers={landmarkMarkers} locale={locale} markerCapacity={markerCapacity} t={t} timeZone={timeZone} /> : <div className={styles.chartEmpty}>{t('journal.chart.empty')}</div>}
       <dl className={styles.actionSummary}>
         <div><dt>{t('journal.action.remaining')}</dt><dd>{formatNumber(selectedAction.positionQuantityAfter, locale)}</dd></div>
         <div><dt>{t('journal.action.realizedPnl')}</dt><dd className={tone(selectedAction.allocatedRealizedPnl) === 'positive' ? styles.positive : tone(selectedAction.allocatedRealizedPnl) === 'negative' ? styles.negative : undefined}>{formatSigned(selectedAction.allocatedRealizedPnl, locale)}</dd></div>

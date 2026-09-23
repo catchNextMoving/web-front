@@ -22,6 +22,7 @@ import type {
   JournalLoadStatus,
 } from '../model/useTradingJournalOverview.ts'
 import { JournalPagination } from './JournalPagination.tsx'
+import { JournalEpisodeFlagActions } from './JournalEpisodeFlagActions.tsx'
 import styles from './TradingJournal.module.css'
 
 export type JournalEpisodeMode = 'visible' | 'important' | 'hidden'
@@ -141,8 +142,6 @@ function EpisodeCard({ episode, groupTimeZone, locale, onUpdate, pending, t }: {
   t: Translator
 }) {
   const navigate = useNavigate()
-  const importantLabel = t(episode.important ? 'journal.flags.unmarkImportant' : 'journal.flags.markImportant')
-  const hiddenLabel = t(episode.hidden ? 'journal.flags.unhide' : 'journal.flags.hide')
   const openEpisode = () => navigate(`/trading-journal/${episode.id}`)
   const handleCardKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.currentTarget !== event.target || (event.key !== 'Enter' && event.key !== ' ')) return
@@ -160,16 +159,8 @@ function EpisodeCard({ episode, groupTimeZone, locale, onUpdate, pending, t }: {
         {episode.important ? <span className={styles.importantBadge}>★ {t('journal.flags.important')}</span> : null}
         {episode.hidden ? <span className={styles.hiddenBadge}>{t('journal.flags.hidden')}</span> : null}
       </div>
-      <div className={styles.episodeFlagActions}>
-        <button aria-label={importantLabel} aria-pressed={episode.important} disabled={pending}
-          onClick={(event) => { event.stopPropagation(); void onUpdate(episode.id, { important: !episode.important }) }} title={importantLabel} type="button">
-          <span aria-hidden="true">{episode.important ? '★' : '☆'}</span>{importantLabel}
-        </button>
-        <button aria-label={hiddenLabel} aria-pressed={episode.hidden} disabled={pending}
-          onClick={(event) => { event.stopPropagation(); void onUpdate(episode.id, { hidden: !episode.hidden }) }} title={hiddenLabel} type="button">
-          <span aria-hidden="true">{episode.hidden ? '↩' : '⊘'}</span>{hiddenLabel}
-        </button>
-      </div>
+      <JournalEpisodeFlagActions hidden={episode.hidden} important={episode.important}
+        onUpdate={(input) => onUpdate(episode.id, input)} pending={pending} t={t} />
     </div>
     <dl className={styles.episodeTimes}>
       <div><dt>{t('journal.episodes.openedAt')}</dt><dd>{formatJournalDateTime(episode.openedAt, locale, groupTimeZone)}</dd></div><div><dt>{t('journal.episodes.closedAt')}</dt><dd>{formatJournalDateTime(episode.closedAt, locale, groupTimeZone)}</dd></div>

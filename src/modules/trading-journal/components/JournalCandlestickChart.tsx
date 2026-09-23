@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, type CSSProperties } from 'react'
 import {
   CandlestickSeries,
   ColorType,
@@ -16,6 +16,7 @@ import type { Locale } from '../../../shared/i18n/schema'
 import type { Translator } from '../../../shared/types'
 import {
   createKstSessionBoundaryTimes,
+  createJournalMarkerPoints,
   journalMarkerPalette,
   mergeJournalChartMarkers,
   prepareJournalCandles,
@@ -32,12 +33,11 @@ type MarkerCssProperties = CSSProperties & {
   '--marker-fill': string
 }
 
-const MAX_VISIBLE_MARKERS = 3
-
-export function JournalCandlestickChart({ chart, landmarkMarkers = [], locale, t, timeZone = resolveJournalGroupTimeZone() }: {
+export function JournalCandlestickChart({ chart, landmarkMarkers = [], locale, markerCapacity, t, timeZone = resolveJournalGroupTimeZone() }: {
   chart: JournalEventChart
   landmarkMarkers?: JournalFillMarker[]
   locale: Locale
+  markerCapacity?: number
   t: Translator
   timeZone?: string
 }) {
@@ -48,6 +48,11 @@ export function JournalCandlestickChart({ chart, landmarkMarkers = [], locale, t
   const markerFillSeriesRef = useRef<Array<ISeriesApi<'Line'>>>([])
   const sessionBoundaryPrimitiveRef = useRef<JournalSessionBoundaryPrimitive | null>(null)
   const hasCandles = chart.candles.length > 0
+  const displayedMarkers = useMemo(
+    () => mergeJournalChartMarkers(chart.markers, landmarkMarkers),
+    [chart.markers, landmarkMarkers],
+  )
+  const markerSeriesCount = Math.max(displayedMarkers.length, markerCapacity ?? 0)
 
   useEffect(() => {
     const container = containerRef.current
@@ -91,11 +96,11 @@ export function JournalCandlestickChart({ chart, landmarkMarkers = [], locale, t
       wickUpColor: '#2dd4bf',
       upColor: '#2dd4bf',
     })
-    const borderSeries = Array.from({ length: MAX_VISIBLE_MARKERS }, () => instance.addSeries(LineSeries, {
+    const borderSeries = Array.from({ length: markerSeriesCount }, () => instance.addSeries(LineSeries, {
       crosshairMarkerVisible: false, lastValueVisible: false, lineVisible: false,
       pointMarkersRadius: 7, pointMarkersVisible: true, priceLineVisible: false,
     }))
-    const fillSeries = Array.from({ length: MAX_VISIBLE_MARKERS }, () => instance.addSeries(LineSeries, {
+    const fillSeries = Array.from({ length: markerSeriesCount }, () => instance.addSeries(LineSeries, {
       crosshairMarkerVisible: false, lastValueVisible: false, lineVisible: false,
       pointMarkersRadius: 4, pointMarkersVisible: true, priceLineVisible: false,
     }))
@@ -116,7 +121,7 @@ export function JournalCandlestickChart({ chart, landmarkMarkers = [], locale, t
       series.detachPrimitive(sessionBoundaryPrimitive)
       instance.remove()
     }
-  }, [hasCandles])
+  }, [hasCandles, markerSeriesCount])
 
   useEffect(() => {
     chartRef.current?.applyOptions({ localization: { locale: locale === 'ko' ? 'ko-KR' : 'en-US' } })
@@ -127,9 +132,8 @@ export function JournalCandlestickChart({ chart, landmarkMarkers = [], locale, t
     const candleSeries = candleSeriesRef.current
     const borderSeries = markerBorderSeriesRef.current
     const fillSeries = markerFillSeriesRef.current
-    if (!instance || !candleSeries || borderSeries.length < MAX_VISIBLE_MARKERS || fillSeries.length < MAX_VISIBLE_MARKERS || !chart.candles.length) return
+    if (!instance || !candleSeries || !chart.candles.length) return
 
-    const displayedMarkers = mergeJournalChartMarkers(chart.markers, landmarkMarkers)
     const displayChart = { ...chart, markers: displayedMarkers }
     const presentedCandles = prepareJournalCandles(displayChart)
     const priceFormat = resolveJournalPriceFormat(presentedCandles, displayedMarkers)
@@ -146,39 +150,35 @@ export function JournalCandlestickChart({ chart, landmarkMarkers = [], locale, t
         borderColor: 'rgba(251, 113, 133, 0.38)', color: 'rgba(251, 113, 133, 0.22)', wickColor: 'rgba(251, 113, 133, 0.34)',
       } : {}),
     })))
-    displayedMarkers.slice(0, MAX_VISIBLE_MARKERS).forEach((marker, index) => {
-      const markerTime = resolveMarkerCandleTime(presentedCandles, marker.executedAtEpochMs)
-      if (markerTime !== null) {
+    const pointsByMarkerId = new Map(createJournalMarkerPoints(presentedCandles, displayedMarkers).map((point) => [point.marker.id, point]))
+    displayedMarkers.forEach((marker, index) => {
+      const point = pointsByMarkerId.get(marker.id)
+      if (point) {
         const palette = journalMarkerPalette(marker)
-        const point = [{ time: markerTime as UTCTimestamp, value: marker.price }]
+        const seriesPoint = [{ time: point.time as UTCTimestamp, value: point.displayPrice }]
         borderSeries[index].applyOptions({ color: palette.border, priceFormat })
         fillSeries[index].applyOptions({ color: palette.fill, priceFormat })
-        borderSeries[index].setData(point)
-        fillSeries[index].setData(point)
+        borderSeries[index].setData(seriesPoint)
+        fillSeries[index].setData(seriesPoint)
       } else {
         borderSeries[index].setData([])
         fillSeries[index].setData([])
       }
     })
-    for (let index = Math.min(displayedMarkers.length, MAX_VISIBLE_MARKERS); index < MAX_VISIBLE_MARKERS; index += 1) {
-      borderSeries[index].setData([])
-      fillSeries[index].setData([])
-    }
     sessionBoundaryPrimitiveRef.current?.setTimes(createKstSessionBoundaryTimes(presentedCandles, chart.timeframe))
     instance.timeScale().applyOptions({ secondsVisible: chart.timeframe === '5m' })
     instance.timeScale().fitContent()
-  }, [chart, landmarkMarkers])
+  }, [chart, displayedMarkers])
 
   if (!hasCandles) {
     return <div className={styles.chartEmpty}>{t('journal.chart.empty')}</div>
   }
 
-  const displayedMarkers = mergeJournalChartMarkers(chart.markers, landmarkMarkers)
   const displayChart = { ...chart, markers: displayedMarkers }
   const presentedCandles = prepareJournalCandles(displayChart)
   const hasContinuation = presentedCandles.some((candle) => candle.continuation)
   const sessionBoundaries = createKstSessionBoundaryTimes(presentedCandles, chart.timeframe)
-  const markerAvailability = displayedMarkers.slice(0, MAX_VISIBLE_MARKERS).map((marker) => ({
+  const markerAvailability = displayedMarkers.map((marker) => ({
     available: resolveMarkerCandleTime(presentedCandles, marker.executedAtEpochMs) !== null,
     marker,
   }))

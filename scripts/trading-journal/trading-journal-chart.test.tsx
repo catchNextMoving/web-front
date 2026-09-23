@@ -55,7 +55,8 @@ import { JournalSummaryChart } from '../../src/modules/trading-journal/component
 import { createSummaryAxis, formatSummaryAxisAmount } from '../../src/modules/trading-journal/components/summaryAxis.ts'
 import {
   JOURNAL_CONTINUATION_CANDLE_LIMIT,
-  createJournalLandmarkMarkers,
+  createJournalCumulativeMarkers,
+  createJournalMarkerPoints,
   createKstSessionBoundaryTimes,
   mergeJournalChartMarkers,
   prepareJournalCandles,
@@ -88,12 +89,12 @@ test('keeps the entry candle vivid, dims only following candles, and uses exact-
   }))
   expect(chartMocks.series[0]).toMatchObject({ type: 'candlestick' })
   expect(chartMocks.series[0].setData.mock.calls[0][0]).toHaveLength(240)
-  expect(chartMocks.series.slice(1).map((series) => series.type)).toEqual(['line', 'line', 'line', 'line', 'line', 'line'])
+  expect(chartMocks.series.slice(1).map((series) => series.type)).toEqual(['line', 'line'])
   expect(chartMocks.series[0].attachPrimitive).toHaveBeenCalledTimes(1)
   expect(chartMocks.series[1].options).toMatchObject({ lineVisible: false, pointMarkersRadius: 7, pointMarkersVisible: true })
-  expect(chartMocks.series[4].options).toMatchObject({ lineVisible: false, pointMarkersRadius: 4, pointMarkersVisible: true })
+  expect(chartMocks.series[2].options).toMatchObject({ lineVisible: false, pointMarkersRadius: 4, pointMarkersVisible: true })
   expect(chartMocks.series[1].setData).toHaveBeenCalledWith([{ time: 36_700, value: 61_123.45 }])
-  expect(chartMocks.series[4].setData).toHaveBeenCalledWith([{ time: 36_700, value: 61_123.45 }])
+  expect(chartMocks.series[2].setData).toHaveBeenCalledWith([{ time: 36_700, value: 61_123.45 }])
   const candleData = chartMocks.series[0].setData.mock.calls[0][0]
   expect(candleData[119]).not.toHaveProperty('color')
   expect(candleData[120]).toMatchObject({ color: expect.stringContaining('0.22') })
@@ -110,7 +111,7 @@ test('updates one stable chart instance when timeframe and marker data change', 
 
   expect(firstChart.remove).not.toHaveBeenCalled()
   expect(chartMocks.createChart).toHaveBeenCalledTimes(1)
-  expect(chartMocks.series.filter((series) => series.type === 'line')).toHaveLength(6)
+  expect(chartMocks.series.filter((series) => series.type === 'line')).toHaveLength(2)
   expect(chartMocks.series[0].setData).toHaveBeenCalledTimes(2)
   expect(chartMocks.series[1].setData).toHaveBeenLastCalledWith([{ time: 36_700, value: 62_000 }])
 })
@@ -120,9 +121,9 @@ test('does not snap a fill point onto stale candles when its timestamp is unavai
   chart.markers[0].executedAtEpochMs = 999_999_000
   render(<JournalCandlestickChart chart={chart} locale="ko" t={t} />)
 
-  expect(chartMocks.series).toHaveLength(7)
+  expect(chartMocks.series).toHaveLength(3)
   expect(chartMocks.series[1].setData).toHaveBeenLastCalledWith([])
-  expect(chartMocks.series[4].setData).toHaveBeenLastCalledWith([])
+  expect(chartMocks.series[2].setData).toHaveBeenLastCalledWith([])
   expect(screen.getByText(/체결 시점을 포함하는 캔들이 없어/)).toBeTruthy()
 })
 
@@ -152,22 +153,37 @@ test('stops at an included final exit candle and renders its exact-price point',
   expect(prepareJournalCandles(chart)).toHaveLength(146)
   render(<JournalCandlestickChart chart={chart} locale="ko" t={t} />)
   expect(chartMocks.series[2].setData).toHaveBeenCalledWith([{ time: chart.candles[145].time, value: 62_345.67 }])
-  expect(chartMocks.series[5].setData).toHaveBeenCalledWith([{ time: chart.candles[145].time, value: 62_345.67 }])
+  expect(chartMocks.series[4].setData).toHaveBeenCalledWith([{ time: chart.candles[145].time, value: 62_345.67 }])
   expect(screen.getByText('최종 종료')).toBeTruthy()
 })
 
-test('keeps entry and final-exit landmarks on every action chart without duplicating its primary marker', () => {
+test('shows every action from the initial entry through the selected action without duplicating its primary marker', () => {
   const entry = actionEvent('entry', 1, 'INITIAL_ENTRY', 36_750_123, 61_123.45)
   const finalExit = actionEvent('exit', 3, 'FINAL_EXIT', 48_750_123, 62_345.67)
   const selected = actionEvent('partial', 2, 'PARTIAL_EXIT', 42_750_123, 62_000)
-  const landmarks = createJournalLandmarkMarkers([selected, finalExit, entry])
+  const selectedMarkers = createJournalCumulativeMarkers([selected, finalExit, entry], selected.id)
+  const finalMarkers = createJournalCumulativeMarkers([selected, finalExit, entry], finalExit.id)
   const merged = mergeJournalChartMarkers([{
     eventType: selected.type, executedAtEpochMs: selected.executedAtEpochMs, id: selected.id,
     orderSide: selected.orderSide, price: selected.averagePrice, quantity: selected.quantity,
-  }, { ...landmarks[1], id: 'duplicate-final' }], landmarks)
+  }, { ...finalMarkers[2], id: 'duplicate-final' }], finalMarkers)
 
-  expect(landmarks.map((marker) => marker.eventType)).toEqual(['INITIAL_ENTRY', 'FINAL_EXIT'])
-  expect(merged.map((marker) => marker.eventType)).toEqual(['INITIAL_ENTRY', 'FINAL_EXIT', 'PARTIAL_EXIT'])
+  expect(selectedMarkers.map((marker) => marker.eventType)).toEqual(['INITIAL_ENTRY', 'PARTIAL_EXIT'])
+  expect(finalMarkers.map((marker) => marker.eventType)).toEqual(['INITIAL_ENTRY', 'PARTIAL_EXIT', 'FINAL_EXIT'])
+  expect(merged.map((marker) => marker.eventType)).toEqual(['INITIAL_ENTRY', 'PARTIAL_EXIT', 'FINAL_EXIT'])
+})
+
+test('separates markers that share one candle while retaining their exact legend prices', () => {
+  const candle = createCandles(1)[0]
+  const points = createJournalMarkerPoints([candle], [
+    finalExitMarker(candle, 'same-candle-a'),
+    { ...finalExitMarker(candle, 'same-candle-b'), id: 'final-same-candle-b', price: 62_300 },
+  ])
+
+  expect(points).toHaveLength(2)
+  expect(points.map((point) => point.time)).toEqual([candle.time, candle.time])
+  expect(points.map((point) => point.displayPrice)).not.toEqual(points.map((point) => point.marker.price))
+  expect(points[0].displayPrice).not.toBe(points[1].displayPrice)
 })
 
 test('marks 09:00 KST daily boundaries only on intraday charts', () => {
