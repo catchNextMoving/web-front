@@ -39,6 +39,8 @@
 | `GET` | `/ledger?page=1&size=10&from=&to=&eventType=` | 숫자 페이지 기반 원장 목록. `from/to`는 `historyDate` 선택 시에만 전달 |
 | `GET` | `/wallet-transactions?page=1&size=10&from=&to=&direction=` | 실제 crypto 입출금 목록. `direction`은 `DEPOSIT\|WITHDRAWAL`이며 주소 필드는 응답·화면에 없음 |
 
+표시 상태 변경은 `PATCH /episodes/{id}`에 `{"important":boolean}` 또는 `{"hidden":boolean}`만 JSON으로 전송한다. 공통 세션 전송기는 `credentials: include`와 `XSRF-TOKEN` 기반 `X-XSRF-TOKEN` 헤더를 적용한다. 성공 응답은 `episodeId`, 최종 `important`·`hidden`, `importantUsage`를 포함해야 하며, 중요 거래 무료 한도 초과는 `409 TRADING_IMPORTANT_EPISODE_LIMIT_EXCEEDED`여야 한다.
+
 기간 요약은 기본 1개월이며 `1개월/3개월/6개월/1년/3년` 프리셋과 사용자 지정 범위를 제공한다. 선택 범위는 `summaryFrom`, `summaryTo`, `summaryRange` URL 상태로 보존하고 최장 3년을 넘지 못한다. UI의 종료일은 포함으로 표시하며 요청 직전에 시작일 UTC 00:00과 종료일 다음 날 UTC 00:00의 exclusive epoch milliseconds로 변환한다. 이 범위는 `/summary`에만 적용하며 목록 요청과 페이지 상태를 바꾸지 않는다.
 
 기간 선택과 기간 요약은 하나의 카드에 배치한다. 프리셋을 누르면 시작일·종료일 입력값도 함께 갱신하며, URL의 기간 쿼리만 바뀔 때는 페이지를 위로 이동시키지 않는다. 요약을 새로 불러오는 동안에는 직전 요약을 유지한다. 누적 변화 차트는 카드 폭을 채우고 제목·양 끝 날짜·오른쪽 USDT 축을 SVG 안에 표시한다. 마우스 또는 키보드 포커스는 가장 가까운 지점을 선택해 날짜와 누적 금액을 보여준다.
@@ -47,7 +49,7 @@
 
 `historyDate`는 요약 범위와 독립적인 매매내역 날짜 URL 상태다. native date picker와 `YYYY-MM-DD` 직접 입력을 지원하고 유효한 날짜는 브라우저 로컬 자정부터 다음 날 로컬 자정 전까지를 exclusive `from/to` epoch milliseconds로 세 목록 API에 전달한다. 날짜 적용·해제는 목록 페이지만 1로 초기화하며, 해제하면 `from/to` 없이 전체 이력을 조회한다. 포지션의 `symbol`, `positionSide(BOTH|LONG|SHORT)`, `outcome(PROFIT|LOSS|BREAKEVEN)`, 원장의 `eventType(FUNDING_FEE|FUTURES_WALLET_TRANSFER|OTHER)`, 입출금의 `walletDirection(DEPOSIT|WITHDRAWAL)`도 URL 상태다.
 
-포지션 보기 모드는 `전체 거래`, `중요 거래만 보기`, `숨김 거래`를 URL의 `episodeMode`로 보존한다. 전체 거래는 `visibility=VISIBLE`, 중요 거래는 `important=true&visibility=VISIBLE`, 숨김 거래는 `visibility=HIDDEN`을 사용하며 모드 변경 시 포지션 페이지를 1로 초기화한다. 목록·상세의 중요/숨김 버튼은 서로 독립적인 `PATCH /episodes/{id}` 요청이고 에피소드별 pending 동안 재입력을 막는다. 변경은 먼저 화면에 반영하고 실패 시 이전 상태로 되돌리며, 무료 100개 한도 `409 TRADING_IMPORTANT_EPISODE_LIMIT_EXCEEDED`는 일반 네트워크 오류와 분리해 안내한다. 성공 후 목록과 날짜별 숨김 개수를 다시 조회하고 마지막 카드가 사라져 현재 페이지가 비면 기존 페이지 보정 규칙을 적용한다.
+포지션 보기 모드는 `전체 거래`, `중요 거래만 보기`, `숨김 거래`를 URL의 `episodeMode`로 보존한다. 전체 거래는 `visibility=VISIBLE`, 중요 거래는 `important=true&visibility=VISIBLE`, 숨김 거래는 `visibility=HIDDEN`을 사용하며 모드 변경 시 포지션 페이지를 1로 초기화한다. 카드와 상세는 별 아이콘으로 중요 상태를 즉시 전환하고, `거래 표시 메뉴`에서 숨김/숨김 해제를 제공한다. 모든 제어는 레이블·tooltip·별의 `aria-pressed`, menu checkbox의 `aria-checked`, 키보드 Escape 닫기를 제공하며 카드 이동을 막는다. 요청은 서로 독립적인 `PATCH /episodes/{id}`이고 에피소드별 pending 동안 재입력을 막는다. 변경은 먼저 화면에 반영하고 실패 시 이전 상태로 되돌리며, 무료 100개 한도 `409 TRADING_IMPORTANT_EPISODE_LIMIT_EXCEEDED`는 일반 네트워크 오류와 분리해 안내한다. 성공 후 목록과 날짜별 숨김 개수를 다시 조회하고 마지막 카드가 사라져 현재 페이지가 비면 기존 페이지 보정 규칙을 적용한다.
 
 포지션 카드는 포인터·Enter·Space로 바로 상세 경로를 열며, 중요/숨김 버튼은 카드 이동을 막고 해당 동작만 수행한다. 종료 시각이 없는 포지션은 손익 결과 대신 `미실현` 배지를 표시하고, 카드 그룹은 항상 진입 시각을 기준으로 한다.
 
@@ -103,7 +105,7 @@
 - 이는 5분봉 내부 tick 경로 복원이 아니다.
 - 선택 action 아래에는 정확한 시각, 수량, 평균 가격, 잔량, 배분 PnL/수수료, 주문 ID와 분할 체결 수를 표시한다. 원본 fill은 접힌 상세에서만 노출한다.
 
-선택한 action과 관계없이 최초 진입·최종 종료 landmark를 해당 캔들이 존재할 때 함께 병합해 표시한다. 일중 차트에는 KST 오전 9시에 새로 시작되는 봉마다 점선 세로 경계선을 표시한다.
+차트는 최초 진입부터 현재 선택한 action까지의 모든 landmark를 해당 캔들이 존재할 때 함께 병합해 표시한다. 같은 캔들에 둘 이상의 action이 있으면 point를 작은 가격 오프셋으로 분리하지만 범례에는 원래 체결가를 보존한다. 일중 차트에는 KST 오전 9시에 새로 시작되는 봉마다 점선 세로 경계선을 표시한다.
 
 ## 금융 의미와 원장 화면
 
