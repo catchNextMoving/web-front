@@ -32,7 +32,7 @@ All endpoints are under `/api/v1/trading-journal` and use the authenticated sess
 | `GET` | `/episodes?page=1&size=10&from=&to=&symbol=&positionSide=&outcome=&important=&visibility=` | Numeric position page; normal mode uses `VISIBLE`, important mode adds `important=true`, hidden mode uses `HIDDEN` |
 | `GET` | `/episodes?from=&to=&limit=10&cursor=&...&visibility=HIDDEN` | Legacy cursor list for hidden episodes inside one date/week group; never mixed with numeric `page/size` |
 | `GET` | `/episodes/hidden-counts?...&groupTimeZone=` | Count hidden episodes by entry date in the browser IANA timezone under the active filters |
-| `GET` | `/episodes/{id}` | Events and timeframe charts |
+| `GET` | `/episodes/{id}?includeEventCharts=false` | Original fills and presentation-action charts, without raw event charts |
 | `PATCH` | `/episodes/{id}` | Partially update independent `important`/`hidden` flags and receive important usage |
 | `PATCH` | `/episodes/{id}/memo` | `{"memo":"..."}`, up to 4,000 characters, success `204` |
 | `GET` | `/summary?from={epochMs}&to={epochMs}` | Period totals and daily cumulative series |
