@@ -22,6 +22,7 @@ export function createJournalCumulativeMarkers(actions: JournalTradeEvent[], sel
     eventType: action.type,
     executedAtEpochMs: action.executedAtEpochMs,
     id: `landmark-${action.id}`,
+    actionId: action.id,
     orderSide: action.orderSide,
     price: action.averagePrice,
     quantity: action.quantity,
@@ -57,13 +58,8 @@ export function createJournalMarkerPoints(candles: JournalCandle[], markers: Jou
 }
 
 export function mergeJournalChartMarkers(markers: JournalFillMarker[], landmarks: JournalFillMarker[]) {
-  const seen = new Set<string>()
-  return [...landmarks, ...markers].filter((marker) => {
-    const identity = `${marker.eventType}:${marker.executedAtEpochMs}:${marker.price}`
-    if (seen.has(identity)) return false
-    seen.add(identity)
-    return true
-  })
+  const landmarkActionIds = new Set(landmarks.map((marker) => marker.actionId).filter((id): id is string => Boolean(id)))
+  return [...landmarks, ...markers.filter((marker) => !marker.actionId || !landmarkActionIds.has(marker.actionId))]
 }
 
 export function createKstSessionBoundaryTimes(candles: JournalCandle[], timeframe: JournalTimeframe) {

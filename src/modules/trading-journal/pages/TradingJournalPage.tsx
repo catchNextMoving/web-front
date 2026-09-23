@@ -89,7 +89,7 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
   const groupBy = searchParams.get('group') === 'week' ? 'week' : 'day'
   const activeTab = searchParams.get('tab') === 'ledger' ? 'ledger'
     : searchParams.get('tab') === 'wallet' ? 'wallet' : 'episodes'
-  const flow = useTradingJournalOverview(episodeFilters, ledgerFilters, walletFilters, summaryRange, groupTimeZone)
+  const flow = useTradingJournalOverview(episodeFilters, ledgerFilters, walletFilters, summaryRange, groupTimeZone, activeTab)
 
   const updateParams = useCallback((next: Record<string, string | undefined>) => {
     const params = new URLSearchParams(searchParams)
@@ -129,8 +129,9 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
             <p className={styles.eyebrow}>{t('journal.badge')}</p><h1>{t('journal.title')}</h1><p>{t('journal.description')}</p>
           </div></header>
           <ConnectionCard connection={flow.connection} locale={locale} mutationStatus={flow.connectionMutationStatus}
-            onConnect={flow.connect} onDisconnect={flow.disconnect} onStartSync={flow.startSync}
-            status={flow.connectionStatus} sync={flow.sync} t={t} />
+            onConnect={flow.connect} onDisconnect={flow.disconnect} onReload={flow.reloadConnection}
+            onRetrySyncStatus={flow.retrySyncStatus} onStartSync={flow.startSync}
+            status={flow.connectionStatus} sync={flow.sync} syncPollStatus={flow.syncPollStatus} t={t} />
           <section className={styles.summaryWorkspace}>
             <JournalPeriodControls key={`${period.from}|${period.to}`} onApply={applyPeriod} period={period} t={t} />
             <SummaryPanel locale={locale} status={flow.summaryStatus} summary={flow.summary} t={t} />
@@ -161,18 +162,18 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
                 hiddenGroupScopeKey={flow.hiddenGroupScopeKey} hiddenGroups={flow.hiddenGroups} locale={locale}
                 onLoadHiddenGroup={flow.loadHiddenGroup}
                 onPageChange={(page) => updateParams({ page: page === 1 ? undefined : String(page) })}
-                onRetry={flow.reload} onUpdate={flow.updateEpisode} page={flow.episodes}
+                onRetry={flow.reloadEpisodes} onUpdate={flow.updateEpisode} page={flow.episodes}
                 onShowHidden={() => updateParams({ episodeMode: 'hidden', page: undefined })}
                 pendingEpisodeIds={flow.pendingEpisodeIds} previousEpisodes={flow.previousEpisodes}
                 previousEpisodesStatus={flow.previousEpisodesStatus} status={flow.contentStatus} t={t} />
             ) : activeTab === 'ledger' ? (
               <LedgerContent currentPage={ledgerPage} locale={locale}
                 onPageChange={(page) => updateParams({ ledgerPage: page === 1 ? undefined : String(page) })}
-                onRetry={flow.reload} page={flow.ledger} status={flow.ledgerStatus} t={t} />
+                onRetry={flow.reloadLedger} page={flow.ledger} status={flow.ledgerStatus} t={t} />
             ) : (
               <WalletContent currentPage={walletPage} locale={locale}
                 onPageChange={(page) => updateParams({ walletPage: page === 1 ? undefined : String(page) })}
-                onRetry={flow.reload} page={flow.walletTransactions} status={flow.walletStatus} t={t} />
+                onRetry={flow.reloadWallet} page={flow.walletTransactions} status={flow.walletStatus} t={t} />
             )}
           </section>
         </main>
@@ -182,10 +183,13 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
   )
 }
 
-function ConnectionCard({ connection, locale, mutationStatus, onConnect, onDisconnect, onStartSync, status, sync, t }: {
+function ConnectionCard({ connection, locale, mutationStatus, onConnect, onDisconnect, onReload, onRetrySyncStatus,
+  onStartSync, status, sync, syncPollStatus, t }: {
   connection: JournalConnection | null; locale: Locale; mutationStatus: 'idle' | 'loading' | 'error'
   onConnect: (input: { apiKey: string; apiSecret: string }) => Promise<boolean>; onDisconnect: () => Promise<void>
-  onStartSync: () => Promise<void>; status: 'loading' | 'success' | 'empty' | 'error'; sync: JournalSync | null; t: Translator
+  onReload: () => void; onRetrySyncStatus: () => void; onStartSync: () => Promise<void>
+  status: 'loading' | 'success' | 'empty' | 'error'; sync: JournalSync | null
+  syncPollStatus: 'idle' | 'retrying' | 'error'; t: Translator
 }) {
   const [apiKey, setApiKey] = useState('')
   const [apiSecret, setApiSecret] = useState('')
@@ -208,7 +212,8 @@ function ConnectionCard({ connection, locale, mutationStatus, onConnect, onDisco
       <p className={styles.securityNote}><strong>{t('journal.connection.readOnly')}</strong>{t('journal.connection.secure')}</p>
     </header>
     {status === 'loading' ? <Skeleton count={1} label={t('journal.connection.loading')} /> : null}
-    {status === 'error' ? <div className={styles.state} role="alert"><strong>{t('journal.connection.connectError')}</strong></div> : null}
+    {status === 'error' ? <div className={styles.state} role="alert"><strong>{t('journal.connection.connectError')}</strong>
+      <button className={styles.secondaryButton} onClick={onReload} type="button">{t('journal.episodes.retry')}</button></div> : null}
     {status === 'success' && connection ? <div className={styles.connectionBody}>
       <div className={styles.connectionStatus} data-sync={Boolean(sync)}>
         <div className={styles.statusIdentity}><span aria-hidden="true" className={styles.statusDot} data-state={sync?.status ?? connection.status} /><div>
@@ -249,6 +254,12 @@ function ConnectionCard({ connection, locale, mutationStatus, onConnect, onDisco
         {!syncActive ? <button className={styles.secondaryButton} disabled={mutationStatus === 'loading'} onClick={() => void onStartSync()} type="button">{sync?.status === 'FAILED' ? t('journal.connection.retry') : t('journal.connection.syncNow')}</button> : null}
         <button className={styles.textButton} disabled={mutationStatus === 'loading'} onClick={() => void onDisconnect()} type="button">{t('journal.connection.disconnect')}</button>
       </div>
+      {syncPollStatus !== 'idle' ? <p className={styles.errorText} role={syncPollStatus === 'error' ? 'alert' : 'status'}>
+        {t(syncPollStatus === 'retrying' ? 'journal.connection.statusRetrying' : 'journal.connection.statusError')}
+        {syncPollStatus === 'error' ? <> <button className={styles.textButton} onClick={onRetrySyncStatus} type="button">
+          {t('journal.connection.retryStatus')}
+        </button></> : null}
+      </p> : null}
       {mutationStatus === 'error' ? <p className={styles.errorText} role="alert">{t('journal.connection.connectError')}</p> : null}
     </div> : null}
     {status === 'success' && !connection ? <form className={styles.connectionForm} onSubmit={handleConnect}>

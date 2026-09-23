@@ -104,6 +104,7 @@ export type JournalCandle = {
 
 export type JournalFillMarker = {
   id: string
+  actionId?: string
   executedAtEpochMs: number
   price: number
   quantity: number
@@ -672,7 +673,7 @@ function adaptActionCharts(charts: Partial<Record<JournalTimeframe, WireChart>>,
       time: candle.openTimeEpochSeconds, closeTime: candle.closeTimeEpochSeconds,
       open: candle.open, high: candle.high, low: candle.low, close: candle.close, volume: candle.volume,
     }))
-    const primaryMarker = { ...marker, id: `${marker.id}-${chart.timeframe}` }
+    const primaryMarker = { ...marker, actionId: marker.id, id: `${marker.id}-${chart.timeframe}` }
     const finalExitPrice = chart.finalExitMarker ? Number(chart.finalExitMarker.price) : null
     const finalExitMarker = chart.finalExitMarker && finalExitPrice !== null && Number.isFinite(finalExitPrice)
       ? {
@@ -719,6 +720,7 @@ function attachFinalExitMarkers(events: JournalTradeEvent[]) {
         ...chart,
         markers: [...chart.markers, {
           id: `${finalExit.id}-${chart.timeframe}-final-exit`,
+          actionId: finalExit.id,
           eventType: 'FINAL_EXIT' as const,
           executedAtEpochMs: finalExit.executedAtEpochMs,
           orderSide: finalExit.orderSide,

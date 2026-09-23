@@ -14,7 +14,7 @@
 - `/trading-journal`: 연결·동기화, 거래일지 등급·보존 한도, 기간 요약, 중요/숨김 상태와 서버 필터가 적용된 포지션·원장 이벤트·실제 입출금 목록
 - `/trading-journal/:episodeId`: 중요/숨김 상태, 메모, order 기반 action navigator, 선택 action 공용 차트
 - `src/modules/trading-journal/api`: 확정 wire DTO, adapter, HTTP/fixture client
-- `src/modules/trading-journal/model`: 비동기 조회, sync polling, mutation
+- `src/modules/trading-journal/model`: 연결·동기화, 기간 요약, 포지션·숨김 그룹, 원장·입출금 조회 훅과 mutation
 - `src/modules/trading-journal/components`: 캔들·누적 변화 차트와 반응형 스타일
 - `src/modules/trading-journal/pages`: 라우트 조합과 URL 상태
 
@@ -28,7 +28,7 @@
 | `GET` | `/connection` | fingerprint, 연결 상태, 마지막 동기화, `activeSyncId`, `journalTier`, `limits` 표시·복원 |
 | `DELETE` | `/connection` | credential 연결 해제. 가져온 데이터와 메모는 유지 |
 | `POST` | `/sync` | `202` sync 시작 |
-| `GET` | `/sync/{syncId}` | `QUEUED/RUNNING` 동안 3초 간격 polling, 6개 window 상태 표시 |
+| `GET` | `/sync/{syncId}` | `QUEUED/RUNNING` 동안 3초 간격 polling, 서버가 반환한 window 상태 표시 |
 | `GET` | `/episodes?page=1&size=10&from=&to=&symbol=&positionSide=&outcome=&important=&visibility=` | 숫자 페이지 기반 포지션 목록. 기본 `visibility=VISIBLE`, 중요 보기 `important=true`, 숨김 보기 `visibility=HIDDEN` |
 | `GET` | `/episodes?from=&to=&limit=10&cursor=&...&visibility=HIDDEN` | 날짜/주 그룹 안의 숨김 거래를 조회하는 legacy cursor 목록. 숫자 `page/size`와 섞지 않음 |
 | `GET` | `/episodes/hidden-counts?...&groupTimeZone=` | 현재 포지션 필터와 동일한 조건의 숨김 거래를 브라우저 IANA timezone의 진입일별로 집계 |
@@ -45,7 +45,7 @@
 
 기간 선택과 기간 요약은 하나의 카드에 배치한다. 프리셋을 누르면 시작일·종료일 입력값도 함께 갱신하며, URL의 기간 쿼리만 바뀔 때는 페이지를 위로 이동시키지 않는다. 요약을 새로 불러오는 동안에는 직전 요약을 유지한다. 누적 변화 차트는 카드 폭을 채우고 제목·양 끝 날짜·오른쪽 USDT 축을 SVG 안에 표시한다. 마우스 또는 키보드 포커스는 가장 가까운 지점을 선택해 날짜와 누적 금액을 보여준다.
 
-포지션·원장·실제 입출금은 기본 전체 기간을 각각 `page`, `ledgerPage`, `walletPage`로 조회하며 한 페이지는 10개다. 응답의 non-null `items,page,size,totalItems,totalPages,hasPrevious,hasNext`를 화면 페이지 모델로 사용하고 페이지 번호는 `1~10`, `11~20`처럼 최대 10개씩 표시한다. 탭 전환 또는 해당 목록 필터 변경은 대상 페이지를 1로 되돌리고, 세 목록의 페이지는 서로 독립적이다. 서버는 범위를 벗어난 요청 page와 정상 total을 함께 반환하므로 화면은 마지막 유효 페이지 또는 1로 복구한다. 숫자 페이지 요청에는 cursor/limit를 보내지 않는다.
+포지션·원장·실제 입출금은 기본 전체 기간을 각각 `page`, `ledgerPage`, `walletPage`로 조회하며 한 페이지는 10개다. 활성 탭의 목록만 요청하고 탭으로 돌아오면 해당 목록을 다시 조회한다. 응답의 non-null `items,page,size,totalItems,totalPages,hasPrevious,hasNext`를 화면 페이지 모델로 사용하고 페이지 번호는 `1~10`, `11~20`처럼 최대 10개씩 표시한다. 탭 전환 또는 해당 목록 필터 변경은 대상 페이지를 1로 되돌리고, 세 목록의 페이지는 서로 독립적이다. 서버는 범위를 벗어난 요청 page와 정상 total을 함께 반환하므로 화면은 마지막 유효 페이지 또는 1로 복구한다. 숫자 페이지 요청에는 cursor/limit를 보내지 않는다.
 
 `historyDate`는 요약 범위와 독립적인 매매내역 날짜 URL 상태다. native date picker와 `YYYY-MM-DD` 직접 입력을 지원하고 유효한 날짜는 브라우저 로컬 자정부터 다음 날 로컬 자정 전까지를 exclusive `from/to` epoch milliseconds로 세 목록 API에 전달한다. 날짜 적용·해제는 목록 페이지만 1로 초기화하며, 해제하면 `from/to` 없이 전체 이력을 조회한다. 포지션의 `symbol`, `positionSide(BOTH|LONG|SHORT)`, `outcome(PROFIT|LOSS|BREAKEVEN)`, 원장의 `eventType(FUNDING_FEE|FUTURES_WALLET_TRANSFER|OTHER)`, 입출금의 `walletDirection(DEPOSIT|WITHDRAWAL)`도 URL 상태다.
 
@@ -70,7 +70,7 @@
 - `completedWindows / totalWindows` 기반 determinate progress
 - 각 window의 `kind`, `from/to`, `status`, `attemptCount`, `errorCode`
 
-`GET /connection`의 `activeSyncId`가 있으면 `GET /sync/{id}`를 즉시 호출해 새로고침 뒤 진행 상태를 복원하고 polling을 재개한다. `REQUEST_UNCERTAIN`과 `FAILED`는 공개 오류 코드와 함께 실패 상태로 강조한다.
+`GET /connection`의 `activeSyncId`가 있으면 `GET /sync/{id}`를 즉시 호출해 새로고침 뒤 진행 상태를 복원하고 polling을 재개한다. 상태 조회의 네트워크 오류·타임아웃·429·502/503/504는 최대 3회 간격을 늘려 재시도한다. 이후에도 실패하거나 재시도 대상이 아닌 오류라면 상태 재조회 버튼을 표시한다. 동기화가 끝나면 연결 상태와 활성 목록·기간 요약을 갱신한다. `REQUEST_UNCERTAIN`과 `FAILED`는 공개 오류 코드와 함께 실패 상태로 강조한다.
 
 ## DTO adapter와 차트
 
@@ -105,7 +105,7 @@
 - 이는 5분봉 내부 tick 경로 복원이 아니다.
 - 선택 action 아래에는 정확한 시각, 수량, 평균 가격, 잔량, 배분 PnL/수수료, 주문 ID와 분할 체결 수를 표시한다. 원본 fill은 접힌 상세에서만 노출한다.
 
-차트는 최초 진입부터 현재 선택한 action까지의 모든 landmark를 해당 캔들이 존재할 때 함께 병합해 표시한다. 같은 캔들에 둘 이상의 action이 있으면 point를 작은 가격 오프셋으로 분리하지만 범례에는 원래 체결가를 보존한다. 일중 차트에는 KST 오전 9시에 새로 시작되는 봉마다 점선 세로 경계선을 표시한다.
+차트는 최초 진입부터 현재 선택한 action까지의 모든 landmark를 해당 캔들이 존재할 때 함께 병합해 표시한다. 원본 차트 marker와 landmark의 중복만 action ID로 제거하므로, 서로 다른 action의 종류·시각·가격이 같아도 각각 남는다. 같은 캔들에 둘 이상의 action이 있으면 point를 작은 가격 오프셋으로 분리하지만 범례에는 원래 체결가를 보존한다. 상세 경로의 episode ID가 바뀌면 이전 거래의 메모·버튼·차트 상태를 버린 뒤 새 거래를 불러온다. 일중 차트에는 KST 오전 9시에 새로 시작되는 봉마다 점선 세로 경계선을 표시한다.
 
 ## 금융 의미와 원장 화면
 
@@ -124,4 +124,4 @@ npm.cmd run lint
 npm.cmd run build
 ```
 
-API 테스트는 숫자 페이지와 `important/visibility` 직렬화, page/size가 없는 hidden cursor와 `nextCursor`, timezone 숨김 count, 플래그 PATCH/사용량과 기존 wire adapter를 검증한다. 기간·페이지 테스트는 IANA timezone 자정 및 DST 경계, 목록·상세·action 시각의 timezone 일치, 일별·주별 첫·중간·마지막 페이지 hidden-only 그룹의 무중복 귀속과 기존 기간 계약을 검증한다. flow 테스트는 cutoff 전진에도 성공하는 일·주 cursor의 5초 여유 단 1회 clamp, 다음 cursor 네트워크 실패 후 저장된 range·cursor·누적 항목으로 재시도, 직전 numeric 페이지 경계 조회, 열린 패널의 hide/unhide/important 후 첫 페이지 재동기화, visible 0/hidden N 날짜 그룹 복구, 빈 페이지 보정과 기존 목록·메모·차트 흐름을 검증한다.
+API 테스트는 숫자 페이지와 `important/visibility` 직렬화, page/size가 없는 hidden cursor와 `nextCursor`, timezone 숨김 count, 플래그 PATCH/사용량과 기존 wire adapter를 검증한다. 기간·페이지 테스트는 IANA timezone 자정 및 DST 경계, 목록·상세·action 시각의 timezone 일치, 일별·주별 첫·중간·마지막 페이지 hidden-only 그룹의 무중복 귀속과 기존 기간 계약을 검증한다. flow 테스트는 cutoff 전진에도 성공하는 일·주 cursor의 5초 여유 단 1회 clamp, 다음 cursor 네트워크 실패 후 저장된 range·cursor·누적 항목으로 재시도, 직전 numeric 페이지 경계 조회, 열린 패널의 hide/unhide/important 후 첫 페이지 재동기화, visible 0/hidden N 날짜 그룹 복구, 빈 페이지 보정, 비활성 탭 지연 조회, 동기화 상태 재시도, 상세 경로 변경 시 이전 거래 제거를 검증한다. 차트 테스트는 같은 시각·가격의 서로 다른 action marker가 모두 남는지도 확인한다.

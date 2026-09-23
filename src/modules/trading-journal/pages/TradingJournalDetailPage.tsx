@@ -25,6 +25,10 @@ type TradingJournalDetailPageProps = {
 
 export function TradingJournalDetailPage(props: TradingJournalDetailPageProps) {
   const { episodeId = '' } = useParams()
+  return <TradingJournalDetailContent {...props} episodeId={episodeId} key={episodeId} />
+}
+
+function TradingJournalDetailContent({ episodeId, ...props }: TradingJournalDetailPageProps & { episodeId: string }) {
   const { detail, episodeMutationFeedback, episodeMutationPending, noteStatus, reload, saveNote, status, updateEpisode } = useTradingJournalDetail(episodeId)
   const { locale, t } = props
   const [groupTimeZone] = useState(resolveJournalGroupTimeZone)
