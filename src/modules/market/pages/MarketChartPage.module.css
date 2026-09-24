@@ -515,9 +515,8 @@
 @media (max-width: 680px) {
   .viewportStage {
     display: grid;
-    grid-template-rows: auto 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
     min-height: calc(100svh - 28px - env(safe-area-inset-bottom));
-    min-height: calc(100dvh - 28px - env(safe-area-inset-bottom));
   }
 
   .mobileDataDelayNotice {
@@ -571,8 +570,9 @@
 
   .workspace {
     gap: 10px;
-    grid-template-rows: auto auto 1fr;
+    grid-template-rows: auto auto minmax(0, 1fr);
     margin-top: 10px;
+    min-height: 0;
   }
 
   .mobileControlsToggle {
@@ -634,9 +634,18 @@
     gap: 0;
   }
 
+  .mobileTimeframes {
+    padding: 0 6px;
+  }
+
+  .chartArea {
+    min-height: 0;
+  }
+
   .chartModule {
     display: grid;
     grid-template-rows: auto auto minmax(240px, 1fr);
+    min-height: 0;
   }
 
   .chartPanel {

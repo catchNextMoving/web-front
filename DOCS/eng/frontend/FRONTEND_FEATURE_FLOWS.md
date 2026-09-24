@@ -278,6 +278,7 @@ Flow:
 6. User can still choose asset class, exchange, instrument type, symbol, and timeframe manually.
 7. Without an exact-range query, normal entry uses `fetchLatestMarketCandles()` to load the requested number of latest available OHLCV candles for the selected `listingId` and `timeframe`.
 8. `MarketCandlestickChart` renders candles and selected overlay or lower-pane indicators with Lightweight Charts.
+   - Price and volume scales overlay the plot at all viewport widths, with tick labels aligned to the right edge. Volume bars meet the lower baseline.
    - On mobile and coarse-pointer devices, dragging the right price axis vertically remains available for price-scale adjustment. Vertical chart-body drag stays reserved for page scrolling, time-axis drag and pane resizing remain disabled, and pinch zoom stays enabled.
 9. Panning near a loaded edge calculates the shortage plus an off-screen buffer, requests at most 1,000 candles once, and merges the result into the chart.
 10. The display window retains at most 5,000 candles; candles evicted from the opposite edge enter a 5,000-candle in-memory cache scoped to the current symbol and timeframe and are preferred on reverse pans.
