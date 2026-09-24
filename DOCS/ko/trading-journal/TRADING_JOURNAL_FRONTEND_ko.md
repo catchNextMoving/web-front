@@ -27,10 +27,10 @@
 | Method | Path | 프론트 동작 |
 | --- | --- | --- |
 | `POST` | `/connection` | API key/secret 연결 후 최초 sync 시작 |
-| `GET` | `/connection` | fingerprint, 연결 상태, 마지막 동기화, `activeSyncId`, `journalTier`, `limits` 표시·복원 |
+| `GET` | `/connection` | fingerprint, 연결 상태, 마지막 동기화, `activeSyncId/resumableSyncId`, `journalTier`, `limits` 표시·복원 |
 | `DELETE` | `/connection` | credential 연결 해제. 가져온 데이터와 메모는 유지 |
 | `POST` | `/sync` | `202` sync 시작 |
-| `GET` | `/sync/{syncId}` | `QUEUED/RUNNING` 동안 3초 간격 polling, 서버가 반환한 window 상태 표시 |
+| `GET` | `/sync/{syncId}` | `QUEUED/RUNNING` 동안 3초 간격 polling, `WAITING_QUOTA`는 재개 대기로 표시 |
 | `GET` | `/episodes?page=1&size=10&from=&to=&symbol=&positionSide=&outcome=&important=&visibility=&includePreview=` | 숫자 페이지 기반 포지션 목록. 간편보기는 preview를 생략하고 상세보기는 `includePreview=true`로 최대 120봉 미리보기를 요청 |
 | `GET` | `/episodes/calendar?year=&groupTimeZone=&symbol=&positionSide=&outcome=&important=&visibility=` | 연간 날짜별 거래 수와 자산별 순손익 및 날짜 조회용 `fromEpochMs/toEpochMs` |
 | `GET` | `/episodes?from=&to=&limit=10&cursor=&...&visibility=HIDDEN` | 날짜/주 그룹 안의 숨김 거래를 조회하는 legacy cursor 목록. 숫자 `page/size`와 섞지 않음 |
@@ -62,20 +62,20 @@
 
 날짜·주 footer의 숨김 목록은 숫자 페이지가 아니라 최대 3년 범위를 허용하는 legacy cursor 모드로 10개씩 조회하고 `nextCursor`로만 더 본다. 서버가 `TRADING_JOURNAL_POLICY_RANGE_EXCEEDED`와 `earliestAllowedAt`을 반환하면 cutoff가 요청 중 전진해도 안전하도록 5초 여유를 더한 값으로 `from`만 clamp하여 정확히 한 번 재시도하며, 성공한 실제 범위는 그룹 상태에 보존해 다음 cursor·새로고침·네트워크 오류 뒤 재시도도 동일한 `from/to/cursor` filter를 사용한다. mutation 성공 후 열린 패널은 기존 offset을 이어가지 않고 cursor 첫 페이지부터 함께 다시 조회해 숨김 추가·해제·중요 필터 변경 뒤 누락과 중복을 막는다. 선택 날짜에서는 보이는 거래가 0개여도 hidden count의 그룹을 합쳐 footer를 렌더한다. 숫자 페이지는 직전 페이지의 마지막 날짜/주 그룹을 경계로 함께 조회해, 앞 페이지가 공유 그룹을 소유하고 첫·중간·마지막 페이지의 hidden-only 날짜/주가 정확히 한 번만 귀속되도록 한다. 보이는 거래가 전혀 없는 일반 목록은 전체 숨김 개수와 전용 `숨김 거래` 보기 이동을 제공한다.
 
-`GET /connection`의 `journalTier`와 `limits`가 매매일지 보존 정책의 단일 진실 원천이다. 인증 사용자의 검색 등급인 `accountTier`와 결합하거나 관리자 역할을 프론트에서 추론하지 않는다. 현재 `FREE`와 `PAID`(ADMIN의 effective tier 포함)는 모두 최근 3년·fills 50,000개·금융 이벤트 100,000개다. 등급 변경만으로 기존 데이터를 즉시 복구하거나 정리하지 않으며, 범위 밖·한도 초과 데이터 정리는 다음 동기화에서 적용된다. 정책 범위 초과 `400 TRADING_JOURNAL_POLICY_RANGE_EXCEEDED`의 details에는 `journalTier`, `historyYears`, `maxFills`, `maxLedgerEvents`, `earliestAllowedAt`이 온다. 현재 connection 응답은 사용량 count를 제공하지 않으므로 화면은 서버가 준 한도만 표시한다.
+`GET /connection`의 `journalTier`와 `limits`가 매매일지 보존 정책의 단일 진실 원천이다. 인증 사용자의 검색 등급인 `accountTier`와 결합하거나 관리자 역할을 프론트에서 추론하지 않는다. 서버의 6년 정책에서 `FREE`는 최근 3년·fills 50,000개·금융 이벤트 100,000개, `PAID`(ADMIN의 effective tier 포함)는 최근 6년·fills 150,000개·금융 이벤트 300,000개다. 프론트는 서버가 응답한 값을 표시하고, 6년 유료 정책일 때만 아카이브 한도 안내를 표시한다. 등급 변경만으로 기존 데이터를 즉시 복구하거나 정리하지 않으며, 범위 밖·한도 초과 데이터 정리는 다음 동기화에서 적용된다. 정책 범위 초과 `400 TRADING_JOURNAL_POLICY_RANGE_EXCEEDED`의 details에는 `journalTier`, `historyYears`, `maxFills`, `maxLedgerEvents`, `earliestAllowedAt`이 온다. 현재 connection 응답은 사용량 count를 제공하지 않으므로 화면은 서버가 준 한도만 표시한다.
 
 ## 동기화 표시
 
-동기화는 서버가 사용자 거래일지 등급에 맞춰 정한 범위를 처리한다. 기존 `TRADE/INCOME`과 별개로 실제 입출금 `DEPOSIT/WITHDRAWAL` window를 추가하며, 프론트는 고정 개수를 추론하지 않고 Sync DTO의 진행률과 window 목록을 그대로 표시한다.
+동기화는 서버가 사용자 거래일지 등급에 맞춰 정한 범위를 처리한다. 기존 `TRADE/INCOME`과 별개로 실제 입출금 `DEPOSIT/WITHDRAWAL` window가 있다. 프론트는 고정 개수를 추론하지 않고 Sync DTO의 전체 진행률을 상단 한 줄과 진행 바로 표시한다. 현재 처리 중인 window의 종류·상태만 요약하며 작업 수만큼 카드를 만들지 않는다. 진행 중에는 페이지를 떠나도 서버에서 계속 처리된다고 안내한다. 완료 후 진행 UI는 사라지고, `REQUEST_UNCERTAIN`·`FAILED`는 첫 오류의 공개 코드와 확인이 필요한 작업 수를 간결하게 남긴다.
 
-- `QUEUED`, `RUNNING`, `COMPLETED`, `FAILED`
+- `QUEUED`, `RUNNING`, `WAITING_QUOTA`, `COMPLETED`, `FAILED`
 - 고정된 `from/to`
 - `type(INITIAL|INCREMENTAL|BACKFILL)`
 - `importedFills`, `importedLedgerEvents`, `importedDeposits`, `importedWithdrawals`
 - `completedWindows / totalWindows` 기반 determinate progress
 - 각 window의 `kind`, `from/to`, `status`, `attemptCount`, `errorCode`
 
-`GET /connection`의 `activeSyncId`가 있으면 `GET /sync/{id}`를 즉시 호출해 새로고침 뒤 진행 상태를 복원하고 polling을 재개한다. 상태 조회의 네트워크 오류·타임아웃·429·502/503/504는 최대 3회 간격을 늘려 재시도한다. 이후에도 실패하거나 재시도 대상이 아닌 오류라면 상태 재조회 버튼을 표시한다. 동기화가 끝나면 연결 상태와 활성 목록·기간 요약을 갱신한다. `REQUEST_UNCERTAIN`과 `FAILED`는 공개 오류 코드와 함께 실패 상태로 강조한다.
+`GET /connection`의 `activeSyncId` 또는 `resumableSyncId`가 있으면 `GET /sync/{id}`를 호출해 진행 중이거나 월 한도로 대기 중인 작업을 복원한다. 진행 중 상태 조회의 네트워크 오류·타임아웃·429·502/503/504는 최대 3회 간격을 늘려 재시도한다. 이후에도 실패하거나 재시도 대상이 아닌 오류라면 상태 재조회 버튼을 표시한다. `WAITING_QUOTA`는 완료로 표시하지 않고 남은 window 진행률과 재개 버튼을 표시한다. 이 상태에서도 이미 가져온 내역을 새로고침한다. Binance 체결·income archive는 각각 UTC 월별 최대 5회이며, 5년보다 오래된 구간은 다음 UTC 월에 사용자가 다시 동기화를 요청해야 이어진다. 최근 89일 신규 거래 보충은 이 아카이브 한도를 사용하지 않지만 일반 REST API 한도가 없다는 뜻은 아니다. 작업 내부의 세부 진행률은 추정하지 않는다.
 
 ## DTO adapter와 차트
 
