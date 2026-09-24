@@ -44,6 +44,8 @@
 | `GET` | `/ledger?page=1&size=10&from=&to=&eventType=` | 숫자 페이지 기반 원장 목록. `from/to`는 `historyDate` 선택 시에만 전달 |
 | `GET` | `/wallet-transactions?page=1&size=10&from=&to=&direction=` | 실제 crypto 입출금 목록. `direction`은 `DEPOSIT\|WITHDRAWAL`이며 주소 필드는 응답·화면에 없음 |
 
+`POST /connection` 또는 `POST /sync`가 `422 BINANCE_API_KEY_UNSAFE_PERMISSIONS`를 반환하면 `details.enabledPermissions`의 활성 Binance 권한 필드명을 표시하고 거래·출금·자금 이동 권한을 끈 뒤 다시 시도하라고 안내한다. 실행 중 권한이 바뀌어 `GET /sync/{syncId}`가 `FAILED`, 같은 `errorCode`, 최상위 `enabledPermissions`를 반환해도 같은 안내를 우선 표시한다. `BINANCE_API_KEY_PERMISSION_CHECK_FAILED` 또는 `BINANCE_API_KEY_PERMISSIONS_INVALID`는 안전함을 확인한 결과가 아니므로 권한을 확인하지 못했다고 알리고 재시도를 안내한다. 알 수 없는 오류는 기존 일반 오류 안내를 유지한다.
+
 표시 상태 변경은 `PATCH /episodes/{id}`에 `{"important":boolean}` 또는 `{"hidden":boolean}`만 JSON으로 전송한다. 공통 세션 전송기는 `credentials: include`와 `XSRF-TOKEN` 기반 `X-XSRF-TOKEN` 헤더를 적용한다. 성공 응답은 `episodeId`, 최종 `important`·`hidden`, `importantUsage`를 포함해야 하며, 중요 거래 무료 한도 초과는 `409 TRADING_IMPORTANT_EPISODE_LIMIT_EXCEEDED`여야 한다.
 
 기간 요약은 기본 1개월이며 `1개월/3개월/6개월/1년/3년/전체` 프리셋과 사용자 지정 범위를 제공한다. 날짜가 있는 선택 범위는 `summaryFrom`, `summaryTo`, `summaryRange` URL 상태로 보존하고 사용자 지정 범위는 최장 3년을 넘지 못한다. UI의 종료일은 포함으로 표시하며 요청 직전에 시작일 UTC 00:00과 종료일 다음 날 UTC 00:00의 exclusive epoch milliseconds로 변환한다. `전체`는 `summaryRange=all`만 남기고 날짜 입력을 비우며 `GET /summary`를 `from/to` 파라미터 없이 호출한다. 서버가 현재 계정의 보관 정책에 맞는 전체 범위를 정해 응답하므로, 아직 동기화하지 않은 과거 데이터를 새로 수집하는 기능은 아니다. 선택 범위는 요약에만 적용하며 목록 요청과 페이지 상태를 바꾸지 않는다.

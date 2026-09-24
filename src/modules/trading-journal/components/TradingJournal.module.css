@@ -57,6 +57,13 @@
 .syncCurrent { color: #8eaabd; }
 .syncIssue { color: #fda4af; }
 .syncIssue code { color: #fecdd3; font: inherit; overflow-wrap: anywhere; }
+.permissionNotice { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid rgba(251, 113, 133, .38); border-radius: 11px; background: rgba(251, 113, 133, .07); color: #fecdd3; font-size: .82rem; line-height: 1.5; }
+.permissionNotice strong { color: #ffe4e6; }
+.permissionNotice p { margin: 0; color: #fecdd3; }
+.enabledPermissions { display: grid; gap: 6px; margin-top: 2px; }
+.enabledPermissions ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.enabledPermissions li { padding: 2px 7px; border-radius: 6px; background: rgba(251, 113, 133, .13); }
+.enabledPermissions code { color: inherit; font-size: .78rem; overflow-wrap: anywhere; }
 .syncGuidance { margin: 0; padding: 0 2px; color: #a5bcd0; font-size: .78rem; line-height: 1.5; }
 .connectionActions { display: flex; flex-wrap: wrap; gap: 10px; }
 .statusMeta { display: grid; grid-template-columns: repeat(2, minmax(150px, 1.25fr)) repeat(4, minmax(75px, .65fr)); gap: 8px 18px; margin: 0; }

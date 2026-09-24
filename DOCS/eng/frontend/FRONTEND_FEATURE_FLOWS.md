@@ -396,6 +396,8 @@ An authenticated user opens `/trading-journal` to review the read-only API conne
 
 The trading-journal market switcher keeps Futures selected. Spot is disabled as coming soon, with a notice that only futures trade history is available; it adds no Spot API request or URL state.
 
+Unsafe permissions rejected on connection or sync start, or detected during a running sync, show the enabled Binance fields and the action to disable trading, withdrawal, and fund-transfer permissions before retrying. A failed or incomplete permission check is never presented as proof of safety; it prompts another attempt.
+
 See the [trading journal frontend contract](../trading-journal/TRADING_JOURNAL_FRONTEND.md) for the confirmed API and fixture workflow.
 
 ## Admin Trading Journal Entitlement

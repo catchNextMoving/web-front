@@ -79,6 +79,76 @@ test('market tabs keep futures selected and spot unavailable without changing jo
   expect(createTranslator('en')('journal.market.futuresOnly')).toBe('Only futures trade history is available for now.')
 })
 
+test('connection rejection shows enabled Binance permissions and the disable-and-retry action', async () => {
+  const visitor = userEvent.setup()
+  api.getConnection.mockResolvedValue(null)
+  api.connect.mockRejectedValue(new ApiResponseError('TradingJournalApiError', {
+    code: 'BINANCE_API_KEY_UNSAFE_PERMISSIONS', status: 422, message: 'Unsafe permissions',
+    details: { enabledPermissions: ['enableFutures', 'enableWithdrawals'] },
+  }))
+  render(<MemoryRouter initialEntries={['/trading-journal']}><TradingJournalPage {...chrome} /></MemoryRouter>)
+  await visitor.type(await screen.findByLabelText('API Key'), 'key')
+  await visitor.type(screen.getByLabelText('API Secret'), 'secret')
+  await visitor.click(screen.getByRole('button', { name: '안전하게 연결' }))
+
+  expect(await screen.findByText('바이낸스에서 거래·출금·자금 이동 권한을 끈 뒤 다시 시도해 주세요.')).toBeTruthy()
+  const notice = screen.getByRole('alert')
+  expect(within(notice).getByText('켜진 권한')).toBeTruthy()
+  expect(within(notice).getByText('enableFutures')).toBeTruthy()
+  expect(within(notice).getByText('enableWithdrawals')).toBeTruthy()
+  expect(api.startSync).not.toHaveBeenCalled()
+})
+
+test('sync-start rejection shows the same unsafe-permission guidance', async () => {
+  const visitor = userEvent.setup()
+  api.startSync.mockRejectedValue(new ApiResponseError('TradingJournalApiError', {
+    code: 'BINANCE_API_KEY_UNSAFE_PERMISSIONS', status: 422, message: 'Unsafe permissions',
+    details: { enabledPermissions: ['enableInternalTransfer'] },
+  }))
+  render(<MemoryRouter initialEntries={['/trading-journal']}><TradingJournalPage {...chrome} /></MemoryRouter>)
+  expect(await screen.findByText(/ABCD••••12/)).toBeTruthy()
+  await visitor.click(screen.getByRole('button', { name: '지금 동기화' }))
+  const notice = await screen.findByRole('alert')
+  expect(within(notice).getByText('enableInternalTransfer')).toBeTruthy()
+  expect(within(notice).getByText('바이낸스에서 거래·출금·자금 이동 권한을 끈 뒤 다시 시도해 주세요.')).toBeTruthy()
+})
+
+test.each(['BINANCE_API_KEY_PERMISSION_CHECK_FAILED', 'BINANCE_API_KEY_PERMISSIONS_INVALID'])(
+  '%s never presents an unverified key as safe', async (code) => {
+    const visitor = userEvent.setup()
+    api.getConnection.mockResolvedValue(null)
+    api.connect.mockRejectedValue(new ApiResponseError('TradingJournalApiError', {
+      code, status: 422, message: 'Could not verify permissions',
+    }))
+    render(<MemoryRouter initialEntries={['/trading-journal']}><TradingJournalPage {...chrome} /></MemoryRouter>)
+    await visitor.type(await screen.findByLabelText('API Key'), 'key')
+    await visitor.type(screen.getByLabelText('API Secret'), 'secret')
+    await visitor.click(screen.getByRole('button', { name: '안전하게 연결' }))
+    const notice = await screen.findByRole('alert')
+    expect(within(notice).getByText('API 키 권한을 확인하지 못했습니다.')).toBeTruthy()
+    expect(within(notice).getByText('권한이 안전하다고 확인된 상태가 아닙니다. 잠시 후 다시 시도해 주세요.')).toBeTruthy()
+    expect(screen.queryByText('켜진 권한')).toBeNull()
+  },
+)
+
+test('failed sync status shows the top-level enabled permissions even when a window has another issue', async () => {
+  api.getConnection.mockResolvedValue({
+    exchange: 'BINANCE', marketType: 'USD_M_FUTURES', apiKeyFingerprint: 'ABCD••••12', status: 'ACTIVE',
+    lastSyncedAt: null, connectedAt: '2026-09-19T00:00:00Z', activeSyncId: 'sync-id',
+    journalTier: 'FREE', limits: { historyYears: 3, maxFills: 50_000, maxLedgerEvents: 100_000 },
+  })
+  api.getSync.mockResolvedValue({ ...sync, status: 'FAILED', errorCode: 'BINANCE_API_KEY_UNSAFE_PERMISSIONS',
+    enabledPermissions: ['enableSpotAndMarginTrading'] })
+  render(<MemoryRouter initialEntries={['/trading-journal']}><TradingJournalPage {...chrome} /></MemoryRouter>)
+
+  const notice = await screen.findByRole('alert')
+  expect(api.getSync).toHaveBeenCalledWith('sync-id', expect.any(AbortSignal))
+  expect(within(notice).getByText('enableSpotAndMarginTrading')).toBeTruthy()
+  expect(within(notice).getByText('바이낸스에서 거래·출금·자금 이동 권한을 끈 뒤 다시 시도해 주세요.')).toBeTruthy()
+  expect(createTranslator('en')('journal.connection.disableWritePermissions'))
+    .toBe('Disable trading, withdrawal, and fund-transfer permissions in Binance, then try again.')
+})
+
 test('symbol P&L is the second tab and keeps separate asset totals without episode filters', async () => {
   const visitor = userEvent.setup()
   render(<MemoryRouter initialEntries={['/trading-journal?historyDate=2026-09-18&symbol=ETHUSDT&summaryFrom=2026-09-01&summaryTo=2026-09-30&summaryRange=custom']}>
@@ -767,6 +837,23 @@ test('many sync windows stay in one progress strip and completed jobs leave no p
   view.rerender(<JournalSyncProgress sync={{ ...sync, status: 'FAILED' } as JournalSync} t={t} />)
   expect(screen.queryByRole('progressbar')).toBeNull()
   expect(screen.getByRole('alert').textContent).toContain('REQUEST_UNCERTAIN')
+})
+
+test('a running sync changing to unsafe or unverified permissions replaces generic window guidance', () => {
+  const view = render(<JournalSyncProgress sync={sync} t={t} />)
+  expect(screen.getByRole('progressbar')).toBeTruthy()
+
+  view.rerender(<JournalSyncProgress sync={{ ...sync, status: 'FAILED',
+    errorCode: 'BINANCE_API_KEY_UNSAFE_PERMISSIONS', enabledPermissions: ['enableWithdrawals'] }} t={t} />)
+  expect(screen.queryByRole('progressbar')).toBeNull()
+  expect(screen.getByRole('alert').textContent).toContain('enableWithdrawals')
+  expect(screen.getByRole('alert').textContent).toContain('바이낸스에서 거래·출금·자금 이동 권한을 끈 뒤 다시 시도해 주세요.')
+  expect(screen.getByRole('alert').textContent).not.toContain('REQUEST_UNCERTAIN')
+
+  view.rerender(<JournalSyncProgress sync={{ ...sync, status: 'FAILED',
+    errorCode: 'BINANCE_API_KEY_PERMISSION_CHECK_FAILED' }} t={t} />)
+  expect(screen.getByRole('alert').textContent).toContain('권한이 안전하다고 확인된 상태가 아닙니다. 잠시 후 다시 시도해 주세요.')
+  expect(screen.queryByText('켜진 권한')).toBeNull()
 })
 
 test('a transient sync status failure retries and reaches the completed state', async () => {

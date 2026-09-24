@@ -58,6 +58,7 @@ export type JournalSync = {
   importedDeposits: number
   importedWithdrawals: number
   errorCode: string | null
+  enabledPermissions?: string[] | null
   completedWindows: number
   totalWindows: number
   windows: JournalSyncWindow[]
