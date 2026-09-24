@@ -14,6 +14,16 @@
 .hero p { max-width: 680px; margin: 0; color: #9aadc2; line-height: 1.65; }
 .eyebrow { color: #5eead4 !important; font-size: .76rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
 
+.marketSelector { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; }
+.marketTabs { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid rgba(157, 199, 231, .17); border-radius: 13px; background: rgba(10, 27, 43, .76); }
+.marketTabs button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 118px; min-height: 42px; padding: 8px 14px; border: 0; border-radius: 9px; background: transparent; color: #a1b4c8; font: inherit; font-weight: 800; }
+.marketTabs .activeMarketTab { background: rgba(45, 212, 191, .14); color: #edfffb; box-shadow: inset 0 0 0 1px rgba(94, 234, 212, .27); }
+.marketTabs button:disabled { color: #8295a9; cursor: not-allowed; }
+.marketTabs small { color: #95a8bb; font-size: .72rem; font-weight: 700; }
+.marketTabs button:focus-visible { outline: 2px solid #5eead4; outline-offset: 3px; }
+.marketSelector p { margin: 0; color: #9eb3c6; font-size: .86rem; }
+.marketContent { display: grid; gap: 20px; min-width: 0; }
+
 .connectionCard, .summaryWorkspace, .contentPanel, .detailHero, .noteCard, .eventCard {
   border: 1px solid rgba(157, 199, 231, 0.15);
   border-radius: 18px;
@@ -444,6 +454,9 @@
 }
 
 @media (max-width: 480px) {
+  .marketSelector { align-items: stretch; }
+  .marketTabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .marketTabs button { min-width: 0; }
   .contentHeading { flex-wrap: wrap; }
   .episodeCard.compactCard { grid-template-columns: 1fr; }
   .compactCard .compactIdentity, .compactCard .compactNotional, .compactCard .compactRange, .compactCard .holdingDuration, .compactCard .compactPnl, .compactCard .episodeFlagActions { grid-column: 1; grid-row: auto; }

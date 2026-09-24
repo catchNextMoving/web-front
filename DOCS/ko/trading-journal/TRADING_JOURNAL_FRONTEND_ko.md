@@ -18,6 +18,8 @@
 - `src/modules/trading-journal/components`: 캔들·누적 변화 차트와 반응형 스타일
 - `src/modules/trading-journal/pages`: 라우트 조합과 URL 상태
 
+매매일지 개요 상단의 거래 유형 탭은 현재 `선물`만 선택되며 `현물`은 준비 중으로 비활성화한다. 연결·요약·캘린더·목록은 모두 선물 탭에 속하고, 현물 API 요청이나 URL 상태는 아직 만들지 않는다. 한국어·영어로 현재 선물 거래내역만 이용 가능하다는 안내를 표시한다.
+
 ## 확정 API
 
 모든 경로는 `/api/v1/trading-journal` 아래에 있고 로그인 세션과 SPA CSRF 계약을 사용한다.
