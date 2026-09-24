@@ -12,6 +12,7 @@ import type {
   JournalWalletTransaction,
 } from '../api/tradingJournal.ts'
 import { JournalSummaryChart } from '../components/JournalSummaryChart.tsx'
+import { JournalMarketTabs } from '../components/JournalMarketTabs.tsx'
 import { JournalSymbolSummary } from '../components/JournalSymbolSummary.tsx'
 import { JournalPeriodControls } from '../components/JournalPeriodControls.tsx'
 import { JournalPagination } from '../components/JournalPagination.tsx'
@@ -155,6 +156,7 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
           <header className={styles.hero}><div>
             <p className={styles.eyebrow}>{t('journal.badge')}</p><h1>{t('journal.title')}</h1><p>{t('journal.description')}</p>
           </div></header>
+          <JournalMarketTabs t={t}>
           <ConnectionCard connection={flow.connection} locale={locale} mutationStatus={flow.connectionMutationStatus}
             onConnect={flow.connect} onDisconnect={flow.disconnect} onReload={flow.reloadConnection}
             onRetrySyncStatus={flow.retrySyncStatus} onStartSync={flow.startSync}
@@ -219,6 +221,7 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
                 onRetry={flow.reloadWallet} page={flow.walletTransactions} status={flow.walletStatus} t={t} />
             )}
           </section>
+          </JournalMarketTabs>
         </main>
         <BusinessFooter t={t} />
       </div>

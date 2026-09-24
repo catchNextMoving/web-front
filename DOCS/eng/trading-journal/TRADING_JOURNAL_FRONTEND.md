@@ -18,6 +18,8 @@ Use `VITE_TRADING_JOURNAL_FIXTURES=true` only to exercise the flow without the b
 - `src/modules/trading-journal/components`: candle/cumulative charts and responsive styles
 - `src/modules/trading-journal/pages`: route composition and URL state
 
+The overview's market tabs currently keep Futures selected and show Spot as disabled and coming soon. Connection, summary, calendar, and lists all remain under the Futures panel; there is no Spot API request or URL state yet. A localized notice explains that only futures trade history is currently available.
+
 ## Confirmed API
 
 All endpoints are under `/api/v1/trading-journal` and use the authenticated session and SPA CSRF contract.

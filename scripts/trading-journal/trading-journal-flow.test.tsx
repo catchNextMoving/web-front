@@ -63,6 +63,20 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
+test('market tabs keep futures selected and spot unavailable without changing journal requests', async () => {
+  render(<MemoryRouter initialEntries={['/trading-journal']}><TradingJournalPage {...chrome} /></MemoryRouter>)
+  const markets = screen.getByRole('tablist', { name: '거래 유형' })
+  expect(within(markets).getByRole('tab', { name: '선물' }).getAttribute('aria-selected')).toBe('true')
+  const spot = within(markets).getByRole('tab', { name: '현물 준비 중' }) as HTMLButtonElement
+  expect(spot.disabled).toBe(true)
+  expect(spot.getAttribute('aria-selected')).toBe('false')
+  expect(screen.getByRole('tabpanel', { name: '선물' })).toBeTruthy()
+  expect(screen.getByText('현재 선물 거래내역만 이용 가능합니다.')).toBeTruthy()
+  expect(await screen.findByText('BTCUSDT')).toBeTruthy()
+  expect(api.getEpisodes).toHaveBeenCalledWith(expect.objectContaining({ page: 1, visibility: 'VISIBLE' }), expect.any(AbortSignal))
+  expect(createTranslator('en')('journal.market.futuresOnly')).toBe('Only futures trade history is available for now.')
+})
+
 test('symbol P&L is the second tab and keeps separate asset totals without episode filters', async () => {
   const visitor = userEvent.setup()
   render(<MemoryRouter initialEntries={['/trading-journal?historyDate=2026-09-18&symbol=ETHUSDT&summaryFrom=2026-09-01&summaryTo=2026-09-30&summaryRange=custom']}>
