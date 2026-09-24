@@ -13,6 +13,7 @@ import type {
 } from '../api/tradingJournal.ts'
 import { JournalSummaryChart } from '../components/JournalSummaryChart.tsx'
 import { JournalMarketTabs } from '../components/JournalMarketTabs.tsx'
+import { JournalPermissionNotice } from '../components/JournalPermissionNotice.tsx'
 import { JournalSyncProgress } from '../components/JournalSyncProgress.tsx'
 import { JournalSymbolSummary } from '../components/JournalSymbolSummary.tsx'
 import { JournalPeriodControls } from '../components/JournalPeriodControls.tsx'
@@ -30,6 +31,7 @@ import { historyDateToEpochRange, isValidHistoryDate } from '../model/historyDat
 import { getLastValidJournalPage, journalPageSize, readJournalPage } from '../model/journalPagination.ts'
 import type { JournalEpisodeGroupBy } from '../model/journalEpisodeGroups.ts'
 import { resolveJournalGroupTimeZone } from '../model/journalTimeZone.ts'
+import type { JournalPermissionIssue } from '../model/journalPermissionIssue.ts'
 import styles from '../components/TradingJournal.module.css'
 
 type TradingJournalPageProps = {
@@ -158,7 +160,8 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
             <p className={styles.eyebrow}>{t('journal.badge')}</p><h1>{t('journal.title')}</h1><p>{t('journal.description')}</p>
           </div></header>
           <JournalMarketTabs t={t}>
-          <ConnectionCard connection={flow.connection} locale={locale} mutationStatus={flow.connectionMutationStatus}
+          <ConnectionCard connection={flow.connection} locale={locale} mutationIssue={flow.connectionMutationIssue}
+            mutationStatus={flow.connectionMutationStatus}
             onConnect={flow.connect} onDisconnect={flow.disconnect} onReload={flow.reloadConnection}
             onRetrySyncStatus={flow.retrySyncStatus} onStartSync={flow.startSync}
             status={flow.connectionStatus} sync={flow.sync} syncPollStatus={flow.syncPollStatus} t={t} />
@@ -230,9 +233,10 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
   )
 }
 
-function ConnectionCard({ connection, locale, mutationStatus, onConnect, onDisconnect, onReload, onRetrySyncStatus,
+function ConnectionCard({ connection, locale, mutationIssue, mutationStatus, onConnect, onDisconnect, onReload, onRetrySyncStatus,
   onStartSync, status, sync, syncPollStatus, t }: {
-  connection: JournalConnection | null; locale: Locale; mutationStatus: 'idle' | 'loading' | 'error'
+  connection: JournalConnection | null; locale: Locale; mutationIssue: JournalPermissionIssue | null
+  mutationStatus: 'idle' | 'loading' | 'error'
   onConnect: (input: { apiKey: string; apiSecret: string }) => Promise<boolean>; onDisconnect: () => Promise<void>
   onReload: () => void; onRetrySyncStatus: () => void; onStartSync: () => Promise<void>
   status: 'loading' | 'success' | 'empty' | 'error'; sync: JournalSync | null
@@ -241,6 +245,10 @@ function ConnectionCard({ connection, locale, mutationStatus, onConnect, onDisco
   const [apiKey, setApiKey] = useState('')
   const [apiSecret, setApiSecret] = useState('')
   const [validationError, setValidationError] = useState(false)
+  const mutationError = mutationStatus === 'error' ? mutationIssue
+    ? <JournalPermissionNotice issue={mutationIssue} t={t} />
+    : <p className={styles.errorText} role="alert">{t('journal.connection.connectError')}</p>
+    : null
   async function handleConnect(event: FormEvent) {
     event.preventDefault()
     if (!apiKey.trim() || !apiSecret.trim()) { setValidationError(true); return }
@@ -295,14 +303,14 @@ function ConnectionCard({ connection, locale, mutationStatus, onConnect, onDisco
           {t('journal.connection.retryStatus')}
         </button></> : null}
       </p> : null}
-      {mutationStatus === 'error' ? <p className={styles.errorText} role="alert">{t('journal.connection.connectError')}</p> : null}
+      {mutationError}
     </div> : null}
     {status === 'success' && !connection ? <form className={styles.connectionForm} onSubmit={handleConnect}>
       <label className={styles.field}><span>{t('journal.connection.apiKey')}</span><input autoComplete="off" onChange={(event) => setApiKey(event.target.value)} value={apiKey} /></label>
       <label className={styles.field}><span>{t('journal.connection.apiSecret')}</span><input autoComplete="new-password" onChange={(event) => setApiSecret(event.target.value)} type="password" value={apiSecret} /></label>
       <button className={styles.primaryButton} disabled={mutationStatus === 'loading'} type="submit">{t(mutationStatus === 'loading' ? 'journal.connection.connecting' : 'journal.connection.connect')}</button>
       {validationError ? <p className={styles.errorText} role="alert">{t('journal.connection.secretRequired')}</p> : null}
-      {mutationStatus === 'error' ? <p className={styles.errorText} role="alert">{t('journal.connection.connectError')}</p> : null}
+      {mutationError}
     </form> : null}
   </section>
 }

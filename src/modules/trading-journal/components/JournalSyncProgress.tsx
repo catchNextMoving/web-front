@@ -1,5 +1,7 @@
 import type { Translator } from '../../../shared/types'
 import type { JournalSync, JournalSyncWindow } from '../api/tradingJournal.ts'
+import { journalPermissionIssueFromSync } from '../model/journalPermissionIssue.ts'
+import { JournalPermissionNotice } from './JournalPermissionNotice.tsx'
 import styles from './TradingJournal.module.css'
 
 const activeStatuses = new Set<JournalSyncWindow['status']>(['REQUESTING', 'POLLING', 'READY'])
@@ -17,7 +19,8 @@ export function JournalSyncProgress({ sync, t }: { sync: JournalSync | null; t: 
   const total = Math.max(0, sync.totalWindows)
   const completed = Math.min(Math.max(0, sync.completedWindows), total)
   const progress = total ? completed / total * 100 : 0
-  if (!active && !waitingQuota && !firstIssue && !sync.errorCode) return null
+  const permissionIssue = journalPermissionIssueFromSync(sync)
+  if (!active && !waitingQuota && !firstIssue && !sync.errorCode && !permissionIssue) return null
 
   return <div className={styles.syncProgress}>
     {active || waitingQuota ? <>
@@ -32,7 +35,7 @@ export function JournalSyncProgress({ sync, t }: { sync: JournalSync | null; t: 
       {waitingQuota ? <p className={styles.syncCurrent} role="status">{t('journal.connection.quotaResumeHint')}</p> : null}
     </> : null}
     {active ? <p className={styles.syncCurrent}>{t('journal.connection.backgroundSync')}</p> : null}
-    {firstIssue ? <p className={styles.syncIssue} role="alert">
+    {permissionIssue ? <JournalPermissionNotice issue={permissionIssue} t={t} /> : firstIssue ? <p className={styles.syncIssue} role="alert">
       {t('journal.connection.windowIssues').replace('{count}', String(issues.length))} · {t(`journal.syncWindow.${firstIssue.kind}`)} · {t(`journal.syncWindow.status.${firstIssue.status}`)}
       {firstIssue.errorCode ? <> · <code>{firstIssue.errorCode}</code></> : null}
     </p> : !active && sync.errorCode ? <p className={styles.syncIssue} role="alert">

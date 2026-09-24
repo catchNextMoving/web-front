@@ -9,6 +9,7 @@ vi.mock('../../src/shared/api/request.ts', async (importOriginal) => ({
 
 import { adaptEpisodeDetail, tradingJournalHttpClient } from '../../src/modules/trading-journal/api/tradingJournal.ts'
 import { createFixtureTradingJournalClient } from '../../src/modules/trading-journal/api/fixtures.ts'
+import { ApiResponseError } from '../../src/shared/api/request.ts'
 
 afterEach(() => vi.resetAllMocks())
 
@@ -413,6 +414,35 @@ test('sync routes match POST /sync and GET /sync/{syncId}', async () => {
   expect(mocks.fetchSessionWithTimeout.mock.calls[0][1]).toMatchObject({ method: 'POST' })
   await tradingJournalHttpClient.getSync('sync-id')
   expect(String(mocks.fetchSessionWithTimeout.mock.calls[1][0])).toMatch(/\/sync\/sync-id$/)
+})
+
+test('connection and sync start preserve unsafe-permission details from the 422 response', async () => {
+  const response = () => Response.json({
+    code: 'BINANCE_API_KEY_UNSAFE_PERMISSIONS',
+    message: 'Unsafe permissions',
+    details: { enabledPermissions: ['enableFutures', 'enableWithdrawals'] },
+  }, { status: 422 })
+  mocks.fetchSessionWithTimeout.mockImplementation(() => Promise.resolve(response()))
+  for (const request of [
+    () => tradingJournalHttpClient.connect({ apiKey: 'key', apiSecret: 'secret' }),
+    () => tradingJournalHttpClient.startSync(),
+  ]) {
+    await expect(request()).rejects.toMatchObject({
+      code: 'BINANCE_API_KEY_UNSAFE_PERMISSIONS', status: 422,
+      details: { enabledPermissions: ['enableFutures', 'enableWithdrawals'] },
+    } satisfies Partial<ApiResponseError>)
+  }
+})
+
+test('failed sync preserves its top-level enabled permissions', async () => {
+  mocks.fetchSessionWithTimeout.mockResolvedValue(Response.json({
+    ...syncResponse, status: 'FAILED', errorCode: 'BINANCE_API_KEY_UNSAFE_PERMISSIONS',
+    enabledPermissions: ['enableInternalTransfer'],
+  }))
+  await expect(tradingJournalHttpClient.getSync('sync-id')).resolves.toMatchObject({
+    status: 'FAILED', errorCode: 'BINANCE_API_KEY_UNSAFE_PERMISSIONS',
+    enabledPermissions: ['enableInternalTransfer'],
+  })
 })
 
 const wireEpisode = {

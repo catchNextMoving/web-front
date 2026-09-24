@@ -3,6 +3,7 @@ import { ApiResponseError, RequestTimeoutError } from '../../../shared/api/reque
 import { tradingJournalClient } from '../api/client.ts'
 import type { ConnectBinanceInput, JournalConnection, JournalSync } from '../api/tradingJournal.ts'
 import { isJournalAbort, type JournalLoadStatus } from './journalOverviewTypes.ts'
+import { journalPermissionIssueFromError, type JournalPermissionIssue } from './journalPermissionIssue.ts'
 
 type SyncPollStatus = 'idle' | 'retrying' | 'error'
 const pollIntervalMs = 3_000
@@ -12,6 +13,7 @@ export function useJournalConnectionSync(onSyncSettled: () => void) {
   const [connection, setConnection] = useState<JournalConnection | null>(null)
   const [connectionStatus, setConnectionStatus] = useState<JournalLoadStatus>('loading')
   const [connectionMutationStatus, setConnectionMutationStatus] = useState<'idle' | 'loading' | 'error'>('idle')
+  const [connectionMutationIssue, setConnectionMutationIssue] = useState<JournalPermissionIssue | null>(null)
   const [sync, setSync] = useState<JournalSync | null>(null)
   const [syncPollStatus, setSyncPollStatus] = useState<SyncPollStatus>('idle')
   const [connectionReloadKey, setConnectionReloadKey] = useState(0)
@@ -83,6 +85,7 @@ export function useJournalConnectionSync(onSyncSettled: () => void) {
 
   const connect = useCallback(async (input: ConnectBinanceInput) => {
     setConnectionMutationStatus('loading')
+    setConnectionMutationIssue(null)
     try {
       setConnection(await tradingJournalClient.connect(input))
       setConnectionStatus('success')
@@ -90,7 +93,8 @@ export function useJournalConnectionSync(onSyncSettled: () => void) {
       setSyncPollStatus('idle')
       setConnectionMutationStatus('idle')
       return true
-    } catch {
+    } catch (error) {
+      setConnectionMutationIssue(journalPermissionIssueFromError(error))
       setConnectionMutationStatus('error')
       return false
     }
@@ -98,17 +102,20 @@ export function useJournalConnectionSync(onSyncSettled: () => void) {
 
   const startSync = useCallback(async () => {
     setConnectionMutationStatus('loading')
+    setConnectionMutationIssue(null)
     try {
       setSync(await tradingJournalClient.startSync())
       setSyncPollStatus('idle')
       setConnectionMutationStatus('idle')
-    } catch {
+    } catch (error) {
+      setConnectionMutationIssue(journalPermissionIssueFromError(error))
       setConnectionMutationStatus('error')
     }
   }, [])
 
   const disconnect = useCallback(async () => {
     setConnectionMutationStatus('loading')
+    setConnectionMutationIssue(null)
     try {
       await tradingJournalClient.disconnect()
       setConnection(null)
@@ -131,6 +138,7 @@ export function useJournalConnectionSync(onSyncSettled: () => void) {
   return {
     connect,
     connection,
+    connectionMutationIssue,
     connectionMutationStatus,
     connectionStatus,
     disconnect,
