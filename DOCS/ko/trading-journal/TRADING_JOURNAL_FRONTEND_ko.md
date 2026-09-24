@@ -36,14 +36,15 @@
 | `GET` | `/episodes/{id}?includeEventCharts=false` | 원본 fill과 표시용 action 차트. 원본 이벤트 차트는 전송하지 않음 |
 | `PATCH` | `/episodes/{id}` | `important`/`hidden` 부분 업데이트와 중요 거래 사용량 수신 |
 | `PATCH` | `/episodes/{id}/memo` | `{"memo":"..."}`, 최대 4,000자, 성공 `204` |
-| `GET` | `/summary?from={epochMs}&to={epochMs}` | 기간 집계와 일별 누적 변화 |
+| `GET` | `/summary?from={epochMs}&to={epochMs}` | 날짜 지정 기간 집계와 일별 누적 변화 |
+| `GET` | `/summary` | 현재 계정에 보관된 전체 기간의 집계와 일별 누적 변화 |
 | `GET` | `/summary/symbols` | 보유 중인 전체 종료 에피소드의 심볼·손익 자산별 총 이익·총 손실·순손익 |
 | `GET` | `/ledger?page=1&size=10&from=&to=&eventType=` | 숫자 페이지 기반 원장 목록. `from/to`는 `historyDate` 선택 시에만 전달 |
 | `GET` | `/wallet-transactions?page=1&size=10&from=&to=&direction=` | 실제 crypto 입출금 목록. `direction`은 `DEPOSIT\|WITHDRAWAL`이며 주소 필드는 응답·화면에 없음 |
 
 표시 상태 변경은 `PATCH /episodes/{id}`에 `{"important":boolean}` 또는 `{"hidden":boolean}`만 JSON으로 전송한다. 공통 세션 전송기는 `credentials: include`와 `XSRF-TOKEN` 기반 `X-XSRF-TOKEN` 헤더를 적용한다. 성공 응답은 `episodeId`, 최종 `important`·`hidden`, `importantUsage`를 포함해야 하며, 중요 거래 무료 한도 초과는 `409 TRADING_IMPORTANT_EPISODE_LIMIT_EXCEEDED`여야 한다.
 
-기간 요약은 기본 1개월이며 `1개월/3개월/6개월/1년/3년` 프리셋과 사용자 지정 범위를 제공한다. 선택 범위는 `summaryFrom`, `summaryTo`, `summaryRange` URL 상태로 보존하고 최장 3년을 넘지 못한다. UI의 종료일은 포함으로 표시하며 요청 직전에 시작일 UTC 00:00과 종료일 다음 날 UTC 00:00의 exclusive epoch milliseconds로 변환한다. 이 범위는 `/summary`에만 적용하며 목록 요청과 페이지 상태를 바꾸지 않는다.
+기간 요약은 기본 1개월이며 `1개월/3개월/6개월/1년/3년/전체` 프리셋과 사용자 지정 범위를 제공한다. 날짜가 있는 선택 범위는 `summaryFrom`, `summaryTo`, `summaryRange` URL 상태로 보존하고 사용자 지정 범위는 최장 3년을 넘지 못한다. UI의 종료일은 포함으로 표시하며 요청 직전에 시작일 UTC 00:00과 종료일 다음 날 UTC 00:00의 exclusive epoch milliseconds로 변환한다. `전체`는 `summaryRange=all`만 남기고 날짜 입력을 비우며 `GET /summary`를 `from/to` 파라미터 없이 호출한다. 서버가 현재 계정의 보관 정책에 맞는 전체 범위를 정해 응답하므로, 아직 동기화하지 않은 과거 데이터를 새로 수집하는 기능은 아니다. 선택 범위는 요약에만 적용하며 목록 요청과 페이지 상태를 바꾸지 않는다.
 
 기간 선택과 기간 요약은 하나의 카드에 배치한다. 프리셋을 누르면 시작일·종료일 입력값도 함께 갱신하며, URL의 기간 쿼리만 바뀔 때는 페이지를 위로 이동시키지 않는다. 요약을 새로 불러오는 동안에는 직전 요약을 유지한다. 누적 변화 차트는 카드 폭을 채우고 제목·양 끝 날짜·오른쪽 USDT 축을 SVG 안에 표시한다. 마우스 또는 키보드 포커스는 가장 가까운 지점을 선택해 날짜와 누적 금액을 보여준다. 일별 입금과 출금은 순액으로 합치지 않고 각각 초록·빨강 마커로 표시하며, 같은 날 둘 다 있으면 두 마커와 금액을 따로 보여준다.
 

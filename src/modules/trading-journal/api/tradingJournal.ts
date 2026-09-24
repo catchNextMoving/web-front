@@ -313,6 +313,8 @@ export type JournalSummary = {
   cumulativeChanges: JournalSummaryPoint[]
 }
 
+export type JournalSummaryRange = { fromEpochMs: number; toEpochMs: number } | null
+
 export type JournalSymbolProfitLoss = {
   symbol: string
   pnlAsset: string
@@ -342,7 +344,7 @@ export type TradingJournalClient = {
   getEpisode(id: string, signal?: AbortSignal): Promise<JournalEpisodeDetail>
   saveNote(id: string, note: string): Promise<void>
   updateEpisode(id: string, input: JournalEpisodeUpdate): Promise<JournalEpisodeUpdateResult>
-  getSummary(fromEpochMs: number, toEpochMs: number, signal?: AbortSignal): Promise<JournalSummary>
+  getSummary(range: JournalSummaryRange, signal?: AbortSignal): Promise<JournalSummary>
   getSymbolSummary(signal?: AbortSignal): Promise<JournalSymbolSummary>
 }
 
@@ -560,9 +562,9 @@ export const tradingJournalHttpClient: TradingJournalClient = {
     })
     return { ...response, episodeId: String(response.episodeId) }
   },
-  async getSummary(fromEpochMs, toEpochMs, signal) {
-    const query = new URLSearchParams({ from: String(fromEpochMs), to: String(toEpochMs) })
-    return adaptSummary(await requestJson<WireSummary>(`/summary?${query}`, { signal }))
+  async getSummary(range, signal) {
+    const query = range ? `?${new URLSearchParams({ from: String(range.fromEpochMs), to: String(range.toEpochMs) })}` : ''
+    return adaptSummary(await requestJson<WireSummary>(`/summary${query}`, { signal }))
   },
   getSymbolSummary: (signal) => requestJson<JournalSymbolSummary>('/summary/symbols', { signal }),
 }

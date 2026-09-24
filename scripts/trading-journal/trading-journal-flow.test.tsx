@@ -476,12 +476,36 @@ test('summary period refreshes only the summary and preserves list pages and dat
   const expected = journalSummaryPeriodToEpochRange(period)
   await visitor.click(screen.getByRole('button', { name: '3개월' }))
 
-  await waitFor(() => expect(api.getSummary).toHaveBeenCalledWith(expected.fromEpochMs, expected.toEpochMs, expect.any(AbortSignal)))
+  await waitFor(() => expect(api.getSummary).toHaveBeenCalledWith(expected, expect.any(AbortSignal)))
   expect(api.getEpisodes).not.toHaveBeenCalled()
   expect(api.getLedger).not.toHaveBeenCalled()
   expect(api.getWalletTransactions).not.toHaveBeenCalled()
   expect((screen.getByLabelText('시작일') as HTMLInputElement).value).toBe(period.from)
   expect((screen.getByLabelText('종료일') as HTMLInputElement).value).toBe(period.to)
+})
+
+test('all summary uses the unbounded endpoint state without changing history filters and can return to a dated preset', async () => {
+  const visitor = userEvent.setup()
+  render(<MemoryRouter initialEntries={['/trading-journal?historyDate=2026-09-18&page=2&ledgerPage=3']}>
+    <TradingJournalPage {...chrome} />
+  </MemoryRouter>)
+  expect(await screen.findByText('BTCUSDT')).toBeTruthy()
+  api.getEpisodes.mockClear()
+  api.getLedger.mockClear()
+  api.getSummary.mockClear()
+
+  await visitor.click(screen.getByRole('button', { name: '전체' }))
+  await waitFor(() => expect(api.getSummary).toHaveBeenCalledWith(null, expect.any(AbortSignal)))
+  expect(screen.getByRole('button', { name: '전체' }).getAttribute('aria-pressed')).toBe('true')
+  expect((screen.getByLabelText('시작일') as HTMLInputElement).value).toBe('')
+  expect((screen.getByLabelText('종료일') as HTMLInputElement).value).toBe('')
+  expect(api.getEpisodes).not.toHaveBeenCalled()
+  expect(api.getLedger).not.toHaveBeenCalled()
+
+  await visitor.click(screen.getByRole('button', { name: '3년' }))
+  const expected = journalSummaryPeriodToEpochRange(createPresetJournalSummaryPeriod('3y'))
+  await waitFor(() => expect(api.getSummary).toHaveBeenCalledWith(expected, expect.any(AbortSignal)))
+  expect((screen.getByLabelText('시작일') as HTMLInputElement).value).not.toBe('')
 })
 
 test('year calendar selects a day and other views return to full history', async () => {

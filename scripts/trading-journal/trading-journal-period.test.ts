@@ -51,6 +51,7 @@ describe('trading journal period contract', () => {
       preset: '1m',
       to: '2026-09-21',
     })
+    expect(createPresetJournalSummaryPeriod('all', localEarlyMorning)).toEqual({ from: '', preset: 'all', to: '' })
   })
 
   test('converts the inclusive UI end date to the next UTC midnight for APIs', () => {
@@ -76,6 +77,10 @@ describe('trading journal period contract', () => {
       .toEqual({ from: '2026-07-01', preset: 'custom', to: '2026-09-21' })
     expect(readJournalSummaryPeriod(new URLSearchParams('summaryFrom=2020-01-01&summaryTo=2026-09-21&summaryRange=custom'), fallback))
       .toEqual(fallback)
+    expect(readJournalSummaryPeriod(new URLSearchParams('summaryRange=all'), fallback))
+      .toEqual({ from: '', preset: 'all', to: '' })
+    expect(readJournalSummaryPeriod(new URLSearchParams('summaryFrom=2020-01-01&summaryTo=2026-09-21&summaryRange=all'), fallback))
+      .toEqual({ from: '', preset: 'all', to: '' })
   })
 
   test('converts a valid local history day to an exclusive next-day range', () => {

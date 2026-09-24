@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import type { JournalEpisodeFilters, JournalLedgerFilters, JournalWalletFilters } from '../api/tradingJournal.ts'
+import type { JournalEpisodeFilters, JournalLedgerFilters, JournalSummaryRange, JournalWalletFilters } from '../api/tradingJournal.ts'
 import { useJournalConnectionSync } from './useJournalConnectionSync.ts'
 import { useJournalEpisodeHistory } from './useJournalEpisodeHistory.ts'
 import { useJournalSecondaryHistory } from './useJournalSecondaryHistory.ts'
@@ -10,7 +10,7 @@ export function useTradingJournalOverview(
   episodeFilters: JournalEpisodeFilters,
   ledgerFilters: JournalLedgerFilters,
   walletFilters: JournalWalletFilters,
-  summaryRange: { fromEpochMs: number; toEpochMs: number },
+  summaryRange: JournalSummaryRange,
   groupTimeZone: string,
   activeTab: 'episodes' | 'symbols' | 'ledger' | 'wallet',
   episodeEnabled = true,

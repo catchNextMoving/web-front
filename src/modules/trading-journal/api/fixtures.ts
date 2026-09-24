@@ -157,7 +157,7 @@ export function createFixtureTradingJournalClient(): TradingJournalClient {
         importantUsage: { current, limit: unlimited ? null : 100, unlimited },
       })
     },
-    async getSummary(fromEpochMs: number, toEpochMs: number) { return copy(summaryFixture(fromEpochMs, toEpochMs)) },
+    async getSummary(range) { return copy(summaryFixture(range?.fromEpochMs ?? Date.parse('2023-09-20T00:00:00Z'), range?.toEpochMs ?? Date.now())) },
     async getSymbolSummary() { return copy(symbolSummaryFixture()) },
   }
 }

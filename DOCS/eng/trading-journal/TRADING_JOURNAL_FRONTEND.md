@@ -36,14 +36,15 @@ All endpoints are under `/api/v1/trading-journal` and use the authenticated sess
 | `GET` | `/episodes/{id}?includeEventCharts=false` | Original fills and presentation-action charts, without raw event charts |
 | `PATCH` | `/episodes/{id}` | Partially update independent `important`/`hidden` flags and receive important usage |
 | `PATCH` | `/episodes/{id}/memo` | `{"memo":"..."}`, up to 4,000 characters, success `204` |
-| `GET` | `/summary?from={epochMs}&to={epochMs}` | Period totals and daily cumulative series |
+| `GET` | `/summary?from={epochMs}&to={epochMs}` | Dated period totals and daily cumulative series |
+| `GET` | `/summary` | Totals and daily cumulative series for all retained data |
 | `GET` | `/summary/symbols` | Gross profit, gross loss, and net P&L by symbol and P&L asset across retained closed episodes |
 | `GET` | `/ledger?page=1&size=10&from=&to=&eventType=` | Numeric ledger page; `from/to` are sent only for `historyDate` |
 | `GET` | `/wallet-transactions?page=1&size=10&from=&to=&direction=` | Numeric deposit/withdrawal page; address fields are absent from the response and UI |
 
 Display-state changes send only `{"important":boolean}` or `{"hidden":boolean}` to `PATCH /episodes/{id}`. The shared session transport applies `credentials: include` and the `X-XSRF-TOKEN` header from the `XSRF-TOKEN` cookie. A success response must include `episodeId`, final `important`/`hidden`, and `importantUsage`; the free important-trade limit must use `409 TRADING_IMPORTANT_EPISODE_LIMIT_EXCEEDED`.
 
-The summary period defaults to one month and offers 1/3/6-month and 1/3-year presets plus a custom range. `summaryFrom`, `summaryTo`, and `summaryRange` remain URL state, and a range cannot exceed three years. The UI presents the end date as inclusive; the summary request converts the start date to UTC midnight and the end date to the following UTC midnight as an exclusive epoch-millisecond boundary. This range affects only `/summary`, never list requests or list pages.
+The summary period defaults to one month and offers 1/3/6-month, 1/3-year, and All presets plus a custom range. Dated selections use `summaryFrom`, `summaryTo`, and `summaryRange` URL state, and a custom range cannot exceed three years. The UI presents the end date as inclusive; the summary request converts the start date to UTC midnight and the end date to the following UTC midnight as an exclusive epoch-millisecond boundary. All keeps only `summaryRange=all`, clears the date inputs, and calls `GET /summary` without `from/to`. The server selects the full range under the current account retention policy; this does not collect historical data that has not yet been synchronized. This selection affects only the summary, never list requests or list pages.
 
 The period controls and period summary share one card. Presets update the visible start/end inputs, URL-only period changes do not scroll the page, and a summary refresh retains the previous summary until replacement data arrives. The cumulative-change chart fills its available card width; its title, range endpoints, and right USDT axis are inside the SVG. Pointer and keyboard focus select a nearest data point and show its date and cumulative value. Daily deposits and withdrawals remain separate green/red markers instead of being netted; both markers and amounts are shown when they occur on the same day.
 
