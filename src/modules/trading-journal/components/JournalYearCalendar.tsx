@@ -72,7 +72,7 @@ export function JournalYearCalendar({ calendar, historyYears, locale, onRetry, o
     const section = sectionRef.current?.getBoundingClientRect()
     if (!section) return
     const bounds = target.getBoundingClientRect()
-    setHovered({ day, x: Math.max(8, Math.min(section.width - 248, bounds.left - section.left - 95)),
+    setHovered({ day, x: Math.max(8, Math.min(section.width - 448, bounds.left - section.left - 95)),
       y: bounds.top - section.top - 6 })
   }
 

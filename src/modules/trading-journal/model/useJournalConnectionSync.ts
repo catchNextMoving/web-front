@@ -25,12 +25,13 @@ export function useJournalConnectionSync(onSyncSettled: () => void) {
       if (controller.signal.aborted) return
       setConnection(value)
       setConnectionStatus('success')
-      if (!value?.activeSyncId) {
+      const restoredSyncId = value?.activeSyncId ?? value?.resumableSyncId
+      if (!restoredSyncId) {
         if (!value) setSync(null)
         return
       }
       try {
-        const restoredSync = await tradingJournalClient.getSync(value.activeSyncId, controller.signal)
+        const restoredSync = await tradingJournalClient.getSync(restoredSyncId, controller.signal)
         if (!controller.signal.aborted) {
           setSync(restoredSync)
           setSyncPollStatus('idle')
@@ -56,7 +57,7 @@ export function useJournalConnectionSync(onSyncSettled: () => void) {
         transientFailures = 0
         setSync(nextSync)
         setSyncPollStatus('idle')
-        if (nextSync.status === 'COMPLETED' || nextSync.status === 'FAILED') {
+        if (nextSync.status === 'COMPLETED' || nextSync.status === 'FAILED' || nextSync.status === 'WAITING_QUOTA') {
           setConnectionReloadKey((value) => value + 1)
           onSyncSettled()
         } else {

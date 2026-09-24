@@ -13,6 +13,7 @@ import type {
 } from '../api/tradingJournal.ts'
 import { JournalSummaryChart } from '../components/JournalSummaryChart.tsx'
 import { JournalMarketTabs } from '../components/JournalMarketTabs.tsx'
+import { JournalSyncProgress } from '../components/JournalSyncProgress.tsx'
 import { JournalSymbolSummary } from '../components/JournalSymbolSummary.tsx'
 import { JournalPeriodControls } from '../components/JournalPeriodControls.tsx'
 import { JournalPagination } from '../components/JournalPagination.tsx'
@@ -247,7 +248,6 @@ function ConnectionCard({ connection, locale, mutationStatus, onConnect, onDisco
     if (await onConnect({ apiKey: apiKey.trim(), apiSecret })) { setApiKey(''); setApiSecret('') }
   }
   const syncActive = sync?.status === 'QUEUED' || sync?.status === 'RUNNING'
-  const syncProgress = sync?.totalWindows ? Math.round((sync.completedWindows / sync.totalWindows) * 100) : 0
   const policy = connection ? {
     tier: connection.journalTier,
     ...connection.limits,
@@ -261,9 +261,9 @@ function ConnectionCard({ connection, locale, mutationStatus, onConnect, onDisco
     {status === 'error' ? <div className={styles.state} role="alert"><strong>{t('journal.connection.connectError')}</strong>
       <button className={styles.secondaryButton} onClick={onReload} type="button">{t('journal.episodes.retry')}</button></div> : null}
     {status === 'success' && connection ? <div className={styles.connectionBody}>
-      <div className={styles.connectionStatus} data-sync={Boolean(sync)}>
+      <div className={styles.connectionStatus}>
         <div className={styles.statusIdentity}><span aria-hidden="true" className={styles.statusDot} data-state={sync?.status ?? connection.status} /><div>
-          <strong>{syncActive ? t('journal.connection.syncing') : sync?.status === 'FAILED' ? t('journal.connection.error') : t('journal.connection.ready')}</strong>
+          <strong>{syncActive ? t('journal.connection.syncing') : sync?.status === 'WAITING_QUOTA' ? t('journal.connection.waitingQuota') : sync?.status === 'FAILED' ? t('journal.connection.error') : t('journal.connection.ready')}</strong>
           <span>{t('journal.connection.connectedKey')}: {connection.apiKeyFingerprint}</span>
         </div></div>
         <dl className={styles.statusMeta}>
@@ -273,14 +273,9 @@ function ConnectionCard({ connection, locale, mutationStatus, onConnect, onDisco
             {sync.importedDeposits !== undefined ? <div><dt>{t('journal.connection.importedDeposits')}</dt><dd>{sync.importedDeposits.toLocaleString()}</dd></div> : null}
             {sync.importedWithdrawals !== undefined ? <div><dt>{t('journal.connection.importedWithdrawals')}</dt><dd>{sync.importedWithdrawals.toLocaleString()}</dd></div> : null}</> : null}
         </dl>
-        {sync ? <div className={styles.progressArea}>
-          <div className={styles.progressLabel}><span>{t('journal.connection.archiveWindows')}</span><strong>{sync.completedWindows} / {sync.totalWindows}</strong></div>
-          <div aria-label={t('journal.connection.progress')} aria-valuemax={sync.totalWindows} aria-valuemin={0}
-            aria-valuenow={sync.completedWindows} className={styles.progressTrack} role="progressbar">
-            <span className={styles.progressFill} style={{ width: `${syncProgress}%` }} />
-          </div>
-        </div> : null}
       </div>
+      <JournalSyncProgress sync={sync} t={t} />
+      {policy?.tier === 'PAID' && policy.historyYears > 5 ? <p className={styles.syncGuidance}>{t('journal.connection.paidArchiveGuide')}</p> : null}
       {policy ? <section className={styles.retentionPolicy} aria-labelledby="journal-retention-policy-title">
         <header><div><span>{t('journal.connection.policyTitle')}</span><strong id="journal-retention-policy-title">{t(policy.tier === 'FREE' ? 'journal.connection.policyFREE' : 'journal.connection.policyPAID')}</strong></div>
           <p>{t(policy.tier === 'FREE' ? 'journal.connection.freePolicyNote' : 'journal.connection.paidPolicyNote')}</p></header>
@@ -290,14 +285,8 @@ function ConnectionCard({ connection, locale, mutationStatus, onConnect, onDisco
           <div><dt>{t('journal.connection.ledgerPolicy')}</dt><dd>{formatNumber(policy.maxLedgerEvents, locale)}</dd></div>
         </dl>
       </section> : null}
-      {sync?.windows.length ? <ol className={styles.syncWindows}>
-        {sync.windows.map((window, index) => <li data-status={window.status} key={`${window.kind}-${window.from}`}>
-          <div><strong>{t(`journal.syncWindow.${window.kind}`)} {index + 1}</strong><span>{formatDateTime(window.from, locale)} – {formatDateTime(window.to, locale)}</span></div>
-          <div className={styles.windowStatus}><strong>{t(`journal.syncWindow.status.${window.status}`)}</strong><span>{t('journal.syncWindow.attempts')}: {window.attemptCount}</span>{window.errorCode ? <code>{window.errorCode}</code> : null}</div>
-        </li>)}
-      </ol> : null}
       <div className={styles.connectionActions}>
-        {!syncActive ? <button className={styles.secondaryButton} disabled={mutationStatus === 'loading'} onClick={() => void onStartSync()} type="button">{sync?.status === 'FAILED' ? t('journal.connection.retry') : t('journal.connection.syncNow')}</button> : null}
+        {!syncActive ? <button className={styles.secondaryButton} disabled={mutationStatus === 'loading'} onClick={() => void onStartSync()} type="button">{sync?.status === 'WAITING_QUOTA' ? t('journal.connection.resumeSync') : sync?.status === 'FAILED' ? t('journal.connection.retry') : t('journal.connection.syncNow')}</button> : null}
         <button className={styles.textButton} disabled={mutationStatus === 'loading'} onClick={() => void onDisconnect()} type="button">{t('journal.connection.disconnect')}</button>
       </div>
       {syncPollStatus !== 'idle' ? <p className={styles.errorText} role={syncPollStatus === 'error' ? 'alert' : 'status'}>

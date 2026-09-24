@@ -39,33 +39,31 @@
 .securityNote strong { display: inline; color: #5eead4; margin-right: 6px; }
 
 .connectionBody { display: grid; gap: 12px; }
-.connectionStatus { display: grid; grid-template-columns: minmax(220px, .8fr) minmax(280px, 1.2fr); gap: 16px; align-items: center; }
-.connectionStatus[data-sync='true'] { grid-template-columns: minmax(190px, .65fr) minmax(320px, 1.35fr) minmax(240px, 1fr); }
+.connectionStatus { display: grid; grid-template-columns: minmax(220px, .4fr) minmax(0, 1.6fr); gap: 16px; align-items: center; }
 .statusIdentity { display: flex; align-items: center; gap: 12px; }
 .statusDot { width: 11px; height: 11px; border-radius: 50%; background: #64748b; box-shadow: 0 0 0 5px rgba(100, 116, 139, .12); }
 .statusDot[data-state='ACTIVE'], .statusDot[data-state='COMPLETED'] { background: #34d399; box-shadow: 0 0 0 5px rgba(52, 211, 153, .12); }
 .statusDot[data-state='QUEUED'], .statusDot[data-state='RUNNING'] { background: #38bdf8; box-shadow: 0 0 0 5px rgba(56, 189, 248, .12); }
+.statusDot[data-state='WAITING_QUOTA'] { background: #fbbf24; box-shadow: 0 0 0 5px rgba(251, 191, 36, .12); }
 .statusDot[data-state='FAILED'] { background: #fb7185; box-shadow: 0 0 0 5px rgba(251, 113, 133, .12); }
 .statusIdentity strong, .statusIdentity span { display: block; }
 .statusIdentity span { margin-top: 3px; color: #8ea2b7; font-size: .82rem; }
-.progressArea { display: grid; gap: 7px; }
+.syncProgress { display: grid; gap: 8px; padding: 12px 2px 2px; border-top: 1px solid rgba(157, 199, 231, .12); }
 .progressLabel { display: flex; justify-content: space-between; color: #b8c7d7; font-size: .84rem; }
 .progressTrack { height: 8px; overflow: hidden; border-radius: 999px; background: rgba(148, 163, 184, .16); }
 .progressTrack span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #2dd4bf, #38bdf8); }
 .progressFill { transition: width .25s ease; }
+.syncCurrent, .syncIssue { margin: 0; font-size: .78rem; line-height: 1.45; }
+.syncCurrent { color: #8eaabd; }
+.syncIssue { color: #fda4af; }
+.syncIssue code { color: #fecdd3; font: inherit; overflow-wrap: anywhere; }
+.syncGuidance { margin: 0; padding: 0 2px; color: #a5bcd0; font-size: .78rem; line-height: 1.5; }
 .connectionActions { display: flex; flex-wrap: wrap; gap: 10px; }
-.statusMeta { display: grid; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); gap: 8px 18px; margin: 0; }
+.statusMeta { display: grid; grid-template-columns: repeat(2, minmax(150px, 1.25fr)) repeat(4, minmax(75px, .65fr)); gap: 8px 18px; margin: 0; }
 .statusMeta div { display: grid; gap: 3px; }
 .statusMeta dt { color: #71869c; font-size: .72rem; text-transform: uppercase; }
 .statusMeta dd { margin: 0; color: #cad7e5; font-size: .88rem; }
-.syncWindows { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
-.syncWindows li { display: flex; justify-content: space-between; gap: 12px; min-width: 0; padding: 12px; border: 1px solid rgba(178, 209, 236, .1); border-radius: 12px; background: rgba(255,255,255,.025); }
-.syncWindows li[data-status='FAILED'], .syncWindows li[data-status='REQUEST_UNCERTAIN'] { border-color: rgba(251, 113, 133, .3); background: rgba(251, 113, 133, .05); }
-.syncWindows li > div { display: grid; gap: 4px; min-width: 0; }
-.syncWindows strong { color: #dceaf7; font-size: .78rem; }
-.syncWindows span { color: #71869c; font-size: .68rem; overflow-wrap: anywhere; }
-.windowStatus { justify-items: end; text-align: right; }
-.windowStatus code { color: #fda4af; font-size: .68rem; overflow-wrap: anywhere; }
+.statusMeta div:nth-child(-n + 2) dd { white-space: nowrap; }
 .retentionPolicy { display: grid; grid-template-columns: minmax(260px, .8fr) minmax(0, 1.2fr); align-items: center; gap: 16px; padding: 13px 14px; border: 1px solid rgba(94, 234, 212, .16); border-radius: 14px; background: rgba(45, 212, 191, .045); }
 .retentionPolicy header { display: grid; gap: 4px; }
 .retentionPolicy header span, .retentionPolicy header strong { display: block; }
@@ -186,7 +184,7 @@
 .calendarState { margin: 0 0 10px; color: #a9c5d6; font-size: .78rem; }
 .calendarDay:hover:not(:disabled) { border-color: #d6f6ff; filter: brightness(1.3); }
 .calendarDay[aria-pressed='true'] { border-color: #efffff; box-shadow: 0 0 0 2px rgba(125, 211, 252, .45), 0 0 14px rgba(125, 211, 252, .28); }
-.calendarTooltip { position: absolute; z-index: 5; min-width: 180px; max-width: 240px; transform: translateY(-100%); padding: 8px 10px; border: 1px solid rgba(125, 211, 252, .36); border-radius: 8px; background: #081c2b; box-shadow: 0 8px 20px rgba(0, 0, 0, .35); color: #e8f5ff; font-size: .73rem; line-height: 1.4; pointer-events: none; }
+.calendarTooltip { position: absolute; z-index: 5; min-width: 180px; width: max-content; max-width: min(440px, calc(100% - 16px)); transform: translateY(-100%); overflow: hidden; padding: 8px 10px; border: 1px solid rgba(125, 211, 252, .36); border-radius: 8px; background: #081c2b; box-shadow: 0 8px 20px rgba(0, 0, 0, .35); color: #e8f5ff; font-size: .73rem; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
 .calendarDay:focus-visible, .calendarClear:focus-visible, .calendarYear select:focus-visible { outline: 2px solid #7dd3fc; outline-offset: 2px; }
 .filters { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); padding: 18px 20px; border-bottom: 1px solid rgba(178, 209, 236, .1); align-items: end; background: rgba(2, 12, 22, .2); }
 .filters[data-tab='episodes'] { display: flex; flex-wrap: nowrap; gap: 12px; overflow-x: auto; padding-bottom: 22px; scrollbar-color: #36566b transparent; }
@@ -407,7 +405,6 @@
   .compactCard .episodeFlagActions { grid-column: 3; grid-row: 3; }
   .periodPanel { display: grid; gap: 8px; padding: 12px 16px; }
   .summaryCopy { grid-template-columns: 1fr; gap: 8px; padding: 14px 16px; }
-  .syncWindows { grid-template-columns: repeat(2, 1fr); }
   .connectionForm { grid-template-columns: 1fr 1fr; }
   .connectionForm button { width: fit-content; }
   .episodeCard { grid-template-columns: minmax(230px, 1fr) minmax(300px, 1.5fr); }
@@ -418,8 +415,8 @@
   .detailMetrics { grid-template-columns: repeat(3, 1fr); }
   .actionSummary { grid-template-columns: repeat(3, 1fr); }
   .walletItem dl { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .connectionStatus, .connectionStatus[data-sync='true'] { grid-template-columns: minmax(220px, .75fr) minmax(0, 1.25fr); }
-  .connectionStatus[data-sync='true'] .progressArea { grid-column: 1 / -1; }
+  .connectionStatus { grid-template-columns: 1fr; }
+  .statusMeta { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .retentionPolicy { grid-template-columns: 1fr; }
   .periodControlsRow { flex-wrap: wrap; }
   .periodPresets, .customPeriodForm { flex-basis: 100%; }
@@ -439,9 +436,9 @@
   .detailFlags { justify-items: start; }
   .detailFlags .episodeFlagActions { justify-content: flex-start; }
   .securityNote { max-width: none; }
-  .connectionStatus, .connectionStatus[data-sync='true'] { grid-template-columns: 1fr; }
+  .connectionStatus { grid-template-columns: 1fr; }
+  .statusMeta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .retentionPolicy header { display: grid; }
-  .syncWindows { grid-template-columns: 1fr; }
   .summaryGrid { grid-template-columns: 1fr 1fr; }
   .customPeriodForm { grid-template-columns: 1fr 24px 1fr; }
   .customPeriodForm button { grid-column: 1 / -1; }
@@ -462,6 +459,7 @@
   .compactCard .compactIdentity, .compactCard .compactNotional, .compactCard .compactRange, .compactCard .holdingDuration, .compactCard .compactPnl, .compactCard .episodeFlagActions { grid-column: 1; grid-row: auto; }
   .compactCard .episodeFlagActions { justify-self: start; }
   .connectionForm, .filters, .summaryGrid, .detailMetrics, .customPeriodForm { grid-template-columns: 1fr; }
+  .statusMeta { grid-template-columns: 1fr; }
   .retentionPolicy dl { grid-template-columns: 1fr; }
   .connectionForm button, .filterActions button { width: 100%; }
   .filterActions { display: grid; gap: 8px; }

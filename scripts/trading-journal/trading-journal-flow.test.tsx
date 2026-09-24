@@ -19,6 +19,8 @@ import { createTranslator } from '../../src/app/i18n.ts'
 import type { AuthUser } from '../../src/modules/auth/api/auth.ts'
 import { TradingJournalPage } from '../../src/modules/trading-journal/pages/TradingJournalPage.tsx'
 import { TradingJournalDetailPage } from '../../src/modules/trading-journal/pages/TradingJournalDetailPage.tsx'
+import { JournalSyncProgress } from '../../src/modules/trading-journal/components/JournalSyncProgress.tsx'
+import type { JournalSync } from '../../src/modules/trading-journal/api/tradingJournal.ts'
 import { JournalYearCalendar } from '../../src/modules/trading-journal/components/JournalYearCalendar.tsx'
 import { useJournalConnectionSync } from '../../src/modules/trading-journal/model/useJournalConnectionSync.ts'
 import { createPresetJournalSummaryPeriod, journalSummaryPeriodToEpochRange } from '../../src/modules/trading-journal/model/journalPeriod.ts'
@@ -700,21 +702,71 @@ test('a position filter resets only the position page while ledger pagination re
   await waitFor(() => expect(api.getLedger).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }), expect.any(AbortSignal)))
 })
 
-test('active sync is restored from the connection and renders server window progress', async () => {
+test('active sync is restored with compact progress and a visible window issue', async () => {
   api.getConnection.mockResolvedValue({ exchange: 'BINANCE', marketType: 'USD_M_FUTURES', apiKeyFingerprint: 'ABCD••••12', status: 'ACTIVE', lastSyncedAt: null, connectedAt: '2026-09-19T00:00:00Z', activeSyncId: 'sync-id', journalTier: 'FREE', limits: { historyYears: 3, maxFills: 50_000, maxLedgerEvents: 100_000 } })
   api.getSync.mockResolvedValue(sync)
   render(<MemoryRouter initialEntries={['/trading-journal?summaryFrom=2026-09-01&summaryTo=2026-09-30&summaryRange=custom']}><TradingJournalPage {...chrome} /></MemoryRouter>)
   expect(await screen.findByText('3 / 8')).toBeTruthy()
   expect(api.getSync).toHaveBeenCalledWith('sync-id', expect.any(AbortSignal))
-  expect(screen.getByText('요청 결과 확인 필요')).toBeTruthy()
+  expect(screen.getByRole('progressbar', { name: '동기화 진행률' }).getAttribute('aria-valuenow')).toBe('3')
+  expect(screen.getByText(/현재 단계: 체결 내역 · 준비 상태 확인 중/)).toBeTruthy()
+  expect(screen.getByText('이 페이지를 떠나도 현재 동기화는 서버에서 계속 진행됩니다.')).toBeTruthy()
+  expect(screen.getByRole('alert').textContent).toContain('확인 필요한 작업 1건 · 원장 이벤트 · 요청 결과 확인 필요')
   expect(screen.getByText('REQUEST_UNCERTAIN')).toBeTruthy()
   expect(screen.getByText('매매일지 무료')).toBeTruthy()
   expect(screen.getByText('최근 3년')).toBeTruthy()
   expect(screen.getByText('무료 플랜도 최근 3년 데이터를 보존합니다. 동기화 시 보존 범위와 한도가 적용됩니다.')).toBeTruthy()
-  expect(screen.getByText(/^실제 입금 archive/)).toBeTruthy()
-  expect(screen.getByText(/^실제 출금 archive/)).toBeTruthy()
   expect(screen.getByText('가져온 실제 입금')).toBeTruthy()
   expect(screen.getByText('가져온 실제 출금')).toBeTruthy()
+  expect(screen.queryByText(/아카이브는 각각 월 5회/)).toBeNull()
+})
+
+test('paid quota-waiting sync is restored and resumed only on explicit request', async () => {
+  const visitor = userEvent.setup()
+  api.getConnection.mockResolvedValue({
+    exchange: 'BINANCE', marketType: 'USD_M_FUTURES', apiKeyFingerprint: 'ABCD••••12', status: 'ACTIVE',
+    lastSyncedAt: null, connectedAt: '2026-09-19T00:00:00Z', activeSyncId: null, resumableSyncId: 'waiting-sync',
+    journalTier: 'PAID', limits: { historyYears: 6, maxFills: 150_000, maxLedgerEvents: 300_000 },
+  })
+  api.getSync.mockResolvedValue({ ...sync, syncId: 'waiting-sync', status: 'WAITING_QUOTA', errorCode: null,
+    windows: sync.windows.map((window) => window.status === 'REQUEST_UNCERTAIN' ? { ...window, status: 'REQUESTED', errorCode: null } : window) })
+  render(<MemoryRouter initialEntries={['/trading-journal']}><TradingJournalPage {...chrome} /></MemoryRouter>)
+
+  expect(await screen.findByText('월간 아카이브 한도 대기 중')).toBeTruthy()
+  expect(api.getSync).toHaveBeenCalledWith('waiting-sync', expect.any(AbortSignal))
+  expect(screen.getByRole('progressbar', { name: '동기화 진행률' })).toBeTruthy()
+  expect(screen.getByText(/다음 UTC 월에 동기화 이어서 진행을 눌러/)).toBeTruthy()
+  expect(screen.getByText(/바이낸스 체결·원장 아카이브는 각각 월 5회/)).toBeTruthy()
+  expect(screen.getByText(/최근 89일 이내 신규 거래 갱신은 이 아카이브 한도를 사용하지 않습니다/)).toBeTruthy()
+  expect(screen.queryByText('이 페이지를 떠나도 현재 동기화는 서버에서 계속 진행됩니다.')).toBeNull()
+  expect(api.startSync).not.toHaveBeenCalled()
+
+  await visitor.click(screen.getByRole('button', { name: '동기화 이어서 진행' }))
+  await waitFor(() => expect(api.startSync).toHaveBeenCalledTimes(1))
+  expect(screen.getByText('이 페이지를 떠나도 현재 동기화는 서버에서 계속 진행됩니다.')).toBeTruthy()
+  expect(createTranslator('en')('journal.connection.paidArchiveGuide')).toContain('five requests per month')
+})
+
+test('many sync windows stay in one progress strip and completed jobs leave no progress UI', () => {
+  const windows = Array.from({ length: 50 }, (_, index) => ({
+    kind: 'TRADE' as const, from: '2023-09-20T00:00:00Z', to: '2024-09-20T00:00:00Z',
+    status: index < 12 ? 'IMPORTED' as const : index === 12 ? 'POLLING' as const : 'REQUESTED' as const,
+    attemptCount: index < 13 ? 1 : 0, errorCode: null,
+  }))
+  const running = { ...sync, completedWindows: 12, totalWindows: 50, windows } as JournalSync
+  const view = render(<JournalSyncProgress sync={running} t={t} />)
+  expect(screen.getByText('12 / 50')).toBeTruthy()
+  expect(screen.getByRole('progressbar').getAttribute('aria-valuemax')).toBe('50')
+  expect(screen.getByText(/현재 단계: 체결 내역 · 준비 상태 확인 중/)).toBeTruthy()
+  expect(screen.queryByRole('listitem')).toBeNull()
+
+  view.rerender(<JournalSyncProgress sync={{ ...running, status: 'COMPLETED' }} t={t} />)
+  expect(screen.queryByRole('progressbar')).toBeNull()
+  expect(screen.queryByText('12 / 50')).toBeNull()
+
+  view.rerender(<JournalSyncProgress sync={{ ...sync, status: 'FAILED' } as JournalSync} t={t} />)
+  expect(screen.queryByRole('progressbar')).toBeNull()
+  expect(screen.getByRole('alert').textContent).toContain('REQUEST_UNCERTAIN')
 })
 
 test('a transient sync status failure retries and reaches the completed state', async () => {

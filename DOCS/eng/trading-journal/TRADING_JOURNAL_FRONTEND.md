@@ -27,10 +27,10 @@ All endpoints are under `/api/v1/trading-journal` and use the authenticated sess
 | Method | Path | Frontend behavior |
 | --- | --- | --- |
 | `POST` | `/connection` | Connect API credentials, then start the initial sync |
-| `GET` | `/connection` | Show fingerprint/state/last sync and restore `activeSyncId` |
+| `GET` | `/connection` | Show fingerprint/state/last sync and restore `activeSyncId/resumableSyncId` |
 | `DELETE` | `/connection` | Destroy credentials while retaining imported data and memos |
 | `POST` | `/sync` | Start a sync and receive `202` |
-| `GET` | `/sync/{syncId}` | Poll every three seconds while queued/running and show the server-provided window states |
+| `GET` | `/sync/{syncId}` | Poll every three seconds while queued/running; show `WAITING_QUOTA` as resumable waiting |
 | `GET` | `/episodes?page=1&size=10&from=&to=&symbol=&positionSide=&outcome=&important=&visibility=&includePreview=` | Numeric position page; compact mode omits preview, detailed mode sends `includePreview=true` for up to 120 preview candles |
 | `GET` | `/episodes/calendar?year=&groupTimeZone=&symbol=&positionSide=&outcome=&important=&visibility=` | Annual counts, P&L by asset, and server-provided `fromEpochMs/toEpochMs` for day selection |
 | `GET` | `/episodes?from=&to=&limit=10&cursor=&...&visibility=HIDDEN` | Legacy cursor list for hidden episodes inside one date/week group; never mixed with numeric `page/size` |
@@ -62,19 +62,19 @@ The browser's `Intl.DateTimeFormat().resolvedOptions().timeZone` is the single p
 
 Date/week footers load hidden episodes ten at a time through the legacy cursor contract, which allows the seven-day weekly range, and continue only with `nextCursor`. If the server returns `TRADING_JOURNAL_POLICY_RANGE_EXCEEDED` with `earliestAllowedAt`, the UI adds a five-second safety margin, clamps only `from`, and retries exactly once so a moving cutoff cannot invalidate the retry. The successful effective range remains in group state, so later cursor calls, refreshes, and retries after a network failure use the identical `from/to/cursor` filter. After a successful mutation every open panel atomically refreshes from its first cursor page, avoiding offset gaps, stale totals, and duplicates after hide, unhide, or important-filter changes. A selected date merges hidden-only keys even when no visible episode exists. Numeric pages also load the preceding page boundary: the earlier page owns a shared date/week group, and first, interior, and final pages each own their hidden-only groups exactly once. An empty unfiltered visible page instead exposes the total hidden count and a route into the dedicated recovery mode.
 
-`GET /connection` supplies the authoritative `journalTier` and `limits`; the UI does not infer journal retention from search tier or admin role. Both FREE and PAID currently retain three years, up to 50,000 fills and 100,000 financial events. Changing tier alone does not instantly restore or prune historical data; out-of-range or over-limit data is pruned during the next sync. A `400 TRADING_JOURNAL_POLICY_RANGE_EXCEEDED` response includes `journalTier`, `historyYears`, `maxFills`, `maxLedgerEvents`, and `earliestAllowedAt`. The connection response does not supply current usage counts, so the UI displays server-provided limits only.
+`GET /connection` supplies the authoritative `journalTier` and `limits`; the UI does not infer journal retention from search tier or admin role. Under the six-year backend policy, FREE retains three years, up to 50,000 fills and 100,000 financial events; PAID (including effective ADMIN) retains six years, up to 150,000 fills and 300,000 financial events. The UI renders the server-provided values and shows the archive quota guidance only for a six-year PAID policy. Changing tier alone does not instantly restore or prune historical data; out-of-range or over-limit data is pruned during the next sync. A `400 TRADING_JOURNAL_POLICY_RANGE_EXCEEDED` response includes `journalTier`, `historyYears`, `maxFills`, `maxLedgerEvents`, and `earliestAllowedAt`. The connection response does not supply current usage counts, so the UI displays server-provided limits only.
 
 ## Sync presentation
 
-The sync uses the range and archive windows selected by the server for the user's journal tier, including TRADE, INCOME, DEPOSIT, and WITHDRAWAL. The frontend renders the server-provided:
+The sync uses the range and archive windows selected by the server for the user's journal tier, including TRADE, INCOME, DEPOSIT, and WITHDRAWAL. While a sync is active, the frontend shows a single top progress strip with the server's completed/total window count and the current window kind/status, instead of rendering a card for every window. It notes that the active server-side sync continues after leaving the page. The strip disappears on completion. `REQUEST_UNCERTAIN` and `FAILED` remain visible as a compact issue count and the first public error code. It does not infer progress inside a window. The frontend consumes the server-provided:
 
-- `QUEUED`, `RUNNING`, `COMPLETED`, and `FAILED`
+- `QUEUED`, `RUNNING`, `WAITING_QUOTA`, `COMPLETED`, and `FAILED`
 - fixed `from/to`
 - `importedFills` and `importedLedgerEvents`
 - determinate `completedWindows / totalWindows` progress
 - each window's `kind`, `from/to`, `status`, `attemptCount`, and `errorCode`
 
-When `GET /connection` returns `activeSyncId`, the frontend immediately fetches that job and resumes polling after refresh. Network failures, timeouts, 429, and 502/503/504 responses during status polling receive up to three spaced retries. Other errors or exhausted retries show a manual status-refresh action. A terminal sync refreshes connection state, the active list, and the period summary. `REQUEST_UNCERTAIN` and `FAILED` windows are emphasized with their public error code.
+When `GET /connection` returns `activeSyncId` or `resumableSyncId`, the frontend restores the running or quota-waiting job. Network failures, timeouts, 429, and 502/503/504 responses during active status polling receive up to three spaced retries. Other errors or exhausted retries show a manual status-refresh action. `WAITING_QUOTA` is not shown as complete: the remaining window progress and an explicit resume action remain visible, and already imported data is refreshed. Binance trade and income archives each allow five requests per UTC month. History older than five years may need a manual sync request in the following UTC month; the frontend must not promise automatic restart. Reconciliation of new trades within the latest 89 days avoids this archive quota, but still uses ordinary REST API limits. No per-window progress is inferred.
 
 ## DTO adapter and chart policy
 
