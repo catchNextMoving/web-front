@@ -26,7 +26,7 @@ describe('business footer localization', () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByText(/본 서비스는 사용자가 업로드한 차트 이미지/)).toBeTruthy()
+    expect(screen.getByText(createTranslator('ko')('footer.disclaimer'))).toBeTruthy()
 
     rerender(
       <MemoryRouter>
@@ -34,6 +34,6 @@ describe('business footer localization', () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByText(/This service is a data tool that searches historical chart segments/)).toBeTruthy()
+    expect(screen.getByText(createTranslator('en')('footer.disclaimer'))).toBeTruthy()
   })
 })

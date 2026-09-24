@@ -8,6 +8,7 @@ export type Page =
   | 'authCallback'
   | 'community'
   | 'home'
+  | 'journalLanding'
   | 'identityVerificationRedirect'
   | 'legal'
   | 'marketChart'

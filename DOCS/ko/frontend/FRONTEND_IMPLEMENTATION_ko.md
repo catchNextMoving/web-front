@@ -58,7 +58,7 @@ props는 역할별로 묶어서 받는다.
 - `homeSearch`: 홈 업로드/검색 시작에 필요한 상태와 핸들러
 - `workspace`: 워크스페이스 thread/message/search composer에 필요한 상태와 핸들러
 
-초기 화면인 `HomePage`는 정적으로 import하고, `AccountPage`, `IdentityVerificationRedirectPage`, `LegalPage`, `MarketChartPage`, `PricingPage`, `PaymentRedirectPage`, `WorkspacePage`는 `React.lazy()`와 `Suspense`로 route 단위 분리한다.
+차트 검색 랜딩 `HomePage`는 `/chart-search`에서 정적으로 사용한다. 초기 경로 `/`의 `TradingJournalLandingPage`와 `AccountPage`, `IdentityVerificationRedirectPage`, `LegalPage`, `MarketChartPage`, `PricingPage`, `PaymentRedirectPage`, `WorkspacePage` 등은 `React.lazy()`와 `Suspense`로 route 단위 분리한다. 두 공개 랜딩의 상단 `ProductLandingSwitch`는 `/`와 `/chart-search`를 전환하고 공통 헤더의 매매일지 링크는 실제 `/trading-journal`을 유지한다.
 
 ### `src/app/routes.ts`
 `Page` 타입과 실제 URL 경로 사이의 변환을 담당한다.
@@ -68,8 +68,12 @@ props는 역할별로 묶어서 받는다.
 ```ts
 export type Page =
   | 'account'
+  | 'admin'
+  | 'adminBatch'
   | 'authCallback'
+  | 'community'
   | 'home'
+  | 'journalLanding'
   | 'identityVerificationRedirect'
   | 'legal'
   | 'marketChart'
@@ -78,11 +82,15 @@ export type Page =
   | 'privacy'
   | 'refundPolicy'
   | 'terms'
+  | 'tradingJournal'
   | 'workspace'
 ```
 
 현재 경로 매핑:
-- `/` -> `home`
+- `/` -> `journalLanding`
+- `/chart-search` -> `home`
+- `/trading-journal/intro` -> `/`로 리다이렉트
+- `/trading-journal` -> `tradingJournal`
 - `/workspace` -> `workspace`
 - `/account` -> `account`
 - `/auth/callback` -> `authCallback`

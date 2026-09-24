@@ -58,7 +58,7 @@ Route props are grouped by responsibility:
 - `homeSearch`: home upload/search-start state and handlers
 - `workspace`: workspace thread/message/search-composer state and handlers
 
-`HomePage` is statically imported for the initial route. `AccountPage`, `LegalPage`, `MarketChartPage`, `PricingPage`, and `WorkspacePage` are split with `React.lazy()` and `Suspense`.
+The chart-search landing `HomePage` is statically used at `/chart-search`. The initial `/` route renders `TradingJournalLandingPage` through `React.lazy()` and `Suspense`, as do `AccountPage`, `LegalPage`, `MarketChartPage`, `PricingPage`, and `WorkspacePage`. `ProductLandingSwitch` connects the two public landings; the shared header's Journal link still opens the working `/trading-journal` screen.
 
 ### `src/app/routes.ts`
 Maps between the shared `Page` type and URL paths.
@@ -68,19 +68,29 @@ The current page type is defined in `src/shared/types.ts`.
 ```ts
 export type Page =
   | 'account'
+  | 'admin'
+  | 'adminBatch'
   | 'authCallback'
+  | 'community'
   | 'home'
+  | 'journalLanding'
+  | 'identityVerificationRedirect'
   | 'legal'
   | 'marketChart'
+  | 'paymentRedirect'
   | 'pricing'
   | 'privacy'
   | 'refundPolicy'
   | 'terms'
+  | 'tradingJournal'
   | 'workspace'
 ```
 
 Current route mapping:
-- `/` -> `home`
+- `/` -> `journalLanding`
+- `/chart-search` -> `home`
+- `/trading-journal/intro` -> redirects to `/`
+- `/trading-journal` -> `tradingJournal`
 - `/workspace` -> `workspace`
 - `/account` -> `account`
 - `/auth/callback` -> `authCallback`
