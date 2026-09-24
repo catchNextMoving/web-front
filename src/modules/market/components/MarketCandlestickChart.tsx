@@ -63,6 +63,7 @@ import {
 } from './marketChartLazyLoading'
 import { getRestoredVisibleLogicalRange } from './marketChartViewport'
 import { deferMarketChartUpdatesUntilIdle } from './marketChartUpdates'
+import { alignMarketChartPriceAxes } from './marketChartPriceAxis'
 import styles from './MarketCandlestickChart.module.css'
 
 type MarketCandlestickChartProps = {
@@ -140,6 +141,7 @@ export function MarketCandlestickChart({
   const chartUpdateGenerationRef = useRef(0)
   const updateHighlightOverlayRef = useRef<() => void>(() => undefined)
   const updateBollingerOverlayRef = useRef<() => void>(() => undefined)
+  const schedulePriceAxisAlignmentRef = useRef<() => void>(() => undefined)
   const highlightOverlayRef = useRef<HTMLDivElement | null>(null)
   const bollingerOverlayPathRef = useRef<SVGPathElement | null>(null)
   const tooltipElementRef = useRef<HTMLElement | null>(null)
@@ -360,6 +362,7 @@ export function MarketCandlestickChart({
         textColor: 'rgba(230, 240, 255, 0.76)',
       },
       rightPriceScale: {
+        borderVisible: false,
         borderColor: 'rgba(225, 235, 248, 0.14)',
         scaleMargins: {
           bottom: 0.08,
@@ -373,7 +376,7 @@ export function MarketCandlestickChart({
       },
     })
 
-    const unbindGestures = bindMarketChartGestures(chart)
+    const unbindGestures = bindMarketChartGestures(chart, container)
     const chartUpdates = deferMarketChartUpdatesUntilIdle(container)
     chartUpdatesRef.current = chartUpdates
     const series = createMarketChartSeries({
@@ -392,6 +395,7 @@ export function MarketCandlestickChart({
     chartUpdateGenerationRef.current += 1
 
     let overlayAnimationFrame: number | null = null
+    let priceAxisAlignmentTimer: number | null = null
     let tooltipAnimationFrame: number | null = null
     let pendingTooltip: { candle: MarketCandle; position: TooltipPosition } | null = null
     let previousVisibleRangeCenter: number | null = null
@@ -403,6 +407,24 @@ export function MarketCandlestickChart({
         updateBollingerOverlayRef.current()
       })
     }
+    const schedulePriceAxisAlignment = () => {
+      if (priceAxisAlignmentTimer !== null) window.clearTimeout(priceAxisAlignmentTimer)
+      priceAxisAlignmentTimer = window.setTimeout(() => {
+        priceAxisAlignmentTimer = null
+        alignMarketChartPriceAxes(container)
+      }, 80)
+    }
+    schedulePriceAxisAlignmentRef.current = schedulePriceAxisAlignment
+    const axisResizeObserver = typeof ResizeObserver === 'undefined'
+      ? null
+      : new ResizeObserver(schedulePriceAxisAlignment)
+    if (container.parentElement) axisResizeObserver?.observe(container.parentElement)
+    container.querySelectorAll('table tr').forEach((row) => {
+      if (row.children.length >= 3) axisResizeObserver?.observe(row.lastElementChild!)
+    })
+    window.addEventListener('resize', schedulePriceAxisAlignment)
+    container.addEventListener('touchend', schedulePriceAxisAlignment, true)
+    container.addEventListener('mouseup', schedulePriceAxisAlignment, true)
 
     const requestMissingCandles = (
       range: LogicalRange,
@@ -446,6 +468,7 @@ export function MarketCandlestickChart({
       }
 
       scheduleOverlayUpdate()
+      schedulePriceAxisAlignment()
 
       if (!hasInitialRangeRef.current) {
         hasInitialRangeRef.current = true
@@ -512,6 +535,7 @@ export function MarketCandlestickChart({
     chart.timeScale().subscribeVisibleLogicalRangeChange(handleVisibleRangeChange)
     chart.subscribeCrosshairMove(handleCrosshairMove)
     scheduleOverlayUpdate()
+    schedulePriceAxisAlignment()
 
     return () => {
       const visibleTimeRange = chart.timeScale().getVisibleRange()
@@ -524,6 +548,12 @@ export function MarketCandlestickChart({
       chart.timeScale().unsubscribeVisibleLogicalRangeChange(handleVisibleRangeChange)
       chart.unsubscribeCrosshairMove(handleCrosshairMove)
       if (overlayAnimationFrame !== null) window.cancelAnimationFrame(overlayAnimationFrame)
+      if (priceAxisAlignmentTimer !== null) window.clearTimeout(priceAxisAlignmentTimer)
+      schedulePriceAxisAlignmentRef.current = () => undefined
+      axisResizeObserver?.disconnect()
+      window.removeEventListener('resize', schedulePriceAxisAlignment)
+      container.removeEventListener('touchend', schedulePriceAxisAlignment, true)
+      container.removeEventListener('mouseup', schedulePriceAxisAlignment, true)
       if (tooltipAnimationFrame !== null) window.cancelAnimationFrame(tooltipAnimationFrame)
       chartUpdates.dispose()
       chartUpdatesRef.current = null
@@ -622,6 +652,7 @@ export function MarketCandlestickChart({
       finishChartUpdate(generation)
       window.requestAnimationFrame(updateHighlightOverlay)
       window.requestAnimationFrame(updateBollingerOverlay)
+      schedulePriceAxisAlignmentRef.current()
     })
   }, [
     activeIndicators,

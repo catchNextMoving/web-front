@@ -93,6 +93,7 @@ vi.mock('lightweight-charts', () => ({
 }))
 
 import { MarketCandlestickChart } from '../../src/modules/market/components/MarketCandlestickChart.tsx'
+import { bindMarketChartGestures } from '../../src/modules/market/model/marketChartGestures.ts'
 import {
   cloneMarketIndicatorAppearanceSettings,
   defaultMarketIndicatorAppearanceSettings,
@@ -120,6 +121,31 @@ afterEach(() => {
 })
 
 describe('market chart renderer lifecycle', () => {
+  test('price-axis touch scales while plot touch still allows page scrolling', () => {
+    vi.stubGlobal('matchMedia', vi.fn(() => ({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })))
+    const container = document.createElement('div')
+    container.innerHTML = '<table><tbody><tr><td></td><td><canvas></canvas></td><td><canvas></canvas></td></tr><tr><td></td></tr></tbody></table>'
+    document.body.append(container)
+    const applyOptions = vi.fn()
+    const unbind = bindMarketChartGestures({ applyOptions }, container)
+    const [plotCanvas, axisCanvas] = container.querySelectorAll('canvas')
+
+    fireEvent.touchStart(plotCanvas, { touches: [{}] })
+    expect(applyOptions).toHaveBeenCalledTimes(1)
+    fireEvent.touchEnd(window, { touches: [] })
+    fireEvent.touchStart(axisCanvas, { touches: [{}] })
+    expect(applyOptions).toHaveBeenLastCalledWith({ handleScroll: { vertTouchDrag: true } })
+    fireEvent.touchEnd(window, { touches: [] })
+    expect(applyOptions).toHaveBeenLastCalledWith({ handleScroll: { vertTouchDrag: false } })
+
+    unbind()
+    container.remove()
+  })
+
   test('mobile gestures keep price-axis scaling while releasing page scrolling and restore desktop behavior without resetting the chart', () => {
     let onMediaChange = () => {}
     const media = {
@@ -137,6 +163,7 @@ describe('market chart renderer lifecycle', () => {
         pinch: true,
       },
       layout: { panes: { enableResize: false } },
+      rightPriceScale: { borderVisible: false },
     })
     chartApi.timeScale().setVisibleLogicalRange({ from: 10, to: 20 })
     act(() => {
@@ -150,6 +177,7 @@ describe('market chart renderer lifecycle', () => {
         pinch: true,
       },
       layout: { panes: { enableResize: true } },
+      rightPriceScale: { borderVisible: false },
     })
     expect(chartMocks.createChart).toHaveBeenCalledOnce()
     expect(chartApi.timeScale().getVisibleLogicalRange()).toEqual({ from: 10, to: 20 })
