@@ -42,14 +42,21 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
   const defaultPeriod = useMemo(() => createPresetJournalSummaryPeriod('1m'), [])
   const period = readJournalSummaryPeriod(searchParams, defaultPeriod)
   useEffect(() => {
-    if (searchParams.get('summaryFrom') === period.from
-      && searchParams.get('summaryTo') === period.to
-      && searchParams.get('summaryRange') === period.preset) return
+    if (period.preset === 'all'
+      ? searchParams.get('summaryRange') === 'all' && !searchParams.has('summaryFrom') && !searchParams.has('summaryTo')
+      : searchParams.get('summaryFrom') === period.from
+        && searchParams.get('summaryTo') === period.to
+        && searchParams.get('summaryRange') === period.preset) return
     const params = new URLSearchParams(searchParams)
-    params.set('summaryFrom', period.from)
-    params.set('summaryTo', period.to)
+    if (period.preset === 'all') {
+      params.delete('summaryFrom')
+      params.delete('summaryTo')
+    } else {
+      params.set('summaryFrom', period.from)
+      params.set('summaryTo', period.to)
+    }
     params.set('summaryRange', period.preset)
-    setSearchParams(params, { replace: true })
+    setSearchParams(params, { preventScrollReset: true, replace: true })
   }, [period.from, period.preset, period.to, searchParams, setSearchParams])
   const symbol = searchParams.get('symbol')?.trim().toUpperCase() || undefined
   const positionSide = readPositionSide(searchParams.get('positionSide'))
@@ -82,10 +89,8 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
   const episodePage = readJournalPage(searchParams.get('page'))
   const ledgerPage = readJournalPage(searchParams.get('ledgerPage'))
   const walletPage = readJournalPage(searchParams.get('walletPage'))
-  const summaryRange = useMemo(() => journalSummaryPeriodToEpochRange({
-    from: period.from,
-    to: period.to,
-  }), [period.from, period.to])
+  const summaryRange = useMemo(() => period.preset === 'all' ? null : journalSummaryPeriodToEpochRange({ from: period.from, to: period.to }),
+    [period.from, period.preset, period.to])
   const episodeFilters = useMemo<JournalEpisodeFilters>(() => ({
     page: episodePage,
     size: journalPageSize,
@@ -155,7 +160,7 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
             onRetrySyncStatus={flow.retrySyncStatus} onStartSync={flow.startSync}
             status={flow.connectionStatus} sync={flow.sync} syncPollStatus={flow.syncPollStatus} t={t} />
           <section className={styles.summaryWorkspace}>
-            <JournalPeriodControls key={`${period.from}|${period.to}`} onApply={applyPeriod} period={period} t={t} />
+            <JournalPeriodControls key={`${period.preset}|${period.from}|${period.to}`} onApply={applyPeriod} period={period} t={t} />
             <SummaryPanel locale={locale} status={flow.summaryStatus} summary={flow.summary} t={t} />
           </section>
           <section className={styles.contentPanel}>

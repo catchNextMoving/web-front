@@ -32,8 +32,25 @@ test('summary adapter preserves separate daily inflow and outflow totals on the 
     cumulative: [{ time: '2026-09-18T00:00:00Z', realizedPnl: 0, commission: 0,
       fundingFee: 0, deposits: 500, withdrawals: 300, netChange: 200, cumulativeNetChange: 200 }],
   }))
-  const summary = await tradingJournalHttpClient.getSummary(Date.parse('2026-09-01T00:00:00Z'), Date.parse('2026-10-01T00:00:00Z'))
+  const summary = await tradingJournalHttpClient.getSummary({
+    fromEpochMs: Date.parse('2026-09-01T00:00:00Z'), toEpochMs: Date.parse('2026-10-01T00:00:00Z'),
+  })
   expect(summary.cumulativeChanges[0]).toMatchObject({ deposits: 500, withdrawals: 300, netChange: 200, value: 200 })
+  const url = new URL(String(mocks.fetchSessionWithTimeout.mock.calls[0][0]), 'https://example.test')
+  expect(url.searchParams.get('from')).toBe(String(Date.parse('2026-09-01T00:00:00Z')))
+  expect(url.searchParams.get('to')).toBe(String(Date.parse('2026-10-01T00:00:00Z')))
+})
+
+test('all-period summary sends no date parameters and preserves server range', async () => {
+  mocks.fetchSessionWithTimeout.mockResolvedValue(Response.json({
+    from: '2020-09-01T00:00:00Z', to: '2026-09-24T00:00:00Z', realizedPnl: 0,
+    commission: 0, fundingFee: 0, deposits: 0, withdrawals: 0, netChange: 0, cumulative: [],
+  }))
+  const summary = await tradingJournalHttpClient.getSummary(null)
+  const url = new URL(String(mocks.fetchSessionWithTimeout.mock.calls[0][0]), 'https://example.test')
+  expect(url.pathname).toBe('/api/v1/trading-journal/summary')
+  expect(url.search).toBe('')
+  expect(summary).toMatchObject({ from: '2020-09-01T00:00:00Z', to: '2026-09-24T00:00:00Z' })
 })
 
 test('episode list uses the numeric page contract without summary dates', async () => {

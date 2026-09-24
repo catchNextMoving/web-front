@@ -97,7 +97,7 @@
 .periodHeading { display: flex; flex: 0 0 auto; align-items: center; }
 .periodHeading h2 { margin: 0; color: #edf5ff; font-size: 1.05rem; white-space: nowrap; }
 .periodControlsRow { display: flex; flex: 1 1 auto; align-items: end; gap: 10px; min-width: 0; }
-.periodPresets { display: grid; grid-template-columns: repeat(5, minmax(56px, 1fr)); flex: 0 1 350px; gap: 6px; }
+.periodPresets { display: grid; grid-template-columns: repeat(6, minmax(56px, 1fr)); flex: 0 1 420px; gap: 6px; }
 .periodPresets button { min-height: 38px; padding: 0 10px; border: 1px solid rgba(148, 196, 231, .22); border-radius: 10px; background: rgba(255, 255, 255, .025); color: #9bb0c5; cursor: pointer; font: inherit; font-size: .78rem; font-weight: 800; white-space: nowrap; }
 .periodPresets button:hover { border-color: rgba(125, 211, 252, .5); color: #e5f6ff; }
 .periodPresets button[aria-pressed='true'] { border-color: rgba(45, 212, 191, .54); background: rgba(45, 212, 191, .12); color: #ccfbf1; box-shadow: inset 0 0 0 1px rgba(45, 212, 191, .12); }

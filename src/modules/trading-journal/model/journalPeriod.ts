@@ -1,4 +1,4 @@
-export const journalSummaryPeriodPresets = ['1m', '3m', '6m', '1y', '3y'] as const
+export const journalSummaryPeriodPresets = ['1m', '3m', '6m', '1y', '3y', 'all'] as const
 
 export type JournalSummaryPeriodPreset = typeof journalSummaryPeriodPresets[number]
 
@@ -16,6 +16,7 @@ export function createPresetJournalSummaryPeriod(
   preset: JournalSummaryPeriodPreset,
   now = new Date(),
 ): JournalSummaryPeriod {
+  if (preset === 'all') return { from: '', preset, to: '' }
   const to = formatLocalCalendarDate(now)
   const exclusiveTo = addCalendarDays(to, 1)
   const months = { '1m': 1, '3m': 3, '6m': 6, '1y': 12, '3y': 36 }[preset]
@@ -26,6 +27,7 @@ export function readJournalSummaryPeriod(
   params: URLSearchParams,
   fallback: JournalSummaryPeriod,
 ): JournalSummaryPeriod {
+  if (params.get('summaryRange') === 'all') return { from: '', preset: 'all', to: '' }
   const requestedFrom = params.get('summaryFrom')
   const requestedTo = params.get('summaryTo')
   if (!requestedFrom || !requestedTo) return fallback

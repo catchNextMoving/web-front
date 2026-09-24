@@ -1,20 +1,20 @@
 import { useEffect, useState } from 'react'
 import { tradingJournalClient } from '../api/client.ts'
-import type { JournalSummary } from '../api/tradingJournal.ts'
+import type { JournalSummary, JournalSummaryRange } from '../api/tradingJournal.ts'
 import { isJournalAbort, journalRequestKey, type JournalLoadStatus } from './journalOverviewTypes.ts'
 
 export function useJournalSummary(
-  range: { fromEpochMs: number; toEpochMs: number },
+  range: JournalSummaryRange,
   reloadKey: number,
 ) {
-  const requestKey = journalRequestKey(reloadKey, range)
+  const requestKey = journalRequestKey(reloadKey, range ?? { preset: 'all' })
   const [result, setResult] = useState<{
     key: string; summary: JournalSummary | null; status: JournalLoadStatus
   }>({ key: '', summary: null, status: 'loading' })
 
   useEffect(() => {
     const controller = new AbortController()
-    void tradingJournalClient.getSummary(range.fromEpochMs, range.toEpochMs, controller.signal).then((summary) => {
+    void tradingJournalClient.getSummary(range, controller.signal).then((summary) => {
       if (!controller.signal.aborted) setResult({ key: requestKey, summary, status: 'success' })
     }).catch((error: unknown) => {
       if (!controller.signal.aborted && !isJournalAbort(error)) setResult({ key: requestKey, summary: null, status: 'error' })
