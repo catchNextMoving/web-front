@@ -5,7 +5,9 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import { AppHeader } from '../../src/modules/shell/components/AppHeader.tsx'
+import { ProductLandingSwitch } from '../../src/modules/shell/components/ProductLandingSwitch.tsx'
 import { createTranslator } from '../../src/app/i18n.ts'
+import { pageFromPath, pathFromPage } from '../../src/app/routes.ts'
 import type { AuthUser } from '../../src/modules/auth/api/auth.ts'
 
 afterEach(() => {
@@ -28,9 +30,30 @@ test('primary navigation follows the product order with a section divider', () =
   })
   const navigation = screen.getByRole('navigation', { name: 'Primary navigation' })
   expect(within(navigation).getAllByRole('link').map((link) => link.textContent)).toEqual([
-    '요금제', '차트', '커뮤니티', '매매일지', '작업실',
+    '요금제', '차트', '커뮤니티', '매매일지', '차트 검색',
   ])
-  expect(navigation.textContent).toBe('요금제차트커뮤니티|매매일지작업실')
+  expect(navigation.textContent).toBe('요금제차트커뮤니티|매매일지차트 검색')
+  expect(within(navigation).getByRole('link', { name: '차트 검색' }).getAttribute('href')).toBe('/workspace')
+  expect(within(navigation).getByRole('link', { name: '매매일지' }).getAttribute('href')).toBe('/trading-journal')
+})
+
+test('landing switch changes the public landing while the header keeps the working journal route', () => {
+  expect(pageFromPath('/')).toBe('journalLanding')
+  expect(pageFromPath('/chart-search')).toBe('home')
+  expect(pageFromPath('/trading-journal/intro')).toBe('journalLanding')
+  expect(pageFromPath('/trading-journal')).toBe('tradingJournal')
+  expect(pathFromPage('home')).toBe('/chart-search')
+  expect(pathFromPage('journalLanding')).toBe('/')
+
+  const t = createTranslator('ko')
+  const { rerender } = render(<MemoryRouter><ProductLandingSwitch active="tradingJournal" t={t} /></MemoryRouter>)
+  const switcher = screen.getByRole('navigation', { name: '서비스 둘러보기' })
+  expect(within(switcher).getByRole('link', { name: '차트 검색' }).getAttribute('href')).toBe('/chart-search')
+  expect(within(switcher).getByRole('link', { name: '매매일지' }).getAttribute('href')).toBe('/')
+  expect(within(switcher).getByRole('link', { name: '매매일지' }).getAttribute('aria-current')).toBe('page')
+
+  rerender(<MemoryRouter><ProductLandingSwitch active="chartSearch" t={t} /></MemoryRouter>)
+  expect(within(switcher).getByRole('link', { name: '차트 검색' }).getAttribute('aria-current')).toBe('page')
 })
 
 test('mobile menu focuses its controls and Escape returns focus to the trigger', async () => {

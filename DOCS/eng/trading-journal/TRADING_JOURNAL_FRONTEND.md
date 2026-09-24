@@ -11,11 +11,13 @@ Use `VITE_TRADING_JOURNAL_FIXTURES=true` only to exercise the flow without the b
 
 ## Routes and ownership
 
+- `/`: public journal landing with illustrative capital-flow/trade-count graphics and example product screens; CTA opens `/trading-journal`
+- `/trading-journal/intro`: former introduction URL, redirected to `/`
 - `/trading-journal`: connection/sync, retention limits, period summary, annual trade calendar, compact/detailed position lists, symbol P&L, ledger, and wallet pages
 - `/trading-journal/:episodeId`: important/hidden state, memo, order-based action navigator, and one shared selected-action chart
 - `src/modules/trading-journal/api`: confirmed wire DTOs, adapter, HTTP/fixture clients
 - `src/modules/trading-journal/model`: separate connection/sync, summary, position/hidden-group, and ledger/wallet hooks with mutations
-- `src/modules/trading-journal/components`: candle/cumulative charts and responsive styles
+- `src/modules/trading-journal/components`: candle/cumulative charts, landing illustrations, and responsive styles
 - `src/modules/trading-journal/pages`: route composition and URL state
 
 The overview's market tabs currently keep Futures selected and show Spot as disabled and coming soon. Connection, summary, calendar, and lists all remain under the Futures panel; there is no Spot API request or URL state yet. A localized notice explains that only futures trade history is currently available.

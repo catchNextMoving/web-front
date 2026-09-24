@@ -421,7 +421,15 @@ See the [trading journal admin entitlement contract](../admin/TRADING_JOURNAL_EN
 
 See the [batch dashboard guide (Korean)](../../ko/admin/binance-batch-dashboard_ko.md) for the detailed contract.
 
-## Home landing navigation
+## Public landing navigation
+
+- The public root (`/`) shows the trading-journal landing. The existing chart-search landing lives at `/chart-search`. The `Explore the service` switch at the top of both pages connects them.
+- The shared header's Journal link still opens the working journal (`/trading-journal`). Its former Workspace link is only renamed to Chart search and keeps its `/workspace` destination and unauthenticated prompt.
+- The former introduction URL (`/trading-journal/intro`) redirects to `/`. Landing calls to action open the working journal, where unauthenticated visitors see the existing login prompt.
+- The journal landing presents capital flow and Futures wallet inflows/outflows, daily trade counts, position summaries, and chart-based review from first entry through final exit. The capital chart and calendar are illustrative; the position and detail images show example product screens.
+- The capital chart uses green plus circles for inflows and red minus circles for outflows. The calendar shows numeric trade counts, with green for profit days and red for loss days. The hero dashboard and example figures are not live account data.
+
+## Chart-search landing navigation
 
 The hero link scrolls and focuses the start of the story. The final CTA returns to the upload input while preserving the selected file and does not start a search.
 

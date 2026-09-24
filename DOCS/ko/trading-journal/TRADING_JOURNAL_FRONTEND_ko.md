@@ -11,11 +11,13 @@
 
 ## 경로와 소유권
 
+- `/`: 공개 매매일지 랜딩. 기능 설명용 자금 차트·거래 횟수 달력과 실제 화면 예시를 보여주며 CTA는 `/trading-journal`로 이동
+- `/trading-journal/intro`: 이전 소개 주소로, `/`로 리다이렉트
 - `/trading-journal`: 연결·동기화, 매매일지 등급·보존 한도, 기간 요약, 연간 거래 캘린더, 중요/숨김 상태가 적용된 포지션 간편/상세 목록, 심볼 손익·원장 이벤트·실제 입출금 목록
 - `/trading-journal/:episodeId`: 중요/숨김 상태, 메모, order 기반 action navigator, 선택 action 공용 차트
 - `src/modules/trading-journal/api`: 확정 wire DTO, adapter, HTTP/fixture client
 - `src/modules/trading-journal/model`: 연결·동기화, 기간 요약, 포지션·숨김 그룹, 원장·입출금 조회 훅과 mutation
-- `src/modules/trading-journal/components`: 캔들·누적 변화 차트와 반응형 스타일
+- `src/modules/trading-journal/components`: 캔들·누적 변화 차트, 랜딩 예시 그래픽과 반응형 스타일
 - `src/modules/trading-journal/pages`: 라우트 조합과 URL 상태
 
 매매일지 개요 상단의 거래 유형 탭은 현재 `선물`만 선택되며 `현물`은 준비 중으로 비활성화한다. 연결·요약·캘린더·목록은 모두 선물 탭에 속하고, 현물 API 요청이나 URL 상태는 아직 만들지 않는다. 한국어·영어로 현재 선물 거래내역만 이용 가능하다는 안내를 표시한다.
