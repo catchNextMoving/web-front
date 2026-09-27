@@ -58,7 +58,7 @@ Route props are grouped by responsibility:
 - `homeSearch`: home upload/search-start state and handlers
 - `workspace`: workspace thread/message/search-composer state and handlers
 
-The chart-search landing `HomePage` is statically used at `/chart-search`. The initial `/` route renders `TradingJournalLandingPage` through `React.lazy()` and `Suspense`, as do `AccountPage`, `LegalPage`, `MarketChartPage`, `PricingPage`, and `WorkspacePage`. `ProductLandingSwitch` connects the two public landings; the shared header's Journal link still opens the working `/trading-journal` screen.
+The chart-search landing `HomePage` is statically used at the root (`/`). `TradingJournalLandingPage` at `/trading-journal/intro` renders through `React.lazy()` and `Suspense`, as do `AccountPage`, `LegalPage`, `MarketChartPage`, `PricingPage`, and `WorkspacePage`. The former `/chart-search` path redirects to `/`. Text links in `ProductLandingSwitch` connect the two public landings; the shared header's Journal link still opens the working `/trading-journal` screen.
 
 ### `src/app/routes.ts`
 Maps between the shared `Page` type and URL paths.
@@ -87,9 +87,9 @@ export type Page =
 ```
 
 Current route mapping:
-- `/` -> `journalLanding`
-- `/chart-search` -> `home`
-- `/trading-journal/intro` -> redirects to `/`
+- `/` -> `home`
+- `/chart-search` -> redirects to `/`
+- `/trading-journal/intro` -> `journalLanding`
 - `/trading-journal` -> `tradingJournal`
 - `/workspace` -> `workspace`
 - `/account` -> `account`

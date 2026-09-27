@@ -1,12 +1,12 @@
 import type { Page } from '../shared/types'
 
 export function pageFromPath(pathname: string): Page {
-  if (pathname === '/' || pathname === '/trading-journal/intro') {
-    return 'journalLanding'
+  if (pathname === '/' || pathname === '/chart-search') {
+    return 'home'
   }
 
-  if (pathname === '/chart-search') {
-    return 'home'
+  if (pathname === '/trading-journal/intro') {
+    return 'journalLanding'
   }
 
   if (pathname === '/admin/batch/binance') {
@@ -69,16 +69,16 @@ export function pageFromPath(pathname: string): Page {
     return 'authCallback'
   }
 
-  return 'journalLanding'
+  return 'home'
 }
 
 export function pathFromPage(page: Page) {
   if (page === 'home') {
-    return '/chart-search'
+    return '/'
   }
 
   if (page === 'journalLanding') {
-    return '/'
+    return '/trading-journal/intro'
   }
 
   if (page === 'adminBatch') {

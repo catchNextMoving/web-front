@@ -15,13 +15,26 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function renderHeader(user: AuthUser | null = null) {
+function renderHeader(user: AuthUser | null = null, path = '/') {
   const handlers = { onGoogleLogin: vi.fn(), onLocaleChange: vi.fn(), onLogout: vi.fn(), onWorkspaceClick: vi.fn() }
-  render(<MemoryRouter>
+  render(<MemoryRouter initialEntries={[path]}>
     <AppHeader {...handlers} grafanaUrl="https://monitoring.example.com" locale="ko" t={createTranslator('ko')} user={user} />
   </MemoryRouter>)
   return handlers
 }
+
+test('journal header link is active only in the working journal, not on its landing', () => {
+  renderHeader(null, '/trading-journal/intro')
+  const landingLink = within(screen.getByRole('navigation', { name: 'Primary navigation' }))
+    .getByRole('link', { name: '매매일지' })
+  expect(landingLink.getAttribute('aria-current')).toBeNull()
+
+  cleanup()
+  renderHeader(null, '/trading-journal')
+  const journalLink = within(screen.getByRole('navigation', { name: 'Primary navigation' }))
+    .getByRole('link', { name: '매매일지' })
+  expect(journalLink.getAttribute('aria-current')).toBe('page')
+})
 
 test('primary navigation follows the product order with a section divider', () => {
   renderHeader({
@@ -30,30 +43,32 @@ test('primary navigation follows the product order with a section divider', () =
   })
   const navigation = screen.getByRole('navigation', { name: 'Primary navigation' })
   expect(within(navigation).getAllByRole('link').map((link) => link.textContent)).toEqual([
-    '요금제', '차트', '커뮤니티', '매매일지', '차트 검색',
+    '요금제', '차트', '커뮤니티', '차트 검색', '매매일지',
   ])
-  expect(navigation.textContent).toBe('요금제차트커뮤니티|매매일지차트 검색')
+  expect(navigation.textContent).toBe('요금제차트커뮤니티|차트 검색매매일지')
   expect(within(navigation).getByRole('link', { name: '차트 검색' }).getAttribute('href')).toBe('/workspace')
   expect(within(navigation).getByRole('link', { name: '매매일지' }).getAttribute('href')).toBe('/trading-journal')
 })
 
 test('landing switch changes the public landing while the header keeps the working journal route', () => {
-  expect(pageFromPath('/')).toBe('journalLanding')
+  expect(pageFromPath('/')).toBe('home')
   expect(pageFromPath('/chart-search')).toBe('home')
   expect(pageFromPath('/trading-journal/intro')).toBe('journalLanding')
   expect(pageFromPath('/trading-journal')).toBe('tradingJournal')
-  expect(pathFromPage('home')).toBe('/chart-search')
-  expect(pathFromPage('journalLanding')).toBe('/')
+  expect(pathFromPage('home')).toBe('/')
+  expect(pathFromPage('journalLanding')).toBe('/trading-journal/intro')
 
   const t = createTranslator('ko')
   const { rerender } = render(<MemoryRouter><ProductLandingSwitch active="tradingJournal" t={t} /></MemoryRouter>)
   const switcher = screen.getByRole('navigation', { name: '서비스 둘러보기' })
-  expect(within(switcher).getByRole('link', { name: '차트 검색' }).getAttribute('href')).toBe('/chart-search')
-  expect(within(switcher).getByRole('link', { name: '매매일지' }).getAttribute('href')).toBe('/')
+  expect(within(switcher).getByRole('link', { name: '차트 검색' }).getAttribute('href')).toBe('/')
+  expect(within(switcher).getByRole('link', { name: '매매일지' }).getAttribute('href')).toBe('/trading-journal/intro')
   expect(within(switcher).getByRole('link', { name: '매매일지' }).getAttribute('aria-current')).toBe('page')
+  expect(within(switcher).getByRole('link', { name: '매매일지' }).className).not.toBe('')
 
   rerender(<MemoryRouter><ProductLandingSwitch active="chartSearch" t={t} /></MemoryRouter>)
   expect(within(switcher).getByRole('link', { name: '차트 검색' }).getAttribute('aria-current')).toBe('page')
+  expect(within(switcher).getByRole('link', { name: '차트 검색' }).className).not.toBe('')
 })
 
 test('mobile menu focuses its controls and Escape returns focus to the trigger', async () => {

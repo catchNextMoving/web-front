@@ -275,14 +275,14 @@ export function AppRoutes({
   return (
     <Suspense fallback={<RouteLoadingPage t={chrome.t} />}>
       <Routes>
-        <Route path="/" element={<TradingJournalLandingPage {...chrome} />} />
+        <Route path="/" element={homePage} />
         <Route path="/account" element={accountPage} />
         <Route path="/admin" element={adminPage} />
         <Route path="/admin/users" element={adminUsersPage} />
         <Route path="/admin/batch/binance" element={adminBatchPage} />
         <Route path="/auth/callback" element={<AuthCallbackPage t={chrome.t} />} />
         <Route path="/charts" element={marketChartPage} />
-        <Route path="/chart-search" element={homePage} />
+        <Route path="/chart-search" element={<Navigate replace to="/" />} />
         <Route path="/community" element={<Navigate replace to="/community/free" />} />
         <Route path="/community/:category" element={communityBoardPage} />
         <Route path="/community/:category/write" element={communityWritePage} />
@@ -294,7 +294,7 @@ export function AppRoutes({
         <Route path="/legal" element={legalPage('legal')} />
         <Route path="/terms" element={legalPage('terms')} />
         <Route path="/trading-journal" element={tradingJournalPage} />
-        <Route path="/trading-journal/intro" element={<Navigate replace to="/" />} />
+        <Route path="/trading-journal/intro" element={<TradingJournalLandingPage {...chrome} />} />
         <Route path="/trading-journal/:episodeId" element={tradingJournalDetailPage} />
         <Route path="/privacy" element={legalPage('privacy')} />
         <Route path="/refund-policy" element={legalPage('refundPolicy')} />

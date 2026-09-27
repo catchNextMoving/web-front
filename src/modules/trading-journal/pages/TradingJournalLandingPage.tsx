@@ -5,6 +5,7 @@ import type { Locale } from '../../../shared/i18n/schema'
 import type { Translator } from '../../../shared/types'
 import { CapitalFlowIllustration, TradeCalendarIllustration } from '../components/JournalLandingIllustrations'
 import { sampleJournalTradeCount } from '../components/JournalLandingSample'
+import { ActionTimelinePreview, PositionReviewPreview } from '../components/JournalLandingTradePreview'
 import styles from './TradingJournalLandingPage.module.css'
 
 type TradingJournalLandingPageProps = {
@@ -61,11 +62,6 @@ export function TradingJournalLandingPage(props: TradingJournalLandingPageProps)
                 </svg>
                 <div className={styles.heroChartDates}><span>07.05</span><span>09.26</span></div>
               </div>
-              <div className={styles.heroPreviewTrade}>
-                <span><i />{t('journal.landing.hero.previewPosition')} <b>BNBUSDT</b></span>
-                <strong>+0.91 USDT</strong>
-              </div>
-              <p className={styles.heroPreviewNote}>{t('journal.landing.hero.previewNote')}</p>
             </div>
           </section>
 
@@ -85,7 +81,6 @@ export function TradingJournalLandingPage(props: TradingJournalLandingPageProps)
                 <TradeCalendarIllustration t={t} />
               </article>
             </div>
-            <p className={styles.exampleNote}>{t('journal.landing.example')}</p>
           </section>
 
           <section className={styles.feature} aria-labelledby="journal-position-title">
@@ -95,10 +90,7 @@ export function TradingJournalLandingPage(props: TradingJournalLandingPageProps)
               <p>{t('journal.landing.position.body')}</p>
               <p className={styles.featureDetail}>{t('journal.landing.position.detail')}</p>
             </div>
-            <figure className={styles.screenshot}>
-              <img src="/images/trading-journal/position-preview.png" alt={t('journal.landing.position.imageAlt')} width="1501" height="552" loading="lazy" decoding="async" />
-              <figcaption><span>{t('journal.landing.example')}</span><a href="/images/trading-journal/position-preview.png" target="_blank" rel="noopener noreferrer">{t('journal.landing.viewImage')}</a></figcaption>
-            </figure>
+            <PositionReviewPreview locale={props.locale} t={t} />
           </section>
 
           <section className={`${styles.feature} ${styles.timelineFeature}`} aria-labelledby="journal-timeline-title">
@@ -108,10 +100,7 @@ export function TradingJournalLandingPage(props: TradingJournalLandingPageProps)
               <p>{t('journal.landing.timeline.body')}</p>
               <p className={styles.featureDetail}>{t('journal.landing.timeline.detail')}</p>
             </div>
-            <figure className={styles.screenshot}>
-              <img src="/images/trading-journal/action-timeline.png" alt={t('journal.landing.timeline.imageAlt')} width="1600" height="874" loading="lazy" decoding="async" />
-              <figcaption><span>{t('journal.landing.example')}</span><a href="/images/trading-journal/action-timeline.png" target="_blank" rel="noopener noreferrer">{t('journal.landing.viewImage')}</a></figcaption>
-            </figure>
+            <ActionTimelinePreview locale={props.locale} t={t} />
           </section>
 
           <section className={styles.closing} aria-labelledby="journal-close-title">

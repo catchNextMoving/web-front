@@ -11,14 +11,17 @@
 
 ## 경로와 소유권
 
-- `/`: 공개 매매일지 랜딩. 기능 설명용 자금 차트·거래 횟수 달력과 실제 화면 예시를 보여주며 CTA는 `/trading-journal`로 이동
-- `/trading-journal/intro`: 이전 소개 주소로, `/`로 리다이렉트
+- `/`: 차트 검색 공개 랜딩
+- `/chart-search`: `/`로 리다이렉트
+- `/trading-journal/intro`: 공개 매매일지 랜딩. 자금 차트·거래 횟수 달력과 ETH·BTC 실제 1시간봉 위 가상 거래 시나리오를 보여주며 CTA는 `/trading-journal`로 이동
 - `/trading-journal`: 연결·동기화, 매매일지 등급·보존 한도, 기간 요약, 연간 거래 캘린더, 중요/숨김 상태가 적용된 포지션 간편/상세 목록, 심볼 손익·원장 이벤트·실제 입출금 목록
 - `/trading-journal/:episodeId`: 중요/숨김 상태, 메모, order 기반 action navigator, 선택 action 공용 차트
 - `src/modules/trading-journal/api`: 확정 wire DTO, adapter, HTTP/fixture client
 - `src/modules/trading-journal/model`: 연결·동기화, 기간 요약, 포지션·숨김 그룹, 원장·입출금 조회 훅과 mutation
-- `src/modules/trading-journal/components`: 캔들·누적 변화 차트, 랜딩 예시 그래픽과 반응형 스타일
+- `src/modules/trading-journal/components`: 캔들·누적 변화 차트, 랜딩 그래픽과 Binance 봉 기반 가상 거래 UI 및 반응형 스타일
 - `src/modules/trading-journal/pages`: 라우트 조합과 URL 상태
+
+랜딩의 ETHUSDT·BTCUSDT 캔들은 Binance USDⓈ-M `/fapi/v1/klines`에서 2026-09-22~24의 마감된 1시간봉을 받아 정적 데이터로 보관한다. 진입·추가 진입·전체 종료는 선택한 봉의 종가와 마감 시각에 가상 체결을 배치한 시나리오이며, 수량·손익도 가상이다. 예시 수수료는 고정 0.04%로 계산한다. 런타임에 Binance API를 호출하거나 실제 계정 거래를 표시하지 않는다.
 
 매매일지 개요 상단의 거래 유형 탭은 현재 `선물`만 선택되며 `현물`은 준비 중으로 비활성화한다. 연결·요약·캘린더·목록은 모두 선물 탭에 속하고, 현물 API 요청이나 URL 상태는 아직 만들지 않는다. 한국어·영어로 현재 선물 거래내역만 이용 가능하다는 안내를 표시한다.
 
