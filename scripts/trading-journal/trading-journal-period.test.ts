@@ -7,7 +7,7 @@ import {
   validateJournalSummaryPeriod,
 } from '../../src/modules/trading-journal/model/journalPeriod.ts'
 import { historyDateToEpochRange, isValidHistoryDate } from '../../src/modules/trading-journal/model/historyDate.ts'
-import { getJournalPageNumbers, readJournalPage } from '../../src/modules/trading-journal/model/journalPagination.ts'
+import { getJournalPageGroupTargets, getJournalPageNumbers, readJournalPage } from '../../src/modules/trading-journal/model/journalPagination.ts'
 import {
   aggregateHiddenEpisodeCounts,
   groupsWithHiddenCounts,
@@ -150,6 +150,16 @@ describe('trading journal period contract', () => {
     expect(getJournalPageNumbers(11, 21)).toEqual([11, 12, 13, 14, 15, 16, 17, 18, 19, 20])
     expect(readJournalPage('11')).toBe(11)
     expect(readJournalPage('0')).toBe(1)
+  })
+
+  test.each([
+    [12, 110, 1, 21],
+    [18, 110, 1, 21],
+    [10, 110, null, 11],
+    [101, 110, 91, null],
+    [23, 25, 11, null],
+  ])('jumps from page %i to adjacent 10-page groups', (current, total, previous, next) => {
+    expect(getJournalPageGroupTargets(current, total)).toEqual({ previous, next })
   })
 
   test('groups openedAt and hidden counts by the same Asia/Seoul calendar date', () => {

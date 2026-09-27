@@ -137,7 +137,7 @@ export function JournalEpisodeList({ currentPage, episodeMode, feedback, groupBy
         </div> : null}
       </section>
     })}</div>
-    <JournalPagination ariaLabel={t('journal.pagination.label')} currentPage={currentPage}
+    <JournalPagination ariaLabel={t('journal.pagination.label')} currentPage={currentPage} groupNavigation
       onPageChange={onPageChange} t={t} totalPages={page?.totalPages ?? 0} />
   </>
 }

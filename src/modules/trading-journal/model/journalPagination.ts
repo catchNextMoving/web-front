@@ -14,6 +14,16 @@ export function getJournalPageNumbers(currentPage: number, totalPages: number) {
   return Array.from({ length: end - start + 1 }, (_, index) => start + index)
 }
 
+export function getJournalPageGroupTargets(currentPage: number, totalPages: number) {
+  const [start] = getJournalPageNumbers(currentPage, totalPages)
+  if (start === undefined) return { previous: null, next: null }
+  const next = start + journalPageGroupSize
+  return {
+    previous: start > 1 ? start - journalPageGroupSize : null,
+    next: next <= totalPages ? next : null,
+  }
+}
+
 export function getLastValidJournalPage(totalPages: number) {
   return Math.max(1, totalPages)
 }
