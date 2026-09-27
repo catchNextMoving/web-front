@@ -73,8 +73,8 @@ export function AppHeader({
           {t('nav.community')}
         </RouterNavLink>
         <span aria-hidden="true" className={styles.navDivider}>|</span>
-        <RouterNavLink to="/trading-journal">{t('nav.tradingJournal')}</RouterNavLink>
         <RouterNavLink onClick={handleWorkspaceClick} to="/workspace">{t('nav.analysis')}</RouterNavLink>
+        <RouterNavLink end to="/trading-journal">{t('nav.tradingJournal')}</RouterNavLink>
       </nav>
       <div className={styles.desktopActions}>
         <HeaderActions grafanaUrl={grafanaUrl} locale={locale} onGoogleLogin={onGoogleLogin}

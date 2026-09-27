@@ -10,11 +10,11 @@ export function ProductLandingSwitch({ active, t }: { active: ProductLanding; t:
       <span className={styles.label}>{t('landing.switch.label')}</span>
       <div className={styles.links}>
         <Link aria-current={active === 'chartSearch' ? 'page' : undefined}
-          className={active === 'chartSearch' ? styles.active : undefined} to="/chart-search">
+          className={active === 'chartSearch' ? styles.active : undefined} to="/">
           {t('nav.analysis')}
         </Link>
         <Link aria-current={active === 'tradingJournal' ? 'page' : undefined}
-          className={active === 'tradingJournal' ? styles.active : undefined} to="/">
+          className={active === 'tradingJournal' ? styles.active : undefined} to="/trading-journal/intro">
           {t('nav.tradingJournal')}
         </Link>
       </div>

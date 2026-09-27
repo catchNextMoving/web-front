@@ -8,7 +8,7 @@
   overflow: hidden;
 }
 .shell { margin: 0 auto; max-width: 1500px; padding: 18px 0 46px; width: min(1500px, calc(100% - 80px)); }
-.hero { align-items: center; display: grid; gap: clamp(32px, 5vw, 90px); grid-template-columns: minmax(0, 1.08fr) minmax(350px, .92fr); min-height: min(770px, calc(100svh - 85px)); padding: 86px 0 112px; }
+.hero { align-items: start; display: grid; gap: clamp(32px, 5vw, 90px); grid-template-columns: minmax(0, 1.08fr) minmax(350px, .92fr); min-height: min(770px, calc(100svh - 85px)); padding: 40px 0 112px; }
 .heroCopy { max-width: 730px; }
 .eyebrow { color: #6ee9d7; font-size: .78rem; font-weight: 850; letter-spacing: .16em; margin: 0 0 22px; }
 .hero h1,
@@ -29,7 +29,7 @@
 .primaryLink:focus-visible,
 .secondaryLink:focus-visible { outline: 3px solid #d0fff6; outline-offset: 3px; }
 .scope { color: #8ca9ba; font-size: .85rem; margin: 19px 0 0; }
-.heroVisual { background: radial-gradient(circle at 85% 5%, rgba(78, 195, 190, .11), transparent 45%), linear-gradient(155deg, #102b3a, #081b29 68%); border: 1px solid rgba(127, 223, 218, .2); border-radius: 24px; box-shadow: 0 38px 90px rgba(0,0,0,.27); display: flex; flex-direction: column; gap: 18px; min-height: 520px; padding: 25px; position: relative; }
+.heroVisual { background: radial-gradient(circle at 85% 5%, rgba(78, 195, 190, .11), transparent 45%), linear-gradient(155deg, #102b3a, #081b29 68%); border: 1px solid rgba(127, 223, 218, .2); border-radius: 24px; box-shadow: 0 38px 90px rgba(0,0,0,.27); display: flex; flex-direction: column; gap: 18px; min-height: 455px; padding: 25px; position: relative; }
 .heroVisualTop { color: #76b3bd; display: flex; font-size: .7rem; font-weight: 900; justify-content: space-between; letter-spacing: .16em; }
 .heroPreviewHeading { display: grid; gap: 5px; margin-top: 9px; }
 .heroPreviewHeading span { color: #78c7c7; font-size: .75rem; font-weight: 800; }
@@ -50,12 +50,6 @@
 .heroDeposit path,
 .heroWithdrawal path { fill: none; stroke: #082032; stroke-linecap: round; stroke-width: 2; vector-effect: non-scaling-stroke; }
 .heroChartDates { color: #7599aa; display: flex; font-size: .65rem; font-variant-numeric: tabular-nums; justify-content: space-between; }
-.heroPreviewTrade { align-items: center; background: rgba(145, 207, 220, .07); border: 1px solid rgba(145, 207, 220, .14); border-radius: 11px; display: flex; gap: 8px; justify-content: space-between; min-height: 53px; padding: 9px 13px; }
-.heroPreviewTrade span { align-items: center; color: #9db8c6; display: flex; flex-wrap: wrap; font-size: .75rem; gap: 6px; }
-.heroPreviewTrade i { background: #69e7d4; border-radius: 50%; height: 7px; width: 7px; }
-.heroPreviewTrade b { color: #ebfaff; }
-.heroPreviewTrade strong { color: #7cead8; font-size: .88rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.heroPreviewNote { color: #7295a5; font-size: .66rem; margin: -6px 0 0; text-align: right; }
 .overview { border-top: 1px solid rgba(139, 199, 215, .15); padding: 115px 0 145px; scroll-margin-top: 28px; }
 .sectionIntro { margin-bottom: 48px; max-width: 800px; }
 .sectionIntro h2,
@@ -71,16 +65,10 @@
 .cardIndex { color: #6fe4d4; font-size: .75rem; font-weight: 900; letter-spacing: .12em; }
 .cardText h3 { color: #f2fbff; font-size: clamp(1.35rem, 2.15vw, 2rem); letter-spacing: -.035em; margin: 9px 0; }
 .cardText p { color: #a9bfcd; line-height: 1.7; margin: 0; word-break: keep-all; }
-.exampleNote { color: #7d9aab; font-size: .8rem; margin: 18px 4px 0; text-align: right; }
 .feature { border-top: 1px solid rgba(139, 199, 215, .15); display: grid; gap: 42px; grid-template-columns: minmax(0, 1fr); padding: 128px 0; }
 .featureCopy { max-width: 850px; }
 .featureCopy > p:not(.eyebrow) { margin: 27px 0 0; }
 .featureCopy .featureDetail { border-left: 2px solid #57d3c4; color: #79a8b8; font-size: .91rem; margin-top: 29px; padding-left: 16px; }
-.screenshot { align-self: center; background: #0b1b29; border: 1px solid rgba(153, 216, 224, .2); border-radius: 19px; box-shadow: 0 28px 75px rgba(0,0,0,.29); margin: 0; min-width: 0; overflow: hidden; padding: 12px; }
-.screenshot img { border-radius: 10px; display: block; height: auto; width: 100%; }
-.screenshot figcaption { align-items: center; color: #8fa9b8; display: flex; flex-wrap: wrap; font-size: .75rem; gap: 8px 16px; justify-content: space-between; padding: 12px 4px 2px; }
-.screenshot figcaption a { color: #8fe9dc; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
-.screenshot figcaption a:focus-visible { outline: 2px solid #8fe9dc; outline-offset: 3px; }
 .timelineFeature .featureCopy { max-width: 960px; }
 .closing { background: radial-gradient(circle at 50% 0, rgba(79, 210, 192, .16), transparent 50%), #0b2632; border: 1px solid rgba(125, 231, 210, .21); border-radius: 26px; margin: 20px 0 110px; padding: clamp(45px, 6vw, 90px) 24px; text-align: center; }
 .closing > p:not(.eyebrow) { margin: 23px auto 32px; max-width: 600px; }
@@ -92,9 +80,17 @@
   .timelineFeature { padding: 90px 0; }
 }
 
+@media (max-width: 1120px) {
+  .hero { padding-top: 42px; }
+}
+
+@media (max-width: 780px) {
+  .hero { padding-top: 35px; }
+}
+
 @media (max-width: 750px) {
   .shell { width: min(100% - 36px, 560px); }
-  .hero { grid-template-columns: 1fr; min-height: 0; padding: 72px 0 95px; }
+  .hero { grid-template-columns: 1fr; min-height: 0; padding: 35px 0 95px; }
   .heroVisual { margin: 0 auto; max-width: 510px; width: 100%; }
   .overview { padding: 86px 0 100px; }
   .overviewGrid { grid-template-columns: 1fr; }
@@ -109,14 +105,12 @@
   .heroActions { align-items: stretch; flex-direction: column; }
   .primaryLink,
   .secondaryLink { justify-content: center; }
-  .heroVisual { gap: 12px; min-height: 430px; padding: 17px; }
+  .heroVisual { gap: 12px; min-height: 390px; padding: 17px; }
   .heroPreviewHeading { margin-top: 0; }
   .heroPreviewMetrics > div { padding: 10px; }
   .heroPreviewMetrics strong { font-size: 1rem; }
   .heroPreviewChart { min-height: 130px; }
   .heroPreviewChart svg { min-height: 103px; }
-  .screenshot { padding: 5px; }
-  .screenshot figcaption { padding: 10px 8px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

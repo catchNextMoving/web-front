@@ -11,14 +11,17 @@ Use `VITE_TRADING_JOURNAL_FIXTURES=true` only to exercise the flow without the b
 
 ## Routes and ownership
 
-- `/`: public journal landing with illustrative capital-flow/trade-count graphics and example product screens; CTA opens `/trading-journal`
-- `/trading-journal/intro`: former introduction URL, redirected to `/`
+- `/`: public chart-search landing
+- `/chart-search`: redirects to `/`
+- `/trading-journal/intro`: public journal landing with capital-flow/trade-count graphics and hypothetical trade scenarios over actual ETH and BTC hourly candles; CTA opens `/trading-journal`
 - `/trading-journal`: connection/sync, retention limits, period summary, annual trade calendar, compact/detailed position lists, symbol P&L, ledger, and wallet pages
 - `/trading-journal/:episodeId`: important/hidden state, memo, order-based action navigator, and one shared selected-action chart
 - `src/modules/trading-journal/api`: confirmed wire DTOs, adapter, HTTP/fixture clients
 - `src/modules/trading-journal/model`: separate connection/sync, summary, position/hidden-group, and ledger/wallet hooks with mutations
-- `src/modules/trading-journal/components`: candle/cumulative charts, landing illustrations, and responsive styles
+- `src/modules/trading-journal/components`: candle/cumulative charts, landing illustrations, Binance-candle hypothetical trade UI, and responsive styles
 - `src/modules/trading-journal/pages`: route composition and URL state
+
+The landing stores 2026-09-22–24 closed ETHUSDT and BTCUSDT hourly candles from Binance USDⓈ-M `/fapi/v1/klines` as static data. Entry, scale-in, and final-exit markers use the selected candles' closing prices and times as hypothetical fills; quantities and P&L are also hypothetical. Sample fees use a fixed 0.04% rate. The landing makes no runtime Binance request and shows no account trades.
 
 The overview's market tabs currently keep Futures selected and show Spot as disabled and coming soon. Connection, summary, calendar, and lists all remain under the Futures panel; there is no Spot API request or URL state yet. A localized notice explains that only futures trade history is currently available.
 
