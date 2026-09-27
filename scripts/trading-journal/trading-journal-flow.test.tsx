@@ -228,6 +228,8 @@ test('overview keeps server filters and loads the preceding numeric boundary for
     ...expectedHistoryRange, page: 1, symbol: 'BTCUSDT', includePreview: true,
   })
   api.getEpisodes.mockClear()
+  expect(screen.getByRole('button', { name: '첫 페이지' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: '마지막 페이지' })).toBeTruthy()
   await visitor.click(screen.getByRole('button', { name: '2페이지' }))
   await waitFor(() => expect(api.getEpisodes).toHaveBeenCalledTimes(2))
   expect(api.getEpisodes).toHaveBeenCalledWith(expect.objectContaining({ page: 2, size: 10 }), expect.any(AbortSignal))
