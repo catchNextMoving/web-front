@@ -50,7 +50,6 @@ export function useTradingJournalDetail(id: string) {
         hidden: result.hidden,
         important: result.important,
       } : current)
-      setEpisodeMutationFeedback('success')
       return true
     } catch (error) {
       setDetail((current) => current ? { ...current, ...previous } : current)

@@ -343,6 +343,8 @@
 
 .detailHero { display: grid; gap: 20px; padding: 24px; }
 .detailTopline { display: flex; justify-content: space-between; gap: 18px; align-items: start; }
+.detailStatusRow { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.detailStatusRow .eyebrow { margin: 0; }
 .detailTopline h1 { margin: 6px 0 0; color: #edf5ff; font-size: clamp(1.8rem, 4vw, 2.8rem); }
 .detailFlags { display: grid; justify-items: end; gap: 8px; }
 .detailFlags .episodeFlagActions { position: static; }
@@ -360,15 +362,21 @@
 .timelineHeader h2 { margin: 0; color: #edf5ff; }
 .timelineHeader span { color: #6f849a; font-size: .8rem; }
 .eventList { display: grid; gap: 18px; }
-.actionNavigator { display: flex; gap: 8px; padding: 3px 2px 8px; overflow-x: auto; scrollbar-width: thin; }
+.actionNavigator { overflow-x: auto; overflow-y: hidden; padding: 14px 2px 8px; scrollbar-width: thin; }
 .actionNavigator::-webkit-scrollbar { height: 6px; }
 .actionNavigator::-webkit-scrollbar-track { background: rgba(148, 196, 231, .05); border-radius: 999px; }
 .actionNavigator::-webkit-scrollbar-thumb { background: rgba(94, 234, 212, .3); border-radius: 999px; }
-.actionNavigator button { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 8px; min-height: 42px; padding: 0 14px 0 8px; border: 1px solid rgba(148, 196, 231, .18); border-radius: 12px; background: rgba(255, 255, 255, .025); color: #91a6bb; cursor: pointer; font: inherit; font-size: .82rem; font-weight: 800; }
-.actionNavigator button > span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: rgba(148, 196, 231, .09); color: #8fb5cf; font-size: .7rem; }
-.actionNavigator button:hover { border-color: rgba(125, 211, 252, .42); color: #e2f5ff; }
-.actionNavigator button[aria-pressed='true'] { border-color: rgba(45, 212, 191, .5); background: linear-gradient(135deg, rgba(45, 212, 191, .13), rgba(56, 189, 248, .08)); color: #eafffb; box-shadow: inset 0 0 0 1px rgba(45, 212, 191, .1); }
-.actionNavigator button[aria-pressed='true'] > span { background: #2dd4bf; color: #04111d; }
+.actionTrack { display: grid; min-width: 100%; padding-top: 6px; position: relative; width: max-content; }
+.actionTrack::before { background: rgba(125, 211, 252, .45); content: ''; height: 2px; left: var(--rail-inset); position: absolute; right: var(--rail-inset); top: 16px; }
+.actionTrack[data-single='true']::before { display: none; }
+.actionNavigator button { align-content: start; background: transparent; border: 0; color: #91a6bb; cursor: pointer; display: grid; font: inherit; font-size: .76rem; font-weight: 800; justify-items: center; min-height: 58px; padding: 0 4px; position: relative; text-align: center; }
+.actionPoint { background: #0b1e2d; border: 2px solid #7da5ba; border-radius: 50%; height: 20px; width: 20px; }
+.actionNavigator button[data-endpoint='false'] .actionPoint { height: 16px; margin: 2px 0; width: 16px; }
+.actionLabel { margin-top: 8px; white-space: nowrap; }
+.actionNavigator button:hover { color: #e2f5ff; }
+.actionNavigator button:hover .actionPoint { border-color: #a8eafa; }
+.actionNavigator button[aria-pressed='true'] { color: #eafffb; }
+.actionNavigator button[aria-pressed='true'] .actionPoint { background: #2dd4bf; border-color: #a6fff1; box-shadow: 0 0 0 4px rgba(45, 212, 191, .17); }
 .eventCard { padding: 20px; overflow: hidden; }
 .eventHeader { display: flex; justify-content: space-between; gap: 18px; margin-bottom: 15px; }
 .eventHeader h3 { display: flex; gap: 8px; align-items: center; margin: 0 0 8px; color: #edf5ff; }

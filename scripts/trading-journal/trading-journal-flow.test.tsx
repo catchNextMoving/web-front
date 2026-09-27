@@ -921,17 +921,24 @@ test('connected users see only their session-scoped key fingerprint and never re
   expect(screen.queryByText('검색 유료')).toBeNull()
 })
 
-test('detail uses one chart with an order-based action navigator and saves a 4,000-character memo flow', async () => {
+test('detail places its memo after the chart and uses an action rail to review each fill', async () => {
   const visitor = userEvent.setup()
   render(<MemoryRouter initialEntries={['/trading-journal/4102']}><Routes><Route path="/trading-journal/:episodeId" element={<TradingJournalDetailPage {...chrome} />} /></Routes></MemoryRouter>)
   expect(await screen.findByText('매매 액션')).toBeTruthy()
-  expect(screen.getByRole('button', { name: /^1진입$/ })).toBeTruthy()
+  const navigator = screen.getByRole('navigation', { name: '매매 액션 선택' })
+  expect(within(navigator).getAllByRole('button')).toHaveLength(5)
+  expect(screen.getByText('chart-5m-61000').nextElementSibling).toBe(navigator)
+  expect(screen.getByRole('button', { name: /^1\. 진입$/ })).toBeTruthy()
   expect(screen.getByRole('button', { name: /추가 진입 1/ })).toBeTruthy()
   expect(screen.getByRole('button', { name: /부분 종료 1/ })).toBeTruthy()
   expect(screen.getByRole('button', { name: /부분 종료 2/ })).toBeTruthy()
   expect(screen.getAllByRole('button', { name: /전체 종료/ })).toHaveLength(1)
   expect(screen.getAllByText(/chart-/)).toHaveLength(1)
   expect(screen.getAllByRole('button').filter((button) => ['5m', '1h', '4h', '1d', '1w'].includes(button.textContent ?? '')).map((button) => button.textContent)).toEqual(['5m', '1h', '4h', '1d', '1w'])
+
+  await visitor.click(within(navigator).getByRole('button', { name: /^1\. 진입$/ }))
+  await visitor.keyboard('{ArrowRight}')
+  expect(within(navigator).getByRole('button', { name: /추가 진입 1/ }).getAttribute('aria-pressed')).toBe('true')
 
   await visitor.click(screen.getByRole('button', { name: /부분 종료 2/ }))
   expect(screen.getByText('chart-5m-62600')).toBeTruthy()
@@ -944,10 +951,21 @@ test('detail uses one chart with an order-based action navigator and saves a 4,0
   expect(screen.getByText('3개 분할 체결')).toBeTruthy()
   expect(screen.getByText(/수량가중 평균가/)).toBeTruthy()
   const note = screen.getByRole('textbox', { name: '포지션 메모' })
+  expect(note.closest('form')?.previousElementSibling).toBe(navigator.closest('section'))
   expect(note.getAttribute('maxlength')).toBe('4000')
   await visitor.clear(note); await visitor.type(note, '수정 메모'); await visitor.click(screen.getByRole('button', { name: '메모 저장' }))
   await waitFor(() => expect(api.saveNote).toHaveBeenCalledWith('4102', '수정 메모'))
   expect(await screen.findByText('저장되었습니다.')).toBeTruthy()
+})
+
+test.each([
+  ['PROFIT', '수익'],
+  ['LOSS', '손실'],
+] as const)('detail places the %s result beside the Binance market label', async (result, label) => {
+  api.getEpisode.mockResolvedValue({ ...episode, result, netPnl: result === 'PROFIT' ? 95 : -95, note: '', events: detailActions })
+  render(<MemoryRouter initialEntries={['/trading-journal/4102']}><Routes><Route path="/trading-journal/:episodeId" element={<TradingJournalDetailPage {...chrome} />} /></Routes></MemoryRouter>)
+  const resultBadge = await screen.findByText(label)
+  expect(resultBadge.parentElement?.textContent).toContain(t('journal.badge'))
 })
 
 test('detail treats a nullable backend memo as an empty editable note', async () => {
@@ -990,6 +1008,7 @@ test('detail exposes accessible important and hide actions with independent pers
 
   await visitor.click(await screen.findByRole('button', { name: '중요 거래로 표시' }))
   await waitFor(() => expect(screen.getByRole('button', { name: '중요 거래 해제' }).getAttribute('aria-pressed')).toBe('true'))
+  expect(screen.queryByText('거래 표시 상태를 저장했습니다.')).toBeNull()
   await visitor.click(screen.getByRole('button', { name: '거래 숨기기' }))
   await waitFor(() => expect(screen.getByText('숨김')).toBeTruthy())
   expect(screen.getByRole('button', { name: '숨김 해제' }).getAttribute('aria-pressed')).toBe('true')

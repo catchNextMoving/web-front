@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import type { AuthUser } from '../../auth/api'
 import { AppHeader, BusinessFooter } from '../../shell/ui'
@@ -55,8 +55,8 @@ function TradingJournalDetailContent({ episodeId, ...props }: TradingJournalDeta
             <>
               <DetailHero detail={detail} feedback={episodeMutationFeedback} locale={locale} timeZone={groupTimeZone}
                 onUpdate={updateEpisode} pending={episodeMutationPending} t={t} />
-              <PositionNote detail={detail} key={detail.id} noteStatus={noteStatus} onSave={saveNote} t={t} />
               <ActionTimeline actions={detail.events} key={`timeline-${detail.id}`} locale={locale} timeZone={groupTimeZone} t={t} />
+              <PositionNote detail={detail} key={detail.id} noteStatus={noteStatus} onSave={saveNote} t={t} />
             </>
           ) : null}
         </main>
@@ -87,19 +87,21 @@ function DetailHero({ detail, feedback, locale, onUpdate, pending, t, timeZone }
     <header className={styles.detailHero}>
       <div className={styles.detailTopline}>
         <div>
-          <p className={styles.eyebrow}>{t('journal.badge')}</p>
+          <div className={styles.detailStatusRow}>
+            <p className={styles.eyebrow}>{t('journal.badge')}</p>
+            <span className={styles.badge} data-result={detail.closedAt === null ? 'UNREALIZED' : detail.result}>{detail.closedAt === null
+              ? t('journal.episodes.unrealized') : detail.result ? t(`journal.result.${detail.result}`) : '-'}</span>
+          </div>
           <h1>{detail.symbol} · {t(`journal.side.${detail.direction}`)}</h1>
         </div>
         <div className={styles.detailFlags}>
-          <span className={styles.badge} data-result={detail.closedAt === null ? 'UNREALIZED' : detail.result}>{detail.closedAt === null
-            ? t('journal.episodes.unrealized') : detail.result ? t(`journal.result.${detail.result}`) : '-'}</span>
           {detail.important ? <span className={styles.importantBadge}>★ {t('journal.flags.important')}</span> : null}
           {detail.hidden ? <span className={styles.hiddenBadge}>{t('journal.flags.hidden')}</span> : null}
           <JournalEpisodeFlagActions hidden={detail.hidden} important={detail.important} onUpdate={onUpdate} pending={pending} t={t} />
         </div>
       </div>
-      {feedback ? <p aria-live="polite" className={styles.episodeFeedback} data-error={feedback !== 'success'} role={feedback === 'success' ? 'status' : 'alert'}>
-        {t(feedback === 'limit' ? 'journal.flags.limitError' : feedback === 'error' ? 'journal.flags.error' : 'journal.flags.saved')}
+      {feedback && feedback !== 'success' ? <p className={styles.episodeFeedback} data-error="true" role="alert">
+        {t(feedback === 'limit' ? 'journal.flags.limitError' : 'journal.flags.error')}
       </p> : null}
       <div className={styles.detailMetrics}>
         {metrics.map(([label, value, valueTone]) => <div className={styles.detailMetric} key={label}>
@@ -155,6 +157,10 @@ function ActionTimeline({ actions, locale, t, timeZone }: { actions: JournalTrad
   const chart = selectedAction.charts.find((item) => item.timeframe === selectedTimeframe) ?? selectedAction.charts[0]
   const landmarkMarkers = createJournalCumulativeMarkers(orderedActions, selectedAction.id)
   const markerCapacity = orderedActions.length + Math.max(0, ...orderedActions.flatMap((action) => action.charts.map((item) => item.markers.length)))
+  const actionTrackStyle = {
+    gridTemplateColumns: `repeat(${orderedActions.length}, minmax(96px, 1fr))`,
+    '--rail-inset': `${50 / orderedActions.length}%`,
+  } as CSSProperties
 
   function selectAction(action: JournalTradeEvent) {
     setSelectedId(action.id)
@@ -181,20 +187,6 @@ function ActionTimeline({ actions, locale, t, timeZone }: { actions: JournalTrad
         <div><p className={styles.eyebrow}>{t('journal.detail.actionEyebrow')}</p><h2>{t('journal.detail.timeline')}</h2></div>
         <span>{orderedActions.length}</span>
       </header>
-      <nav aria-label={t('journal.detail.actionNavigator')} className={styles.actionNavigator}>
-        {orderedActions.map((action, index) => (
-          <button
-            aria-pressed={action.id === selectedAction.id}
-            key={action.id}
-            onClick={() => selectAction(action)}
-            onKeyDown={(event) => handleNavigatorKeyDown(event, index)}
-            ref={(node) => { buttonRefs.current[index] = node }}
-            type="button"
-          >
-            <span>{index + 1}</span>{labels.get(action.id)}
-          </button>
-        ))}
-      </nav>
       <article className={styles.eventCard}>
       <header className={styles.eventHeader}>
         <div>
@@ -212,6 +204,25 @@ function ActionTimeline({ actions, locale, t, timeZone }: { actions: JournalTrad
         </div>
       </header>
       {chart ? <JournalCandlestickChart chart={chart} landmarkMarkers={landmarkMarkers} locale={locale} markerCapacity={markerCapacity} t={t} timeZone={timeZone} /> : <div className={styles.chartEmpty}>{t('journal.chart.empty')}</div>}
+      <nav aria-label={t('journal.detail.actionNavigator')} className={styles.actionNavigator}>
+        <div className={styles.actionTrack} data-single={orderedActions.length === 1} style={actionTrackStyle}>
+          {orderedActions.map((action, index) => (
+            <button
+              aria-label={`${index + 1}. ${labels.get(action.id)}`}
+              aria-pressed={action.id === selectedAction.id}
+              data-endpoint={index === 0 || index === orderedActions.length - 1}
+              key={action.id}
+              onClick={() => selectAction(action)}
+              onKeyDown={(event) => handleNavigatorKeyDown(event, index)}
+              ref={(node) => { buttonRefs.current[index] = node }}
+              type="button"
+            >
+              <span aria-hidden="true" className={styles.actionPoint} />
+              <span aria-hidden="true" className={styles.actionLabel}>{labels.get(action.id)}</span>
+            </button>
+          ))}
+        </div>
+      </nav>
       <dl className={styles.actionSummary}>
         <div><dt>{t('journal.action.remaining')}</dt><dd>{formatNumber(selectedAction.positionQuantityAfter, locale)}</dd></div>
         <div><dt>{t('journal.action.realizedPnl')}</dt><dd className={tone(selectedAction.allocatedRealizedPnl) === 'positive' ? styles.positive : tone(selectedAction.allocatedRealizedPnl) === 'negative' ? styles.negative : undefined}>{formatSigned(selectedAction.allocatedRealizedPnl, locale)}</dd></div>
