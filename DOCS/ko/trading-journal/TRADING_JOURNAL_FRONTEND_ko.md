@@ -97,9 +97,11 @@
 - candle `openTimeEpochSeconds`는 그대로 사용
 - marker `executedAtEpochMs`는 밀리초를 보존
 
+상세 상단에는 Binance 시장 이름 옆에 수익·손실 상태를 표시한다. 액션 차트와 요약을 먼저 보여준 뒤 포지션 메모를 하단에 둔다. 중요·숨김 상태 저장 성공 시 별도의 성공 문구를 띄우지 않고, 실패 안내는 유지한다.
+
 차트 정책은 다음과 같다.
 
-- 상세에는 공용 차트 인스턴스 하나만 두고 `진입`, `추가 진입 N`, `부분 종료 N`, `전체 종료` navigator로 action을 선택한다. navigator는 시간 순서, 방향키/Home/End 이동, 모바일 가로 스크롤을 지원한다.
+- 상세에는 공용 차트 인스턴스 하나만 두고 `진입`, `추가 진입 N`, `부분 종료 N`, `전체 종료` navigator로 action을 선택한다. navigator는 차트 바로 아래에서 시작·종료 양 끝점과 중간 액션을 한 줄의 점과 선으로 표시하며, 시간 순서·방향키/Home/End 이동·모바일 가로 스크롤을 지원한다.
 - `INITIAL_ENTRY`: `5m`, `1h`, `4h`, `1d`, `1w`. 과거 context 최대 240개 뒤에 진입 다음 봉부터 continuation 최대 120개를 받는다.
 - `FINAL_EXIT`: `5m`, `1h`, `4h`, `1d`, `1w`, 각 최대 240개
 - `SCALE_IN`, `PARTIAL_EXIT`: `5m`, 최대 240개
