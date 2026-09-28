@@ -30,7 +30,8 @@
 .flowChart { margin-top: 12px; position: relative; }
 .chartHeading { align-items: baseline; display: flex; gap: 12px; justify-content: space-between; padding: 4px 1px 0; }
 .chartHeading strong { color: #edfaff; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
-.flowChart svg { display: block; height: 155px; margin-top: 7px; overflow: visible; width: 100%; }
+.flowPlot { margin-top: 7px; }
+.flowPlot svg { display: block; height: 205px; overflow: visible; width: 100%; }
 .gridLine { fill: none; stroke: rgba(183, 223, 236, .12); stroke-dasharray: 3 7; }
 .flowLine { fill: none; stroke: #6be9d6; stroke-linecap: round; stroke-linejoin: round; stroke-width: 3; vector-effect: non-scaling-stroke; }
 .flowPoint { fill: #6be9d6; stroke: #122a3a; stroke-width: 3; }
@@ -40,6 +41,12 @@
 .withdrawalMarker circle { fill: #fb8795; }
 .depositMarker path,
 .withdrawalMarker path { fill: none; stroke: #082032; stroke-linecap: round; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.depositCallout rect,
+.withdrawalCallout rect { fill: #0a1c2b; stroke: rgba(154, 205, 225, .32); stroke-width: 1; }
+.transferLabel { fill: #a8c2d3; font-size: 11px; font-weight: 700; }
+.transferAmount { font-size: 14px; font-variant-numeric: tabular-nums; font-weight: 800; }
+.depositCallout .transferAmount { fill: #65e9d5; }
+.withdrawalCallout .transferAmount { fill: #ff929e; }
 .calendarVisual { padding: 19px 20px 18px; }
 .calendarTop { align-items: baseline; display: flex; justify-content: space-between; }
 .calendarTop strong { color: #effbff; font-size: 1.8rem; font-variant-numeric: tabular-nums; line-height: 1; }
@@ -68,6 +75,8 @@
   .flowMetrics > div { padding: 9px; }
   .flowMetrics span { font-size: .65rem; }
   .flowMetrics strong { font-size: .9rem; }
+  .flowPlot { overflow-x: auto; }
+  .flowPlot svg { min-width: 650px; }
   .calendarVisual { padding: 13px; }
   .heatmap { gap: 2px; }
   .heatCell { border-radius: 2px; font-size: .55rem; }
