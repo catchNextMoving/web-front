@@ -37,7 +37,7 @@ All endpoints are under `/api/v1/trading-journal` and use the authenticated sess
 | `GET` | `/connection` | Show fingerprint/state/last sync and restore `activeSyncId/resumableSyncId` |
 | `DELETE` | `/connection` | Destroy credentials while retaining imported data and memos |
 | `POST` | `/sync` | Start a sync and receive `202` |
-| `GET` | `/sync/{syncId}` | Poll every three seconds while queued/running; show `WAITING_QUOTA` as resumable waiting |
+| `GET` | `/sync/{syncId}` | Poll every three seconds while queued/running/rate-limit waiting; show `WAITING_QUOTA` as resumable waiting |
 | `GET` | `/episodes?page=1&size=10&from=&to=&symbol=&positionSide=&outcome=&important=&visibility=&includePreview=` | Numeric position page; compact mode omits preview, detailed mode sends `includePreview=true` for up to 120 preview candles |
 | `GET` | `/episodes/calendar?year=&groupTimeZone=&symbol=&positionSide=&outcome=&important=&visibility=` | Annual counts, P&L by asset, and server-provided `fromEpochMs/toEpochMs` for day selection |
 | `GET` | `/episodes?from=&to=&limit=10&cursor=&...&visibility=HIDDEN` | Legacy cursor list for hidden episodes inside one date/week group; never mixed with numeric `page/size` |
@@ -81,7 +81,9 @@ The landing capital-flow illustration contains four transfer circles (two inflow
 
 The sync uses the range and archive windows selected by the server for the user's journal tier, including TRADE, INCOME, DEPOSIT, and WITHDRAWAL. While a sync is active, the frontend shows a single top progress strip with the server's completed/total window count and the current window kind/status, instead of rendering a card for every window. It notes that the active server-side sync continues after leaving the page. The strip disappears on completion. `REQUEST_UNCERTAIN` and `FAILED` remain visible as a compact issue count and the first public error code. It does not infer progress inside a window. The frontend consumes the server-provided:
 
-- `QUEUED`, `RUNNING`, `WAITING_QUOTA`, `COMPLETED`, and `FAILED`
+- `QUEUED`, `RUNNING`, `WAITING_RATE_LIMIT`, `WAITING_QUOTA`, `COMPLETED`, and `FAILED`
+
+`WAITING_RATE_LIMIT` is neither failure nor a monthly archive quota pause. Keep polling the same `syncId` every three seconds, show request-limit waiting with automatic resume pending, preserve progress, and hide new-sync/manual-resume actions. `retryAt` is a UTC ISO next server resume attempt, not an estimated completion time. Format valid timestamps in the browser time zone; omit null, missing, or invalid values. `BINANCE_RATE_LIMIT_WAIT`, `BINANCE_IP_BANNED`, `BINANCE_RATE_LIMIT_COORDINATOR_UNAVAILABLE`, and `TRADING_SYNC_WORKER_BUSY` do not appear as generic failure alerts in this state. Restore waiting jobs through `activeSyncId` after refresh.
 - fixed `from/to`
 - `importedFills` and `importedLedgerEvents`
 - determinate `completedWindows / totalWindows` progress

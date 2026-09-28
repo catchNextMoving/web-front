@@ -45,6 +45,7 @@
 .statusDot[data-state='ACTIVE'], .statusDot[data-state='COMPLETED'] { background: #34d399; box-shadow: 0 0 0 5px rgba(52, 211, 153, .12); }
 .statusDot[data-state='QUEUED'], .statusDot[data-state='RUNNING'] { background: #38bdf8; box-shadow: 0 0 0 5px rgba(56, 189, 248, .12); }
 .statusDot[data-state='WAITING_QUOTA'] { background: #fbbf24; box-shadow: 0 0 0 5px rgba(251, 191, 36, .12); }
+.statusDot[data-state='WAITING_RATE_LIMIT'] { background: #fbbf24; box-shadow: 0 0 0 5px rgba(251, 191, 36, .12); }
 .statusDot[data-state='FAILED'] { background: #fb7185; box-shadow: 0 0 0 5px rgba(251, 113, 133, .12); }
 .statusIdentity strong, .statusIdentity span { display: block; }
 .statusIdentity span { margin-top: 3px; color: #8ea2b7; font-size: .82rem; }

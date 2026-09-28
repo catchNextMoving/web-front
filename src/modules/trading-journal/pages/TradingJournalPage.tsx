@@ -15,6 +15,7 @@ import { JournalSummaryChart } from '../components/JournalSummaryChart.tsx'
 import { JournalMarketTabs } from '../components/JournalMarketTabs.tsx'
 import { JournalPermissionNotice } from '../components/JournalPermissionNotice.tsx'
 import { JournalSyncProgress } from '../components/JournalSyncProgress.tsx'
+import { isJournalSyncActive } from '../model/journalSyncStatus.ts'
 import { JournalSymbolSummary } from '../components/JournalSymbolSummary.tsx'
 import { JournalPeriodControls } from '../components/JournalPeriodControls.tsx'
 import { JournalPagination } from '../components/JournalPagination.tsx'
@@ -255,7 +256,7 @@ function ConnectionCard({ connection, locale, mutationIssue, mutationStatus, onC
     setValidationError(false)
     if (await onConnect({ apiKey: apiKey.trim(), apiSecret })) { setApiKey(''); setApiSecret('') }
   }
-  const syncActive = sync?.status === 'QUEUED' || sync?.status === 'RUNNING'
+  const syncActive = isJournalSyncActive(sync?.status)
   const policy = connection ? {
     tier: connection.journalTier,
     ...connection.limits,
@@ -271,7 +272,7 @@ function ConnectionCard({ connection, locale, mutationIssue, mutationStatus, onC
     {status === 'success' && connection ? <div className={styles.connectionBody}>
       <div className={styles.connectionStatus}>
         <div className={styles.statusIdentity}><span aria-hidden="true" className={styles.statusDot} data-state={sync?.status ?? connection.status} /><div>
-          <strong>{syncActive ? t('journal.connection.syncing') : sync?.status === 'WAITING_QUOTA' ? t('journal.connection.waitingQuota') : sync?.status === 'FAILED' ? t('journal.connection.error') : t('journal.connection.ready')}</strong>
+          <strong>{sync?.status === 'WAITING_RATE_LIMIT' ? t('journal.connection.waitingRateLimit') : syncActive ? t('journal.connection.syncing') : sync?.status === 'WAITING_QUOTA' ? t('journal.connection.waitingQuota') : sync?.status === 'FAILED' ? t('journal.connection.error') : t('journal.connection.ready')}</strong>
           <span>{t('journal.connection.connectedKey')}: {connection.apiKeyFingerprint}</span>
         </div></div>
         <dl className={styles.statusMeta}>
@@ -282,7 +283,7 @@ function ConnectionCard({ connection, locale, mutationIssue, mutationStatus, onC
             {sync.importedWithdrawals !== undefined ? <div><dt>{t('journal.connection.importedWithdrawals')}</dt><dd>{sync.importedWithdrawals.toLocaleString()}</dd></div> : null}</> : null}
         </dl>
       </div>
-      <JournalSyncProgress sync={sync} t={t} />
+      <JournalSyncProgress locale={locale} sync={sync} t={t} />
       {policy?.tier === 'PAID' && policy.historyYears > 5 ? <p className={styles.syncGuidance}>{t('journal.connection.paidArchiveGuide')}</p> : null}
       {policy ? <section className={styles.retentionPolicy} aria-labelledby="journal-retention-policy-title">
         <header><div><span>{t('journal.connection.policyTitle')}</span><strong id="journal-retention-policy-title">{t(policy.tier === 'FREE' ? 'journal.connection.policyFREE' : 'journal.connection.policyPAID')}</strong></div>

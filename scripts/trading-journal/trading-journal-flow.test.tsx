@@ -858,6 +858,65 @@ test('a running sync changing to unsafe or unverified permissions replaces gener
   expect(screen.queryByText('켜진 권한')).toBeNull()
 })
 
+test.each(['ko', 'en'] as const)('rate-limit waiting shows the next attempt without treating it as completion in %s', (locale) => {
+  const translate = createTranslator(locale)
+  const waiting: JournalSync = { ...sync, status: 'WAITING_RATE_LIMIT', errorCode: 'BINANCE_RATE_LIMIT_WAIT', retryAt: '2026-09-28T00:01:00Z' }
+  const view = render(<JournalSyncProgress locale={locale} sync={waiting} t={translate} />)
+  expect(screen.getByRole('progressbar')).toBeTruthy()
+  expect(screen.getByRole('status').textContent).toContain(translate('journal.connection.rateLimitResumeHint'))
+  expect(screen.getByText(translate('journal.connection.nextAttemptHint'))).toBeTruthy()
+  expect(view.container.querySelector('time')?.dateTime).toBe(waiting.retryAt)
+  expect(screen.queryByRole('alert')).toBeNull()
+  for (const retryAt of [null, undefined, 'invalid']) {
+    view.rerender(<JournalSyncProgress locale={locale} sync={{ ...waiting, retryAt }} t={translate} />)
+    expect(view.container.querySelector('time')).toBeNull()
+    expect(screen.getByRole('progressbar')).toBeTruthy()
+  }
+})
+
+test('restored rate-limit waiting keeps polling the same job through running and completion', async () => {
+  vi.useFakeTimers()
+  try {
+    const onSyncSettled = vi.fn()
+    const connected = { exchange: 'BINANCE', marketType: 'USD_M_FUTURES', apiKeyFingerprint: 'ABCD••••12', status: 'ACTIVE',
+      lastSyncedAt: null, connectedAt: '2026-09-19T00:00:00Z', activeSyncId: 'sync-id', journalTier: 'FREE',
+      limits: { historyYears: 3, maxFills: 50_000, maxLedgerEvents: 100_000 } }
+    const waiting = { ...sync, status: 'WAITING_RATE_LIMIT', errorCode: 'BINANCE_RATE_LIMIT_WAIT', retryAt: '2026-09-28T00:01:00Z' }
+    api.getConnection.mockResolvedValueOnce(connected).mockResolvedValue({ ...connected, activeSyncId: null })
+    api.getSync.mockResolvedValueOnce(waiting).mockResolvedValueOnce(waiting)
+      .mockResolvedValueOnce({ ...sync, status: 'RUNNING', retryAt: null })
+      .mockResolvedValueOnce(waiting).mockResolvedValue({ ...sync, status: 'COMPLETED', retryAt: null })
+    function SyncStatus() {
+      const flow = useJournalConnectionSync(onSyncSettled)
+      return <span>{flow.sync?.status}</span>
+    }
+    render(<SyncStatus />)
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    for (const status of ['WAITING_RATE_LIMIT', 'RUNNING', 'WAITING_RATE_LIMIT', 'COMPLETED']) {
+      await act(async () => { await vi.advanceTimersByTimeAsync(3_000) })
+      expect(screen.getByText(status)).toBeTruthy()
+      expect(onSyncSettled).toHaveBeenCalledTimes(status === 'COMPLETED' ? 1 : 0)
+    }
+    expect(api.getSync).toHaveBeenCalledTimes(5)
+    for (const [id] of api.getSync.mock.calls) expect(id).toBe('sync-id')
+    expect(api.startSync).not.toHaveBeenCalled()
+    await act(async () => { await vi.advanceTimersByTimeAsync(9_000) })
+    expect(api.getSync).toHaveBeenCalledTimes(5)
+  } finally { vi.useRealTimers() }
+})
+
+test('a waiting rate-limit job hides new-sync actions and restores the waiting title', async () => {
+  api.getConnection.mockResolvedValue({ exchange: 'BINANCE', marketType: 'USD_M_FUTURES', apiKeyFingerprint: 'ABCD••••12', status: 'ACTIVE',
+    lastSyncedAt: null, connectedAt: '2026-09-19T00:00:00Z', activeSyncId: 'sync-id', journalTier: 'FREE', limits: {} })
+  api.getSync.mockResolvedValue({ ...sync, status: 'WAITING_RATE_LIMIT', errorCode: 'BINANCE_RATE_LIMIT_WAIT', retryAt: '2026-09-28T00:01:00Z' })
+  render(<MemoryRouter><TradingJournalPage {...chrome} /></MemoryRouter>)
+  expect(await screen.findByText('요청 한도 대기 중·자동 재개 예정')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: '지금 동기화' })).toBeNull()
+  expect(screen.queryByRole('button', { name: '동기화 이어서 진행' })).toBeNull()
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(api.startSync).not.toHaveBeenCalled()
+})
+
 test('a transient sync status failure retries and reaches the completed state', async () => {
   vi.useFakeTimers()
   try {

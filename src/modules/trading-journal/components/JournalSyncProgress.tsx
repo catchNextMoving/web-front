@@ -1,16 +1,21 @@
 import type { Translator } from '../../../shared/types'
+import type { Locale } from '../../../shared/i18n/schema'
 import type { JournalSync, JournalSyncWindow } from '../api/tradingJournal.ts'
 import { journalPermissionIssueFromSync } from '../model/journalPermissionIssue.ts'
+import { isJournalSyncActive } from '../model/journalSyncStatus.ts'
+import { formatJournalDateTime, resolveJournalGroupTimeZone } from '../model/journalTimeZone.ts'
 import { JournalPermissionNotice } from './JournalPermissionNotice.tsx'
 import styles from './TradingJournal.module.css'
 
 const activeStatuses = new Set<JournalSyncWindow['status']>(['REQUESTING', 'POLLING', 'READY'])
 const issueStatuses = new Set<JournalSyncWindow['status']>(['REQUEST_UNCERTAIN', 'FAILED'])
 
-export function JournalSyncProgress({ sync, t }: { sync: JournalSync | null; t: Translator }) {
+export function JournalSyncProgress({ locale = 'ko', sync, t }: { locale?: Locale; sync: JournalSync | null; t: Translator }) {
   if (!sync || sync.status === 'COMPLETED') return null
 
-  const active = sync.status === 'QUEUED' || sync.status === 'RUNNING'
+  const active = isJournalSyncActive(sync.status)
+  const waitingRateLimit = sync.status === 'WAITING_RATE_LIMIT'
+  const retryAt = sync.retryAt && Number.isFinite(Date.parse(sync.retryAt)) ? sync.retryAt : null
   const waitingQuota = sync.status === 'WAITING_QUOTA'
   const current = sync.windows.find((window) => activeStatuses.has(window.status))
     ?? sync.windows.find((window) => window.status === 'REQUESTED')
@@ -29,13 +34,20 @@ export function JournalSyncProgress({ sync, t }: { sync: JournalSync | null; t: 
         aria-valuenow={total ? completed : undefined} className={styles.progressTrack} role="progressbar">
         <span className={styles.progressFill} style={{ width: `${progress}%` }} />
       </div>
-      {active ? <p className={styles.syncCurrent} role="status">{current
+      {active && !waitingRateLimit ? <p className={styles.syncCurrent} role="status">{current
         ? <>{t('journal.connection.currentWindow')}: {t(`journal.syncWindow.${current.kind}`)} · {t(`journal.syncWindow.status.${current.status}`)}</>
         : t('journal.connection.waitingWindow')}</p> : null}
       {waitingQuota ? <p className={styles.syncCurrent} role="status">{t('journal.connection.quotaResumeHint')}</p> : null}
+      {waitingRateLimit ? <div className={styles.syncCurrent} role="status">
+        <p>{t('journal.connection.rateLimitResumeHint')}</p>
+        {retryAt ? <p>{t('journal.connection.nextAttemptAt')}: <time dateTime={retryAt}>
+          {formatJournalDateTime(retryAt, locale, resolveJournalGroupTimeZone())}
+        </time></p> : null}
+        <p>{t('journal.connection.nextAttemptHint')}</p>
+      </div> : null}
     </> : null}
     {active ? <p className={styles.syncCurrent}>{t('journal.connection.backgroundSync')}</p> : null}
-    {permissionIssue ? <JournalPermissionNotice issue={permissionIssue} t={t} /> : firstIssue ? <p className={styles.syncIssue} role="alert">
+    {permissionIssue ? <JournalPermissionNotice issue={permissionIssue} t={t} /> : firstIssue && !waitingRateLimit ? <p className={styles.syncIssue} role="alert">
       {t('journal.connection.windowIssues').replace('{count}', String(issues.length))} · {t(`journal.syncWindow.${firstIssue.kind}`)} · {t(`journal.syncWindow.status.${firstIssue.status}`)}
       {firstIssue.errorCode ? <> · <code>{firstIssue.errorCode}</code></> : null}
     </p> : !active && sync.errorCode ? <p className={styles.syncIssue} role="alert">
