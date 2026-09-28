@@ -14,6 +14,7 @@ Use `VITE_TRADING_JOURNAL_FIXTURES=true` only to exercise the flow without the b
 - `/`: public chart-search landing
 - `/chart-search`: redirects to `/`
 - `/trading-journal/intro`: public journal landing with capital-flow/trade-count graphics and hypothetical trade scenarios over actual ETH and BTC hourly candles; CTA opens `/trading-journal`
+- `/trading-journal/setup-guide`: public Binance API key setup guide, reached through a yellow text link in the connection card
 - `/trading-journal`: connection/sync, retention limits, period summary, annual trade calendar, compact/detailed position lists, symbol P&L, ledger, and wallet pages
 - `/trading-journal/:episodeId`: important/hidden state, memo, order-based action navigator, and one shared selected-action chart
 - `src/modules/trading-journal/api`: confirmed wire DTOs, adapter, HTTP/fixture clients
@@ -24,6 +25,14 @@ Use `VITE_TRADING_JOURNAL_FIXTURES=true` only to exercise the flow without the b
 The landing stores 2026-09-22–24 closed ETHUSDT and BTCUSDT hourly candles from Binance USDⓈ-M `/fapi/v1/klines` as static data. Entry, scale-in, and final-exit markers use the selected candles' closing prices and times as hypothetical fills; quantities and P&L are also hypothetical. Sample fees use a fixed 0.04% rate. The landing makes no runtime Binance request and shows no account trades.
 
 The overview's market tabs currently keep Futures selected and show Spot as disabled and coming soon. Connection, summary, calendar, and lists all remain under the Futures panel; there is no Spot API request or URL state yet. A localized notice explains that only futures trade history is currently available.
+
+## API key guidance and history access
+
+The connection card states that both the API Key and API Secret are stored encrypted and that the registered Secret is not shown again in the UI or API responses. This reflects the backend's AES-GCM implementation for both values. The frontend does not persist credentials in browser storage.
+
+The public guide switches between web and app paths using six official Binance screenshots, covering System generated (HMAC), security checks, read-only permissions, and service registration. It identifies the source, guide update date, verification date, and possible UI differences. It does not describe these as freshly captured app screens. Original asset URLs are recorded in `public/images/binance-api-guide/README.md`.
+
+Summary, calendar, positions, symbol P&L, ledger, and wallet requests start only after `GET /connection` succeeds with a connection object. Pending, unregistered, and failed connection checks lock and dim all history cards with a disabled fieldset and `inert`. The yellow notice remains outside the inert area for assistive technology. Registration unlocks the cards; disconnection locks them again and hides cached positions and calendar data. Unregistered views show registration guidance rather than history errors. The calendar refreshes with other data after a sync settles.
 
 ## Confirmed API
 

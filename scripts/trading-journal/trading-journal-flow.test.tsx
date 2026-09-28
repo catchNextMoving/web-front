@@ -79,6 +79,50 @@ test('market tabs keep futures selected and spot unavailable without changing jo
   expect(createTranslator('en')('journal.market.futuresOnly')).toBe('Only futures trade history is available for now.')
 })
 
+test.each(['episodes', 'symbols', 'ledger', 'wallet'])('unregistered %s view locks all history controls and makes no history requests', async (tab) => {
+  const visitor = userEvent.setup()
+  api.getConnection.mockResolvedValue(null)
+  render(<MemoryRouter initialEntries={[`/trading-journal?tab=${tab}`]}><TradingJournalPage {...chrome} /></MemoryRouter>)
+  expect(await screen.findByLabelText('API Key')).toBeTruthy()
+  const history = screen.getByRole('group', { name: t('journal.connection.historyRegion') }) as HTMLFieldSetElement
+  expect(history.disabled).toBe(true)
+  expect(history.hasAttribute('inert')).toBe(true)
+  expect(history.getAttribute('aria-describedby')).toBe('journal-history-lock')
+  for (const control of history.querySelectorAll('button, input, select')) expect(control.matches(':disabled')).toBe(true)
+  await visitor.click(within(history).getByRole('button', { name: '3개월' }))
+  expect(within(history).getByRole('button', { name: '1개월' }).getAttribute('aria-pressed')).toBe('true')
+  expect(screen.queryByText('기간 요약을 불러오지 못했습니다')).toBeNull()
+  expect(screen.queryByText('거래 활동을 불러오지 못했습니다.')).toBeNull()
+  for (const request of [api.getSummary, api.getEpisodeCalendar, api.getEpisodes, api.getHiddenEpisodeCounts, api.getSymbolSummary, api.getLedger, api.getWalletTransactions]) {
+    expect(request).not.toHaveBeenCalled()
+  }
+})
+
+test('registering unlocks history and disconnecting locks it again without exposing cached positions', async () => {
+  const visitor = userEvent.setup()
+  api.getConnection.mockResolvedValue(null)
+  api.connect.mockResolvedValue({
+    exchange: 'BINANCE', marketType: 'USD_M_FUTURES', apiKeyFingerprint: 'NEW••••12', status: 'ACTIVE',
+    lastSyncedAt: null, connectedAt: '2026-09-28T00:00:00Z', activeSyncId: null,
+    journalTier: 'FREE', limits: { historyYears: 3, maxFills: 50_000, maxLedgerEvents: 100_000 },
+  })
+  render(<MemoryRouter initialEntries={['/trading-journal']}><TradingJournalPage {...chrome} /></MemoryRouter>)
+  await visitor.type(await screen.findByLabelText('API Key'), 'key')
+  await visitor.type(screen.getByLabelText('API Secret'), 'secret')
+  await visitor.click(screen.getByRole('button', { name: '안전하게 연결' }))
+  expect(await screen.findByText('BTCUSDT')).toBeTruthy()
+  const history = screen.getByRole('group', { name: t('journal.connection.historyRegion') }) as HTMLFieldSetElement
+  expect(history.disabled).toBe(false)
+  expect(history.hasAttribute('inert')).toBe(false)
+  expect(api.getSummary).toHaveBeenCalled()
+  expect(api.getEpisodeCalendar).toHaveBeenCalled()
+  await visitor.click(screen.getByRole('button', { name: t('journal.connection.disconnect') }))
+  expect(await screen.findByLabelText('API Key')).toBeTruthy()
+  expect(history.disabled).toBe(true)
+  expect(history.hasAttribute('inert')).toBe(true)
+  expect(screen.queryByText('BTCUSDT')).toBeNull()
+})
+
 test('connection rejection shows enabled Binance permissions and the disable-and-retry action', async () => {
   const visitor = userEvent.setup()
   api.getConnection.mockResolvedValue(null)
@@ -88,6 +132,8 @@ test('connection rejection shows enabled Binance permissions and the disable-and
   }))
   render(<MemoryRouter initialEntries={['/trading-journal']}><TradingJournalPage {...chrome} /></MemoryRouter>)
   await visitor.type(await screen.findByLabelText('API Key'), 'key')
+  expect(screen.getByText(t('journal.connection.encrypted'))).toBeTruthy()
+  expect(screen.getByRole('link', { name: /API 키 발급·등록 가이드/ }).getAttribute('href')).toBe('/trading-journal/setup-guide')
   await visitor.type(screen.getByLabelText('API Secret'), 'secret')
   await visitor.click(screen.getByRole('button', { name: '안전하게 연결' }))
 

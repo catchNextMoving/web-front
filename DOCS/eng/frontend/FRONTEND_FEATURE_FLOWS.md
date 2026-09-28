@@ -434,3 +434,9 @@ See the [batch dashboard guide (Korean)](../../ko/admin/binance-batch-dashboard_
 The hero link scrolls and focuses the start of the story. The final CTA returns to the upload input while preserving the selected file and does not start a search.
 
 Multiple cases support eight-second automatic rotation, mouse dragging, touch swiping, arrow keys, and page selection. Both ends wrap in the requested direction. Hover, focus, dragging, offscreen visibility, inactive tabs, and reduced-motion preferences stop automatic rotation. A single case has no duplicate slides or navigation buttons.
+
+## Binance API key setup
+
+The yellow API key setup guide link in the connection card opens the public `/trading-journal/setup-guide`. Official web/app screenshots explain creation and read-only permissions, then return visitors to `/trading-journal` registration. The backend encrypts each credential and never returns the Secret for display.
+
+Until a connection object is confirmed, all history cards are dimmed and reject mouse and keyboard input. Summary, calendar, position, symbol, ledger, and wallet APIs are not called. Registration unlocks the cards and disconnection locks them again. The signed-in dropdown and mobile account menu have no journal shortcut; primary navigation still provides access.

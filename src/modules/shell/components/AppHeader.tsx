@@ -142,9 +142,6 @@ function AuthControls({
   if (user) {
     const accountLinks = (
       <div className={styles.authMenuPanel}>
-        <Link to="/trading-journal">
-          {t('nav.tradingJournal')}
-        </Link>
         <Link to="/account">
           {t('nav.account')}
         </Link>
