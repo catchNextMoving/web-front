@@ -697,3 +697,9 @@ catalog parser는 `defaultListingId`, `tradingSupported`, listing 상세 `status
 - 과거 사례는 익명 헤지펀드 운용팀의 다우지수 비교와 익명 트레이더의 비트코인 비교입니다. 실명·출처·데이터 이용 조건은 `scripts/data/home-story` 문서에 보관합니다.
 - 최근 사례는 CLOUSDT와 MAGMAUSDT의 2026-05-20~2026-09-02 확정 일봉 106개씩을 표시합니다. 캔들과 거래량을 정적 SVG로 생성하며 지표 오버레이는 없습니다. 방문 시 DB를 호출하거나 실시간 갱신하지 않습니다.
 - 차트 생성 코드와 원자료는 `scripts/home` 및 `scripts/data/home-story`, 표시 자산은 `public/images/home`에 있습니다. 자세한 변환 방식은 `RECENT_CASES.md`, `BITCOIN.md`, 데이터 README에 기록합니다.
+
+## 매매일지 API 키 가이드와 연결 확인
+
+`AppRoutes.tsx`는 `TradingJournalSetupGuidePage`를 `/trading-journal/setup-guide`에 lazy route로 등록하며 인증 없이 표시합니다. 가이드 문구는 도메인 `messages/setupGuide.ts`, 캡처와 출처는 `public/images/binance-api-guide`가 소유합니다.
+
+`useTradingJournalOverview`는 연결 조회 결과로 요약·캘린더·포지션·심볼·원장·입출금 훅의 실행을 제어합니다. 캘린더 결과에서 선택 날짜의 에피소드 범위를 결정하고 동기화 종료 시 함께 갱신합니다. 페이지는 잠금 안내와 disabled fieldset/inert 표현을 조합합니다. 공통 `AuthControls`의 계정 액션에서는 매매일지 중복 링크를 제거하고 주요 내비게이션 링크를 유지합니다.

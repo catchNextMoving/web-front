@@ -71,6 +71,7 @@ scripts/api/               HTTP/CSRF checks
 /chart-search          /로 리다이렉트
 /trading-journal       tradingJournal (실제 매매일지)
 /trading-journal/intro journalLanding (매매일지 공개 랜딩)
+/trading-journal/setup-guide tradingJournal (공개 API 키 발급·등록 가이드)
 /workspace             workspace
 /admin                 admin
 /admin/batch/binance   adminBinanceBatch

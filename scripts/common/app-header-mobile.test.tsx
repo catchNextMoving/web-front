@@ -50,6 +50,23 @@ test('primary navigation follows the product order with a section divider', () =
   expect(within(navigation).getByRole('link', { name: '매매일지' }).getAttribute('href')).toBe('/trading-journal')
 })
 
+test('signed-in desktop account dropdown excludes the journal shortcut', async () => {
+  const visitor = userEvent.setup()
+  renderHeader({
+    accountTier: 'FREE', id: 'test-user', email: 'test@example.com', emailVerified: true,
+    name: '데스크톱 사용자', provider: 'google', role: 'ADMIN',
+  })
+  const identity = screen.getByText('데스크톱 사용자')
+  const dropdown = identity.closest('details')
+  expect(dropdown).toBeTruthy()
+  await visitor.click(identity)
+  const menu = within(dropdown!)
+  expect(menu.queryByRole('link', { name: '매매일지' })).toBeNull()
+  expect(menu.getByRole('link', { name: '마이페이지' }).getAttribute('href')).toBe('/account')
+  expect(menu.getByRole('link', { name: '관리자' }).getAttribute('href')).toBe('/admin')
+  expect(within(screen.getByRole('navigation', { name: 'Primary navigation' })).getByRole('link', { name: '매매일지' })).toBeTruthy()
+})
+
 test('landing switch changes the public landing while the header keeps the working journal route', () => {
   expect(pageFromPath('/')).toBe('home')
   expect(pageFromPath('/chart-search')).toBe('home')
@@ -116,6 +133,7 @@ test.each(['USER', 'ADMIN'])('signed-in %s receives account actions directly in 
   const menu = within(screen.getByRole('region'))
   expect(menu.getByText('모바일 사용자')).toBeTruthy()
   expect(menu.getByRole('link', { name: '마이페이지' }).getAttribute('href')).toBe('/account')
+  expect(menu.queryByRole('link', { name: '매매일지' })).toBeNull()
   expect(menu.queryAllByRole('link').some((link) => link.getAttribute('href') === '/admin')).toBe(role === 'ADMIN')
   expect(menu.queryAllByRole('link').some((link) => link.getAttribute('href') === 'https://monitoring.example.com')).toBe(role === 'ADMIN')
   await user.click(menu.getByRole('button', { name: '로그아웃' }))

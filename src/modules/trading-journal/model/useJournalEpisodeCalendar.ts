@@ -3,9 +3,9 @@ import { tradingJournalClient } from '../api/client.ts'
 import type { JournalEpisodeCalendar, JournalEpisodeCalendarFilters } from '../api/tradingJournal.ts'
 import { isJournalAbort, journalRequestKey, type JournalLoadStatus } from './journalOverviewTypes.ts'
 
-export function useJournalEpisodeCalendar(filters: JournalEpisodeCalendarFilters, enabled: boolean) {
+export function useJournalEpisodeCalendar(filters: JournalEpisodeCalendarFilters, enabled: boolean, dataReloadKey = 0) {
   const [reloadKey, setReloadKey] = useState(0)
-  const key = journalRequestKey(reloadKey, filters)
+  const key = journalRequestKey(`${dataReloadKey}:${reloadKey}`, filters)
   const [result, setResult] = useState<{ key: string; data: JournalEpisodeCalendar | null; status: JournalLoadStatus }>({
     key: '', data: null, status: 'loading',
   })

@@ -20,13 +20,13 @@
 .heroActions { align-items: center; display: flex; flex-wrap: wrap; gap: 12px; margin-top: 34px; }
 .primaryLink,
 .secondaryLink { align-items: center; border-radius: 9px; display: inline-flex; font-size: .96rem; font-weight: 800; gap: 24px; justify-content: space-between; min-height: 54px; padding: 0 19px; text-decoration: none; transition: transform 180ms ease, background 180ms ease; }
-.primaryLink { background: #76e4d3; color: #06212b; }
+.primaryLink { background: #f5ca42; border: 1px solid #e4b735; color: #30240b; box-shadow: inset 0 1px 0 #ffe99d, 0 4px 0 #a77916, 0 6px 12px rgba(0,0,0,.22); transition: background-color .12s ease, box-shadow .12s ease, transform .12s ease; }
 .secondaryLink { border: 1px solid rgba(182, 222, 236, .24); color: #e7f4fa; }
-.primaryLink:hover,
 .secondaryLink:hover { transform: translateY(-2px); }
-.primaryLink:hover { background: #a0f4e7; }
+.primaryLink:hover { background: #ffda5c; }
+.primaryLink:active { transform: translateY(3px); box-shadow: inset 0 1px 0 #ffe99d, 0 1px 0 #a77916; }
 .secondaryLink:hover { background: rgba(255,255,255,.07); }
-.primaryLink:focus-visible,
+.primaryLink:focus-visible { outline: 3px solid #f5ca42; outline-offset: 3px; }
 .secondaryLink:focus-visible { outline: 3px solid #d0fff6; outline-offset: 3px; }
 .scope { color: #8ca9ba; font-size: .85rem; margin: 19px 0 0; }
 .heroVisual { background: radial-gradient(circle at 85% 5%, rgba(78, 195, 190, .11), transparent 45%), linear-gradient(155deg, #102b3a, #081b29 68%); border: 1px solid rgba(127, 223, 218, .2); border-radius: 24px; box-shadow: 0 38px 90px rgba(0,0,0,.27); display: flex; flex-direction: column; gap: 18px; min-height: 455px; padding: 25px; position: relative; }
