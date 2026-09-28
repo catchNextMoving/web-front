@@ -191,7 +191,13 @@ A yellow strip with black vertical gradient shadows above and below forms a rece
 
 ## Journal setup notices and primary button colors
 
-Solid yellow buttons with a lower shadow are limited to the chart-search landing's final CTA and the journal landing's opening and closing CTAs. Working journal common buttons, periods, filters, pagination, tabs, and guide buttons retain their prior styling. Only connection actions use dedicated variants: a light-green `syncButton` and red text for `disconnectButton`.
+Solid yellow buttons with a lower shadow are limited to the chart-search landing's final CTA and the journal landing's opening and closing CTAs. Working journal common buttons, periods, filters, pagination, tabs, and guide buttons retain their prior styling. Only connection actions use dedicated variants: a green `syncButton` (`#62d68a`) and red text for `disconnectButton`.
+
+Journal filter inputs, selects, visibility controls, and action buttons use a consistent 44px height. The position filter grid fills the available width, aligning both edges with the cards below and giving its four fields equal widths. At 1080px and below, visibility controls occupy a separate row; at 760px and below, fields use two columns; at 480px and below, fields use one column. This avoids horizontal scrolling and clipped apply buttons.
+
+`JournalMonthCalendar.module.css` owns the monthly seven-column table, daily win/loss counts, and per-asset net P&L. Profit cells are green, loss cells are red, and mixed assets use a neutral background. Small screens scroll only inside the table area.
+
+The collapse/expand header uses a bottom divider and a dark blue background (`#102434`) to distinguish it from the list tabs. Vertical padding is 11px on desktop and 10px on mobile, retaining a minimum 44px click target.
 
 The unregistered notice and API key setup guide text link are yellow. `historyCards:disabled` dims history with opacity and grayscale; a disabled fieldset and inert block interaction. `TradingJournalSetupGuidePage.module.css` owns the guide: web screenshots fill the card width, while app screenshots use three desktop columns and one column at 760px or below.
 

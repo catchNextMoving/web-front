@@ -1,9 +1,11 @@
 import { journalLandingMessages } from './messages/landing'
 import { journalSetupGuideMessages } from './messages/setupGuide'
+import { journalMonthCalendarMessages } from './messages/monthCalendar'
 
 const ko = {
   ...journalLandingMessages.ko,
   ...journalSetupGuideMessages.ko,
+  ...journalMonthCalendarMessages.ko,
   'journal.nav': '매매일지',
   'journal.badge': 'Binance USDⓈ-M Futures',
   'journal.title': '매매일지',
@@ -321,6 +323,7 @@ export type TradingJournalMessageKey = keyof typeof ko
 const en: Record<TradingJournalMessageKey, string> = {
   ...journalLandingMessages.en,
   ...journalSetupGuideMessages.en,
+  ...journalMonthCalendarMessages.en,
   'journal.nav': 'Trading journal',
   'journal.badge': 'Binance USDⓈ-M Futures',
   'journal.title': 'Trading journal',
