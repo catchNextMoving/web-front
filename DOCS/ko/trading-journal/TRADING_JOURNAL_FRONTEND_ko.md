@@ -91,13 +91,13 @@
 동기화는 서버가 사용자 거래일지 등급에 맞춰 정한 범위를 처리한다. 기존 `TRADE/INCOME`과 별개로 실제 입출금 `DEPOSIT/WITHDRAWAL` window가 있다. 프론트는 고정 개수를 추론하지 않고 Sync DTO의 전체 진행률을 상단 한 줄과 진행 바로 표시한다. 현재 처리 중인 window의 종류·상태만 요약하며 작업 수만큼 카드를 만들지 않는다. 진행 중에는 페이지를 떠나도 서버에서 계속 처리된다고 안내한다. 완료 후 진행 UI는 사라지고, `REQUEST_UNCERTAIN`·`FAILED`는 첫 오류의 공개 코드와 확인이 필요한 작업 수를 간결하게 남긴다.
 
 - `QUEUED`, `RUNNING`, `WAITING_RATE_LIMIT`, `WAITING_QUOTA`, `COMPLETED`, `FAILED`
-
-`WAITING_RATE_LIMIT`는 실패나 월간 아카이브 한도 대기가 아니다. 같은 `syncId`를 3초 간격으로 계속 폴링하고 요청 한도 대기 중·자동 재개 예정으로 표시한다. 새 동기화/수동 재개 버튼은 숨기고 진행률을 유지한다. `retryAt`은 UTC ISO 형식의 다음 서버 재개 시도 시각이며 완료 예정 시각이 아니다. 유효한 시각은 브라우저 시간대로 표시하고 null·누락·잘못된 시각은 생략한다. `BINANCE_RATE_LIMIT_WAIT`, `BINANCE_IP_BANNED`, `BINANCE_RATE_LIMIT_COORDINATOR_UNAVAILABLE`, `TRADING_SYNC_WORKER_BUSY`는 이 상태에서 일반 실패 경고로 표시하지 않는다. 새로고침 시 `activeSyncId`로 대기 작업을 복원한다.
 - 고정된 `from/to`
 - `type(INITIAL|INCREMENTAL|BACKFILL)`
 - `importedFills`, `importedLedgerEvents`, `importedDeposits`, `importedWithdrawals`
 - `completedWindows / totalWindows` 기반 determinate progress
 - 각 window의 `kind`, `from/to`, `status`, `attemptCount`, `errorCode`
+
+`WAITING_RATE_LIMIT`는 실패나 월간 아카이브 한도 대기가 아니다. 같은 `syncId`를 3초 간격으로 계속 폴링하고 요청 한도 대기 중·자동 재개 예정으로 표시한다. 새 동기화/수동 재개 버튼은 숨기고 진행률을 유지한다. `retryAt`은 UTC ISO 형식의 다음 서버 재개 시도 시각이며 완료 예정 시각이 아니다. 유효한 시각은 브라우저 시간대로 표시하고 null·누락·잘못된 시각은 생략한다. `BINANCE_RATE_LIMIT_WAIT`, `BINANCE_IP_BANNED`, `BINANCE_RATE_LIMIT_COORDINATOR_UNAVAILABLE`, `TRADING_SYNC_WORKER_BUSY`는 이 상태에서 일반 실패 경고로 표시하지 않는다. 새로고침 시 `activeSyncId`로 대기 작업을 복원한다.
 
 `GET /connection`의 `activeSyncId` 또는 `resumableSyncId`가 있으면 `GET /sync/{id}`를 호출해 진행 중이거나 월 한도로 대기 중인 작업을 복원한다. 진행 중 상태 조회의 네트워크 오류·타임아웃·429·502/503/504는 최대 3회 간격을 늘려 재시도한다. 이후에도 실패하거나 재시도 대상이 아닌 오류라면 상태 재조회 버튼을 표시한다. `WAITING_QUOTA`는 완료로 표시하지 않고 남은 window 진행률과 재개 버튼을 표시한다. 이 상태에서도 이미 가져온 내역을 새로고침한다. Binance 체결·income archive는 각각 UTC 월별 최대 5회이며, 5년보다 오래된 구간은 다음 UTC 월에 사용자가 다시 동기화를 요청해야 이어진다. 최근 89일 신규 거래 보충은 이 아카이브 한도를 사용하지 않지만 일반 REST API 한도가 없다는 뜻은 아니다. 작업 내부의 세부 진행률은 추정하지 않는다.
 
