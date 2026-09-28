@@ -24,6 +24,8 @@ Use `VITE_TRADING_JOURNAL_FIXTURES=true` only to exercise the flow without the b
 
 The landing stores 2026-09-22–24 closed ETHUSDT and BTCUSDT hourly candles from Binance USDⓈ-M `/fapi/v1/klines` as static data. Entry, scale-in, and final-exit markers use the selected candles' closing prices and times as hypothetical fills; quantities and P&L are also hypothetical. Sample fees use a fixed 0.04% rate. The landing makes no runtime Binance request and shows no account trades.
 
+The landing capital-flow illustration contains four transfer circles (two inflows and two outflows), each with a persistent rectangular direction/amount callout above and beside it. Illustrative inflows total +7,640 USDT and outflows total −5,920 USDT, matching the metric cards. On mobile, the plot scrolls horizontally to keep the callouts readable.
+
 The overview's market tabs currently keep Futures selected and show Spot as disabled and coming soon. Connection, summary, calendar, and lists all remain under the Futures panel; there is no Spot API request or URL state yet. A localized notice explains that only futures trade history is currently available.
 
 ## API key guidance and history access
@@ -83,6 +85,8 @@ Date/week footers load hidden episodes ten at a time through the legacy cursor c
 `GET /connection` supplies the authoritative `journalTier` and `limits`; the UI does not infer journal retention from search tier or admin role. Under the six-year backend policy, FREE retains three years, up to 50,000 fills and 100,000 financial events; PAID (including effective ADMIN) retains six years, up to 150,000 fills and 300,000 financial events. The UI renders the server-provided values and shows the archive quota guidance only for a six-year PAID policy. Changing tier alone does not instantly restore or prune historical data; out-of-range or over-limit data is pruned during the next sync. A `400 TRADING_JOURNAL_POLICY_RANGE_EXCEEDED` response includes `journalTier`, `historyYears`, `maxFills`, `maxLedgerEvents`, and `earliestAllowedAt`. The connection response does not supply current usage counts, so the UI displays server-provided limits only.
 
 ## Sync presentation
+
+The landing capital-flow illustration contains four transfer circles (two inflows and two outflows), each with a persistent rectangular direction/amount callout above and beside it. Illustrative inflows total +7,640 USDT and outflows total −5,920 USDT, matching the metric cards. On mobile, the plot scrolls horizontally to keep the callouts readable.
 
 The sync uses the range and archive windows selected by the server for the user's journal tier, including TRADE, INCOME, DEPOSIT, and WITHDRAWAL. While a sync is active, the frontend shows a single top progress strip with the server's completed/total window count and the current window kind/status, instead of rendering a card for every window. It notes that the active server-side sync continues after leaving the page. The strip disappears on completion. `REQUEST_UNCERTAIN` and `FAILED` remain visible as a compact issue count and the first public error code. It does not infer progress inside a window. The frontend consumes the server-provided:
 

@@ -194,3 +194,6 @@ A yellow strip with black vertical gradient shadows above and below forms a rece
 Solid yellow buttons with a lower shadow are limited to the chart-search landing's final CTA and the journal landing's opening and closing CTAs. Working journal common buttons, periods, filters, pagination, tabs, and guide buttons retain their prior styling. Only connection actions use dedicated variants: a light-green `syncButton` and red text for `disconnectButton`.
 
 The unregistered notice and API key setup guide text link are yellow. `historyCards:disabled` dims history with opacity and grayscale; a disabled fieldset and inert block interaction. `TradingJournalSetupGuidePage.module.css` owns the guide: web screenshots fill the card width, while app screenshots use three desktop columns and one column at 760px or below.
+
+The capital-flow graphic displays four transfer circles with rectangular direction/amount callouts. `flowPlot` uses a 205px height and an internally scrolling SVG with a 650px minimum width below 750px. Inflow amounts remain green and outflow amounts remain red.
+

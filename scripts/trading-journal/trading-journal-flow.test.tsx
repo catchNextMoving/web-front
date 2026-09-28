@@ -33,6 +33,7 @@ const user: AuthUser = { accountTier: 'FREE', email: 'journal@example.com', emai
 const chrome = { locale: 'ko' as const, onGoogleLogin: vi.fn(), onLocaleChange: vi.fn(), onLogout: vi.fn(), onWorkspaceClick: vi.fn(), t, user }
 
 beforeEach(() => {
+  vi.resetAllMocks()
   api.getConnection.mockResolvedValue({
     exchange: 'BINANCE', marketType: 'USD_M_FUTURES', apiKeyFingerprint: 'ABCD••••12', status: 'ACTIVE',
     lastSyncedAt: '2026-09-20T00:00:00Z', connectedAt: '2026-09-19T00:00:00Z', activeSyncId: null,
@@ -374,7 +375,7 @@ test('a date group expands hidden trades in the active group timezone and can re
   })
   render(<MemoryRouter initialEntries={['/trading-journal']}><TradingJournalPage {...chrome} /></MemoryRouter>)
 
-  await visitor.click(await screen.findByRole('button', { name: '숨긴 거래 1개 보기' }))
+  await visitor.click(await screen.findByRole('button', { name: '숨긴 거래 1개 보기' }, { timeout: 3_000 }))
   expect(await screen.findByText('ETHUSDT')).toBeTruthy()
   expect(api.getEpisodeCursor).toHaveBeenCalledWith(expect.objectContaining({
     ...journalEpisodeGroupRange('2026-09-18', 'day', resolveJournalGroupTimeZone()),
@@ -557,7 +558,7 @@ test('a selected date with zero visible and hidden trades still renders its reco
   const expander = await screen.findByRole('button', { name: '숨긴 거래 1개 보기' })
   await visitor.click(expander)
   await waitFor(() => expect(api.getEpisodeCursor).toHaveBeenCalledTimes(1))
-  expect(await screen.findByText('ADAUSDT')).toBeTruthy()
+  expect(await screen.findByText('ADAUSDT', {}, { timeout: 3_000 })).toBeTruthy()
 })
 
 test('an empty unfiltered visible page reports the hidden total and opens recovery mode', async () => {

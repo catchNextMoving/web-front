@@ -428,6 +428,7 @@ See the [batch dashboard guide (Korean)](../../ko/admin/binance-batch-dashboard_
 - Landing calls to action open the working journal, where unauthenticated visitors see the existing login prompt.
 - The journal landing presents capital flow and Futures wallet inflows/outflows, daily trade counts, position summaries, and chart-based review of initial entry, scale-in, and final exit. The capital chart and calendar are illustrative. Position and timeline previews overlay hypothetical fills on actual Binance USDⓈ-M ETH and BTC hourly candles; they are not account trades.
 - The capital chart uses green plus circles for inflows and red minus circles for outflows. The calendar shows numeric trade counts, with green for profit days and red for loss days. The hero dashboard and example figures are not live account data.
+- The capital chart contains four transfer circles, each with a persistent rectangular direction/amount callout above and beside it. On mobile, only the graphic scrolls horizontally.
 
 ## Chart-search landing navigation
 
