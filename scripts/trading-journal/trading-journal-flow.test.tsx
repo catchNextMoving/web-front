@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { ApiResponseError, RequestTimeoutError } from '../../src/shared/api/request.ts'
 
 const api = vi.hoisted(() => ({
@@ -643,6 +643,86 @@ test('all summary uses the unbounded endpoint state without changing history fil
   expect((screen.getByLabelText('시작일') as HTMLInputElement).value).not.toBe('')
 })
 
+test.each(['', '&historyDate=2026-09-18'])('browsing calendar years preserves episode page 11 and its filters%s', async (dateFilter) => {
+  const visitor = userEvent.setup()
+  function CurrentQuery() { return <output data-testid="current-query">{useLocation().search}</output> }
+  api.getEpisodes.mockImplementation(async ({ page }: { page: number }) => ({
+    items: [episode], page, size: 10, totalItems: 220, totalPages: 22, hasPrevious: page > 1, hasNext: page < 22,
+  }))
+  api.getEpisodeCalendar.mockImplementation(async ({ year, groupTimeZone }: { year: number; groupTimeZone: string }) => ({
+    year, groupTimeZone, days: year === 2026 ? [{ date: '2026-09-18', fromEpochMs: 111, toEpochMs: 222,
+      episodeCount: 1, netPnlByAsset: { USDT: 95 } }] : [],
+  }))
+  render(<MemoryRouter initialEntries={[`/trading-journal?page=11&ledgerPage=7&walletPage=9&symbol=BTCUSDT${dateFilter}`]}>
+    <TradingJournalPage {...chrome} />
+    <CurrentQuery />
+  </MemoryRouter>)
+  await screen.findByRole('link', { name: /BTCUSDT/ })
+  const requests = api.getEpisodes.mock.calls.length
+  const countRequests = api.getHiddenEpisodeCounts.mock.calls.length
+  const summaryRequests = api.getSummary.mock.calls.length
+  const initialFilters = api.getEpisodes.mock.calls.find(([filters]) => filters.page === 11)?.[0]
+  expect(initialFilters).toMatchObject({ page: 11, symbol: 'BTCUSDT' })
+  if (dateFilter) expect(initialFilters).toMatchObject({ fromEpochMs: 111, toEpochMs: 222 })
+  else expect(initialFilters).not.toHaveProperty('fromEpochMs')
+  for (const year of ['2025', '2024']) {
+    await visitor.selectOptions(screen.getByLabelText('연도'), year)
+    await waitFor(() => expect(api.getEpisodeCalendar).toHaveBeenLastCalledWith(expect.objectContaining({ year: Number(year) }), expect.any(AbortSignal)))
+    expect((screen.getByLabelText('연도') as HTMLSelectElement).value).toBe(year)
+    expect(screen.getByRole('button', { name: t('journal.pagination.page').replace('{page}', '11') }).getAttribute('aria-current')).toBe('page')
+    expect(api.getEpisodes).toHaveBeenCalledTimes(requests)
+    expect(api.getHiddenEpisodeCounts).toHaveBeenCalledTimes(countRequests)
+    expect(api.getSummary).toHaveBeenCalledTimes(summaryRequests)
+    const query = new URLSearchParams(screen.getByTestId('current-query').textContent ?? '')
+    expect(query.get('page')).toBe('11')
+    expect(query.get('ledgerPage')).toBe('7')
+    expect(query.get('walletPage')).toBe('9')
+    expect(query.get('historyDate')).toBe(dateFilter ? '2026-09-18' : null)
+  }
+  const calendarRequests = api.getEpisodeCalendar.mock.calls.length
+  await visitor.click(screen.getByRole('button', { name: t('journal.pagination.page').replace('{page}', '12') }))
+  await waitFor(() => expect(api.getEpisodes).toHaveBeenCalledWith(expect.objectContaining({ page: 12 }), expect.any(AbortSignal)))
+  expect((screen.getByLabelText('연도') as HTMLSelectElement).value).toBe('2024')
+  expect(api.getEpisodeCalendar).toHaveBeenCalledTimes(calendarRequests)
+})
+
+test('monthly calendar fetches both outcomes only when expanded and preserves all other navigation', async () => {
+  const visitor = userEvent.setup()
+  api.getEpisodes.mockImplementation(async ({ page }: { page: number }) => ({
+    items: [episode], page, size: 10, totalItems: 220, totalPages: 22, hasPrevious: page > 1, hasNext: page < 22,
+  }))
+  api.getEpisodeCalendar.mockImplementation(async ({ year, groupTimeZone, outcome }: { year: number; groupTimeZone: string; outcome?: string }) => ({
+    year, groupTimeZone, days: [{ date: `${year}-09-18`, fromEpochMs: 1, toEpochMs: 2,
+      episodeCount: outcome === 'PROFIT' ? 3 : 2, netPnlByAsset: { USDT: outcome === 'PROFIT' ? 125 : -50 } }],
+  }))
+  render(<MemoryRouter initialEntries={['/trading-journal?page=11&symbol=BTCUSDT&outcome=LOSS']}><TradingJournalPage {...chrome} /></MemoryRouter>)
+  await screen.findByRole('link', { name: /BTCUSDT/ })
+  const monthly = screen.getByRole('region', { name: '월별 매매 달력' })
+  expect(screen.queryByRole('table')).toBeNull()
+  expect(api.getEpisodeCalendar).toHaveBeenCalledTimes(1)
+  expect(screen.getByRole('region', { name: '날짜별 거래' }).nextElementSibling).toBe(monthly)
+  expect(monthly.nextElementSibling).toBe(screen.getByRole('navigation', { name: '매매일지' }))
+  const episodeRequests = api.getEpisodes.mock.calls.length
+  const summaryRequests = api.getSummary.mock.calls.length
+  await visitor.click(within(monthly).getByRole('button', { name: /월별 매매 달력/ }))
+  fireEvent.change(screen.getByLabelText('조회 월'), { target: { value: '2026-09' } })
+  await waitFor(() => expect(within(monthly).getByText('+75')).toBeTruthy())
+  expect(within(monthly).getByText('승 3')).toBeTruthy()
+  expect(within(monthly).getByText('패 2')).toBeTruthy()
+  for (const outcome of ['PROFIT', 'LOSS']) expect(api.getEpisodeCalendar).toHaveBeenCalledWith(expect.objectContaining({ year: 2026, symbol: 'BTCUSDT', outcome }), expect.any(AbortSignal))
+  const calendarRequests = api.getEpisodeCalendar.mock.calls.length
+  await visitor.click(screen.getByRole('button', { name: '다음 달' }))
+  expect((screen.getByLabelText('조회 월') as HTMLInputElement).value).toBe('2026-10')
+  expect(api.getEpisodeCalendar).toHaveBeenCalledTimes(calendarRequests)
+  expect(api.getEpisodes).toHaveBeenCalledTimes(episodeRequests)
+  expect(api.getSummary).toHaveBeenCalledTimes(summaryRequests)
+  await visitor.selectOptions(screen.getByLabelText('연도'), '2025')
+  await waitFor(() => expect(api.getEpisodeCalendar).toHaveBeenCalledTimes(calendarRequests + 1))
+  expect((screen.getByLabelText('조회 월') as HTMLInputElement).value).toBe('2026-10')
+  expect(screen.getByRole('button', { name: t('journal.pagination.page').replace('{page}', '11') }).getAttribute('aria-current')).toBe('page')
+  expect(api.getEpisodes).toHaveBeenCalledTimes(episodeRequests)
+})
+
 test('year calendar selects a day and other views return to full history', async () => {
   const visitor = userEvent.setup()
   render(<MemoryRouter initialEntries={['/trading-journal?page=3&ledgerPage=2']}><TradingJournalPage {...chrome} /></MemoryRouter>)
@@ -714,6 +794,7 @@ test('year calendar renders every day including leap day without inventing activ
   const { rerender } = render(<JournalYearCalendar {...props} />)
   await visitor.selectOptions(screen.getByLabelText('연도'), '2024')
   expect(onYearChange).toHaveBeenCalledWith(2024)
+  expect(onSelectDate).not.toHaveBeenCalled()
   const date = '2024-02-29'
   rerender(<JournalYearCalendar {...props} calendar={{ year: 2024, groupTimeZone: 'Asia/Seoul',
     days: [{ date, fromEpochMs: 1, toEpochMs: 2, episodeCount: 1, netPnlByAsset: { USDT: 3 } }] }} status="success" year={2024} />)

@@ -84,6 +84,14 @@ Date/week footers load hidden episodes ten at a time through the legacy cursor c
 
 `GET /connection` supplies the authoritative `journalTier` and `limits`; the UI does not infer journal retention from search tier or admin role. Under the six-year backend policy, FREE retains three years, up to 50,000 fills and 100,000 financial events; PAID (including effective ADMIN) retains six years, up to 150,000 fills and 300,000 financial events. The UI renders the server-provided values and shows the archive quota guidance only for a six-year PAID policy. Changing tier alone does not instantly restore or prune historical data; out-of-range or over-limit data is pruned during the next sync. A `400 TRADING_JOURNAL_POLICY_RANGE_EXCEEDED` response includes `journalTier`, `historyYears`, `maxFills`, `maxLedgerEvents`, and `earliestAllowedAt`. The connection response does not supply current usage counts, so the UI displays server-provided limits only.
 
+Calendar year browsing is independent of position, ledger, and wallet pages. Changing the year only reloads the calendar and preserves `historyDate`, `page`, `ledgerPage`, and `walletPage`. When a day filter is active, separate calendar state retains that date's server-provided boundaries, so browsing another year preserves the current list. Explicitly selecting or clearing a day still resets the position page to one.
+
+## Monthly trading calendar
+
+An initially collapsed section sits between the annual calendar and list tabs. Expanding it calls the existing `GET /episodes/calendar` with `outcome=PROFIT` and `outcome=LOSS`. Server-assigned outcomes count only closed positions, grouped by entry date as in the existing API. The two `episodeCount` values provide wins/losses, and their `netPnlByAsset` values are added only within the same asset for daily net P&L. Breakeven positions contribute zero net P&L; open positions are excluded. Different assets are never combined into one amount. Mixed positive/negative assets use a neutral cell background and individual amount colors.
+
+Month navigation, This month, and month input preserve position pagination, the selected-date filter, the annual calendar year, and the summary period. Navigation within a year reuses fetched data; crossing years reloads both aggregates. Symbol, position, and important/hidden filters are shared, while outcome filters are fixed independently to show both wins and losses. Unregistered views are locked and make no requests. Errors expose a retry action without invented values, and out-of-policy dates are marked unavailable.
+
 ## Sync presentation
 
 The landing capital-flow illustration contains four transfer circles (two inflows and two outflows), each with a persistent rectangular direction/amount callout above and beside it. Illustrative inflows total +7,640 USDT and outflows total −5,920 USDT, matching the metric cards. On mobile, the plot scrolls horizontally to keep the callouts readable.

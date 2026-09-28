@@ -195,11 +195,16 @@
 .calendarTooltip { position: absolute; z-index: 5; min-width: 180px; width: max-content; max-width: min(440px, calc(100% - 16px)); transform: translateY(-100%); overflow: hidden; padding: 8px 10px; border: 1px solid rgba(125, 211, 252, .36); border-radius: 8px; background: #081c2b; box-shadow: 0 8px 20px rgba(0, 0, 0, .35); color: #e8f5ff; font-size: .73rem; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
 .calendarDay:focus-visible, .calendarClear:focus-visible, .calendarYear select:focus-visible { outline: 2px solid #7dd3fc; outline-offset: 2px; }
 .filters { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); padding: 18px 20px; border-bottom: 1px solid rgba(178, 209, 236, .1); align-items: end; background: rgba(2, 12, 22, .2); }
-.filters[data-tab='episodes'] { display: flex; flex-wrap: nowrap; gap: 12px; overflow-x: auto; padding-bottom: 22px; scrollbar-color: #36566b transparent; }
-.filters[data-tab='episodes'] .episodeModeControls { flex: 0 0 auto; grid-column: auto; flex-wrap: nowrap; }
+.filters .field { line-height: 1.3; }
+.filters .field input, .filters .field select, .filters .episodeModeControls button, .filters .filterActions button { height: 44px; min-height: 44px; box-sizing: border-box; }
+.filters .episodeModeControls legend { margin-bottom: 7px; font-size: .82rem; line-height: 1.3; }
+.filters .filterActions { align-items: flex-end; gap: 8px; }
+.filters .filterActions button { display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; }
+.filters[data-tab='episodes'] { grid-template-columns: auto repeat(4, minmax(0, 1fr)) auto; gap: 12px; }
+.filters[data-tab='episodes'] .episodeModeControls { min-width: 0; grid-column: auto; flex-wrap: nowrap; }
 .filters[data-tab='episodes'] .episodeModeControls button { flex: 0 0 auto; }
-.filters[data-tab='episodes'] > .field { flex: 1 0 140px; max-width: 210px; }
-.filters[data-tab='episodes'] .filterActions { flex: 0 0 auto; }
+.filters[data-tab='episodes'] > .field, .filters[data-tab='episodes'] .field input, .filters[data-tab='episodes'] .field select { min-width: 0; }
+.filters[data-tab='episodes'] .filterActions { justify-content: flex-end; }
 .filters[data-tab='episodes'] .filterActions button { width: auto; }
 .episodeModeControls { display: flex; grid-column: 1 / -1; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; }
 .episodeModeControls legend { width: 100%; margin-bottom: 2px; color: #91a5ba; font-size: .76rem; font-weight: 800; }
@@ -413,6 +418,8 @@
 .chartEmpty { display: grid; place-items: center; min-height: 160px; color: #7f94aa; }
 
 @media (max-width: 1080px) {
+  .filters[data-tab='episodes'] { grid-template-columns: repeat(4, minmax(0, 1fr)) auto; }
+  .filters[data-tab='episodes'] .episodeModeControls { grid-column: 1 / -1; flex-wrap: wrap; }
   .compactGroupHeading { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .compactGroupHeading span:nth-child(n + 4) { display: none; }
   .episodeCard.compactCard { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -440,6 +447,8 @@
 }
 
 @media (max-width: 760px) {
+  .filters[data-tab='episodes'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filters[data-tab='episodes'] .filterActions { grid-column: 1 / -1; }
   .compactGroupHeading { grid-template-columns: 1fr; }
   .compactGroupHeading span { display: none; }
   .episodeCard.compactCard { grid-template-columns: 1fr 1fr; gap: 8px 12px; }
@@ -467,6 +476,8 @@
 }
 
 @media (max-width: 480px) {
+  .filters[data-tab='episodes'] { grid-template-columns: minmax(0, 1fr); }
+  .filters[data-tab='episodes'] .filterActions, .filters[data-tab='episodes'] .filterActions button { width: 100%; }
   .marketSelector { align-items: stretch; }
   .marketTabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
   .marketTabs button { min-width: 0; }
@@ -504,9 +515,9 @@
 .encryptionNote { display: block; margin-top: 5px; }
 .setupGuideLink { display: inline-block; margin-top: 10px; color: #f5ca42; font-size: .85rem; text-underline-offset: 4px; }
 .setupGuideLink:focus-visible { outline: 2px solid #f5ca42; outline-offset: 4px; }
-.syncButton { border-color: #8ebc62; background: #b7e680; color: #21380e; }
-.syncButton:hover:not(:disabled) { background: #c9f294; color: #21380e; }
-.syncButton:focus-visible { outline-color: #b7e680; }
+.syncButton { border-color: #46bb72; background: #62d68a; color: #082e18; }
+.syncButton:hover:not(:disabled) { background: #83e5a3; color: #082e18; }
+.syncButton:focus-visible { outline-color: #62d68a; }
 .disconnectButton { color: #ff8794; }
 .disconnectButton:hover:not(:disabled) { background: rgba(251, 113, 133, .12); color: #ffadba; }
 .disconnectButton:focus-visible { outline-color: #ff8794; }

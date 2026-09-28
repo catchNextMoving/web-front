@@ -1,0 +1,33 @@
+const ko = {
+  'journal.month.title': '월별 매매 달력',
+  'journal.month.description': '종료된 포지션의 승·패와 순손익을 진입일 기준으로 모아 봅니다.',
+  'journal.month.expand': '펼치기',
+  'journal.month.collapse': '접기',
+  'journal.month.period': '조회 월',
+  'journal.month.previous': '이전 달',
+  'journal.month.next': '다음 달',
+  'journal.month.today': '이번 달',
+  'journal.month.wins': '승',
+  'journal.month.losses': '패',
+  'journal.month.netPnl': '순손익',
+  'journal.month.empty': '이 달에는 종료된 포지션이 없습니다.',
+  'journal.month.unavailable': '조회 범위 밖',
+  'journal.month.mixed': '자산별 손익',
+}
+const en: Record<keyof typeof ko, string> = {
+  'journal.month.title': 'Monthly trading calendar',
+  'journal.month.description': 'Wins, losses, and net P&L for closed positions, grouped by entry date.',
+  'journal.month.expand': 'Expand',
+  'journal.month.collapse': 'Collapse',
+  'journal.month.period': 'Month to view',
+  'journal.month.previous': 'Previous month',
+  'journal.month.next': 'Next month',
+  'journal.month.today': 'This month',
+  'journal.month.wins': 'Wins',
+  'journal.month.losses': 'Losses',
+  'journal.month.netPnl': 'Net P&L',
+  'journal.month.empty': 'No closed positions this month.',
+  'journal.month.unavailable': 'Outside available range',
+  'journal.month.mixed': 'P&L by asset',
+}
+export const journalMonthCalendarMessages = { ko, en }

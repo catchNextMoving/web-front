@@ -6,6 +6,7 @@ import { useJournalSecondaryHistory } from './useJournalSecondaryHistory.ts'
 import { useJournalSummary } from './useJournalSummary.ts'
 import { useJournalSymbolSummary } from './useJournalSymbolSummary.ts'
 import { useJournalEpisodeCalendar } from './useJournalEpisodeCalendar.ts'
+import { useJournalMonthCalendar } from './useJournalMonthCalendar.ts'
 
 export function useTradingJournalOverview(
   episodeFilters: JournalEpisodeFilters,
@@ -16,13 +17,21 @@ export function useTradingJournalOverview(
   activeTab: 'episodes' | 'symbols' | 'ledger' | 'wallet',
   calendarFilters: JournalEpisodeCalendarFilters,
   historyDate: string,
+  monthCalendar: { enabled: boolean; filters: Omit<JournalEpisodeCalendarFilters, 'outcome'> },
 ) {
   const [dataReloadKey, setDataReloadKey] = useState(0)
   const onSyncSettled = useCallback(() => setDataReloadKey((value) => value + 1), [])
   const connection = useJournalConnectionSync(onSyncSettled)
   const historyEnabled = connection.connectionStatus === 'success' && connection.connection !== null
   const calendar = useJournalEpisodeCalendar(calendarFilters, historyEnabled, dataReloadKey)
-  const selectedDay = historyDate ? calendar.calendar?.days.find((day) => day.date === historyDate) : undefined
+  const monthly = useJournalMonthCalendar(monthCalendar.filters, historyEnabled && monthCalendar.enabled, dataReloadKey)
+  const { important, outcome, positionSide, symbol, visibility } = calendarFilters
+  // Resolve selected-date boundaries independently of the year being browsed.
+  const dateCalendarFilters = useMemo(() => ({
+    year: Number(historyDate.slice(0, 4)), groupTimeZone, important, outcome, positionSide, symbol, visibility,
+  }), [groupTimeZone, historyDate, important, outcome, positionSide, symbol, visibility])
+  const dateCalendar = useJournalEpisodeCalendar(dateCalendarFilters, historyEnabled && Boolean(historyDate), dataReloadKey)
+  const selectedDay = historyDate ? dateCalendar.calendar?.days.find((day) => day.date === historyDate) : undefined
   const calendarRange = useMemo(() => selectedDay?.fromEpochMs != null && selectedDay.toEpochMs != null
     ? { fromEpochMs: selectedDay.fromEpochMs, toEpochMs: selectedDay.toEpochMs } : null, [selectedDay])
   const datedEpisodeFilters = useMemo(() => ({ ...episodeFilters, ...(calendarRange ?? {}) }), [calendarRange, episodeFilters])
@@ -35,6 +44,9 @@ export function useTradingJournalOverview(
   return {
     ...connection,
     ...calendar,
+    ...monthly,
+    dateCalendarStatus: dateCalendar.calendarStatus,
+    reloadDateCalendar: dateCalendar.reloadCalendar,
     calendarRange,
     historyEnabled,
     ...summary,

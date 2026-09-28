@@ -21,6 +21,7 @@ import { JournalPeriodControls } from '../components/JournalPeriodControls.tsx'
 import { JournalPagination } from '../components/JournalPagination.tsx'
 import { JournalEpisodeList, type EpisodeViewMode, type JournalEpisodeMode } from '../components/JournalEpisodeList.tsx'
 import { JournalYearCalendar } from '../components/JournalYearCalendar.tsx'
+import { JournalMonthCalendar } from '../components/JournalMonthCalendar.tsx'
 import {
   createPresetJournalSummaryPeriod,
   journalSummaryPeriodToEpochRange,
@@ -30,7 +31,7 @@ import {
 import { historyDateToEpochRange, isValidHistoryDate } from '../model/historyDate.ts'
 import { getLastValidJournalPage, journalPageSize, readJournalPage } from '../model/journalPagination.ts'
 import type { JournalEpisodeGroupBy } from '../model/journalEpisodeGroups.ts'
-import { resolveJournalGroupTimeZone } from '../model/journalTimeZone.ts'
+import { calendarDateKeyInTimeZone, resolveJournalGroupTimeZone } from '../model/journalTimeZone.ts'
 import type { JournalPermissionIssue } from '../model/journalPermissionIssue.ts'
 import styles from '../components/TradingJournal.module.css'
 
@@ -73,18 +74,27 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
   const historyRange = useMemo(() => historyDateToEpochRange(historyDate, groupTimeZone), [groupTimeZone, historyDate])
   const episodeViewMode: EpisodeViewMode = searchParams.get('episodeView') === 'detailed' ? 'detailed' : 'compact'
   const [calendarYear, setCalendarYear] = useState(() => Number(historyDate.slice(0, 4)) || new Date().getFullYear())
+  const today = calendarDateKeyInTimeZone(new Date(), groupTimeZone)
+  const [monthExpanded, setMonthExpanded] = useState(false)
+  const [calendarMonth, setCalendarMonth] = useState(() => today.slice(0, 7))
+  const monthYear = Number(calendarMonth.slice(0, 4))
+  const monthCalendarFilters = useMemo(() => ({
+    year: monthYear, groupTimeZone, symbol, positionSide,
+    important: episodeMode === 'important' ? true : undefined,
+    visibility: episodeMode === 'hidden' ? 'HIDDEN' as const : 'VISIBLE' as const,
+  }), [monthYear, groupTimeZone, symbol, positionSide, episodeMode])
   const activeTab = searchParams.get('tab') === 'symbols' ? 'symbols'
     : searchParams.get('tab') === 'ledger' ? 'ledger'
     : searchParams.get('tab') === 'wallet' ? 'wallet' : 'episodes'
   const calendarFilters = useMemo(() => ({
-    year: historyDate ? Number(historyDate.slice(0, 4)) : calendarYear,
+    year: calendarYear,
     groupTimeZone,
     important: episodeMode === 'important' ? true : undefined,
     outcome,
     positionSide,
     symbol,
     visibility: episodeMode === 'hidden' ? 'HIDDEN' as const : 'VISIBLE' as const,
-  }), [calendarYear, episodeMode, groupTimeZone, historyDate, outcome, positionSide, symbol])
+  }), [calendarYear, episodeMode, groupTimeZone, outcome, positionSide, symbol])
   const episodePage = readJournalPage(searchParams.get('page'))
   const ledgerPage = readJournalPage(searchParams.get('ledgerPage'))
   const walletPage = readJournalPage(searchParams.get('walletPage'))
@@ -114,8 +124,8 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
   }), [historyRange, walletDirection, walletPage])
   const groupBy = searchParams.get('group') === 'week' ? 'week' : 'day'
   const flow = useTradingJournalOverview(episodeFilters, ledgerFilters, walletFilters, summaryRange, groupTimeZone, activeTab,
-    calendarFilters, historyDate)
-  const { calendar, calendarStatus, reloadCalendar, calendarRange, historyEnabled } = flow
+    calendarFilters, historyDate, { enabled: monthExpanded, filters: monthCalendarFilters })
+  const { calendar, calendarStatus, reloadCalendar, calendarRange, dateCalendarStatus, reloadDateCalendar, historyEnabled } = flow
 
   const updateParams = useCallback((next: Record<string, string | undefined>) => {
     const params = new URLSearchParams(searchParams)
@@ -175,6 +185,9 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
               onRetry={reloadCalendar} onYearChange={setCalendarYear} status={historyEnabled ? calendarStatus : 'empty'} year={calendarFilters.year} onSelectDate={(date) => updateParams({
                 historyDate: date, page: undefined, tab: undefined,
               })} selectedDate={historyDate} t={t} />
+            <JournalMonthCalendar days={historyEnabled ? flow.monthCalendarDays : []} expanded={monthExpanded} locale={locale}
+              month={calendarMonth} today={today} onExpandedChange={setMonthExpanded} onMonthChange={setCalendarMonth}
+              onRetry={flow.reloadMonthCalendar} status={flow.monthCalendarStatus} t={t} />
             <nav aria-label={t('journal.title')} className={styles.tabs}>
               <button aria-current={activeTab === 'episodes' ? 'page' : undefined} className={activeTab === 'episodes' ? styles.activeTab : undefined} onClick={() => updateParams({ page: undefined, tab: undefined })} type="button">{t('journal.tab.episodes')}</button>
               <button aria-current={activeTab === 'symbols' ? 'page' : undefined} className={activeTab === 'symbols' ? styles.activeTab : undefined} onClick={() => updateParams({ historyDate: undefined, tab: 'symbols' })} type="button">{t('journal.tab.symbols')}</button>
@@ -200,7 +213,8 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
                   <button aria-pressed={episodeViewMode === 'detailed'} onClick={() => updateParams({ episodeView: 'detailed' })} type="button">{t('journal.episodes.detailedView')}</button>
                 </div>
               </header>
-              {historyDate && !calendarRange ? <p className={styles.state} role="status">{t(calendarStatus === 'loading' ? 'journal.calendar.loading' : 'journal.calendar.unavailable')}</p> :
+              {historyDate && !calendarRange ? <p className={styles.state} role="status">{t(dateCalendarStatus === 'loading' ? 'journal.calendar.loading' : 'journal.calendar.unavailable')}
+                {dateCalendarStatus === 'error' ? <> <button className={styles.textButton} onClick={reloadDateCalendar} type="button">{t('journal.episodes.retry')}</button></> : null}</p> :
               <JournalEpisodeList currentPage={episodePage} episodeMode={episodeMode}
                 feedback={flow.episodeMutationFeedback} groupBy={groupBy}
                 groupTimeZone={groupTimeZone} hasDateFilter={Boolean(calendarRange)}

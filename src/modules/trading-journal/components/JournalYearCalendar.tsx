@@ -99,10 +99,8 @@ export function JournalYearCalendar({ calendar, historyYears, locale, onRetry, o
         {selectedDate ? <button className={styles.calendarClear} onClick={() => onSelectDate(undefined)} type="button">
           {t('journal.calendar.clear')}
         </button> : null}
-        <label className={styles.calendarYear}><span>{t('journal.calendar.year')}</span><select onChange={(event) => {
-          onYearChange(Number(event.target.value))
-          onSelectDate(undefined)
-        }} value={year}>
+        <label className={styles.calendarYear}><span>{t('journal.calendar.year')}</span><select onChange={(event) =>
+          onYearChange(Number(event.target.value))} value={year}>
           {years.map((option) => <option key={option} value={option}>{option}</option>)}
         </select></label>
       </div>
