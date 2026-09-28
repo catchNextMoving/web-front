@@ -1,11 +1,25 @@
 .chartShell {
+  overflow: hidden;
   position: relative;
 }
 
 .chart {
   height: var(--market-chart-height, 640px);
   min-height: 520px;
-  width: 100%;
+  /* Extend the plot behind the overlaid price and volume axes. */
+  width: calc(100% + 112px);
+}
+
+.chart :global(table tr:not(:last-child) > td:last-child:not(:first-child)) {
+  /* Keep the native labels and drag target while the chart shows through its painted background. */
+  mix-blend-mode: lighten;
+  position: relative;
+  transform: translateX(var(--market-axis-shift, -100px));
+  z-index: 3;
+}
+
+.chart :global(table tr:first-child > td:last-child:not(:first-child)) {
+  transform: translateX(var(--market-axis-shift, -84px));
 }
 
 .bollingerOverlay {

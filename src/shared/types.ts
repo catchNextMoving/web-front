@@ -8,6 +8,7 @@ export type Page =
   | 'authCallback'
   | 'community'
   | 'home'
+  | 'journalLanding'
   | 'identityVerificationRedirect'
   | 'legal'
   | 'marketChart'
@@ -16,6 +17,7 @@ export type Page =
   | 'privacy'
   | 'refundPolicy'
   | 'terms'
+  | 'tradingJournal'
   | 'workspace'
 
 export type FileChangeHandler = (event: ChangeEvent<HTMLInputElement>) => void

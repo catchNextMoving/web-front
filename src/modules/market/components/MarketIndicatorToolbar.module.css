@@ -252,7 +252,7 @@
   .chartIndicators {
     border-top: 1px solid rgba(148, 177, 216, 0.14);
     margin-left: 0;
-    padding: 4px 8px;
+    padding: 0 6px;
     width: 100%;
   }
 
@@ -268,7 +268,7 @@
     gap: 6px;
     min-width: 0;
     overflow-x: auto;
-    padding: 2px;
+    padding: 0;
     scrollbar-color: #405b7e transparent;
     scrollbar-width: thin;
   }

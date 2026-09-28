@@ -1,0 +1,40 @@
+.calendar { border-top: 1px solid #1b3344; border-bottom: 1px solid #294758; }
+.toggle { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 44px; padding: 11px 22px; border: 0; background: #102434; color: #edf5ff; text-align: left; font: inherit; font-weight: 700; cursor: pointer; }
+.toggle:hover { background: #173244; }
+.toggleHint { display: flex; align-items: center; gap: 12px; color: #98b2c6; font-size: .85rem; font-weight: 500; }
+.toggleHint span { color: #6fe0ba; font-size: 1.3rem; }
+.body { padding: 0 22px 22px; }
+.header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+.header h3 { margin: 0 0 6px; color: #eef5ff; font-size: 1.2rem; }
+.header p { margin: 0; color: #86a2b8; font-size: .85rem; line-height: 1.6; }
+.controls { display: flex; align-items: center; gap: 6px; }
+.controls button, .controls input, .state button { min-height: 35px; padding: 6px 11px; border: 1px solid #294758; border-radius: 8px; background: #0e2230; color: #cce0ee; font: inherit; font-size: .85rem; }
+.controls input { color-scheme: dark; max-width: 158px; }
+.controls button, .state button { cursor: pointer; }
+.controls button:hover:not(:disabled), .state button:hover { background: #1b3544; }
+.controls button:disabled { opacity: .45; cursor: default; }
+.calendar button:focus-visible, .calendar input:focus-visible { outline: 2px solid #65d8ae; outline-offset: 3px; }
+.state { color: #98b2c6; font-size: .9rem; margin: 0 0 16px; }
+.scroll { overflow-x: auto; border: 1px solid #233b4a; border-radius: 12px; }
+.table { width: 100%; min-width: 650px; border-collapse: collapse; table-layout: fixed; }
+.table th { padding: 11px; background: #0b1c29; color: #91abc0; font-size: .78rem; font-weight: 600; text-align: left; }
+.table td { height: 130px; padding: 12px; border: 1px solid #203747; vertical-align: top; }
+.table tr:last-child td { border-bottom: 0; }
+.table td:first-child { border-left: 0; }
+.table td:last-child { border-right: 0; }
+.day { background: #0c1d2a; }
+.day[data-tone='profit'] { background: #102e2b; }
+.day[data-tone='loss'] { background: #31202b; }
+.blank { background: #091621; }
+.date, .today { display: inline-flex; align-items: center; justify-content: center; width: 25px; height: 25px; margin: -3px 0 10px; color: #b4c9d9; font-size: .84rem; }
+.today { background: #214936; border-radius: 50%; color: #a3f0c2; font-weight: 700; }
+.counts { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-bottom: 10px; font-size: .8rem; }
+.profit { color: #59dfb4; }
+.loss { color: #ff8897; }
+.neutral { color: #9eb6c8; }
+.pnlLabel { display: block; margin-bottom: 3px; color: #9bb2c3; font-size: .67rem; }
+.day strong { display: block; margin-bottom: 3px; font-size: .88rem; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.day strong small { font-size: .62rem; font-weight: 500; }
+.mixed, .unavailable { display: block; color: #6f8ca1; font-size: .69rem; line-height: 1.5; }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 680px) { .toggle { padding: 10px 16px; } .body { padding: 0 12px 16px; } .header { padding: 0 4px; } .table td { padding: 9px; } }

@@ -58,7 +58,7 @@ props는 역할별로 묶어서 받는다.
 - `homeSearch`: 홈 업로드/검색 시작에 필요한 상태와 핸들러
 - `workspace`: 워크스페이스 thread/message/search composer에 필요한 상태와 핸들러
 
-초기 화면인 `HomePage`는 정적으로 import하고, `AccountPage`, `IdentityVerificationRedirectPage`, `LegalPage`, `MarketChartPage`, `PricingPage`, `PaymentRedirectPage`, `WorkspacePage`는 `React.lazy()`와 `Suspense`로 route 단위 분리한다.
+차트 검색 랜딩 `HomePage`는 기본 경로 `/`에서 정적으로 사용한다. `/trading-journal/intro`의 `TradingJournalLandingPage`와 `AccountPage`, `IdentityVerificationRedirectPage`, `LegalPage`, `MarketChartPage`, `PricingPage`, `PaymentRedirectPage`, `WorkspacePage` 등은 `React.lazy()`와 `Suspense`로 route 단위 분리한다. 기존 `/chart-search`는 `/`로 리다이렉트한다. 두 공개 랜딩의 상단 `ProductLandingSwitch`는 글자 링크로 `/`와 `/trading-journal/intro`를 전환하고 공통 헤더의 매매일지 링크는 실제 `/trading-journal`을 유지한다.
 
 ### `src/app/routes.ts`
 `Page` 타입과 실제 URL 경로 사이의 변환을 담당한다.
@@ -68,8 +68,12 @@ props는 역할별로 묶어서 받는다.
 ```ts
 export type Page =
   | 'account'
+  | 'admin'
+  | 'adminBatch'
   | 'authCallback'
+  | 'community'
   | 'home'
+  | 'journalLanding'
   | 'identityVerificationRedirect'
   | 'legal'
   | 'marketChart'
@@ -78,11 +82,15 @@ export type Page =
   | 'privacy'
   | 'refundPolicy'
   | 'terms'
+  | 'tradingJournal'
   | 'workspace'
 ```
 
 현재 경로 매핑:
 - `/` -> `home`
+- `/chart-search` -> `/`로 리다이렉트
+- `/trading-journal/intro` -> `journalLanding`
+- `/trading-journal` -> `tradingJournal`
 - `/workspace` -> `workspace`
 - `/account` -> `account`
 - `/auth/callback` -> `authCallback`
@@ -293,7 +301,7 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 - 세부 배치와 전환 기준은 `FRONTEND_STYLING_ko.md`의 작업실 반응형 배치를 따른다.
 
 ### `src/modules/workspace/components/WorkspaceSearchResults.tsx`
-`chartSearchImageReplacement.ts`로 `NEEDS_INPUT` + `IMAGE_REPLACEMENT_REQUIRED`를 식별하고 서버 문구 대신 한·영 재첨부 안내를 표시한다. `chartSearchMessageState.ts`는 해당 USER 이미지 첨부를 제거하고 늦은 이력 응답에도 거절 상태를 유지한다. 일반 추가 정보 요청과 실패 처리는 기존대로 유지한다.
+`chartSearchNeedsInput.ts`가 `SEARCH_NEEDS_INPUT`·`missing_chart_metadata`와 이미지 교체 코드를 판별하고, 레거시 `missingFields` alias를 여섯 표준 코드로 정규화한다. `workspaceNeedsInputPresentation.ts`는 표준 코드를 한·영 필드명과 안내로 변환한다. 서버 `message`, `errorMessage`, warning 문구와 알 수 없는 필드 원문은 표시하지 않는다. `chartSearchMessageState.ts`는 이미지 교체 시 해당 USER 이미지 첨부를 제거하고 늦은 이력 응답에도 거절 상태를 유지한다.
 
 워크스페이스의 ASSISTANT 검색 결과 렌더링을 담당한다.
 
@@ -301,6 +309,8 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 - ASSISTANT 검색 상태별 렌더링 조립
 - `src/modules/search/model/chartSearchResponse.ts`의 파서로 `contentJson.inputPattern`과 `contentJson.resultSet` 조회
 - `RUNNING`, `FAILED`, `NOT_FOUND`, `SUCCEEDED` 상태에서 `inputPattern`이 있으면 `WorkspaceInputPatternCard` 표시
+- 일반 `NEEDS_INPUT`의 구조화된 코드와 표준화된 누락 필드를 한·영 안내 및 목록으로 표시하고, 과거 데이터에 필드가 없으면 일반 안내로 대체
+- `IMAGE_REPLACEMENT_REQUIRED`는 서버 문구가 없어도 한·영 재첨부 안내로 표시
 - `FAILED`의 `errorCode`를 `workspaceSearchErrorPresentation.ts`에서 한·영 i18n 문구로 변환하고 백엔드 문장은 직접 표시하지 않음
 - 유효한 검색 결과 중 최대 4개를 `WorkspaceSearchResultCard`의 작은 차트 카드로 표시
 - 나머지 결과를 접히는 목록으로 표시
@@ -687,3 +697,9 @@ catalog parser는 `defaultListingId`, `tradingSupported`, listing 상세 `status
 - 과거 사례는 익명 헤지펀드 운용팀의 다우지수 비교와 익명 트레이더의 비트코인 비교입니다. 실명·출처·데이터 이용 조건은 `scripts/data/home-story` 문서에 보관합니다.
 - 최근 사례는 CLOUSDT와 MAGMAUSDT의 2026-05-20~2026-09-02 확정 일봉 106개씩을 표시합니다. 캔들과 거래량을 정적 SVG로 생성하며 지표 오버레이는 없습니다. 방문 시 DB를 호출하거나 실시간 갱신하지 않습니다.
 - 차트 생성 코드와 원자료는 `scripts/home` 및 `scripts/data/home-story`, 표시 자산은 `public/images/home`에 있습니다. 자세한 변환 방식은 `RECENT_CASES.md`, `BITCOIN.md`, 데이터 README에 기록합니다.
+
+## 매매일지 API 키 가이드와 연결 확인
+
+`AppRoutes.tsx`는 `TradingJournalSetupGuidePage`를 `/trading-journal/setup-guide`에 lazy route로 등록하며 인증 없이 표시합니다. 가이드 문구는 도메인 `messages/setupGuide.ts`, 캡처와 출처는 `public/images/binance-api-guide`가 소유합니다.
+
+`useTradingJournalOverview`는 연결 조회 결과로 요약·캘린더·포지션·심볼·원장·입출금 훅의 실행을 제어합니다. 캘린더 결과에서 선택 날짜의 에피소드 범위를 결정하고 동기화 종료 시 함께 갱신합니다. 페이지는 잠금 안내와 disabled fieldset/inert 표현을 조합합니다. 공통 `AuthControls`의 계정 액션에서는 매매일지 중복 링크를 제거하고 주요 내비게이션 링크를 유지합니다.

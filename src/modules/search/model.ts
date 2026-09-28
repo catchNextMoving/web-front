@@ -1,9 +1,19 @@
 // Public domain entry point. Keep implementation imports inside this module.
 export { acceptedImageTypes } from './model/chartImagePolicy.ts'
-export { isImageReplacementRequired } from './model/chartSearchImageReplacement.ts'
+export {
+  isImageReplacementRequired,
+  readChartSearchNeedsInput,
+  type ChartSearchMissingField,
+  type ChartSearchNeedsInput,
+} from './model/chartSearchNeedsInput.ts'
 export {
   createSearchContentJson,
   defaultSearchPreferences,
+  type SearchEngineVersion,
+  type SearchEngineVersionCatalog,
+  type SearchEngineVersionControl,
+  type SearchEngineVersionLoadStatus,
+  type SearchEngineVersionOption,
   type SearchPreferences,
 } from './model/searchPreferences.ts'
 export {

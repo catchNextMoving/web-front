@@ -42,6 +42,17 @@ export function AdminPage(props: AdminPageProps) {
                 <span aria-hidden="true">→</span>
               </Link>
             </article>
+            <article className={styles.toolCard}>
+              <div className={styles.toolIcon} aria-hidden="true">U</div>
+              <div>
+                <h3>{t('admin.usersTitle')}</h3>
+                <p>{t('admin.usersDescription')}</p>
+              </div>
+              <Link to="/admin/users">
+                {t('admin.openUsers')}
+                <span aria-hidden="true">→</span>
+              </Link>
+            </article>
           </div>
         </section>
         <BusinessFooter t={props.t} />

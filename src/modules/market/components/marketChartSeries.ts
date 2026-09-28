@@ -60,7 +60,7 @@ export function createMarketChartSeries({
     : null
   volumeSeries?.priceScale().applyOptions({
     borderColor: 'rgba(225, 235, 248, 0.14)',
-    scaleMargins: { bottom: 0.08, top: 0.12 },
+    scaleMargins: { bottom: 0, top: 0.12 },
   })
 
   const movingAverageSeries = movingAverageLines.map((line) => (

@@ -4,14 +4,12 @@ import {
   chartTargetKey,
   chartTargetPath,
   formatScore,
+  readChartSearchNeedsInput,
+  readResultSet,
+  readString,
 } from '../../search/model'
 import { getChartSearchFailureMessage } from '../model/workspaceSearchErrorPresentation'
-import { isImageReplacementRequired } from '../../search/model'
-import { readResultSet } from '../../search/model'
-import {
-  readString,
-  readStringList,
-} from '../../search/model'
+import { getWorkspaceNeedsInputPresentation } from '../model/workspaceNeedsInputPresentation'
 import type { Translator } from '../../../shared/types'
 import styles from './Workspace.module.css'
 import { SearchResultCard } from './WorkspaceSearchResultCard'
@@ -26,32 +24,34 @@ export function AssistantSearchContent({
   const status = readString(contentJson.status)
   const normalizedStatus = status?.toUpperCase()
   const message = readString(contentJson.message)
+  const needsInput = readChartSearchNeedsInput(contentJson)
 
   if (normalizedStatus === 'RUNNING') {
     return null
   }
 
-  if (normalizedStatus === 'NEEDS_INPUT' || normalizedStatus === 'NEEDS_CLARIFICATION') {
-    if (isImageReplacementRequired(contentJson)) {
+  if (needsInput) {
+    const presentation = getWorkspaceNeedsInputPresentation(needsInput, t)
+    if (presentation.kind === 'image-replacement') {
       return (
         <SearchProgressState
-          message={t('workspace.results.imageReplacementDescription')}
-          title={t('workspace.results.imageReplacement')}
+          message={presentation.description}
+          title={presentation.title}
         />
       )
     }
-    const missingFields = readStringList(contentJson.missingFields) ?? readStringList(contentJson.missing_fields) ?? []
-    const missingFieldText = missingFields.length > 0 ? missingFields.join(', ') : null
-    const description = readString(contentJson.errorMessage) ?? message ?? t('workspace.results.needsInputDescription')
 
     return (
       <div className={styles.searchState}>
-        <strong>{t('workspace.results.needsInput')}</strong>
-        <p>{description}</p>
-        {missingFieldText ? (
-          <small>
-            {t('workspace.results.missingFields')}: {missingFieldText}
-          </small>
+        <strong>{presentation.title}</strong>
+        <p>{presentation.description}</p>
+        {presentation.missingFieldLabels.length > 0 ? (
+          <div className={styles.missingFields}>
+            <small>{t('workspace.results.missingFields')}</small>
+            <ul>
+              {presentation.missingFieldLabels.map((field) => <li key={field}>{field}</li>)}
+            </ul>
+          </div>
         ) : null}
       </div>
     )

@@ -1,6 +1,9 @@
 
 import { useEffect, useRef } from 'react'
-import type { SearchPreferences } from '../../search/model'
+import type {
+  SearchEngineVersionControl,
+  SearchPreferences,
+} from '../../search/model'
 
 import type { Translator } from '../../../shared/types'
 
@@ -9,10 +12,12 @@ import styles from './Workspace.module.css'
 import { useCompactWorkspace } from '../model/useCompactWorkspace'
 
 export function SearchPreferencePanel({
+  engineVersions,
   preferences,
   setPreferences,
   t,
 }: {
+  engineVersions?: SearchEngineVersionControl
   preferences: SearchPreferences
   setPreferences: (preferences: SearchPreferences) => void
   t: Translator
@@ -76,6 +81,9 @@ export function SearchPreferencePanel({
         ) : <><strong>{t('workspace.preferences.title')}</strong><span>{t('workspace.preferences.description')}</span></>}
       </summary>
       <div className={styles.preferenceGrid}>
+        {engineVersions ? (
+          <SearchEngineVersionPreference engineVersions={engineVersions} t={t} />
+        ) : null}
         <PreferenceGroup
           description={t('workspace.preferences.resultLimit.description')}
           label={t('workspace.preferences.resultLimit')}
@@ -155,6 +163,97 @@ export function SearchPreferencePanel({
   )
 }
 
+function SearchEngineVersionPreference({
+  engineVersions,
+  t,
+}: {
+  engineVersions: SearchEngineVersionControl
+  t: Translator
+}) {
+  if (engineVersions.status === 'idle' || engineVersions.status === 'loading') {
+    return (
+      <PreferenceStatus
+        description={t('workspace.preferences.engineVersion.description')}
+        label={t('workspace.preferences.engineVersion')}
+        message={t('workspace.preferences.engineVersion.loading')}
+      />
+    )
+  }
+
+  if (engineVersions.status === 'error' || !engineVersions.catalog) {
+    return (
+      <PreferenceStatus
+        actionLabel={t('workspace.preferences.engineVersion.retry')}
+        description={t('workspace.preferences.engineVersion.description')}
+        label={t('workspace.preferences.engineVersion')}
+        message={t('workspace.preferences.engineVersion.loadError')}
+        onAction={engineVersions.onReload}
+      />
+    )
+  }
+
+  const selectedVersion = engineVersions.selectedVersion ?? engineVersions.catalog.defaultVersion
+  const selectedOption = engineVersions.catalog.versions.find(({ version }) => version === selectedVersion)
+  const summary = [
+    selectedOption?.displayName ?? selectedVersion,
+    t(selectedOption?.selectable === false
+      ? 'workspace.preferences.engineVersion.unavailableSummary'
+      : 'workspace.preferences.engineVersion.selectedSummary'),
+  ].join(' · ')
+
+  return (
+    <PreferenceGroup
+      description={t('workspace.preferences.engineVersion.description')}
+      label={t('workspace.preferences.engineVersion')}
+      name="searchEngineVersion"
+      onChange={engineVersions.onSelect}
+      options={engineVersions.catalog.versions.map(({ displayName, selectable, version }) => ({
+        disabled: !selectable,
+        label: displayName,
+        value: version,
+      }))}
+      summary={summary}
+      value={selectedVersion}
+    />
+  )
+}
+
+function PreferenceStatus({
+  actionLabel,
+  description,
+  label,
+  message,
+  onAction,
+}: {
+  actionLabel?: string
+  description: string
+  label: string
+  message: string
+  onAction?: () => void
+}) {
+  return (
+    <fieldset className={styles.preferenceGroup}>
+      <legend>
+        <span>{label}</span>
+        <button
+          aria-label={description}
+          className={styles.preferenceInfo}
+          data-tooltip={description}
+          type="button"
+        >
+          !
+        </button>
+      </legend>
+      <small>{message}</small>
+      {actionLabel && onAction ? (
+        <button className={styles.preferenceRetry} onClick={onAction} type="button">
+          {actionLabel}
+        </button>
+      ) : null}
+    </fieldset>
+  )
+}
+
 function PreferenceGroup<TValue extends number | string>({
   description,
   label,
@@ -168,7 +267,7 @@ function PreferenceGroup<TValue extends number | string>({
   label: string
   name: string
   onChange: (value: TValue) => void
-  options: Array<{ label: string; value: TValue }>
+  options: Array<{ disabled?: boolean; label: string; value: TValue }>
   summary: string
   value: TValue
 }) {
@@ -192,12 +291,14 @@ function PreferenceGroup<TValue extends number | string>({
               [
                 styles.segmentedOption,
                 option.value === value ? styles.segmentedOptionActive : '',
+                option.disabled ? styles.segmentedOptionDisabled : '',
               ].filter(Boolean).join(' ')
             }
             key={option.value}
           >
             <input
               checked={option.value === value}
+              disabled={option.disabled}
               name={name}
               onChange={() => onChange(option.value)}
               type="radio"

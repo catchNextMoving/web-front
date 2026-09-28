@@ -1,0 +1,83 @@
+.flowVisual,
+.calendarVisual {
+  background: linear-gradient(145deg, #102638, #091925);
+  border: 1px solid rgba(143, 200, 223, .2);
+  border-radius: 19px;
+  box-shadow: 0 18px 45px rgba(0, 0, 0, .23);
+  color: #effbff;
+  overflow: hidden;
+  width: 100%;
+}
+
+.flowVisual { padding: 17px; }
+.flowMetrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.flowMetrics > div {
+  background: rgba(173, 223, 242, .07);
+  border: 1px solid rgba(173, 223, 242, .09);
+  border-radius: 11px;
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+}
+.flowMetrics span,
+.chartHeading span,
+.calendarTop span { color: #a8bfce; font-size: .72rem; font-weight: 750; }
+.flowMetrics strong { color: #6be9d6; font-size: clamp(1rem, 1.6vw, 1.3rem); font-variant-numeric: tabular-nums; }
+.flowMetrics .outflow { color: #ffa7a9; }
+.flowMetrics small,
+.chartHeading small,
+.calendarTop small { color: #a8bfce; font-size: .65em; font-weight: 700; }
+.flowChart { margin-top: 12px; position: relative; }
+.chartHeading { align-items: baseline; display: flex; gap: 12px; justify-content: space-between; padding: 4px 1px 0; }
+.chartHeading strong { color: #edfaff; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.flowPlot { margin-top: 7px; }
+.flowPlot svg { display: block; height: 205px; overflow: visible; width: 100%; }
+.gridLine { fill: none; stroke: rgba(183, 223, 236, .12); stroke-dasharray: 3 7; }
+.flowLine { fill: none; stroke: #6be9d6; stroke-linecap: round; stroke-linejoin: round; stroke-width: 3; vector-effect: non-scaling-stroke; }
+.flowPoint { fill: #6be9d6; stroke: #122a3a; stroke-width: 3; }
+.depositMarker circle,
+.withdrawalMarker circle { stroke: #0b1e2d; stroke-width: 2; }
+.depositMarker circle { fill: #5eead4; }
+.withdrawalMarker circle { fill: #fb8795; }
+.depositMarker path,
+.withdrawalMarker path { fill: none; stroke: #082032; stroke-linecap: round; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.depositCallout rect,
+.withdrawalCallout rect { fill: #0a1c2b; stroke: rgba(154, 205, 225, .32); stroke-width: 1; }
+.transferLabel { fill: #a8c2d3; font-size: 11px; font-weight: 700; }
+.transferAmount { font-size: 14px; font-variant-numeric: tabular-nums; font-weight: 800; }
+.depositCallout .transferAmount { fill: #65e9d5; }
+.withdrawalCallout .transferAmount { fill: #ff929e; }
+.calendarVisual { padding: 19px 20px 18px; }
+.calendarTop { align-items: baseline; display: flex; justify-content: space-between; }
+.calendarTop strong { color: #effbff; font-size: 1.8rem; font-variant-numeric: tabular-nums; line-height: 1; }
+.calendarMonths { color: #7f9cac; display: flex; font-size: .65rem; font-weight: 800; justify-content: space-between; margin: 19px 0 7px; }
+.heatmap { display: grid; gap: 4px; grid-auto-flow: column; grid-template-rows: repeat(7, minmax(0, 1fr)); }
+.heatCell { aspect-ratio: 1.32; border: 1px solid rgba(160, 195, 211, .12); border-radius: 4px; color: #f3faff; display: grid; font-size: clamp(.54rem, .72vw, .69rem); font-variant-numeric: tabular-nums; font-weight: 850; min-width: 0; place-items: center; }
+.heatEmpty { background: #193142; }
+.profit { --day-rgb: 45, 212, 191; }
+.loss { --day-rgb: 251, 113, 133; }
+.heatCell[data-level='1'] { background: rgba(var(--day-rgb), .32); }
+.heatCell[data-level='2'] { background: rgba(var(--day-rgb), .46); }
+.heatCell[data-level='3'] { background: rgba(var(--day-rgb), .62); }
+.heatCell[data-level='4'] { background: rgba(var(--day-rgb), .8); }
+.calendarFooter { align-items: center; border-top: 1px solid rgba(143, 200, 223, .15); display: flex; font-size: .72rem; gap: 8px; justify-content: space-between; margin-top: 12px; padding-top: 11px; }
+.calendarDate { color: #b8cfdd; font-variant-numeric: tabular-nums; }
+.calendarDate b { color: #f2fbff; margin-left: 6px; }
+.calendarLoss { color: #fb8795; font-variant-numeric: tabular-nums; font-weight: 850; }
+.calendarLegend { color: #91aebe; display: flex; font-size: .66rem; gap: 13px; justify-content: flex-end; margin-top: 9px; }
+.calendarLegend span { align-items: center; display: inline-flex; gap: 5px; }
+.calendarLegend i { border-radius: 3px; height: 8px; width: 8px; }
+.profitSwatch { background: #5eead4; }
+.lossSwatch { background: #fb8795; }
+
+@media (max-width: 530px) {
+  .flowVisual { padding: 11px; }
+  .flowMetrics > div { padding: 9px; }
+  .flowMetrics span { font-size: .65rem; }
+  .flowMetrics strong { font-size: .9rem; }
+  .flowPlot { overflow-x: auto; }
+  .flowPlot svg { min-width: 650px; }
+  .calendarVisual { padding: 13px; }
+  .heatmap { gap: 2px; }
+  .heatCell { border-radius: 2px; font-size: .55rem; }
+}

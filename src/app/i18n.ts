@@ -2,6 +2,7 @@ import { accountMessages, type AccountMessageKey } from '../modules/account/mess
 import { adminMessages, type AdminMessageKey } from '../modules/admin/messages'
 import { adminBatchMessages, type AdminBatchMessageKey } from '../modules/admin/messages'
 import { adminMonthlyMessages, type AdminMonthlyMessageKey } from '../modules/admin/messages'
+import { adminUsersMessages, type AdminUsersMessageKey } from '../modules/admin/messages'
 import { authMessages, type AuthMessageKey } from '../modules/auth/messages'
 import { chartSearchMessages, type ChartSearchMessageKey } from '../modules/search/messages'
 import { commonMessages, type CommonMessageKey } from '../shared/i18n/common'
@@ -13,6 +14,10 @@ import { marketChartMessages, type MarketChartMessageKey } from '../modules/mark
 import { paymentMessages, type PaymentMessageKey } from '../modules/payment/messages'
 import type { Locale } from '../shared/i18n/schema'
 import { workspaceMessages, type WorkspaceMessageKey } from '../modules/workspace/messages'
+import {
+  tradingJournalMessages,
+  type TradingJournalMessageKey,
+} from '../modules/trading-journal/messages'
 
 export type { Locale } from '../shared/i18n/schema'
 
@@ -21,6 +26,7 @@ type MessageKey =
   | AdminMessageKey
   | AdminBatchMessageKey
   | AdminMonthlyMessageKey
+  | AdminUsersMessageKey
   | CommonMessageKey
   | CommunityMessageKey
   | AuthMessageKey
@@ -31,6 +37,7 @@ type MessageKey =
   | PaymentMessageKey
   | ChartSearchMessageKey
   | WorkspaceMessageKey
+  | TradingJournalMessageKey
 
 export const messages: Record<Locale, Record<MessageKey, string>> = {
   ko: {
@@ -38,6 +45,7 @@ export const messages: Record<Locale, Record<MessageKey, string>> = {
     ...adminMessages.ko,
     ...adminBatchMessages.ko,
     ...adminMonthlyMessages.ko,
+    ...adminUsersMessages.ko,
     ...commonMessages.ko,
     ...communityMessages.ko,
     ...authMessages.ko,
@@ -48,12 +56,14 @@ export const messages: Record<Locale, Record<MessageKey, string>> = {
     ...paymentMessages.ko,
     ...chartSearchMessages.ko,
     ...workspaceMessages.ko,
+    ...tradingJournalMessages.ko,
   },
   en: {
     ...accountMessages.en,
     ...adminMessages.en,
     ...adminBatchMessages.en,
     ...adminMonthlyMessages.en,
+    ...adminUsersMessages.en,
     ...commonMessages.en,
     ...communityMessages.en,
     ...authMessages.en,
@@ -64,6 +74,7 @@ export const messages: Record<Locale, Record<MessageKey, string>> = {
     ...paymentMessages.en,
     ...chartSearchMessages.en,
     ...workspaceMessages.en,
+    ...tradingJournalMessages.en,
   },
 }
 

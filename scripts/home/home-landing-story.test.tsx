@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -40,6 +40,9 @@ test.each(['ko', 'en'] as const)('the %s story returns to the top without cleari
     user: null,
   }
   const { rerender } = render(<MemoryRouter><HomePage {...props} /></MemoryRouter>)
+  const landingSwitch = screen.getByRole('navigation', { name: t('landing.switch.label') })
+  expect(within(landingSwitch).getByRole('link', { name: t('nav.analysis') }).getAttribute('href')).toBe('/')
+  expect(within(landingSwitch).getByRole('link', { name: t('nav.tradingJournal') }).getAttribute('href')).toBe('/trading-journal/intro')
   const input = screen.getByLabelText(t('upload.browse')) as HTMLInputElement
   await user.upload(input, file)
   expect(onFileChange).toHaveBeenCalledOnce()

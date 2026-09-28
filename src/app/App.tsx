@@ -45,7 +45,7 @@ function App() {
 
   useEffect(() => {
     window.scrollTo({ top: 0 })
-  }, [location.pathname, location.search])
+  }, [location.pathname])
 
   function navigate(nextPage: Page) {
     const nextPath = pathFromPage(nextPage)
@@ -68,6 +68,7 @@ function App() {
     t,
   })
   const chartSearch = useWorkspaceSearchFlow({
+    isAdmin: authUser?.role?.toLowerCase() === 'admin',
     isAuthenticated: Boolean(authUser),
     onFileRejected: (reason) => {
       showToast(
@@ -172,6 +173,13 @@ function App() {
           previewUrl: chartSearch.previewUrl,
           prompt: chartSearch.searchPrompt,
           realtimeFallbackReason: chartSearch.streamFallbackReason,
+          searchEngineVersions: authUser?.role?.toLowerCase() === 'admin' ? {
+            catalog: chartSearch.searchEngineVersionCatalog,
+            onReload: chartSearch.reloadSearchEngineVersions,
+            onSelect: chartSearch.setSearchEngineVersion,
+            selectedVersion: chartSearch.searchEngineVersion,
+            status: chartSearch.searchEngineVersionStatus,
+          } : undefined,
           searchPreferences: chartSearch.searchPreferences,
           searchRateLimitRemainingSeconds: chartSearch.searchRateLimitRemainingSeconds,
           selectedThreadId: chartSearch.selectedThreadId,

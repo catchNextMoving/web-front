@@ -1,7 +1,6 @@
 import { useRef, type DragEvent, type MouseEvent, type RefObject } from 'react'
 import { HomeLandingStory } from '../components/HomeLandingStory'
-import { AppHeader } from '../../shell/ui'
-import { BusinessFooter } from '../../shell/ui'
+import { AppHeader, BusinessFooter, ProductLandingSwitch } from '../../shell/ui'
 import { HomeSearchMotion } from '../components/HomeSearchMotion'
 import type { WorkspaceFlowStatus } from '../../workspace/model'
 import type { AuthUser } from '../../auth/api'
@@ -82,6 +81,7 @@ export function HomePage({
             t={t}
             user={user}
           />
+          <ProductLandingSwitch active="chartSearch" t={t} />
 
           <div className={styles.section} id="product">
             <div className={styles.copy}>

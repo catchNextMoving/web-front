@@ -23,6 +23,15 @@
 - `SUCCEEDED` 상태에서 `resultSet`이 있으면 입력 패턴 카드와 유사 구간 결과를 함께 표시한다.
 - SSE 실패 시 `GET /api/v1/chart-search/requests/{requestId}` polling fallback으로 동일 스냅샷을 조회한다.
 
+#### ADMIN 검색 엔진 버전 선택
+
+- `/api/v1/auth/me`의 `role`이 `admin`인 사용자에게만 검색 엔진 버전 선택 UI를 노출한다. 역할 비교는 대소문자 차이를 허용하되, 일반 사용자에게는 UI를 노출하지 않는다.
+- ADMIN은 검색 전에 `GET /api/v1/chart-search/engine-versions`를 호출한다. 응답은 `defaultVersion`과 `versions: [{ version, displayName, selectable }]`를 제공하며, 프론트는 엔진 ID를 하드코딩하지 않고 서버 catalog를 렌더링한다.
+- 서버가 반환한 기본 버전을 우선 선택한다. 기본 버전이 선택 불가이면 첫 번째 선택 가능한 버전을 사용하며, 선택 가능한 버전이 없거나 조회가 실패하면 검색 전송을 막고 재조회 동작을 제공한다.
+- 어떤 엔진이든 `selectable=false`이면 비활성 선택지와 한·영 안내로 표시한다.
+- ADMIN 검색 요청에만 `contentJson.searchPreferences.searchEngineVersion`을 포함한다. 일반 사용자의 요청에는 이 필드를 기본값까지 포함해 절대로 보내지 않는다.
+- `CHAT_SEARCH_ENGINE_VERSION_FORBIDDEN`, `CHAT_SEARCH_ENGINE_VERSION_UNAVAILABLE`은 백엔드 문장을 표시하지 않고 안정된 오류 코드를 한·영 문구로 변환한다. 실패한 요청은 자동 재전송하지 않으며 작성 중인 prompt와 첨부 이미지를 보존한다.
+
 ### Main Server
 
 - 인증, 토큰/과금, chat thread/message 저장, chart search request 상태 저장을 담당한다.
@@ -297,9 +306,31 @@ SSE 이벤트 발행 전에 DB를 먼저 갱신한다. 그래야 SSE 수신 실�
 - `SUCCEEDED`, `FAILED`, `CANCELLED`, `NEEDS_INPUT` 이후에는 같은 request를 terminal 상태로 보고 지연 도착한 PENDING/RUNNING update를 무시한다.
 - callback 또는 queue consumer는 중복 메시지를 받을 수 있다고 가정한다.
 
+## 추가 정보 요청
+
+일반 메타데이터 보완 응답은 모든 전송·저장 경로에서 다음 구조를 사용한다.
+
+```json
+{
+  "status": "NEEDS_INPUT",
+  "message": null,
+  "errorCode": "SEARCH_NEEDS_INPUT",
+  "warnings": [{ "code": "missing_chart_metadata" }],
+  "missingFields": ["symbol", "timeframe"],
+  "inputPattern": {},
+  "resultSet": null
+}
+```
+
+- 허용되는 `missingFields`는 `symbol`, `timeframe`, `asset_class`, `instrument_type`, `product_form`, `image`다. 프론트는 각각 종목(심볼), 봉 단위, 자산군, 상품 유형, 현물/파생상품 구분, 차트 이미지의 한·영 문구로 표시한다.
+- SSE `assistantContentJson`, polling·재접속 snapshot의 `assistantContentJson`, 대화 이력 `contentJson`은 같은 구조를 사용하며 공통 렌더링 경로로 합쳐진다.
+- `message`, `errorMessage`, `warnings[].message`는 사용자 문구로 사용하지 않는다. 과거 이력에 영문 서버 문구만 있고 `missingFields`가 없어도 현재 언어의 일반 보완 안내를 표시한다.
+- 혼합 배포와 과거 이력을 위해 프론트 입력 경계는 `interval -> timeframe`, `assetClass -> asset_class`, `instrumentType -> instrument_type`, `productForm -> product_form`, `date_range`/`dateRange -> image`를 정규화한다.
+- 알 수 없는 필드는 원문을 노출하지 않고 필드 목록을 생략한 일반 보완 안내로 대체한다. 사용자 문구를 파싱해 상태나 필드를 추론하지 않는다.
+
 ## 차트 이미지 재첨부
 
-- SSE·상태 조회의 `assistantContentJson`, 대화 이력의 `contentJson`에서 `status=NEEDS_INPUT`과 `errorCode=IMAGE_REPLACEMENT_REQUIRED`를 함께 확인한다. `missingFields=["image"]`이며 `inputPattern`, `resultSet`은 null이다.
+- SSE·상태 조회의 `assistantContentJson`, 대화 이력의 `contentJson`에서 `status=NEEDS_INPUT`, `errorCode=IMAGE_REPLACEMENT_REQUIRED`, `warnings=[{"code":"image_replacement_required"}]`를 확인한다. `message`는 null이고 `missingFields=["image"]`이며 `inputPattern`, `resultSet`은 null이다.
 - `stage=ANALYZING_IMAGE`여도 해당 요청은 종료 상태다. 로딩과 요청별 폴링을 종료하며 같은 이미지로 자동 재시도하지 않는다. 대화 단위 SSE 연결은 다음 검색을 위해 유지한다.
 - 한국어는 `차트정보를 인식할 수 없습니다. 다른 이미지를 첨부해 주세요.`, 영어는 `We couldn't recognize chart information. Please attach another image.`를 i18n 키로 표시한다. 서버 문구나 원시 `missingFields`를 그대로 노출하지 않는다.
 - 실시간·폴링·재접속 스냅샷의 `userMessageId`로 해당 USER 메시지의 IMAGE 첨부를 제거한다. 열려 있는 확대 미리보기도 닫는다. 업로드용 로컬 미리보기는 기존 전송 성공 흐름에서 해제한다. 다른 메시지의 이미지와 새로 선택한 이미지는 유지한다.

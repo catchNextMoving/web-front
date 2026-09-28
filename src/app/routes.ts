@@ -1,6 +1,14 @@
 import type { Page } from '../shared/types'
 
 export function pageFromPath(pathname: string): Page {
+  if (pathname === '/' || pathname === '/chart-search') {
+    return 'home'
+  }
+
+  if (pathname === '/trading-journal/intro') {
+    return 'journalLanding'
+  }
+
   if (pathname === '/admin/batch/binance') {
     return 'adminBatch'
   }
@@ -15,6 +23,10 @@ export function pageFromPath(pathname: string): Page {
 
   if (pathname === '/workspace') {
     return 'workspace'
+  }
+
+  if (pathname === '/trading-journal' || pathname.startsWith('/trading-journal/')) {
+    return 'tradingJournal'
   }
 
   if (pathname === '/community' || pathname.startsWith('/community/')) {
@@ -61,6 +73,14 @@ export function pageFromPath(pathname: string): Page {
 }
 
 export function pathFromPage(page: Page) {
+  if (page === 'home') {
+    return '/'
+  }
+
+  if (page === 'journalLanding') {
+    return '/trading-journal/intro'
+  }
+
   if (page === 'adminBatch') {
     return '/admin/batch/binance'
   }
@@ -75,6 +95,10 @@ export function pathFromPage(page: Page) {
 
   if (page === 'workspace') {
     return '/workspace'
+  }
+
+  if (page === 'tradingJournal') {
+    return '/trading-journal'
   }
 
   if (page === 'community') {

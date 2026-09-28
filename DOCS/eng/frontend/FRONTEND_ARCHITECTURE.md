@@ -67,7 +67,11 @@ Routing is defined in:
 Current major paths:
 
 ```text
-/                      home
+/                      home (public chart-search landing)
+/chart-search          redirects to /
+/trading-journal       tradingJournal (working journal)
+/trading-journal/intro journalLanding (public journal landing)
+/trading-journal/setup-guide tradingJournal (public API key setup guide)
 /workspace             workspace
 /admin                 admin
 /admin/batch/binance   adminBinanceBatch
@@ -245,4 +249,4 @@ Global translation-key registration remains app composition. Domains own their m
 
 ## Home landing composition
 
-`HomePage` composes the upload hero, `HomeLandingStory`, and business footer. `src/modules/home` owns the introduction, historical cases, recent chart comparisons, and return-to-upload CTA. `StoryCaseCarousel` shares slide behavior between historical and recent cases; Korean and English copy lives in `src/modules/home/messages/homeStory.ts`.
+The public root (`/`) renders the chart-search `HomePage` with its upload hero, `HomeLandingStory`, and business footer. `TradingJournalLandingPage` lives at `/trading-journal/intro`, while the former `/chart-search` path redirects to `/`. Text links in `ProductLandingSwitch` connect the two landings, and the shared header's Journal link still opens the working journal at `/trading-journal`. `src/modules/home` owns the chart-search introduction, historical cases, recent comparisons, and return-to-upload CTA. `StoryCaseCarousel` shares slide behavior between historical and recent cases; Korean and English copy lives in `src/modules/home/messages/homeStory.ts`. `src/modules/trading-journal` owns the journal landing's capital chart, calendar, and hypothetical trade review UI built from actual Binance hourly candles.

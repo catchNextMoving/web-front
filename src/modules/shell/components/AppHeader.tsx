@@ -65,7 +65,6 @@ export function AppHeader({
       <nav className={styles.nav} aria-label="Primary navigation">
         {isAdmin ? <RouterNavLink to="/pricing">{t('nav.pricing')}</RouterNavLink> : null}
         <RouterNavLink to="/charts">{t('nav.marketChart')}</RouterNavLink>
-        <RouterNavLink onClick={handleWorkspaceClick} to="/workspace">{t('nav.analysis')}</RouterNavLink>
         <RouterNavLink
           aria-current={isCommunityActive ? 'page' : undefined}
           className={isCommunityActive ? styles.activeNavLink : undefined}
@@ -73,6 +72,9 @@ export function AppHeader({
         >
           {t('nav.community')}
         </RouterNavLink>
+        <span aria-hidden="true" className={styles.navDivider}>|</span>
+        <RouterNavLink onClick={handleWorkspaceClick} to="/workspace">{t('nav.analysis')}</RouterNavLink>
+        <RouterNavLink end to="/trading-journal">{t('nav.tradingJournal')}</RouterNavLink>
       </nav>
       <div className={styles.desktopActions}>
         <HeaderActions grafanaUrl={grafanaUrl} locale={locale} onGoogleLogin={onGoogleLogin}

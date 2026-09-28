@@ -3,12 +3,18 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import styles from './App.module.css'
 import { AppHeader } from '../modules/shell/ui'
 import type { WorkspaceFlowStatus, WorkspaceTimelineViews } from '../modules/workspace/model'
-import type { ChartSearchStreamFallbackReason, SearchPreferences } from '../modules/search/model'
+import type {
+  ChartSearchStreamFallbackReason,
+  SearchEngineVersionControl,
+  SearchPreferences,
+} from '../modules/search/model'
 import type { Locale } from './i18n'
 import type { AuthUser, UpdateMyProfileInput } from '../modules/auth/api'
 import type { ChatMessage, ChatThread } from '../modules/workspace/api'
 import { HomePage } from '../modules/home/pages/HomePage'
 import type { Page, Translator } from '../shared/types'
+import { isTradingJournalFixtureMode } from '../modules/trading-journal/model'
+import { isAdminUsersFixtureMode } from '../modules/admin/model'
 
 const AccountPage = lazy(() =>
   import('../modules/account/pages/AccountPage').then(({ AccountPage }) => ({ default: AccountPage })),
@@ -32,6 +38,22 @@ const PaymentRedirectPage = lazy(() =>
 const WorkspacePage = lazy(() =>
   import('../modules/workspace/pages/WorkspacePage').then(({ WorkspacePage }) => ({ default: WorkspacePage })),
 )
+const TradingJournalPage = lazy(() =>
+  import('../modules/trading-journal/pages/TradingJournalPage')
+    .then(({ TradingJournalPage }) => ({ default: TradingJournalPage })),
+)
+const TradingJournalLandingPage = lazy(() =>
+  import('../modules/trading-journal/pages/TradingJournalLandingPage')
+    .then(({ TradingJournalLandingPage }) => ({ default: TradingJournalLandingPage })),
+)
+const TradingJournalSetupGuidePage = lazy(() =>
+  import('../modules/trading-journal/pages/TradingJournalSetupGuidePage')
+    .then(({ TradingJournalSetupGuidePage }) => ({ default: TradingJournalSetupGuidePage })),
+)
+const TradingJournalDetailPage = lazy(() =>
+  import('../modules/trading-journal/pages/TradingJournalDetailPage')
+    .then(({ TradingJournalDetailPage }) => ({ default: TradingJournalDetailPage })),
+)
 const CommunityBoardPage = lazy(() =>
   import('../modules/community/pages/CommunityBoardPage').then(({ CommunityBoardPage }) => ({ default: CommunityBoardPage })),
 )
@@ -47,6 +69,9 @@ const AdminBinanceBatchPage = lazy(() =>
 )
 const AdminPage = lazy(() =>
   import('../modules/admin/pages/AdminPage').then(({ AdminPage }) => ({ default: AdminPage })),
+)
+const AdminUsersPage = lazy(() =>
+  import('../modules/admin/pages/AdminUsersPage').then(({ AdminUsersPage }) => ({ default: AdminUsersPage })),
 )
 const AdminBatchAccessPage = lazy(() =>
   import('../modules/admin/pages/AdminBinanceBatchPage')
@@ -107,6 +132,7 @@ type WorkspaceRouteProps = {
   previewUrl: string | null
   prompt: string
   realtimeFallbackReason: ChartSearchStreamFallbackReason | null
+  searchEngineVersions?: SearchEngineVersionControl
   searchPreferences: SearchPreferences
   searchRateLimitRemainingSeconds: number | null
   selectedThreadId: number | null
@@ -193,6 +219,7 @@ export function AppRoutes({
       prompt={workspace.prompt}
       previewUrl={workspace.previewUrl}
       realtimeFallbackReason={workspace.realtimeFallbackReason}
+      searchEngineVersions={workspace.searchEngineVersions}
       selectedThreadId={workspace.selectedThreadId}
       searchRateLimitRemainingSeconds={workspace.searchRateLimitRemainingSeconds}
       sendErrorMessage={workspace.sendErrorMessage}
@@ -207,7 +234,13 @@ export function AppRoutes({
     />
   )
   const protectedWorkspacePage = chrome.user ? workspacePage : (
-    <WorkspaceLoginRequiredPage {...chrome} />
+    <LoginRequiredPage {...chrome} content="workspace" />
+  )
+  const tradingJournalPage = chrome.user || isTradingJournalFixtureMode ? <TradingJournalPage {...chrome} /> : (
+    <LoginRequiredPage {...chrome} content="tradingJournal" />
+  )
+  const tradingJournalDetailPage = chrome.user || isTradingJournalFixtureMode ? <TradingJournalDetailPage {...chrome} /> : (
+    <LoginRequiredPage {...chrome} content="tradingJournal" />
   )
   const communityBoardPage = <CommunityBoardPage {...chrome} />
   const communityPostPage = <CommunityPostPage showToast={showToast} {...chrome} />
@@ -228,6 +261,11 @@ export function AppRoutes({
       mode={chrome.user ? 'forbidden' : 'login'}
     />
   )
+  const adminUsersPage = chrome.user?.role?.toUpperCase() === 'ADMIN' || isAdminUsersFixtureMode ? (
+    <AdminUsersPage {...chrome} />
+  ) : (
+    <AdminBatchAccessPage {...chrome} mode={chrome.user ? 'forbidden' : 'login'} />
+  )
 
   function legalPage(activePage: Page) {
     return (
@@ -244,9 +282,11 @@ export function AppRoutes({
         <Route path="/" element={homePage} />
         <Route path="/account" element={accountPage} />
         <Route path="/admin" element={adminPage} />
+        <Route path="/admin/users" element={adminUsersPage} />
         <Route path="/admin/batch/binance" element={adminBatchPage} />
         <Route path="/auth/callback" element={<AuthCallbackPage t={chrome.t} />} />
         <Route path="/charts" element={marketChartPage} />
+        <Route path="/chart-search" element={<Navigate replace to="/" />} />
         <Route path="/community" element={<Navigate replace to="/community/free" />} />
         <Route path="/community/:category" element={communityBoardPage} />
         <Route path="/community/:category/write" element={communityWritePage} />
@@ -257,16 +297,21 @@ export function AppRoutes({
         <Route path="/pricing" element={pricingPage} />
         <Route path="/legal" element={legalPage('legal')} />
         <Route path="/terms" element={legalPage('terms')} />
+        <Route path="/trading-journal" element={tradingJournalPage} />
+        <Route path="/trading-journal/intro" element={<TradingJournalLandingPage {...chrome} />} />
+        <Route path="/trading-journal/setup-guide" element={<TradingJournalSetupGuidePage {...chrome} />} />
+        <Route path="/trading-journal/:episodeId" element={tradingJournalDetailPage} />
         <Route path="/privacy" element={legalPage('privacy')} />
         <Route path="/refund-policy" element={legalPage('refundPolicy')} />
         <Route path="/workspace" element={protectedWorkspacePage} />
-        <Route path="*" element={homePage} />
+        <Route path="*" element={<Navigate replace to="/" />} />
       </Routes>
     </Suspense>
   )
 }
 
-function WorkspaceLoginRequiredPage({
+export function LoginRequiredPage({
+  content,
   locale,
   onGoogleLogin,
   onLocaleChange,
@@ -275,6 +320,7 @@ function WorkspaceLoginRequiredPage({
   t,
   user,
 }: {
+  content: 'tradingJournal' | 'workspace'
   locale: Locale
   onGoogleLogin: () => void
   onLocaleChange: (locale: Locale) => void
@@ -283,6 +329,13 @@ function WorkspaceLoginRequiredPage({
   t: Translator
   user: AuthUser | null
 }) {
+  const title = content === 'tradingJournal'
+    ? t('journal.loginRequiredTitle')
+    : t('workspace.loginRequiredTitle')
+  const description = content === 'tradingJournal'
+    ? t('journal.loginRequiredDescription')
+    : t('workspace.loginRequiredDescription')
+
   return (
     <section className={styles.loginRequiredPage}>
       <div className={styles.loginRequiredShell}>
@@ -296,8 +349,8 @@ function WorkspaceLoginRequiredPage({
           user={user}
         />
         <section className={styles.loginRequiredCard}>
-          <h1>{t('workspace.loginRequiredTitle')}</h1>
-          <p>{t('workspace.loginRequiredDescription')}</p>
+          <h1>{title}</h1>
+          <p>{description}</p>
           <button className={styles.loginRequiredButton} onClick={onGoogleLogin} type="button">
             <span aria-hidden="true">G</span>
             {t('auth.google')}

@@ -16,6 +16,8 @@ import type { WorkspaceTimelineViews } from './workspaceTimelineView'
 import {
   fileSizeBucket,
   useChartAttachment,
+  useChartSearchRealtime,
+  useSearchEngineVersions,
   type UploadFileRejectionReason,
 } from '../../search/hooks'
 import {
@@ -31,12 +33,8 @@ import {
   shouldReloadMessagesForTransitions,
   shouldReloadThreadsForTransitions,
 } from './chartSearchMessageState'
-import {
-  useChartSearchRealtime,
-} from '../../search/hooks'
-
-
 type UseWorkspaceSearchFlowOptions = {
+  isAdmin: boolean
   isAuthenticated: boolean
   onFileRejected: (reason: UploadFileRejectionReason) => void
   onQuestionLimitExceeded: () => void
@@ -48,6 +46,7 @@ type UseWorkspaceSearchFlowOptions = {
 const maxQuestionsPerThread = 40
 
 export function useWorkspaceSearchFlow({
+  isAdmin,
   isAuthenticated,
   onFileRejected,
   onQuestionLimitExceeded,
@@ -109,6 +108,14 @@ export function useWorkspaceSearchFlow({
     previewUrl,
     selectedFile,
   } = useChartAttachment({ onFileRejected })
+  const {
+    catalog: searchEngineVersionCatalog,
+    reload: reloadSearchEngineVersions,
+    resetToDefault: resetSearchEngineVersion,
+    selectedVersion: searchEngineVersion,
+    selectVersion: setSearchEngineVersion,
+    status: searchEngineVersionStatus,
+  } = useSearchEngineVersions({ enabled: isAuthenticated && isAdmin })
 
   const inProgressRequestIds = useMemo(
     () => getInProgressRequestIds(messages),
@@ -125,7 +132,8 @@ export function useWorkspaceSearchFlow({
     Boolean(selectedFile) &&
     !isFileAttaching &&
     !isResponsePending &&
-    !isSearchRateLimited
+    !isSearchRateLimited &&
+    (!isAdmin || (searchEngineVersionStatus === 'success' && searchEngineVersion !== null))
 
   useEffect(() => {
     if (searchRateLimitRetryAt === null) return
@@ -260,7 +268,10 @@ export function useWorkspaceSearchFlow({
 
     const content = searchPrompt.trim()
     const images = selectedFile ? [selectedFile] : []
-    const contentJson = createSearchContentJson(searchPreferences)
+    const contentJson = createSearchContentJson(
+      searchPreferences,
+      isAdmin ? searchEngineVersion ?? undefined : undefined,
+    )
 
     setSendStatus('loading')
     setSendErrorMessage(null)
@@ -375,10 +386,11 @@ export function useWorkspaceSearchFlow({
     messagesRef.current = []
     clearMessages()
     setSearchPreferences(defaultSearchPreferences)
+    resetSearchEngineVersion()
   }
 
   return {
-    canSearch: Boolean(selectedFile) && !isFileAttaching && !isResponsePending && !isSearchRateLimited,
+    canSearch: canSubmit,
     canSubmit,
     clearFile,
     deletingThreadIds,
@@ -400,6 +412,9 @@ export function useWorkspaceSearchFlow({
     previewUrl,
     resumeRealtimeAfterLogoutFailure,
     searchPreferences,
+    searchEngineVersion,
+    searchEngineVersionCatalog,
+    searchEngineVersionStatus,
     searchPrompt,
     searchRateLimitRemainingSeconds,
     selectedFile,
@@ -409,6 +424,8 @@ export function useWorkspaceSearchFlow({
     sendErrorMessage,
     streamFallbackReason,
     setSearchPreferences,
+    setSearchEngineVersion,
+    reloadSearchEngineVersions,
     setSearchPrompt,
     suspendRealtimeForLogout,
     threadListStatus,

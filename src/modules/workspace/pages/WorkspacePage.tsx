@@ -3,7 +3,11 @@ import { useLayoutEffect, useRef } from 'react'
 import { authRequiredErrorCode, searchRateLimitErrorCode } from '../model/workspaceRequestError'
 import type { WorkspaceFlowStatus } from '../model/workspaceFlowTypes'
 import type { WorkspaceTimelineViews } from '../model/workspaceTimelineView'
-import type { ChartSearchStreamFallbackReason, SearchPreferences } from '../../search/model'
+import type {
+  ChartSearchStreamFallbackReason,
+  SearchEngineVersionControl,
+  SearchPreferences,
+} from '../../search/model'
 
 import { type ChatMessage, type ChatThread } from '../api/chat'
 import type { Translator } from '../../../shared/types'
@@ -41,6 +45,7 @@ type WorkspacePageProps = {
   previewUrl: string | null
   prompt: string
   realtimeFallbackReason?: ChartSearchStreamFallbackReason | null
+  searchEngineVersions?: SearchEngineVersionControl
   searchPreferences: SearchPreferences
   searchRateLimitRemainingSeconds?: number | null
   selectedThreadId: number | null
@@ -77,6 +82,7 @@ export function WorkspacePage({
   previewUrl,
   prompt,
   realtimeFallbackReason = null,
+  searchEngineVersions,
   searchPreferences,
   searchRateLimitRemainingSeconds = null,
   selectedThreadId,
@@ -155,6 +161,7 @@ export function WorkspacePage({
             }}
           >
             {!isCompact ? <SearchPreferencePanel
+              engineVersions={searchEngineVersions}
               preferences={searchPreferences}
               setPreferences={setSearchPreferences}
               t={t}
@@ -174,6 +181,7 @@ export function WorkspacePage({
                 />
               </label>
               {isCompact ? <SearchPreferencePanel
+                engineVersions={searchEngineVersions}
                 preferences={searchPreferences}
                 setPreferences={setSearchPreferences}
                 t={t}

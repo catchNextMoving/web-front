@@ -138,6 +138,11 @@ SUCCEEDED, FAILED, CANCELLED, NEEDS_INPUT
 
 실제 transition이 있을 때만 React 메시지 갱신과 필요한 REST 재조회를 실행한다.
 
+일반 추가 정보 요청은 `NEEDS_INPUT` + `SEARCH_NEEDS_INPUT` + `missing_chart_metadata` warning으로
+식별한다. live SSE, polling, 재접속 snapshot, 대화 이력의 구조화된 `contentJson`을 같은 경로에서
+렌더링하고, 표준 `missingFields`만 현재 언어의 필드명으로 표시한다. 레거시 alias는 입력 경계에서
+정규화하며 서버 문구와 알 수 없는 필드는 사용자에게 노출하지 않는다.
+
 이미지 재첨부 요청은 `stage=ANALYZING_IMAGE`여도 로딩과 해당 요청의 polling을 종료한다.
 `userMessageId`에 해당하는 USER 메시지의 IMAGE 첨부와 열린 확대 미리보기를 제거하고 한·영
 재첨부 안내를 표시한다. 새 이미지는 기존 업로드 흐름으로 전송하며 thread의 SSE 연결은 유지한다.

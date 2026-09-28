@@ -216,7 +216,9 @@ Upload size limit:
 8MB
 ```
 
-`NEEDS_INPUT` + `IMAGE_REPLACEMENT_REQUIRED` ends search loading and request polling even during image analysis, and displays Korean/English replacement guidance. Live, polling, and reconnect responses identify the rejected USER image by `userMessageId`; remove it and close any open enlarged preview. The local upload preview is released after successful submission. The server also excludes the attachment from refreshed history, and known rejection states are reapplied to delayed history responses. Users submit a new image through the existing upload flow to start a new search. Ordinary `SEARCH_NEEDS_INPUT` and `FAILED` presentation and attachment retention remain unchanged.
+Ordinary `NEEDS_INPUT` uses `SEARCH_NEEDS_INPUT` and the `missing_chart_metadata` warning, rendering the six standard `missingFields` as localized field labels. SSE, polling/reconnect snapshots, and chat history share the same `contentJson` rendering path. The input boundary normalizes legacy camelCase, `interval`, and date-range aliases; unknown fields and server `message`/`errorMessage`/warning copy are never rendered.
+
+`NEEDS_INPUT` + `IMAGE_REPLACEMENT_REQUIRED` ends search loading and request polling even during image analysis without requiring server-authored copy, and displays Korean/English replacement guidance. Live, polling, and reconnect responses identify the rejected USER image by `userMessageId`; remove it and close any open enlarged preview. The local upload preview is released after successful submission. The server also excludes the attachment from refreshed history, and known rejection states are reapplied to delayed history responses. Users submit a new image through the existing upload flow to start a new search. Ordinary `SEARCH_NEEDS_INPUT` preserves the original image.
 
 See [Account Tier](ACCOUNT_TIER.md) for response compatibility, tier display, and user refresh after subscription changes. Tier is never included in search requests.
 
@@ -235,9 +237,10 @@ Flow:
 2. `ASSISTANT` messages are rendered as backend search responses.
 3. `RUNNING` assistant messages keep one loading indicator with stage-specific copy immediately after the user request, switch the copy to similarity search when `inputPattern` becomes ready, and render the card below without a duplicate loading card.
 4. SSE `chart-search` events replace the matching assistant message `contentJson` with `assistantContentJson`.
-5. `FAILED` assistant messages map `errorCode` to the active locale, while both `FAILED` and `NOT_FOUND` keep the input-pattern card visible when available.
-6. `SUCCEEDED` assistant messages read the input pattern and results from `message.contentJson.inputPattern` and `message.contentJson.resultSet`.
-7. The frontend shows up to 4 valid results as small chart cards.
+5. `NEEDS_INPUT` assistant messages render localized guidance from structured codes and normalized `missingFields` only.
+6. `FAILED` assistant messages map `errorCode` to the active locale, while both `FAILED` and `NOT_FOUND` keep the input-pattern card visible when available.
+7. `SUCCEEDED` assistant messages read the input pattern and results from `message.contentJson.inputPattern` and `message.contentJson.resultSet`.
+8. The frontend shows up to 4 valid results as small chart cards.
 8. Remaining results are shown in a collapsible text list.
 9. A thin divider marks each completed assistant response as the end of a question-answer turn.
 10. Clicking a card or text result navigates to `/charts` with the result `chartTarget` query params.
@@ -275,6 +278,7 @@ Flow:
 6. User can still choose asset class, exchange, instrument type, symbol, and timeframe manually.
 7. Without an exact-range query, normal entry uses `fetchLatestMarketCandles()` to load the requested number of latest available OHLCV candles for the selected `listingId` and `timeframe`.
 8. `MarketCandlestickChart` renders candles and selected overlay or lower-pane indicators with Lightweight Charts.
+   - Price and volume scales overlay the plot at all viewport widths, with tick labels aligned to the right edge. Volume bars meet the lower baseline.
    - On mobile and coarse-pointer devices, dragging the right price axis vertically remains available for price-scale adjustment. Vertical chart-body drag stays reserved for page scrolling, time-axis drag and pane resizing remain disabled, and pinch zoom stays enabled.
 9. Panning near a loaded edge calculates the shortage plus an off-screen buffer, requests at most 1,000 candles once, and merges the result into the chart.
 10. The display window retains at most 5,000 candles; candles evicted from the opposite edge enter a 5,000-candle in-memory cache scoped to the current symbol and timeframe and are preferred on reverse pans.
@@ -386,6 +390,28 @@ For the detailed event specification, policy, setup status, and TODO list, see `
 - If it introduces a new API, add it to the API contract document.
 - If the user-facing flow affects policy, payment, or identity verification, keep it aligned with the PG review document.
 
+## Binance USDⓈ-M Trading Journal
+
+An authenticated user opens `/trading-journal` to review the read-only API connection and server-provided retention policy. `activeSyncId` or `resumableSyncId` restores a running or quota-waiting sync after refresh. A single progress strip summarizes completed windows, the current TRADE/INCOME/DEPOSIT/WITHDRAWAL step, and public errors without rendering one card per window. `WAITING_QUOTA` prompts a manual resume in the next UTC month; an active sync continues server-side after leaving the page. The summary-only period defaults to one month. Dated ranges are capped at three years and remain in `summaryFrom/summaryTo/summaryRange`; All keeps only `summaryRange=all` and calls `GET /summary` without date parameters. Neither selection changes list requests or pages. Positions and ledger events default to all history, request 10-item numeric pages, and keep independent `page/ledgerPage` state. A shared `historyDate` sends one browser-local day as exclusive `from/to` boundaries to both list APIs; filter or tab changes reset the affected page. Page buttons appear in groups of at most ten and out-of-range pages recover safely. Summary `deposits/withdrawals` use the labels `Futures wallet inflow/outflow` so they cannot be confused with actual crypto deposits and withdrawals, and the summary chart's right Y-axis represents cumulative net change in USDT, not prices. The detail route presents backend `actions` in chronological order and switches one shared chart to the selected action. The legacy fallback aggregates only compatible consecutive same-order runs, preserving the first `INITIAL_ENTRY` and keeping different-order adds and partial exits distinct. Initial-entry charts offer five timeframes, keep context and the entry candle vivid, then dim at most 120 following candles. If the final exit is inside that range, a second exact-price dot appears. Scale-in and partial-exit actions offer only 5m with up to 240 candles. A visible right price axis and coordinate-bound dots identify fill prices, while the legend retains exact timestamps and prices; missing fill candles never snap a dot onto stale history. `PROFIT`, `LOSS`, and `BREAKEVEN` mean only profit, loss, and breakeven, with no inferred liquidation. The ledger view explicitly states that Futures wallet transfers are not on-chain activity.
+
+A sync in `WAITING_RATE_LIMIT` continues polling the same job every three seconds and announces automatic resume. Display `retryAt` only as the next attempt time, never as estimated completion. This waiting state is active for hiding new-sync actions and remains distinct from manual monthly `WAITING_QUOTA` resume.
+
+The trading-journal market switcher keeps Futures selected. Spot is disabled as coming soon, with a notice that only futures trade history is available; it adds no Spot API request or URL state.
+
+Unsafe permissions rejected on connection or sync start, or detected during a running sync, show the enabled Binance fields and the action to disable trading, withdrawal, and fund-transfer permissions before retrying. A failed or incomplete permission check is never presented as proof of safety; it prompts another attempt.
+
+See the [trading journal frontend contract](../trading-journal/TRADING_JOURNAL_FRONTEND.md) for the confirmed API and fixture workflow.
+
+## Admin Trading Journal Entitlement
+
+1. An ADMIN user opens `/admin/users` from the trading-journal entitlement card on `/admin`.
+2. Search by email, nickname, or name and select a target from the server-paginated list. A raw user ID is never entered directly.
+3. Review the search account tier, configured/effective journal tiers, and current retention limits separately. No configuration remains distinct from an explicit FREE.
+4. Choose FREE or PAID, optional validity timestamps, and a source of at most 40 characters, then select the confirmation containing the target ID and email before saving.
+5. Review the explicit success or failure state. PAID backfill and FREE downgrade or expiration pruning are applied asynchronously on the next trading-journal sync.
+
+See the [trading journal admin entitlement contract](../admin/TRADING_JOURNAL_ENTITLEMENT.md) for the detailed API and fixture workflow.
+
 ## Admin Monthly Gap Recovery
 
 1. An ADMIN user opens `/admin` → Binance batch operations → Manual execution → Monthly gap recovery.
@@ -397,8 +423,23 @@ For the detailed event specification, policy, setup status, and TODO list, see `
 
 See the [batch dashboard guide (Korean)](../../ko/admin/binance-batch-dashboard_ko.md) for the detailed contract.
 
-## Home landing navigation
+## Public landing navigation
+
+- The public root (`/`) shows the chart-search landing. The trading-journal landing lives at `/trading-journal/intro`, while the former `/chart-search` path redirects to `/`. Text links under `Explore the service` connect the two pages.
+- The shared header's Journal link still opens the working journal (`/trading-journal`). Its former Workspace link is only renamed to Chart search and keeps its `/workspace` destination and unauthenticated prompt.
+- Landing calls to action open the working journal, where unauthenticated visitors see the existing login prompt.
+- The journal landing presents capital flow and Futures wallet inflows/outflows, daily trade counts, position summaries, and chart-based review of initial entry, scale-in, and final exit. The capital chart and calendar are illustrative. Position and timeline previews overlay hypothetical fills on actual Binance USDⓈ-M ETH and BTC hourly candles; they are not account trades.
+- The capital chart uses green plus circles for inflows and red minus circles for outflows. The calendar shows numeric trade counts, with green for profit days and red for loss days. The hero dashboard and example figures are not live account data.
+- The capital chart contains four transfer circles, each with a persistent rectangular direction/amount callout above and beside it. On mobile, only the graphic scrolls horizontally.
+
+## Chart-search landing navigation
 
 The hero link scrolls and focuses the start of the story. The final CTA returns to the upload input while preserving the selected file and does not start a search.
 
 Multiple cases support eight-second automatic rotation, mouse dragging, touch swiping, arrow keys, and page selection. Both ends wrap in the requested direction. Hover, focus, dragging, offscreen visibility, inactive tabs, and reduced-motion preferences stop automatic rotation. A single case has no duplicate slides or navigation buttons.
+
+## Binance API key setup
+
+The yellow API key setup guide link in the connection card opens the public `/trading-journal/setup-guide`. Official web/app screenshots explain creation and read-only permissions, then return visitors to `/trading-journal` registration. The backend encrypts each credential and never returns the Secret for display.
+
+Until a connection object is confirmed, all history cards are dimmed and reject mouse and keyboard input. Summary, calendar, position, symbol, ledger, and wallet APIs are not called. Registration unlocks the cards and disconnection locks them again. The signed-in dropdown and mobile account menu have no journal shortcut; primary navigation still provides access.

@@ -58,7 +58,7 @@ Route props are grouped by responsibility:
 - `homeSearch`: home upload/search-start state and handlers
 - `workspace`: workspace thread/message/search-composer state and handlers
 
-`HomePage` is statically imported for the initial route. `AccountPage`, `LegalPage`, `MarketChartPage`, `PricingPage`, and `WorkspacePage` are split with `React.lazy()` and `Suspense`.
+The chart-search landing `HomePage` is statically used at the root (`/`). `TradingJournalLandingPage` at `/trading-journal/intro` renders through `React.lazy()` and `Suspense`, as do `AccountPage`, `LegalPage`, `MarketChartPage`, `PricingPage`, and `WorkspacePage`. The former `/chart-search` path redirects to `/`. Text links in `ProductLandingSwitch` connect the two public landings; the shared header's Journal link still opens the working `/trading-journal` screen.
 
 ### `src/app/routes.ts`
 Maps between the shared `Page` type and URL paths.
@@ -68,19 +68,29 @@ The current page type is defined in `src/shared/types.ts`.
 ```ts
 export type Page =
   | 'account'
+  | 'admin'
+  | 'adminBatch'
   | 'authCallback'
+  | 'community'
   | 'home'
+  | 'journalLanding'
+  | 'identityVerificationRedirect'
   | 'legal'
   | 'marketChart'
+  | 'paymentRedirect'
   | 'pricing'
   | 'privacy'
   | 'refundPolicy'
   | 'terms'
+  | 'tradingJournal'
   | 'workspace'
 ```
 
 Current route mapping:
 - `/` -> `home`
+- `/chart-search` -> redirects to `/`
+- `/trading-journal/intro` -> `journalLanding`
+- `/trading-journal` -> `tradingJournal`
 - `/workspace` -> `workspace`
 - `/account` -> `account`
 - `/auth/callback` -> `authCallback`
@@ -222,7 +232,7 @@ Responsive composition:
 - See the responsive workspace section in `FRONTEND_STYLING.md` for layout and breakpoint details.
 
 ### `src/modules/workspace/components/WorkspaceSearchResults.tsx`
-Uses `chartSearchImageReplacement.ts` to identify `NEEDS_INPUT` + `IMAGE_REPLACEMENT_REQUIRED` and render Korean/English replacement guidance instead of server-authored copy. `chartSearchMessageState.ts` removes the associated USER image attachments and preserves rejection across delayed history responses. Ordinary additional-input and failure handling remain unchanged.
+`chartSearchNeedsInput.ts` identifies `SEARCH_NEEDS_INPUT`, `missing_chart_metadata`, and image-replacement codes while normalizing legacy `missingFields` aliases to six standard codes. `workspaceNeedsInputPresentation.ts` maps the normalized codes to Korean/English field labels and guidance. Server `message`, `errorMessage`, warning copy, and unknown raw fields are never rendered. `chartSearchMessageState.ts` removes the associated USER image for replacement responses and preserves rejection across delayed history responses.
 
 Renders assistant search results inside the workspace.
 
@@ -230,6 +240,8 @@ Responsibilities:
 - Composes assistant search rendering by status
 - Reads `contentJson.inputPattern` and `contentJson.resultSet` through parsers in `src/modules/search/model/chartSearchResponse.ts`
 - Shows `WorkspaceInputPatternCard` for `RUNNING`, `FAILED`, `NOT_FOUND`, and `SUCCEEDED` states when `inputPattern` exists
+- Renders ordinary `NEEDS_INPUT` from structured codes and normalized missing fields as localized guidance and a field list, falling back to general guidance for historical data without fields
+- Renders localized replacement guidance for `IMAGE_REPLACEMENT_REQUIRED` even when server copy is absent
 - Maps `FAILED` `errorCode` values to Korean/English i18n copy through `workspaceSearchErrorPresentation.ts` without rendering backend-authored messages
 - Shows up to 4 valid results as small chart cards through `WorkspaceSearchResultCard`
 - Shows remaining results as a collapsible list
@@ -541,3 +553,9 @@ Copy lives in `src/modules/admin/messages/admin.ts`, `adminBatch.ts`, and `admin
 - Historical cases describe an anonymous hedge fund team comparing the Dow and an anonymous trader comparing Bitcoin. Identities, sources, and data-use conditions remain in `scripts/data/home-story`.
 - The recent case displays 106 completed daily candles each for CLOUSDT and MAGMAUSDT, 2026-05-20 through 2026-09-02. Static SVGs contain candles and volume without indicator overlays. Page visits do not query the DB or refresh prices.
 - Generators and source data live in `scripts/home` and `scripts/data/home-story`; rendered assets live in `public/images/home`. Transformations are documented in `RECENT_CASES.md`, `BITCOIN.md`, and the data README.
+
+## Journal setup guide and connection gating
+
+`AppRoutes.tsx` lazily routes the public `TradingJournalSetupGuidePage` at `/trading-journal/setup-guide`. Domain `messages/setupGuide.ts` owns localized copy; `public/images/binance-api-guide` owns screenshots and provenance.
+
+`useTradingJournalOverview` gates summary, calendar, position, symbol, ledger, and wallet hooks on a confirmed connection. It derives the selected episode date range from calendar results and reloads the calendar when sync settles. The page combines an accessible notice with disabled fieldset/inert presentation. Shared `AuthControls` account actions omit the duplicated journal shortcut while primary navigation retains it.
