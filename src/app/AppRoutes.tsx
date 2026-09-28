@@ -46,6 +46,10 @@ const TradingJournalLandingPage = lazy(() =>
   import('../modules/trading-journal/pages/TradingJournalLandingPage')
     .then(({ TradingJournalLandingPage }) => ({ default: TradingJournalLandingPage })),
 )
+const TradingJournalSetupGuidePage = lazy(() =>
+  import('../modules/trading-journal/pages/TradingJournalSetupGuidePage')
+    .then(({ TradingJournalSetupGuidePage }) => ({ default: TradingJournalSetupGuidePage })),
+)
 const TradingJournalDetailPage = lazy(() =>
   import('../modules/trading-journal/pages/TradingJournalDetailPage')
     .then(({ TradingJournalDetailPage }) => ({ default: TradingJournalDetailPage })),
@@ -295,6 +299,7 @@ export function AppRoutes({
         <Route path="/terms" element={legalPage('terms')} />
         <Route path="/trading-journal" element={tradingJournalPage} />
         <Route path="/trading-journal/intro" element={<TradingJournalLandingPage {...chrome} />} />
+        <Route path="/trading-journal/setup-guide" element={<TradingJournalSetupGuidePage {...chrome} />} />
         <Route path="/trading-journal/:episodeId" element={tradingJournalDetailPage} />
         <Route path="/privacy" element={legalPage('privacy')} />
         <Route path="/refund-policy" element={legalPage('refundPolicy')} />

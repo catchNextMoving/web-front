@@ -496,3 +496,17 @@
 }
 
 @media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
+
+.historyArea, .historyCards { display: grid; gap: 20px; min-width: 0; }
+.historyCards { margin: 0; padding: 0; border: 0; }
+.historyCards:disabled { opacity: .45; filter: grayscale(.35); pointer-events: none; user-select: none; }
+.historyLockNotice { margin: 0; padding: 14px 20px; border: 1px solid rgba(245, 202, 66, .35); border-radius: 12px; background: rgba(245, 202, 66, .08); color: #f5ca42; line-height: 1.6; }
+.encryptionNote { display: block; margin-top: 5px; }
+.setupGuideLink { display: inline-block; margin-top: 10px; color: #f5ca42; font-size: .85rem; text-underline-offset: 4px; }
+.setupGuideLink:focus-visible { outline: 2px solid #f5ca42; outline-offset: 4px; }
+.syncButton { border-color: #8ebc62; background: #b7e680; color: #21380e; }
+.syncButton:hover:not(:disabled) { background: #c9f294; color: #21380e; }
+.syncButton:focus-visible { outline-color: #b7e680; }
+.disconnectButton { color: #ff8794; }
+.disconnectButton:hover:not(:disabled) { background: rgba(251, 113, 133, .12); color: #ffadba; }
+.disconnectButton:focus-visible { outline-color: #ff8794; }

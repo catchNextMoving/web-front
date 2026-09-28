@@ -71,6 +71,7 @@ Current major paths:
 /chart-search          redirects to /
 /trading-journal       tradingJournal (working journal)
 /trading-journal/intro journalLanding (public journal landing)
+/trading-journal/setup-guide tradingJournal (public API key setup guide)
 /workspace             workspace
 /admin                 admin
 /admin/batch/binance   adminBinanceBatch

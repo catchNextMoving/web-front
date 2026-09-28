@@ -553,3 +553,9 @@ Copy lives in `src/modules/admin/messages/admin.ts`, `adminBatch.ts`, and `admin
 - Historical cases describe an anonymous hedge fund team comparing the Dow and an anonymous trader comparing Bitcoin. Identities, sources, and data-use conditions remain in `scripts/data/home-story`.
 - The recent case displays 106 completed daily candles each for CLOUSDT and MAGMAUSDT, 2026-05-20 through 2026-09-02. Static SVGs contain candles and volume without indicator overlays. Page visits do not query the DB or refresh prices.
 - Generators and source data live in `scripts/home` and `scripts/data/home-story`; rendered assets live in `public/images/home`. Transformations are documented in `RECENT_CASES.md`, `BITCOIN.md`, and the data README.
+
+## Journal setup guide and connection gating
+
+`AppRoutes.tsx` lazily routes the public `TradingJournalSetupGuidePage` at `/trading-journal/setup-guide`. Domain `messages/setupGuide.ts` owns localized copy; `public/images/binance-api-guide` owns screenshots and provenance.
+
+`useTradingJournalOverview` gates summary, calendar, position, symbol, ledger, and wallet hooks on a confirmed connection. It derives the selected episode date range from calendar results and reloads the calendar when sync settles. The page combines an accessible notice with disabled fieldset/inert presentation. Shared `AuthControls` account actions omit the duplicated journal shortcut while primary navigation retains it.

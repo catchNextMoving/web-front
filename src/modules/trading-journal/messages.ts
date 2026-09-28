@@ -1,7 +1,9 @@
 import { journalLandingMessages } from './messages/landing'
+import { journalSetupGuideMessages } from './messages/setupGuide'
 
 const ko = {
   ...journalLandingMessages.ko,
+  ...journalSetupGuideMessages.ko,
   'journal.nav': '매매일지',
   'journal.badge': 'Binance USDⓈ-M Futures',
   'journal.title': '매매일지',
@@ -14,7 +16,12 @@ const ko = {
   'journal.loginRequiredTitle': '매매일지는 로그인이 필요합니다',
   'journal.loginRequiredDescription': '동기화된 거래 내역과 복기 기록은 로그인한 계정에서 확인할 수 있습니다.',
   'journal.connection.title': 'Binance 연결 및 동기화',
-  'journal.connection.secure': 'API Secret은 연결 요청에만 사용되며 이 화면이나 API 응답에 다시 표시하지 않습니다.',
+  'journal.connection.secure': 'API Secret은 등록 후 이 화면이나 API 응답에 다시 표시하지 않습니다.',
+  'journal.connection.encrypted': 'API Key와 API Secret은 각각 암호화해 저장합니다.',
+  'journal.connection.guide': 'API 키 발급·등록 가이드',
+  'journal.connection.historyRegion': '거래내역 조회',
+  'journal.connection.historyLocked': 'API 키를 등록하면 아래 거래내역을 조회할 수 있습니다.',
+  'journal.connection.historyConnectionError': '위 연결 카드에서 Binance 연결 상태를 다시 확인해 주세요.',
   'journal.connection.readOnly': '거래·출금·자금 이동 권한이 없는 읽기 전용 API 키만 등록하세요.',
   'journal.connection.apiKey': 'API Key',
   'journal.connection.apiSecret': 'API Secret',
@@ -313,6 +320,7 @@ export type TradingJournalMessageKey = keyof typeof ko
 
 const en: Record<TradingJournalMessageKey, string> = {
   ...journalLandingMessages.en,
+  ...journalSetupGuideMessages.en,
   'journal.nav': 'Trading journal',
   'journal.badge': 'Binance USDⓈ-M Futures',
   'journal.title': 'Trading journal',
@@ -325,7 +333,12 @@ const en: Record<TradingJournalMessageKey, string> = {
   'journal.loginRequiredTitle': 'Sign in to use the trading journal',
   'journal.loginRequiredDescription': 'Your synced trade history and review notes are available in your signed-in account.',
   'journal.connection.title': 'Binance connection and sync',
-  'journal.connection.secure': 'Your API Secret is used only for the connection request and is never shown again in this UI or API response.',
+  'journal.connection.secure': 'After registration, your API Secret is never shown again in this UI or API response.',
+  'journal.connection.encrypted': 'Your API Key and API Secret are each stored encrypted.',
+  'journal.connection.guide': 'API key setup guide',
+  'journal.connection.historyRegion': 'Trade history',
+  'journal.connection.historyLocked': 'Register your API key to view the trade history below.',
+  'journal.connection.historyConnectionError': 'Retry checking your Binance connection in the connection card above.',
   'journal.connection.readOnly': 'Use a read-only API key with trading, withdrawals, and fund transfers disabled.',
   'journal.connection.apiKey': 'API Key',
   'journal.connection.apiSecret': 'API Secret',

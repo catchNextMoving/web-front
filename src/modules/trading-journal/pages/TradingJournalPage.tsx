@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import type { AuthUser } from '../../auth/api'
 import { AppHeader, BusinessFooter } from '../../shell/ui'
 import type { Locale } from '../../../shared/i18n/schema'
@@ -21,7 +21,6 @@ import { JournalPeriodControls } from '../components/JournalPeriodControls.tsx'
 import { JournalPagination } from '../components/JournalPagination.tsx'
 import { JournalEpisodeList, type EpisodeViewMode, type JournalEpisodeMode } from '../components/JournalEpisodeList.tsx'
 import { JournalYearCalendar } from '../components/JournalYearCalendar.tsx'
-import { useJournalEpisodeCalendar } from '../model/useJournalEpisodeCalendar.ts'
 import {
   createPresetJournalSummaryPeriod,
   journalSummaryPeriodToEpochRange,
@@ -86,11 +85,6 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
     symbol,
     visibility: episodeMode === 'hidden' ? 'HIDDEN' as const : 'VISIBLE' as const,
   }), [calendarYear, episodeMode, groupTimeZone, historyDate, outcome, positionSide, symbol])
-  const { calendar, calendarStatus, reloadCalendar } = useJournalEpisodeCalendar(calendarFilters, true)
-  const selectedCalendarDay = historyDate ? calendar?.days.find((day) => day.date === historyDate) : undefined
-  const calendarRange = useMemo(() => selectedCalendarDay?.fromEpochMs != null && selectedCalendarDay.toEpochMs != null
-    ? { fromEpochMs: selectedCalendarDay.fromEpochMs, toEpochMs: selectedCalendarDay.toEpochMs } : null,
-  [selectedCalendarDay])
   const episodePage = readJournalPage(searchParams.get('page'))
   const ledgerPage = readJournalPage(searchParams.get('ledgerPage'))
   const walletPage = readJournalPage(searchParams.get('walletPage'))
@@ -99,14 +93,13 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
   const episodeFilters = useMemo<JournalEpisodeFilters>(() => ({
     page: episodePage,
     size: journalPageSize,
-    ...(calendarRange ?? {}),
     includePreview: episodeViewMode === 'detailed',
     outcome,
     important: episodeMode === 'important' ? true : undefined,
     positionSide,
     symbol,
     visibility: episodeMode === 'hidden' ? 'HIDDEN' : 'VISIBLE',
-  }), [calendarRange, episodeMode, episodePage, episodeViewMode, outcome, positionSide, symbol])
+  }), [episodeMode, episodePage, episodeViewMode, outcome, positionSide, symbol])
   const ledgerFilters = useMemo<JournalLedgerFilters>(() => ({
     page: ledgerPage,
     size: journalPageSize,
@@ -121,7 +114,8 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
   }), [historyRange, walletDirection, walletPage])
   const groupBy = searchParams.get('group') === 'week' ? 'week' : 'day'
   const flow = useTradingJournalOverview(episodeFilters, ledgerFilters, walletFilters, summaryRange, groupTimeZone, activeTab,
-    !historyDate || Boolean(calendarRange))
+    calendarFilters, historyDate)
+  const { calendar, calendarStatus, reloadCalendar, calendarRange, historyEnabled } = flow
 
   const updateParams = useCallback((next: Record<string, string | undefined>) => {
     const params = new URLSearchParams(searchParams)
@@ -166,13 +160,19 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
             onConnect={flow.connect} onDisconnect={flow.disconnect} onReload={flow.reloadConnection}
             onRetrySyncStatus={flow.retrySyncStatus} onStartSync={flow.startSync}
             status={flow.connectionStatus} sync={flow.sync} syncPollStatus={flow.syncPollStatus} t={t} />
+          <div className={styles.historyArea}>
+          {!historyEnabled ? <p className={styles.historyLockNotice} id="journal-history-lock" role="status">{t(flow.connectionStatus === 'loading'
+            ? 'journal.connection.loading' : flow.connectionStatus === 'error' ? 'journal.connection.historyConnectionError' : 'journal.connection.historyLocked')}</p> : null}
+          <fieldset aria-label={t('journal.connection.historyRegion')} aria-describedby={!historyEnabled ? 'journal-history-lock' : undefined}
+            className={styles.historyCards} disabled={!historyEnabled} inert={!historyEnabled}>
           <section className={styles.summaryWorkspace}>
             <JournalPeriodControls key={`${period.preset}|${period.from}|${period.to}`} onApply={applyPeriod} period={period} t={t} />
-            <SummaryPanel locale={locale} status={flow.summaryStatus} summary={flow.summary} t={t} />
+            {historyEnabled ? <SummaryPanel locale={locale} status={flow.summaryStatus} summary={flow.summary} t={t} />
+              : <div className={styles.summaryPanel}><p className={styles.state}>{t('journal.connection.historyLocked')}</p></div>}
           </section>
           <section className={styles.contentPanel}>
-            <JournalYearCalendar calendar={calendar} historyYears={flow.connection?.limits.historyYears ?? 3} locale={locale}
-              onRetry={reloadCalendar} onYearChange={setCalendarYear} status={calendarStatus} year={calendarFilters.year} onSelectDate={(date) => updateParams({
+            <JournalYearCalendar calendar={historyEnabled ? calendar : null} historyYears={flow.connection?.limits.historyYears ?? 3} locale={locale}
+              onRetry={reloadCalendar} onYearChange={setCalendarYear} status={historyEnabled ? calendarStatus : 'empty'} year={calendarFilters.year} onSelectDate={(date) => updateParams({
                 historyDate: date, page: undefined, tab: undefined,
               })} selectedDate={historyDate} t={t} />
             <nav aria-label={t('journal.title')} className={styles.tabs}>
@@ -193,7 +193,7 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
                 })
               }}
               outcome={outcome} positionSide={positionSide} symbol={symbol ?? ''} t={t} walletDirection={walletDirection} /> : null}
-            {activeTab === 'episodes' ? (<>
+            {!historyEnabled ? <p className={styles.state}>{t('journal.connection.historyLocked')}</p> : activeTab === 'episodes' ? (<>
               <header className={styles.contentHeading}><h2>{t(episodeMode === 'hidden' ? 'journal.hidden.title' : 'journal.episodes.title')}</h2>
                 <div aria-label={t('journal.episodes.viewMode')} className={styles.episodeViewSwitch} role="group">
                   <button aria-pressed={episodeViewMode === 'compact'} onClick={() => updateParams({ episodeView: undefined })} type="button">{t('journal.episodes.compactView')}</button>
@@ -226,6 +226,8 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
                 onRetry={flow.reloadWallet} page={flow.walletTransactions} status={flow.walletStatus} t={t} />
             )}
           </section>
+          </fieldset>
+          </div>
           </JournalMarketTabs>
         </main>
         <BusinessFooter t={t} />
@@ -263,8 +265,8 @@ function ConnectionCard({ connection, locale, mutationIssue, mutationStatus, onC
   } : null
   return <section className={styles.connectionCard}>
     <header className={styles.cardHeader}>
-      <div><h2>{t('journal.connection.title')}</h2></div>
-      <p className={styles.securityNote}><strong>{t('journal.connection.readOnly')}</strong>{t('journal.connection.secure')}</p>
+      <div><h2>{t('journal.connection.title')}</h2><Link className={styles.setupGuideLink} to="/trading-journal/setup-guide">{t('journal.connection.guide')} <span aria-hidden="true">↗</span></Link></div>
+      <p className={styles.securityNote}><strong>{t('journal.connection.readOnly')}</strong>{t('journal.connection.secure')}<span className={styles.encryptionNote}>{t('journal.connection.encrypted')}</span></p>
     </header>
     {status === 'loading' ? <Skeleton count={1} label={t('journal.connection.loading')} /> : null}
     {status === 'error' ? <div className={styles.state} role="alert"><strong>{t('journal.connection.connectError')}</strong>
@@ -295,8 +297,8 @@ function ConnectionCard({ connection, locale, mutationIssue, mutationStatus, onC
         </dl>
       </section> : null}
       <div className={styles.connectionActions}>
-        {!syncActive ? <button className={styles.secondaryButton} disabled={mutationStatus === 'loading'} onClick={() => void onStartSync()} type="button">{sync?.status === 'WAITING_QUOTA' ? t('journal.connection.resumeSync') : sync?.status === 'FAILED' ? t('journal.connection.retry') : t('journal.connection.syncNow')}</button> : null}
-        <button className={styles.textButton} disabled={mutationStatus === 'loading'} onClick={() => void onDisconnect()} type="button">{t('journal.connection.disconnect')}</button>
+        {!syncActive ? <button className={`${styles.secondaryButton} ${styles.syncButton}`} disabled={mutationStatus === 'loading'} onClick={() => void onStartSync()} type="button">{sync?.status === 'WAITING_QUOTA' ? t('journal.connection.resumeSync') : sync?.status === 'FAILED' ? t('journal.connection.retry') : t('journal.connection.syncNow')}</button> : null}
+        <button className={`${styles.textButton} ${styles.disconnectButton}`} disabled={mutationStatus === 'loading'} onClick={() => void onDisconnect()} type="button">{t('journal.connection.disconnect')}</button>
       </div>
       {syncPollStatus !== 'idle' ? <p className={styles.errorText} role={syncPollStatus === 'error' ? 'alert' : 'status'}>
         {t(syncPollStatus === 'retrying' ? 'journal.connection.statusRetrying' : 'journal.connection.statusError')}

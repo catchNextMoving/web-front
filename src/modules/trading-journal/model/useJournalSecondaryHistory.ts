@@ -10,6 +10,7 @@ export function useJournalSecondaryHistory(
   walletFilters: JournalWalletFilters,
   reloadKey: number,
   activeTab: 'episodes' | 'symbols' | 'ledger' | 'wallet',
+  enabled: boolean,
 ) {
   const [ledgerReloadKey, setLedgerReloadKey] = useState(0)
   const [walletReloadKey, setWalletReloadKey] = useState(0)
@@ -23,7 +24,7 @@ export function useJournalSecondaryHistory(
   }>({ key: '', page: null, status: 'loading' })
 
   useEffect(() => {
-    if (activeTab !== 'ledger') return
+    if (!enabled || activeTab !== 'ledger') return
     const controller = new AbortController()
     void tradingJournalClient.getLedger(ledgerFilters, controller.signal).then((page) => {
       if (!controller.signal.aborted) setLedgerResult({ key: ledgerKey, page, status: page.items.length ? 'success' : 'empty' })
@@ -31,10 +32,10 @@ export function useJournalSecondaryHistory(
       if (!controller.signal.aborted && !isJournalAbort(error)) setLedgerResult({ key: ledgerKey, page: null, status: 'error' })
     })
     return () => controller.abort()
-  }, [activeTab, ledgerFilters, ledgerKey])
+  }, [activeTab, enabled, ledgerFilters, ledgerKey])
 
   useEffect(() => {
-    if (activeTab !== 'wallet') return
+    if (!enabled || activeTab !== 'wallet') return
     const controller = new AbortController()
     void tradingJournalClient.getWalletTransactions(walletFilters, controller.signal).then((page) => {
       if (!controller.signal.aborted) setWalletResult({ key: walletKey, page, status: page.items.length ? 'success' : 'empty' })
@@ -42,7 +43,7 @@ export function useJournalSecondaryHistory(
       if (!controller.signal.aborted && !isJournalAbort(error)) setWalletResult({ key: walletKey, page: null, status: 'error' })
     })
     return () => controller.abort()
-  }, [activeTab, walletFilters, walletKey])
+  }, [activeTab, enabled, walletFilters, walletKey])
 
   return {
     ledger: ledgerResult.key === ledgerKey ? ledgerResult.page : null,
