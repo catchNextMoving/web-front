@@ -25,7 +25,7 @@ After selection, the page shows the target user ID and email together. Before sa
 
 ## Application Timing
 
-Saving an entitlement does not synchronously rebuild existing data. Both FREE and PAID currently retain three years, up to 50,000 fills and 100,000 financial events. Data outside that range or over those limits is pruned on the next trading-journal sync. The admin page states this asynchronous policy explicitly.
+Saving an entitlement does not synchronously rebuild existing data. History, fill, and financial-event limits are displayed directly from the entitlement response's `limits`; the UI does not claim that FREE and PAID share fixed limits. Data outside that range or over those limits is pruned on the next trading-journal sync. The admin page states this asynchronous policy explicitly.
 
 ## Change Validation
 
