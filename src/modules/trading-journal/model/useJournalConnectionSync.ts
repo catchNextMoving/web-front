@@ -3,6 +3,7 @@ import { ApiResponseError, RequestTimeoutError } from '../../../shared/api/reque
 import { tradingJournalClient } from '../api/client.ts'
 import type { ConnectBinanceInput, JournalConnection, JournalSync } from '../api/tradingJournal.ts'
 import { isJournalAbort, type JournalLoadStatus } from './journalOverviewTypes.ts'
+import { isJournalSyncActive } from './journalSyncStatus.ts'
 import { journalPermissionIssueFromError, type JournalPermissionIssue } from './journalPermissionIssue.ts'
 
 type SyncPollStatus = 'idle' | 'retrying' | 'error'
@@ -48,7 +49,7 @@ export function useJournalConnectionSync(onSyncSettled: () => void) {
   }, [connectionReloadKey])
 
   useEffect(() => {
-    if (!syncId || (syncStatus !== 'QUEUED' && syncStatus !== 'RUNNING')) return
+    if (!syncId || !isJournalSyncActive(syncStatus)) return
     const controller = new AbortController()
     let timer: number | undefined
     let transientFailures = 0
@@ -129,7 +130,7 @@ export function useJournalConnectionSync(onSyncSettled: () => void) {
 
   const retrySyncStatus = useCallback(() => {
     setSyncPollStatus('idle')
-    if (sync?.syncId === connection?.activeSyncId && (sync?.status === 'QUEUED' || sync?.status === 'RUNNING')) {
+    if (sync?.syncId === connection?.activeSyncId && isJournalSyncActive(sync?.status)) {
       setPollReloadKey((value) => value + 1)
     }
     else setConnectionReloadKey((value) => value + 1)

@@ -454,6 +454,15 @@ const wireEpisode = {
   financialsComplete: true, fundingAllocationStatus: 'ALLOCATED', outcome: 'PROFIT' as const, memo: 'review',
   important: true, hidden: false,
 }
+test('sync status preserves rate-limit waiting and its next-attempt timestamp', async () => {
+  const response = { ...syncResponse, status: 'WAITING_RATE_LIMIT', errorCode: 'BINANCE_RATE_LIMIT_WAIT', retryAt: '2026-09-28T00:01:00Z' }
+  mocks.fetchSessionWithTimeout.mockResolvedValue(Response.json(response))
+  expect(await tradingJournalHttpClient.getSync('sync-id')).toEqual(response)
+  expect(String(mocks.fetchSessionWithTimeout.mock.calls[0][0])).toContain('/sync/sync-id')
+  mocks.fetchSessionWithTimeout.mockResolvedValue(Response.json(syncResponse))
+  expect((await tradingJournalHttpClient.getSync('sync-id')).retryAt).toBeUndefined()
+})
+
 const syncResponse = {
   syncId: 'sync-id', type: 'INITIAL', status: 'QUEUED', from: '2023-09-20T00:00:00Z', to: '2026-09-20T00:00:00Z',
   importedFills: 0, importedLedgerEvents: 0, importedDeposits: 0, importedWithdrawals: 0,

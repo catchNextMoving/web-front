@@ -11,7 +11,7 @@ export type JournalTradeEventType = 'INITIAL_ENTRY' | 'SCALE_IN' | 'PARTIAL_EXIT
 export type JournalOrderSide = 'BUY' | 'SELL'
 export type JournalTimeframe = '5m' | '1h' | '4h' | '1d' | '1w'
 export type JournalContinuationStatus = 'NONE' | 'FINAL_EXIT_INCLUDED' | 'CAPPED_120' | 'OPEN_POSITION_120'
-export type JournalSyncStatus = 'QUEUED' | 'RUNNING' | 'WAITING_QUOTA' | 'COMPLETED' | 'FAILED'
+export type JournalSyncStatus = 'QUEUED' | 'RUNNING' | 'WAITING_RATE_LIMIT' | 'WAITING_QUOTA' | 'COMPLETED' | 'FAILED'
 export type JournalSyncWindowKind = 'TRADE' | 'INCOME' | 'DEPOSIT' | 'WITHDRAWAL'
 export type JournalSyncWindowStatus = 'REQUESTED' | 'REQUESTING' | 'REQUEST_UNCERTAIN' | 'POLLING' | 'READY' | 'IMPORTED' | 'FAILED'
 export type JournalLedgerEventType = 'FUNDING_FEE' | 'FUTURES_WALLET_TRANSFER' | 'OTHER'
@@ -59,6 +59,8 @@ export type JournalSync = {
   importedWithdrawals: number
   errorCode: string | null
   enabledPermissions?: string[] | null
+  /** Next server resume attempt, not an estimated completion time. Optional for older responses. */
+  retryAt?: string | null
   completedWindows: number
   totalWindows: number
   windows: JournalSyncWindow[]
