@@ -402,13 +402,15 @@ Unsafe permissions rejected on connection or sync start, or detected during a ru
 
 See the [trading journal frontend contract](../trading-journal/TRADING_JOURNAL_FRONTEND.md) for the confirmed API and fixture workflow.
 
-## Admin Trading Journal Entitlement
+## Admin User Management and Trading Journal Entitlement
 
-1. An ADMIN user opens `/admin/users` from the trading-journal entitlement card on `/admin`.
+1. An ADMIN user opens `/admin/users` from the user management card on `/admin`.
 2. Search by email, nickname, or name and select a target from the server-paginated list. A raw user ID is never entered directly.
 3. Review the search account tier, configured/effective journal tiers, and current retention limits separately. No configuration remains distinct from an explicit FREE.
 4. Choose FREE or PAID, optional validity timestamps, and a source of at most 40 characters, then select the confirmation containing the target ID and email before saving.
 5. Review the explicit success or failure state. PAID backfill and FREE downgrade or expiration pruning are applied asynchronously on the next trading-journal sync.
+
+Statistics load independently of the list: recent 7/30-day login users, new users in the last 7 days, and all users. Login cards send inclusive `lastLoginFrom`/`lastLoginTo` bounds based on the selected statistics `asOf` to the server directory. Search and pagination retain those bounds, and changing the period resets to page 1. Directory totals come from list `totalItems`; statistics refresh does not shift the chosen period. Users appear in single table rows, with compact entitlement editing expanded directly below the selected row through `열기`/`접기` buttons. The editor has no redundant user cards and exposes saved metadata in a disclosure. Visible emails are capped at 30 characters including the ellipsis, with full values retained in tooltips and accessible names. User rows include status, registration/last-login times, and search/post/comment counts; no recent-activity tracking is added. All administrator screens are Korean-only.
 
 See the [trading journal admin entitlement contract](../admin/TRADING_JOURNAL_ENTITLEMENT.md) for the detailed API and fixture workflow.
 

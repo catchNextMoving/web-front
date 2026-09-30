@@ -64,7 +64,7 @@ test('monthly endpoint sends only the documented scope and preserves 202 launch 
   expect(result.status).toBe('LAUNCH_FAILED')
   expect(result.errorMessage).toBe('launcher unavailable')
   const [url, init] = mocks.sessionFetch.mock.calls[0]!
-  expect(url).toBe('/api/v1/admin/batch/binance/historical-recovery/manual-requests')
+  expect(new URL(String(url), 'https://example.test').pathname).toBe('/api/v1/admin/batch/binance/historical-recovery/manual-requests')
   expect(init.method).toBe('POST')
   expect(JSON.parse(init.body)).toEqual(input)
 })

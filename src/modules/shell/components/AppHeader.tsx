@@ -15,6 +15,7 @@ type AppHeaderProps = {
   onLocaleChange: (locale: Locale) => void
   onLogout: () => void
   onWorkspaceClick: () => void
+  showLocaleSwitcher?: boolean
   t: Translator
   user: AuthUser | null
 }
@@ -26,6 +27,7 @@ export function AppHeader({
   onLocaleChange,
   onLogout,
   onWorkspaceClick,
+  showLocaleSwitcher = true,
   t,
   user,
 }: AppHeaderProps) {
@@ -60,7 +62,7 @@ export function AppHeader({
       </Link>
       <AppHeaderMobileMenu t={t}>
         <HeaderActions grafanaUrl={grafanaUrl} locale={locale} mobile onGoogleLogin={onGoogleLogin}
-          onLocaleChange={onLocaleChange} onLogout={onLogout} t={t} user={user} />
+          onLocaleChange={onLocaleChange} onLogout={onLogout} showLocaleSwitcher={showLocaleSwitcher} t={t} user={user} />
       </AppHeaderMobileMenu>
       <nav className={styles.nav} aria-label="Primary navigation">
         {isAdmin ? <RouterNavLink to="/pricing">{t('nav.pricing')}</RouterNavLink> : null}
@@ -78,19 +80,20 @@ export function AppHeader({
       </nav>
       <div className={styles.desktopActions}>
         <HeaderActions grafanaUrl={grafanaUrl} locale={locale} onGoogleLogin={onGoogleLogin}
-          onLocaleChange={onLocaleChange} onLogout={onLogout} t={t} user={user} />
+          onLocaleChange={onLocaleChange} onLogout={onLogout} showLocaleSwitcher={showLocaleSwitcher} t={t} user={user} />
       </div>
     </header>
   )
 }
 
-function HeaderActions({ grafanaUrl, locale, mobile = false, onGoogleLogin, onLocaleChange, onLogout, t, user }: {
+function HeaderActions({ grafanaUrl, locale, mobile = false, onGoogleLogin, onLocaleChange, onLogout, showLocaleSwitcher, t, user }: {
   grafanaUrl: string | null
   locale: Locale
   mobile?: boolean
   onGoogleLogin: () => void
   onLocaleChange: (locale: Locale) => void
   onLogout: () => void
+  showLocaleSwitcher: boolean
   t: Translator
   user: AuthUser | null
 }) {
@@ -104,7 +107,7 @@ function HeaderActions({ grafanaUrl, locale, mobile = false, onGoogleLogin, onLo
         t={t}
         user={user}
       />
-      <div className={styles.localeSwitcher} aria-label="Language">
+      {showLocaleSwitcher ? <div className={styles.localeSwitcher} aria-label="Language">
         <button
           className={locale === 'ko' ? styles.active : ''}
           type="button"
@@ -119,7 +122,7 @@ function HeaderActions({ grafanaUrl, locale, mobile = false, onGoogleLogin, onLo
         >
           {t('app.localeEn')}
         </button>
-      </div>
+      </div> : null}
     </div>
   )
 }

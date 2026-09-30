@@ -22,7 +22,7 @@ export function AdminPage(props: AdminPageProps) {
   return (
     <section className={styles.page}>
       <div className={styles.shell}>
-        <AppHeader {...props} />
+        <AppHeader {...props} showLocaleSwitcher={false} />
         <section className={styles.hero}>
           <p className="eyebrow">{t('admin.badge')}</p>
           <h1>{t('admin.title')}</h1>
