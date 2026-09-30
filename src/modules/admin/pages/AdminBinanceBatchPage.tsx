@@ -39,13 +39,13 @@ export function AdminBinanceBatchPage(props: AdminBinanceBatchPageProps) {
   const { daily, historical, jobs, lifecycle, manual, targetDay } = dashboard.controllers
   const [isStatusGuideOpen, setIsStatusGuideOpen] = useState(false)
   const closeStatusGuide = useCallback(() => setIsStatusGuideOpen(false), [])
-  const { locale, t } = props
-  const numberFormatter = new Intl.NumberFormat(locale === 'ko' ? 'ko-KR' : 'en-US')
-  const dateTimeFormatter = new Intl.DateTimeFormat(locale === 'ko' ? 'ko-KR' : 'en-US', {
+  const { t } = props
+  const numberFormatter = new Intl.NumberFormat('ko-KR')
+  const dateTimeFormatter = new Intl.DateTimeFormat('ko-KR', {
     dateStyle: 'medium',
     timeStyle: 'short',
   })
-  const detailDateFormatter = new Intl.DateTimeFormat(locale === 'ko' ? 'ko-KR' : 'en-US', {
+  const detailDateFormatter = new Intl.DateTimeFormat('ko-KR', {
     day: 'numeric',
     month: 'numeric',
     timeZone: 'Asia/Seoul',
@@ -58,7 +58,7 @@ export function AdminBinanceBatchPage(props: AdminBinanceBatchPageProps) {
     timeZone: 'Asia/Seoul',
   })
   const lifecycleDateTimeFormatter = new Intl.DateTimeFormat(
-    locale === 'ko' ? 'ko-KR' : 'en-US',
+    'ko-KR',
     {
       day: '2-digit',
       hour: '2-digit',
@@ -94,15 +94,13 @@ export function AdminBinanceBatchPage(props: AdminBinanceBatchPageProps) {
     const hour = Number(timeParts.find((part) => part.type === 'hour')?.value)
     const minute = timeParts.find((part) => part.type === 'minute')?.value ?? '00'
     const period = t(hour < 12 ? 'adminBatch.meridiem.am' : 'adminBatch.meridiem.pm')
-    const time = locale === 'ko'
-      ? `${period} ${(hour % 12) || 12}:${minute}`
-      : `${(hour % 12) || 12}:${minute} ${period}`
+    const time = `${period} ${(hour % 12) || 12}:${minute}`
     return [detailDateFormatter.format(date), time] as const
   }
   const formatters: AdminBatchViewFormatters = {
     formatDateTime,
     formatDetailDateTime,
-    formatDuration: (value) => formatDurationMs(value, locale, t('adminBatch.noValue')),
+    formatDuration: (value) => formatDurationMs(value, t('adminBatch.noValue')),
     formatLifecycleDateTime,
     formatNumber: (value) => value === null || value === undefined
       ? t('adminBatch.noValue')
@@ -246,7 +244,7 @@ function AdminPageFrame({ children, ...props }: AdminPageChromeProps & { childre
   return (
     <section className={styles.page}>
       <div className={styles.shell}>
-        <AppHeader {...props} />
+        <AppHeader {...props} showLocaleSwitcher={false} />
         {children}
         <BusinessFooter t={props.t} />
       </div>

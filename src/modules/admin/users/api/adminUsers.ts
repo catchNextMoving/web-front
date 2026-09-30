@@ -3,6 +3,15 @@ import { ApiResponseError, fetchSessionWithTimeout, readApiError } from '../../.
 export type AdminUserRole = 'USER' | 'ADMIN'
 export type AdminSearchAccountTier = 'FREE' | 'PAID'
 export type AdminJournalTier = 'FREE' | 'PAID'
+export type AdminUserStatus = 'ACTIVE' | 'DORMANT' | 'SUSPENDED' | 'DELETED'
+
+export type AdminUserStatistics = {
+  asOf: string
+  loginUserCountLast7Days: number
+  loginUserCountLast30Days: number
+  newUserCountLast7Days: number
+  totalUserCount: number
+}
 
 export type AdminUserSummary = {
   userId: number
@@ -12,6 +21,12 @@ export type AdminUserSummary = {
   role: AdminUserRole
   searchAccountTier: AdminSearchAccountTier
   effectiveJournalTier: AdminJournalTier
+  status: AdminUserStatus
+  createdAt: string | null
+  lastLoginAt: string | null
+  searchRequestCount: number
+  communityPostCount: number
+  communityCommentCount: number
 }
 
 export type AdminUserPage = {
@@ -22,6 +37,14 @@ export type AdminUserPage = {
   totalPages: number
   hasPrevious: boolean
   hasNext: boolean
+}
+
+export type AdminUserQuery = {
+  query?: string
+  page: number
+  size: number
+  lastLoginFrom?: string
+  lastLoginTo?: string
 }
 
 export type AdminJournalLimits = {
@@ -50,7 +73,8 @@ export type UpdateAdminJournalEntitlementInput = {
 }
 
 export type AdminUsersClient = {
-  getUsers(input: { query?: string; page: number; size: number }, signal?: AbortSignal): Promise<AdminUserPage>
+  getStatistics(signal?: AbortSignal): Promise<AdminUserStatistics>
+  getUsers(input: AdminUserQuery, signal?: AbortSignal): Promise<AdminUserPage>
   getEntitlement(userId: number, signal?: AbortSignal): Promise<AdminJournalEntitlement>
   updateEntitlement(userId: number, input: UpdateAdminJournalEntitlementInput): Promise<AdminJournalEntitlement>
 }
@@ -58,9 +82,14 @@ export type AdminUsersClient = {
 const apiBaseUrl = import.meta.env?.VITE_API_BASE_URL ?? ''
 
 export const adminUsersHttpClient: AdminUsersClient = {
+  getStatistics(signal) {
+    return requestJson('/api/v1/admin/users/statistics', { signal })
+  },
   async getUsers(input, signal) {
     const query = new URLSearchParams({ page: String(input.page), size: String(input.size) })
     if (input.query?.trim()) query.set('query', input.query.trim())
+    if (input.lastLoginFrom) query.set('lastLoginFrom', input.lastLoginFrom)
+    if (input.lastLoginTo) query.set('lastLoginTo', input.lastLoginTo)
     return requestJson(`/api/v1/admin/users?${query}`, { signal })
   },
   getEntitlement(userId, signal) {
@@ -76,9 +105,9 @@ export const adminUsersHttpClient: AdminUsersClient = {
 }
 
 const fixtureUsers: AdminUserSummary[] = [
-  { userId: 108, email: 'trader@example.com', nickname: '차트복기', name: '김트레이더', role: 'USER', searchAccountTier: 'PAID', effectiveJournalTier: 'PAID' },
-  { userId: 107, email: 'free@example.com', nickname: null, name: '이프리', role: 'USER', searchAccountTier: 'FREE', effectiveJournalTier: 'FREE' },
-  { userId: 1, email: 'admin@example.com', nickname: '운영자', name: '관리자', role: 'ADMIN', searchAccountTier: 'FREE', effectiveJournalTier: 'PAID' },
+  { userId: 108, email: 'trader@example.com', nickname: '차트복기', name: '김트레이더', role: 'USER', searchAccountTier: 'PAID', effectiveJournalTier: 'PAID', status: 'ACTIVE', createdAt: '2026-09-21T03:00:00Z', lastLoginAt: '2026-09-28T03:00:00Z', searchRequestCount: 1234, communityPostCount: 12, communityCommentCount: 34 },
+  { userId: 107, email: 'free@example.com', nickname: null, name: '이프리', role: 'USER', searchAccountTier: 'FREE', effectiveJournalTier: 'FREE', status: 'DORMANT', createdAt: '2026-08-01T00:00:00Z', lastLoginAt: null, searchRequestCount: 0, communityPostCount: 0, communityCommentCount: 0 },
+  { userId: 1, email: 'admin@example.com', nickname: '운영자', name: '관리자', role: 'ADMIN', searchAccountTier: 'FREE', effectiveJournalTier: 'PAID', status: 'ACTIVE', createdAt: '2026-01-01T00:00:00Z', lastLoginAt: '2026-09-15T03:00:00Z', searchRequestCount: 8, communityPostCount: 1, communityCommentCount: 2 },
 ]
 
 const fixtureEntitlements = new Map<number, AdminJournalEntitlement>([
@@ -89,10 +118,21 @@ const fixtureEntitlements = new Map<number, AdminJournalEntitlement>([
 
 export function createFixtureAdminUsersClient(): AdminUsersClient {
   return {
+    async getStatistics() {
+      return { asOf: '2026-09-28T03:00:00Z', loginUserCountLast7Days: 1, loginUserCountLast30Days: 2, newUserCountLast7Days: 1, totalUserCount: fixtureUsers.length }
+    },
     async getUsers(input) {
       const query = input.query?.trim().toLocaleLowerCase() ?? ''
-      const filtered = fixtureUsers.filter((user) => !query || [user.email, user.nickname, user.name]
-        .some((value) => value?.toLocaleLowerCase().includes(query)))
+      const from = input.lastLoginFrom ? Date.parse(input.lastLoginFrom) : null
+      const to = input.lastLoginTo ? Date.parse(input.lastLoginTo) : from !== null ? Date.now() : null
+      const filtered = fixtureUsers.filter((user) => {
+        const matchesQuery = !query || [user.email, user.nickname, user.name]
+          .some((value) => value?.toLocaleLowerCase().includes(query))
+        const login = user.lastLoginAt ? Date.parse(user.lastLoginAt) : null
+        const matchesPeriod = from === null && to === null || login !== null
+          && (from === null || login >= from) && (to === null || login <= to)
+        return matchesQuery && matchesPeriod
+      })
       const start = (input.page - 1) * input.size
       return {
         items: filtered.slice(start, start + input.size), page: input.page, size: input.size,
@@ -117,6 +157,7 @@ export function createFixtureAdminUsersClient(): AdminUsersClient {
         user.role === 'ADMIN' ? 'PAID' : input.tier,
       )
       fixtureEntitlements.set(userId, updated)
+      user.effectiveJournalTier = updated.effectiveJournalTier
       return structuredClone(updated)
     },
   }

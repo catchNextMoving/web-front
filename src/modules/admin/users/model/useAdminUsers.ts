@@ -3,6 +3,8 @@ import {
   adminUsersClient,
   type AdminJournalEntitlement,
   type AdminUserPage,
+  type AdminUserQuery,
+  type AdminUserStatistics,
   type UpdateAdminJournalEntitlementInput,
 } from '../api/adminUsers.ts'
 
@@ -13,20 +15,48 @@ type SaveState = {
   userId: number | null
 }
 
-export function useAdminUsers(query: string, page: number) {
+export function useAdminUserStatistics() {
   const [revision, setRevision] = useState(0)
-  const [state, setState] = useState<LoadState<AdminUserPage, string>>({ data: null, error: false, key: '' })
-  const requestKey = useMemo(() => `${query.trim()}|${page}|${revision}`, [page, query, revision])
+  const [state, setState] = useState<LoadState<AdminUserStatistics, number>>({ data: null, error: false, key: -1 })
 
   useEffect(() => {
     const controller = new AbortController()
-    void adminUsersClient.getUsers({ query, page, size: 20 }, controller.signal)
-      .then((data) => setState({ data, error: false, key: requestKey }))
-      .catch((error: unknown) => {
-        if (!isAbort(error)) setState({ data: null, error: true, key: requestKey })
+    void adminUsersClient.getStatistics(controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) setState({ data, error: false, key: revision })
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setState({ data: null, error: true, key: revision })
       })
     return () => controller.abort()
-  }, [page, query, requestKey])
+  }, [revision])
+
+  const isCurrent = state.key === revision
+  return {
+    data: isCurrent ? state.data : null,
+    error: isCurrent && state.error,
+    loading: !isCurrent,
+    reload: useCallback(() => setRevision((value) => value + 1), []),
+  }
+}
+
+export function useAdminUsers(query: string, page: number, period: Pick<AdminUserQuery, 'lastLoginFrom' | 'lastLoginTo'> = {}) {
+  const { lastLoginFrom, lastLoginTo } = period
+  const [revision, setRevision] = useState(0)
+  const [state, setState] = useState<LoadState<AdminUserPage, string>>({ data: null, error: false, key: '' })
+  const requestKey = useMemo(() => JSON.stringify([query.trim(), page, lastLoginFrom, lastLoginTo, revision]), [page, query, lastLoginFrom, lastLoginTo, revision])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void adminUsersClient.getUsers({ query, page, size: 20, ...(lastLoginFrom ? { lastLoginFrom } : {}), ...(lastLoginTo ? { lastLoginTo } : {}) }, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) setState({ data, error: false, key: requestKey })
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted && !isAbort(error)) setState({ data: null, error: true, key: requestKey })
+      })
+    return () => controller.abort()
+  }, [page, query, lastLoginFrom, lastLoginTo, requestKey])
 
   const isCurrent = state.key === requestKey
   return {

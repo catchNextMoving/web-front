@@ -2,7 +2,7 @@
 
 - Project name: `catchnexttrading`
 - This codebase: `WEB-FRONTEND`
-- This project is planned for multilingual support; for now, only Korean (`ko`) and English (`en`) are supported.
+- Public product screens support Korean (`ko`) and English (`en`). Administrator pages are Korean-only and do not require multilingual support.
 
 ## 1) Project Overview
 `catchnexttrading` is a service that finds historical chart patterns similar to a chart image uploaded by a user.
@@ -48,7 +48,7 @@ Service identity: "Historical Market Chart Similarity Search"
 - Avoid copy-paste UI logic. Extract reusable components only when they represent a real repeated concept or a stable product boundary.
 - Name types and props around product concepts, not temporary UI details, so the code can grow with auth, search history, multi-asset results, and future routing.
 - Avoid `any` unless there is a documented reason. Keep strong typing at boundaries (API payloads, form values, route params).
-- Do not hardcode user-visible strings. Follow i18n key-based messages and update both `ko` and `en` together.
+- Do not hardcode user-visible strings. Follow key-based messages and update both `ko` and `en` for public product screens. Exception: all administrator pages, including future admin work, use one Korean message catalogue; English translations and multilingual design are not required. See `DOCS/ko/admin/admin-ui-policy_ko.md`.
 - Error UX must be actionable. Show clear next steps (retry, check input, or contact support) instead of silent failures.
 - Apply performance guardrails for chart/image flows (size checks, efficient rendering, stable list keys).
 - Maintain minimum accessibility standards: semantic HTML, label-input association, keyboard navigation, and visible focus states.
@@ -63,7 +63,7 @@ Service identity: "Historical Market Chart Similarity Search"
 - `workspace/model/useWorkspaceSearchFlow.ts` owns chat threads/messages, search submission orchestration, route activation, and logout coordination. The search module owns image attachment, search preferences/results, and realtime transport. Supply realtime activation through options; search owns both SSE and request polling in its API layer and must not depend on workspace. Export pure state/update types from model entries rather than forwarding them through flow hooks.
 - `src/app/useApplicationSession.ts` connects authentication and identity verification. Auth emits login/session lifecycle callbacks; identity accepts a minimal verification subject and a completion callback. Neither module imports the other, even for types.
 - Keep API request/response types near the owning API file. Use `shared/api` for transport infrastructure only. Modules such as payment and identity keep their own backend contracts and SDK flows.
-- Put Korean and English messages together in each domain's `messages.ts` or a domain-owned `messages/` folder with a public `messages.ts`. Assemble all catalogues and register the full key union in `src/app/i18n.ts`; translation contracts remain in `shared/i18n/schema.ts` without an upward import.
+- Put Korean and English messages together in each public product domain's `messages.ts` or a domain-owned `messages/` folder with a public `messages.ts`. Admin owns one Korean catalogue; app may register that same catalogue for both locales solely for translation-key compatibility. Assemble all catalogues and register the full key union in `src/app/i18n.ts`; translation contracts remain in `shared/i18n/schema.ts` without an upward import.
 - Put tests under `scripts/{domain}`; tests may import their subject's internals and mock its concrete adapters. Keep architecture and infrastructure checks under `scripts/common` and `scripts/api`. `npm run test:architecture` checks import resolution, public boundaries, and runtime domain cycles and is included in `test:ci`.
 - Keep CSS Modules with the owning UI. Keep `src/index.css` and `src/app/App.css` for existing global foundations; do not change visual behavior merely to relocate files.
 - Split files when they combine page composition, data loading/mutations, dialogs, and substantial independent UI. Small page-only helpers may remain with their page. Do not add service/repository layers or empty folders without a concrete need.
@@ -107,4 +107,4 @@ Service identity: "Historical Market Chart Similarity Search"
 - The user's overall working language for this project is Korean.
 - This document is written in English for the agent's interpretation convenience.
 - Communicate with the user in Korean unless the user explicitly requests another language.
-- Keep this file and `DOCS/ko/AGENT_ko.md` semantically aligned when either one changes.
+- Keep this file and `AGENT_ko.md` semantically aligned when either one changes.

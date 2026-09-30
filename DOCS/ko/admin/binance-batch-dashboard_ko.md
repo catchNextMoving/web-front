@@ -145,7 +145,7 @@ Feature 지표는 한 줄에 표시하며, `totalProcessedRowCount`가 없으면
 - 실행이 아직 없거나 실행 조회가 실패해도 해당 월의 현재 task 조회를 제공한다. `FAILED`, `SOURCE_INCOMPLETE`, 시장·심볼 필터와 단계별 실패 상세를 재사용한다.
 - 실행 당시 결과는 `steps[].metrics`, 복구 집계는 **대상 월 전체의 현재 상태**다. 선택 요청 심볼만의 집계로 표시하지 않는다.
 - 자동 polling은 없다. 상단 새로고침 및 진행 영역의 새로고침으로 상태를 갱신한다. 완료 단계 보존 및 동일 범위 재요청 시 재개 안내를 제공한다.
-- 한국어·영어 메시지는 `src/modules/admin/messages/adminMonthly.ts`에 정의한다.
+- 한국어 전용 메시지는 `src/modules/admin/messages/adminMonthly.ts`에 정의한다.
 
 기준 계약: `backend/weasel/DOCS/ko/batch/monthly-recovery-frontend-integration_ko.md`.
 
@@ -245,7 +245,7 @@ Feature 지표는 한 줄에 표시하며, `totalProcessedRowCount`가 없으면
 - `src/modules/admin/batch/components`: 나머지 영역별 표시 컴포넌트
 - `src/modules/admin/batch/components/AdminBatchDashboard.module.css`: 페이지 셸, 공통 패널, 대상일 작업 스타일
 - `src/modules/admin/batch/components/*.module.css`: 실행, 내비게이션, 현재 심볼 등 컴포넌트 전용 스타일
-- `src/modules/admin/messages/adminBatch.ts`, `src/modules/admin/messages/adminMonthly.ts`: 한국어·영어 배치 운영 및 월별 요청 문구
+- `src/modules/admin/messages/adminBatch.ts`, `src/modules/admin/messages/adminMonthly.ts`: 한국어 전용 배치 운영 및 월별 요청 문구
 
 페이지 컴포넌트에서 직접 API를 호출하거나, 실제 실행과 대상일 run의 상태를 하나의 서버 상태로
 합치지 않는다.
@@ -296,3 +296,7 @@ npm.cmd run build
 10. 수동 실행 기본 선택값, 생성 봉 미리보기, 중복 클릭 방지와 요청 이력 상세 연결을 확인한다.
 11. 월별 입력, 일일/월별 혼합 이력, 접수·대기·실패·경고 완료 안내와 요청→실행→실패 task 연결을 확인한다.
 12. 실제 배치 실행 검증은 API와 배치 이미지가 월별 계약으로 배포된 환경에서 별도로 수행한다. 로컬 브라우저 검증은 모의 응답으로 수행할 수 있다.
+
+## 관리자 언어 정책
+
+기존 및 향후 관리자 화면은 [관리자 화면 언어 정책](admin-ui-policy_ko.md)에 따라 한국어 전용이다. 영어 번역과 다국어 설계는 필요하지 않으며 숫자·날짜·소요시간도 한국어 형식으로 표시한다.
