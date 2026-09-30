@@ -191,7 +191,7 @@ A yellow strip with black vertical gradient shadows above and below forms a rece
 
 ## Journal setup notices and primary button colors
 
-Solid yellow buttons with a lower shadow are limited to the chart-search landing's final CTA and the journal landing's opening and closing CTAs. Working journal common buttons, periods, filters, pagination, tabs, and guide buttons retain their prior styling. Only connection actions use dedicated variants: a green `syncButton` (`#62d68a`) and red text for `disconnectButton`.
+Solid yellow buttons with a lower shadow are limited to the chart-search landing's final CTA and the journal landing's opening and closing CTAs, and the API registration Connect securely button. Working journal common buttons, periods, filters, pagination, tabs, and guide buttons retain their prior styling. Only connection actions use dedicated variants: a green `syncButton` (`#62d68a`) and red text for `disconnectButton`.
 
 Journal filter inputs, selects, visibility controls, and action buttons use a consistent 44px height. The position filter grid fills the available width, aligning both edges with the cards below and giving its four fields equal widths. At 1080px and below, visibility controls occupy a separate row; at 760px and below, fields use two columns; at 480px and below, fields use one column. This avoids horizontal scrolling and clipped apply buttons.
 

@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiResponseError, RequestTimeoutError } from '../../../shared/api/request.ts'
 import { tradingJournalClient } from '../api/client.ts'
 import type { ConnectBinanceInput, JournalConnection, JournalSync } from '../api/tradingJournal.ts'
 import { isJournalAbort, type JournalLoadStatus } from './journalOverviewTypes.ts'
-import { isJournalSyncActive } from './journalSyncStatus.ts'
+import { hasActiveJournalSync, isJournalSyncActive } from './journalSyncStatus.ts'
 import { journalPermissionIssueFromError, type JournalPermissionIssue } from './journalPermissionIssue.ts'
 
 type SyncPollStatus = 'idle' | 'retrying' | 'error'
@@ -19,31 +19,34 @@ export function useJournalConnectionSync(onSyncSettled: () => void) {
   const [syncPollStatus, setSyncPollStatus] = useState<SyncPollStatus>('idle')
   const [connectionReloadKey, setConnectionReloadKey] = useState(0)
   const [pollReloadKey, setPollReloadKey] = useState(0)
+  const requestVersion = useRef(0)
+  const mutationInFlight = useRef(false)
   const syncId = sync?.syncId
   const syncStatus = sync?.status
 
   useEffect(() => {
     const controller = new AbortController()
+    const version = requestVersion.current
     void tradingJournalClient.getConnection(controller.signal).then(async (value) => {
-      if (controller.signal.aborted) return
+      if (controller.signal.aborted || version !== requestVersion.current) return
       setConnection(value)
       setConnectionStatus('success')
-      const restoredSyncId = value?.activeSyncId ?? value?.resumableSyncId
+      const restoredSyncId = value?.activeSyncId ?? value?.lastSyncId
       if (!restoredSyncId) {
         if (!value) setSync(null)
         return
       }
       try {
         const restoredSync = await tradingJournalClient.getSync(restoredSyncId, controller.signal)
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted && version === requestVersion.current) {
           setSync(restoredSync)
           setSyncPollStatus('idle')
         }
       } catch (error) {
-        if (!controller.signal.aborted && !isJournalAbort(error)) setSyncPollStatus('error')
+        if (!controller.signal.aborted && version === requestVersion.current && !isJournalAbort(error)) setSyncPollStatus('error')
       }
     }).catch((error: unknown) => {
-      if (!controller.signal.aborted && !isJournalAbort(error)) setConnectionStatus('error')
+      if (!controller.signal.aborted && version === requestVersion.current && !isJournalAbort(error)) setConnectionStatus('error')
     })
     return () => controller.abort()
   }, [connectionReloadKey])
@@ -51,16 +54,17 @@ export function useJournalConnectionSync(onSyncSettled: () => void) {
   useEffect(() => {
     if (!syncId || !isJournalSyncActive(syncStatus)) return
     const controller = new AbortController()
+    const version = requestVersion.current
     let timer: number | undefined
     let transientFailures = 0
     const poll = async () => {
       try {
         const nextSync = await tradingJournalClient.getSync(syncId, controller.signal)
-        if (controller.signal.aborted) return
+        if (controller.signal.aborted || version !== requestVersion.current) return
         transientFailures = 0
         setSync(nextSync)
         setSyncPollStatus('idle')
-        if (nextSync.status === 'COMPLETED' || nextSync.status === 'FAILED' || nextSync.status === 'WAITING_QUOTA') {
+        if (nextSync.status === 'COMPLETED' || nextSync.status === 'FAILED' || nextSync.status === 'PARTIALLY_COMPLETED' || nextSync.status === 'WAITING_QUOTA') {
           setConnectionReloadKey((value) => value + 1)
           onSyncSettled()
         } else {
@@ -85,12 +89,20 @@ export function useJournalConnectionSync(onSyncSettled: () => void) {
   }, [onSyncSettled, pollReloadKey, syncId, syncStatus])
 
   const connect = useCallback(async (input: ConnectBinanceInput) => {
+    if (mutationInFlight.current) return false
+    mutationInFlight.current = true
+    requestVersion.current += 1
     setConnectionMutationStatus('loading')
     setConnectionMutationIssue(null)
     try {
       setConnection(await tradingJournalClient.connect(input))
       setConnectionStatus('success')
-      setSync(await tradingJournalClient.startSync())
+      const nextSync = await tradingJournalClient.startSync()
+      setSync(nextSync)
+      if (!isJournalSyncActive(nextSync.status)) {
+        setConnectionReloadKey((value) => value + 1)
+        onSyncSettled()
+      }
       setSyncPollStatus('idle')
       setConnectionMutationStatus('idle')
       return true
@@ -98,23 +110,54 @@ export function useJournalConnectionSync(onSyncSettled: () => void) {
       setConnectionMutationIssue(journalPermissionIssueFromError(error))
       setConnectionMutationStatus('error')
       return false
-    }
-  }, [])
+    } finally { mutationInFlight.current = false }
+  }, [onSyncSettled])
 
   const startSync = useCallback(async () => {
+    if (mutationInFlight.current || hasActiveJournalSync(sync, connection?.activeSyncId, connection?.historyBackfill?.status)) return
+    mutationInFlight.current = true
+    requestVersion.current += 1
     setConnectionMutationStatus('loading')
     setConnectionMutationIssue(null)
     try {
-      setSync(await tradingJournalClient.startSync())
+      const nextSync = await tradingJournalClient.startSync()
+      setSync(nextSync)
       setSyncPollStatus('idle')
+      if (!isJournalSyncActive(nextSync.status)) {
+        setConnectionReloadKey((value) => value + 1)
+        onSyncSettled()
+      }
       setConnectionMutationStatus('idle')
     } catch (error) {
       setConnectionMutationIssue(journalPermissionIssueFromError(error))
       setConnectionMutationStatus('error')
-    }
-  }, [])
+    } finally { mutationInFlight.current = false }
+  }, [connection?.activeSyncId, connection?.historyBackfill?.status, onSyncSettled, sync])
+
+  const startHistorySync = useCallback(async () => {
+    if (mutationInFlight.current || connection?.historyBackfill?.status !== 'FAILED'
+      || hasActiveJournalSync(sync, connection?.activeSyncId, connection?.historyBackfill?.status)) return
+    mutationInFlight.current = true
+    requestVersion.current += 1
+    setConnectionMutationStatus('loading')
+    setConnectionMutationIssue(null)
+    try {
+      const nextSync = await tradingJournalClient.startHistorySync()
+      setSync(nextSync)
+      setSyncPollStatus('idle')
+      setConnectionReloadKey((value) => value + 1)
+      if (!isJournalSyncActive(nextSync.status)) onSyncSettled()
+      setConnectionMutationStatus('idle')
+    } catch (error) {
+      setConnectionMutationIssue(journalPermissionIssueFromError(error))
+      setConnectionMutationStatus('error')
+    } finally { mutationInFlight.current = false }
+  }, [connection?.activeSyncId, connection?.historyBackfill?.status, onSyncSettled, sync])
 
   const disconnect = useCallback(async () => {
+    if (mutationInFlight.current || connectionMutationStatus === 'loading' || hasActiveJournalSync(sync, connection?.activeSyncId, connection?.historyBackfill?.status)) return
+    mutationInFlight.current = true
+    requestVersion.current += 1
     setConnectionMutationStatus('loading')
     setConnectionMutationIssue(null)
     try {
@@ -125,8 +168,8 @@ export function useJournalConnectionSync(onSyncSettled: () => void) {
       setConnectionMutationStatus('idle')
     } catch {
       setConnectionMutationStatus('error')
-    }
-  }, [])
+    } finally { mutationInFlight.current = false }
+  }, [connection?.activeSyncId, connection?.historyBackfill?.status, connectionMutationStatus, sync])
 
   const retrySyncStatus = useCallback(() => {
     setSyncPollStatus('idle')
@@ -149,6 +192,7 @@ export function useJournalConnectionSync(onSyncSettled: () => void) {
     },
     retrySyncStatus,
     startSync,
+    startHistorySync,
     sync,
     syncPollStatus,
   }

@@ -69,6 +69,11 @@ export function createFixtureTradingJournalClient(): TradingJournalClient {
       if (fixtureConnection) fixtureConnection.activeSyncId = fixtureSync.syncId
       return copy(fixtureSync)
     },
+    async startHistorySync() {
+      fixtureSync = { ...fixtureSync, syncId: crypto.randomUUID(), type: 'BACKFILL', status: 'RUNNING', errorCode: null }
+      if (fixtureConnection) fixtureConnection.activeSyncId = fixtureSync.syncId
+      return copy(fixtureSync)
+    },
     async getSync() { return copy(fixtureSync) },
     async getEpisodes(filters: JournalEpisodeFilters) {
       const visibility = filters.visibility ?? 'VISIBLE'
