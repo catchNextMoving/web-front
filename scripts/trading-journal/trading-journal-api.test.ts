@@ -412,8 +412,11 @@ test('sync routes match POST /sync and GET /sync/{syncId}', async () => {
   await tradingJournalHttpClient.startSync()
   expect(String(mocks.fetchSessionWithTimeout.mock.calls[0][0])).toMatch(/\/sync$/)
   expect(mocks.fetchSessionWithTimeout.mock.calls[0][1]).toMatchObject({ method: 'POST' })
+  await tradingJournalHttpClient.startHistorySync()
+  expect(String(mocks.fetchSessionWithTimeout.mock.calls[1][0])).toMatch(/\/sync\/history$/)
+  expect(mocks.fetchSessionWithTimeout.mock.calls[1][1]).toMatchObject({ method: 'POST' })
   await tradingJournalHttpClient.getSync('sync-id')
-  expect(String(mocks.fetchSessionWithTimeout.mock.calls[1][0])).toMatch(/\/sync\/sync-id$/)
+  expect(String(mocks.fetchSessionWithTimeout.mock.calls[2][0])).toMatch(/\/sync\/sync-id$/)
 })
 
 test('connection and sync start preserve unsafe-permission details from the 422 response', async () => {
@@ -489,3 +492,12 @@ function legacyEvent(sequence: number, orderId: number, type: 'INITIAL_ENTRY' | 
     } },
   }
 }
+
+
+test('connection and partial sync retain the new foreground and scheduled history contract', async () => {
+  const historyBackfill = { syncId: 'history-sync', status: 'WAITING_QUOTA', remainingWindows: 10, retryAt: '2026-10-01T00:00:00Z' }
+  mocks.fetchSessionWithTimeout.mockResolvedValueOnce(Response.json({ activeSyncId: null, lastSyncId: 'partial-sync', historyBackfill }))
+    .mockResolvedValueOnce(Response.json({ ...syncResponse, status: 'PARTIALLY_COMPLETED', retryAt: historyBackfill.retryAt }))
+  await expect(tradingJournalHttpClient.getConnection()).resolves.toMatchObject({ activeSyncId: null, lastSyncId: 'partial-sync', historyBackfill })
+  await expect(tradingJournalHttpClient.getSync('partial-sync')).resolves.toMatchObject({ status: 'PARTIALLY_COMPLETED', retryAt: historyBackfill.retryAt })
+})

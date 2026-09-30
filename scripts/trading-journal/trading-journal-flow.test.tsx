@@ -8,7 +8,7 @@ import { ApiResponseError, RequestTimeoutError } from '../../src/shared/api/requ
 const api = vi.hoisted(() => ({
   connect: vi.fn(), disconnect: vi.fn(), getConnection: vi.fn(), getEpisode: vi.fn(), getEpisodeCursor: vi.fn(), getEpisodes: vi.fn(), getEpisodeCalendar: vi.fn(),
   getHiddenEpisodeCounts: vi.fn(), getLedger: vi.fn(), getSummary: vi.fn(), getSymbolSummary: vi.fn(), getSync: vi.fn(),
-  getWalletTransactions: vi.fn(), saveNote: vi.fn(), startSync: vi.fn(), updateEpisode: vi.fn(),
+  getWalletTransactions: vi.fn(), saveNote: vi.fn(), startSync: vi.fn(), startHistorySync: vi.fn(), updateEpisode: vi.fn(),
 }))
 vi.mock('../../src/modules/trading-journal/api/client.ts', () => ({ tradingJournalClient: api }))
 vi.mock('../../src/modules/trading-journal/components/JournalCandlestickChart.tsx', () => ({
@@ -56,6 +56,7 @@ beforeEach(() => {
   api.getEpisode.mockResolvedValue({ ...episode, averageEntryPrice: 61_000, averageExitPrice: 61_100, note: '기존 메모', events: detailActions })
   api.saveNote.mockResolvedValue(undefined)
   api.startSync.mockResolvedValue(sync)
+  api.startHistorySync.mockResolvedValue({ ...sync, type: 'BACKFILL' })
   api.disconnect.mockResolvedValue(undefined)
   api.updateEpisode.mockImplementation(async (id: string, input: { important?: boolean; hidden?: boolean }) => ({
     episodeId: id,
@@ -100,13 +101,14 @@ test.each(['episodes', 'symbols', 'ledger', 'wallet'])('unregistered %s view loc
 })
 
 test('registering unlocks history and disconnecting locks it again without exposing cached positions', async () => {
+  api.startSync.mockResolvedValue({ ...sync, status: 'COMPLETED' })
   const visitor = userEvent.setup()
   api.getConnection.mockResolvedValue(null)
-  api.connect.mockResolvedValue({
+  api.connect.mockImplementation(async () => { const connection = {
     exchange: 'BINANCE', marketType: 'USD_M_FUTURES', apiKeyFingerprint: 'NEW••••12', status: 'ACTIVE',
     lastSyncedAt: null, connectedAt: '2026-09-28T00:00:00Z', activeSyncId: null,
     journalTier: 'FREE', limits: { historyYears: 3, maxFills: 50_000, maxLedgerEvents: 100_000 },
-  })
+  }; api.getConnection.mockResolvedValue(connection); return connection })
   render(<MemoryRouter initialEntries={['/trading-journal']}><TradingJournalPage {...chrome} /></MemoryRouter>)
   await visitor.type(await screen.findByLabelText('API Key'), 'key')
   await visitor.type(screen.getByLabelText('API Secret'), 'secret')
@@ -122,6 +124,39 @@ test('registering unlocks history and disconnecting locks it again without expos
   expect(history.disabled).toBe(true)
   expect(history.hasAttribute('inert')).toBe(true)
   expect(screen.queryByText('BTCUSDT')).toBeNull()
+})
+
+test.each(['QUEUED', 'RUNNING', 'WAITING_RATE_LIMIT', 'COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'WAITING_QUOTA'] as const)('disconnect follows restored sync state %s', async (status) => {
+  const visitor = userEvent.setup()
+  const connected = await api.getConnection()
+  api.getConnection.mockResolvedValue({ ...connected, activeSyncId: 'sync-id' })
+  api.getSync.mockResolvedValue({ ...sync, status })
+  render(<MemoryRouter initialEntries={['/trading-journal']}><TradingJournalPage {...chrome} /></MemoryRouter>)
+  const button = await screen.findByRole('button', { name: t('journal.connection.disconnect') }) as HTMLButtonElement
+  const blocked = ['QUEUED', 'RUNNING', 'WAITING_RATE_LIMIT'].includes(status)
+  await waitFor(() => expect(button.disabled).toBe(blocked))
+  await visitor.click(button)
+  expect(api.disconnect).toHaveBeenCalledTimes(blocked ? 0 : 1)
+})
+
+test('disconnect callback blocks requests until active sync restoration has finished', async () => {
+  const visitor = userEvent.setup()
+  const connected = await api.getConnection()
+  api.getConnection.mockResolvedValue({ ...connected, activeSyncId: 'sync-id' })
+  let resolveStatus!: (value: JournalSync) => void
+  api.getSync.mockImplementation(() => new Promise<JournalSync>((resolve) => { resolveStatus = resolve }))
+  const onSyncSettled = vi.fn()
+  function DisconnectHarness() {
+    const flow = useJournalConnectionSync(onSyncSettled)
+    return <button onClick={() => void flow.disconnect()} type="button">Invoke disconnect</button>
+  }
+  render(<DisconnectHarness />)
+  await waitFor(() => expect(api.getSync).toHaveBeenCalled())
+  await visitor.click(screen.getByRole('button', { name: 'Invoke disconnect' }))
+  expect(api.disconnect).not.toHaveBeenCalled()
+  await act(async () => { resolveStatus({ ...sync, status: 'COMPLETED' }) })
+  await visitor.click(screen.getByRole('button', { name: 'Invoke disconnect' }))
+  expect(api.disconnect).toHaveBeenCalledTimes(1)
 })
 
 test('connection rejection shows enabled Binance permissions and the disable-and-retry action', async () => {
@@ -921,30 +956,55 @@ test('active sync is restored with compact progress and a visible window issue',
   expect(screen.queryByText(/아카이브는 각각 월 5회/)).toBeNull()
 })
 
-test('paid quota-waiting sync is restored and resumed only on explicit request', async () => {
+test('partial result restores from lastSyncId while quota-waiting history leaves recent sync available', async () => {
   const visitor = userEvent.setup()
-  api.getConnection.mockResolvedValue({
-    exchange: 'BINANCE', marketType: 'USD_M_FUTURES', apiKeyFingerprint: 'ABCD••••12', status: 'ACTIVE',
-    lastSyncedAt: null, connectedAt: '2026-09-19T00:00:00Z', activeSyncId: null, resumableSyncId: 'waiting-sync',
-    journalTier: 'PAID', limits: { historyYears: 6, maxFills: 150_000, maxLedgerEvents: 300_000 },
-  })
-  api.getSync.mockResolvedValue({ ...sync, syncId: 'waiting-sync', status: 'WAITING_QUOTA', errorCode: null,
-    windows: sync.windows.map((window) => window.status === 'REQUEST_UNCERTAIN' ? { ...window, status: 'REQUESTED', errorCode: null } : window) })
-  render(<MemoryRouter initialEntries={['/trading-journal']}><TradingJournalPage {...chrome} /></MemoryRouter>)
-
-  expect(await screen.findByText('월간 아카이브 한도 대기 중')).toBeTruthy()
-  expect(api.getSync).toHaveBeenCalledWith('waiting-sync', expect.any(AbortSignal))
-  expect(screen.getByRole('progressbar', { name: '동기화 진행률' })).toBeTruthy()
-  expect(screen.getByText(/다음 UTC 월에 동기화 이어서 진행을 눌러/)).toBeTruthy()
-  expect(screen.getByText(/바이낸스 체결·원장 아카이브는 각각 월 5회/)).toBeTruthy()
-  expect(screen.getByText(/최근 89일 이내 신규 거래 갱신은 이 아카이브 한도를 사용하지 않습니다/)).toBeTruthy()
-  expect(screen.queryByText('이 페이지를 떠나도 현재 동기화는 서버에서 계속 진행됩니다.')).toBeNull()
-  expect(api.startSync).not.toHaveBeenCalled()
-
-  await visitor.click(screen.getByRole('button', { name: '동기화 이어서 진행' }))
-  await waitFor(() => expect(api.startSync).toHaveBeenCalledTimes(1))
-  expect(screen.getByText('이 페이지를 떠나도 현재 동기화는 서버에서 계속 진행됩니다.')).toBeTruthy()
+  const connected = await api.getConnection()
+  const retryAt = '2026-10-01T00:00:00Z'
+  api.getConnection.mockResolvedValue({ ...connected, activeSyncId: null, lastSyncId: 'partial-sync', resumableSyncId: 'old-legacy-id',
+    historyBackfill: { syncId: 'history-sync', status: 'WAITING_QUOTA', remainingWindows: 10, retryAt },
+    limits: { historyYears: 6, maxFills: 150_000, maxLedgerEvents: 300_000 } })
+  api.getSync.mockResolvedValue({ ...sync, syncId: 'partial-sync', status: 'PARTIALLY_COMPLETED', retryAt })
+  render(<MemoryRouter><TradingJournalPage {...chrome} /></MemoryRouter>)
+  expect(await screen.findByText('부분완료')).toBeTruthy()
+  expect(api.getSync).toHaveBeenCalledTimes(1)
+  expect(api.getSync).toHaveBeenCalledWith('partial-sync', expect.any(AbortSignal))
+  expect(screen.queryByRole('progressbar')).toBeNull()
+  expect(screen.getByText('남은 과거 수집 구간 10개')).toBeTruthy()
+  const time = screen.getByText((_, element) => element?.tagName === 'TIME' && element.getAttribute('datetime') === retryAt)
+  const timeZone = resolveJournalGroupTimeZone()
+  expect(time.textContent).toContain(new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short', timeZone }).format(new Date(retryAt)))
+  expect(time.textContent).toContain(timeZone)
+  expect(screen.getByText(/재개 시도 예정이며 완료 시각이 아닙니다/)).toBeTruthy()
+  expect(screen.queryByRole('button', { name: '동기화 이어서 진행' })).toBeNull()
+  expect(screen.queryByRole('button', { name: '과거 내역 수집 다시 시도' })).toBeNull()
+  await visitor.click(screen.getByRole('button', { name: '지금 동기화' }))
+  expect(api.startSync).toHaveBeenCalledTimes(1)
+  expect(api.startHistorySync).not.toHaveBeenCalled()
+  expect(await screen.findByText('거래 내역을 가져오는 중')).toBeTruthy()
   expect(createTranslator('en')('journal.connection.paidArchiveGuide')).toContain('five requests per month')
+})
+
+test('failed older history retries through its own endpoint without restarting recent sync', async () => {
+  const visitor = userEvent.setup()
+  const connected = await api.getConnection()
+  api.getConnection.mockResolvedValue({ ...connected, lastSyncId: 'partial-sync',
+    historyBackfill: { syncId: 'history-sync', status: 'FAILED', remainingWindows: 10, retryAt: null } })
+  api.getSync.mockResolvedValue({ ...sync, syncId: 'partial-sync', status: 'PARTIALLY_COMPLETED' })
+  api.startHistorySync.mockImplementation(async () => {
+    api.getConnection.mockResolvedValue({ ...connected, activeSyncId: 'history-sync', lastSyncId: 'partial-sync',
+      historyBackfill: { syncId: 'history-sync', status: 'RUNNING', remainingWindows: 10, retryAt: null } })
+    api.getSync.mockResolvedValue({ ...sync, syncId: 'history-sync', type: 'BACKFILL', status: 'RUNNING' })
+    return { ...sync, syncId: 'history-sync', type: 'BACKFILL', status: 'RUNNING' }
+  })
+  render(<MemoryRouter><TradingJournalPage {...chrome} /></MemoryRouter>)
+  expect(await screen.findByText('부분완료')).toBeTruthy()
+  expect(screen.getByText('과거 내역 수집 실패')).toBeTruthy()
+  await visitor.click(screen.getByRole('button', { name: '과거 내역 수집 다시 시도' }))
+  await waitFor(() => expect(api.startHistorySync).toHaveBeenCalledTimes(1))
+  expect(api.startSync).not.toHaveBeenCalled()
+  expect(await screen.findByText('거래 내역을 가져오는 중')).toBeTruthy()
+  expect((screen.getByRole('button', { name: '연결 해제' }) as HTMLButtonElement).disabled).toBe(true)
+  expect(screen.queryByRole('button', { name: '지금 동기화' })).toBeNull()
 })
 
 test('many sync windows stay in one progress strip and completed jobs leave no progress UI', () => {
@@ -1277,3 +1337,61 @@ const sync = {
     { kind: 'WITHDRAWAL', from: '2025-09-20T00:00:00Z', to: '2026-09-20T00:00:00Z', status: 'REQUESTED', attemptCount: 0, errorCode: null },
   ], createdAt: '2026-09-20T00:00:00Z', startedAt: '2026-09-20T00:00:01Z', completedAt: null,
 }
+
+
+test.each(['poll', 'post'] as const)('partial completion from %s stops polling and refreshes history, summary and connection', async (source) => {
+  vi.useFakeTimers()
+  try {
+    const connected = await api.getConnection()
+    const partial = { ...sync, syncId: 'partial-sync', status: 'PARTIALLY_COMPLETED' as const, retryAt: '2026-10-01T00:00:00Z' }
+    const finishedConnection = { ...connected, activeSyncId: null, lastSyncId: 'partial-sync',
+      historyBackfill: { syncId: 'history-sync', status: 'WAITING_QUOTA', remainingWindows: 10, retryAt: partial.retryAt } }
+    api.getConnection.mockResolvedValueOnce({ ...connected, activeSyncId: source === 'poll' ? 'partial-sync' : null })
+      .mockResolvedValue(finishedConnection)
+    if (source === 'poll') api.getSync.mockResolvedValueOnce({ ...sync, syncId: 'partial-sync' }).mockResolvedValue(partial)
+    else { api.startSync.mockResolvedValue(partial); api.getSync.mockResolvedValue(partial) }
+    render(<MemoryRouter><TradingJournalPage {...chrome} /></MemoryRouter>)
+    await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+    const listRequests = api.getEpisodes.mock.calls.length
+    const summaryRequests = api.getSummary.mock.calls.length
+    expect(listRequests).toBeGreaterThan(0)
+    if (source === 'post') {
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: '지금 동기화' })) })
+    } else { await act(async () => { await vi.advanceTimersByTimeAsync(3_000) }) }
+    await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+    expect(screen.getByText('부분완료')).toBeTruthy()
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    expect(api.getConnection).toHaveBeenCalledTimes(3) // Includes the setup read.
+    expect(api.getEpisodes.mock.calls.length).toBeGreaterThan(listRequests)
+    expect(api.getSummary.mock.calls.length).toBeGreaterThan(summaryRequests)
+    const statusRequests = api.getSync.mock.calls.length
+    await act(async () => { await vi.advanceTimersByTimeAsync(12_000) })
+    expect(api.getSync).toHaveBeenCalledTimes(statusRequests)
+    expect(screen.getByRole('button', { name: '지금 동기화' })).toBeTruthy()
+  } finally { vi.useRealTimers() }
+})
+
+test('active history takes priority over the latest partial user result and blocks disconnect', async () => {
+  const connected = await api.getConnection()
+  api.getConnection.mockResolvedValue({ ...connected, activeSyncId: 'history-sync', lastSyncId: 'partial-sync',
+    historyBackfill: { syncId: 'history-sync', status: 'WAITING_RATE_LIMIT', remainingWindows: 10, retryAt: '2026-10-01T00:01:00Z' } })
+  api.getSync.mockResolvedValue({ ...sync, syncId: 'history-sync', type: 'BACKFILL', status: 'WAITING_RATE_LIMIT' })
+  render(<MemoryRouter><TradingJournalPage {...chrome} /></MemoryRouter>)
+  expect(await screen.findByText('요청 한도 대기 중·자동 재개 예정')).toBeTruthy()
+  expect(api.getSync).toHaveBeenCalledWith('history-sync', expect.any(AbortSignal))
+  expect(screen.queryByText('부분완료')).toBeNull()
+  expect(screen.queryByRole('button', { name: '지금 동기화' })).toBeNull()
+  expect((screen.getByRole('button', { name: '연결 해제' }) as HTMLButtonElement).disabled).toBe(true)
+})
+
+test.each([null, 'invalid-time'])('quota-waiting history omits invalid resume timestamp %s', async (retryAt) => {
+  const connected = await api.getConnection()
+  api.getConnection.mockResolvedValue({ ...connected, lastSyncId: 'partial-sync',
+    historyBackfill: { syncId: 'history-sync', status: 'WAITING_QUOTA', remainingWindows: 10, retryAt } })
+  api.getSync.mockResolvedValue({ ...sync, syncId: 'partial-sync', status: 'PARTIALLY_COMPLETED' })
+  render(<MemoryRouter><TradingJournalPage {...chrome} /></MemoryRouter>)
+  expect(await screen.findByText('부분완료')).toBeTruthy()
+  expect(screen.getByText('남은 과거 수집 구간 10개')).toBeTruthy()
+  expect(screen.queryByText('자동 재개 예정 시각:')).toBeNull()
+  expect(document.querySelector('time[datetime="invalid-time"]')).toBeNull()
+})

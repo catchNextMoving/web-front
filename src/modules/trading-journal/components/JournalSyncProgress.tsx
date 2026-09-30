@@ -11,12 +11,11 @@ const activeStatuses = new Set<JournalSyncWindow['status']>(['REQUESTING', 'POLL
 const issueStatuses = new Set<JournalSyncWindow['status']>(['REQUEST_UNCERTAIN', 'FAILED'])
 
 export function JournalSyncProgress({ locale = 'ko', sync, t }: { locale?: Locale; sync: JournalSync | null; t: Translator }) {
-  if (!sync || sync.status === 'COMPLETED') return null
+  if (!sync || sync.status === 'COMPLETED' || sync.status === 'PARTIALLY_COMPLETED') return null
 
   const active = isJournalSyncActive(sync.status)
   const waitingRateLimit = sync.status === 'WAITING_RATE_LIMIT'
   const retryAt = sync.retryAt && Number.isFinite(Date.parse(sync.retryAt)) ? sync.retryAt : null
-  const waitingQuota = sync.status === 'WAITING_QUOTA'
   const current = sync.windows.find((window) => activeStatuses.has(window.status))
     ?? sync.windows.find((window) => window.status === 'REQUESTED')
   const issues = sync.windows.filter((window) => issueStatuses.has(window.status))
@@ -25,10 +24,10 @@ export function JournalSyncProgress({ locale = 'ko', sync, t }: { locale?: Local
   const completed = Math.min(Math.max(0, sync.completedWindows), total)
   const progress = total ? completed / total * 100 : 0
   const permissionIssue = journalPermissionIssueFromSync(sync)
-  if (!active && !waitingQuota && !firstIssue && !sync.errorCode && !permissionIssue) return null
+  if (!active && !firstIssue && !sync.errorCode && !permissionIssue) return null
 
   return <div className={styles.syncProgress}>
-    {active || waitingQuota ? <>
+    {active ? <>
       <div className={styles.progressLabel}><span>{t('journal.connection.syncProgressLabel')}</span><strong>{completed} / {total}</strong></div>
       <div aria-label={t('journal.connection.progress')} aria-valuemax={total || undefined} aria-valuemin={0}
         aria-valuenow={total ? completed : undefined} className={styles.progressTrack} role="progressbar">
@@ -37,7 +36,6 @@ export function JournalSyncProgress({ locale = 'ko', sync, t }: { locale?: Local
       {active && !waitingRateLimit ? <p className={styles.syncCurrent} role="status">{current
         ? <>{t('journal.connection.currentWindow')}: {t(`journal.syncWindow.${current.kind}`)} · {t(`journal.syncWindow.status.${current.status}`)}</>
         : t('journal.connection.waitingWindow')}</p> : null}
-      {waitingQuota ? <p className={styles.syncCurrent} role="status">{t('journal.connection.quotaResumeHint')}</p> : null}
       {waitingRateLimit ? <div className={styles.syncCurrent} role="status">
         <p>{t('journal.connection.rateLimitResumeHint')}</p>
         {retryAt ? <p>{t('journal.connection.nextAttemptAt')}: <time dateTime={retryAt}>

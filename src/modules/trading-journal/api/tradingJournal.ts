@@ -11,7 +11,7 @@ export type JournalTradeEventType = 'INITIAL_ENTRY' | 'SCALE_IN' | 'PARTIAL_EXIT
 export type JournalOrderSide = 'BUY' | 'SELL'
 export type JournalTimeframe = '5m' | '1h' | '4h' | '1d' | '1w'
 export type JournalContinuationStatus = 'NONE' | 'FINAL_EXIT_INCLUDED' | 'CAPPED_120' | 'OPEN_POSITION_120'
-export type JournalSyncStatus = 'QUEUED' | 'RUNNING' | 'WAITING_RATE_LIMIT' | 'WAITING_QUOTA' | 'COMPLETED' | 'FAILED'
+export type JournalSyncStatus = 'QUEUED' | 'RUNNING' | 'WAITING_RATE_LIMIT' | 'WAITING_QUOTA' | 'PARTIALLY_COMPLETED' | 'COMPLETED' | 'FAILED'
 export type JournalSyncWindowKind = 'TRADE' | 'INCOME' | 'DEPOSIT' | 'WITHDRAWAL'
 export type JournalSyncWindowStatus = 'REQUESTED' | 'REQUESTING' | 'REQUEST_UNCERTAIN' | 'POLLING' | 'READY' | 'IMPORTED' | 'FAILED'
 export type JournalLedgerEventType = 'FUNDING_FEE' | 'FUTURES_WALLET_TRANSFER' | 'OTHER'
@@ -25,6 +25,14 @@ export type JournalLimits = {
   maxLedgerEvents: number
 }
 
+export type JournalHistoryBackfill = {
+  syncId: string
+  status: JournalSyncStatus
+  remainingWindows: number
+  /** Scheduled resume attempt in UTC, not a completion estimate. */
+  retryAt: string | null
+}
+
 export type JournalConnection = {
   exchange: string
   marketType: string
@@ -33,6 +41,10 @@ export type JournalConnection = {
   lastSyncedAt: string | null
   connectedAt: string
   activeSyncId: string | null
+  /** Latest user-requested result; separate from scheduled history collection. */
+  lastSyncId?: string | null
+  historyBackfill?: JournalHistoryBackfill | null
+  /** Legacy field; do not use to restore the foreground run. */
   resumableSyncId?: string | null
   journalTier: JournalTier
   limits: JournalLimits
@@ -338,6 +350,7 @@ export type TradingJournalClient = {
   connect(input: ConnectBinanceInput): Promise<JournalConnection>
   disconnect(): Promise<void>
   startSync(): Promise<JournalSync>
+  startHistorySync(): Promise<JournalSync>
   getSync(syncId: string, signal?: AbortSignal): Promise<JournalSync>
   getEpisodes(filters: JournalEpisodeFilters, signal?: AbortSignal): Promise<JournalPage<JournalEpisode>>
   getEpisodeCalendar(filters: JournalEpisodeCalendarFilters, signal?: AbortSignal): Promise<JournalEpisodeCalendar>
@@ -464,6 +477,7 @@ export const tradingJournalHttpClient: TradingJournalClient = {
   }),
   disconnect: () => requestVoid('/connection', { method: 'DELETE' }),
   startSync: () => requestJson('/sync', { method: 'POST' }),
+  startHistorySync: () => requestJson('/sync/history', { method: 'POST' }),
   getSync: (syncId, signal) => requestJson(`/sync/${encodeURIComponent(syncId)}`, { signal }),
   async getEpisodes(filters, signal) {
     const query = new URLSearchParams({
