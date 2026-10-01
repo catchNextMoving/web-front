@@ -280,7 +280,7 @@
 .episodePriceGrid dd { margin: 0; color: #eff8ff; font-size: .96rem; font-weight: 800; }
 .episodeMinorMetrics { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; }
 .episodeMinorMetrics dd { margin: 0; color: #c7d9e6; font-size: .78rem; }
-.episodePreview { display: grid; grid-template-rows: auto 1fr; min-width: 0; min-height: 180px; padding: 12px 14px; border: 1px solid rgba(138, 183, 210, .18); border-radius: 10px; background: repeating-linear-gradient(0deg, transparent 0 36px, rgba(158, 196, 218, .045) 37px 38px), #0b1e2d; }
+.episodePreview { display: grid; grid-template-rows: auto 1fr; min-width: 0; min-height: 180px; padding: 12px 14px; border: 1px solid rgba(138, 183, 210, .18); border-radius: 10px; background: #0b1e2d; }
 .previewTopline { display: flex; justify-content: space-between; gap: 12px; color: #aec6d5; font-size: .74rem; font-weight: 800; }
 .previewTopline span:last-child { color: #7c9eb0; }
 .episodePreview p { align-self: center; margin: 0; color: #819eaf; font-size: .82rem; text-align: center; }
