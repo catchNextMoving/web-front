@@ -272,3 +272,5 @@ API 호출과 요청·응답 타입은 소유 도메인의 `api/`에 둡니다. 
 ## 홈 랜딩 구성
 
 공개 메인(`/`)은 차트 검색 `HomePage`이며 업로드 히어로, `HomeLandingStory`, 사업자 푸터를 조합합니다. `TradingJournalLandingPage`는 `/trading-journal/intro`에서 제공하고 기존 `/chart-search`는 `/`로 이동합니다. 두 랜딩은 글자 링크 형태의 `ProductLandingSwitch`로 전환하며 공통 헤더의 매매일지 링크는 실제 `/trading-journal`로 이동합니다. `src/modules/home`은 차트 검색 소개·과거 사례·최근 차트 비교·업로드 복귀 CTA를 담당합니다. `StoryCaseCarousel`은 과거 사례와 최근 비교 카드의 공통 슬라이드 동작을 관리하며, 문구는 `src/modules/home/messages/homeStory.ts`의 한국어·영어 메시지로 분리합니다. 매매일지 소개의 자금 차트·달력과 Binance 실제 1시간봉을 사용한 가상 거래 복기 UI는 `src/modules/trading-journal`이 소유합니다.
+
+관리자 모듈은 한국어 키 사전 한 벌만 관리한다. 기존 및 향후 관리자 화면에는 영어 번역과 다국어 설계가 필요하지 않다. 앱은 Translator 키 호환을 위해 같은 사전을 두 locale에 등록하고, 관리자 경로에 한국어 헤더·푸터를 공급하며 언어 전환을 숨긴다. 일반 제품 화면의 언어 설정은 유지한다. [관리자 화면 언어 정책](../admin/admin-ui-policy_ko.md)을 참고한다.

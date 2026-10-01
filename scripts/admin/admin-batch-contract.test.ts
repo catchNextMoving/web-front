@@ -136,7 +136,7 @@ test('batch execution duration and stage duration use their distinct backend tim
   assert.equal(page.items[0]?.targets[0]?.durationMs, 310_000)
   assert.equal(current.execution?.currentTargetDay, '2026-08-15')
   assert.equal(current.execution?.currentStage, 'PROCESSING_TARGET')
-  assert.equal(formatDurationMs(page.items[0]?.durationMs, 'ko', '—'), '14분 32초')
+  assert.equal(formatDurationMs(page.items[0]?.durationMs, '—'), '14분 32초')
   assert.equal(durationBetween('2026-08-16T00:02:00Z', '2026-08-16T00:05:10Z'), 190_000)
   assert.equal(durationBetween('2026-08-16T00:02:00Z', null), null)
 })
@@ -336,11 +336,9 @@ test('symbol run parsers still require symbol-level pipeline fields', () => {
   )
 })
 
-test('vector generation status and measurement fallback have Korean and English labels', () => {
-  assert.equal(adminBatchMessages.ko['adminBatch.featureGeneration'], '벡터 생성·저장')
-  assert.equal(adminBatchMessages.en['adminBatch.featureGeneration'], 'Vector generation & storage')
-  assert.equal(adminBatchMessages.ko['adminBatch.measurementUnavailable'], '측정값 없음')
-  assert.equal(adminBatchMessages.en['adminBatch.measurementUnavailable'], 'No measurement')
+test('vector generation status and measurement fallback use the Korean catalogue', () => {
+  assert.equal(adminBatchMessages['adminBatch.featureGeneration'], '벡터 생성·저장')
+  assert.equal(adminBatchMessages['adminBatch.measurementUnavailable'], '측정값 없음')
 })
 
 test('execution parser keeps execution stages and target statuses separate from run statuses', () => {

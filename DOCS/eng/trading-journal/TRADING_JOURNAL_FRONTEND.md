@@ -43,10 +43,11 @@ All endpoints are under `/api/v1/trading-journal` and use the authenticated sess
 | Method | Path | Frontend behavior |
 | --- | --- | --- |
 | `POST` | `/connection` | Connect API credentials, then start the initial sync |
-| `GET` | `/connection` | Show fingerprint/state/last sync and restore `activeSyncId/resumableSyncId` |
+| `GET` | `/connection` | Show fingerprint/state/last sync and restore `activeSyncId/lastSyncId`, plus separate `historyBackfill` |
 | `DELETE` | `/connection` | Destroy credentials while retaining imported data and memos |
-| `POST` | `/sync` | Start a sync and receive `202` |
-| `GET` | `/sync/{syncId}` | Poll every three seconds while queued/running/rate-limit waiting; show `WAITING_QUOTA` as resumable waiting |
+| `POST` | `/sync` | Start a recent sync (`202`); do not resume monthly waiting history |
+| `POST` | `/sync/history` | Explicitly retry failed history collection |
+| `GET` | `/sync/{syncId}` | Poll every three seconds while queued/running/rate-limit waiting; show `PARTIALLY_COMPLETED` as a terminal partial result |
 | `GET` | `/episodes?page=1&size=10&from=&to=&symbol=&positionSide=&outcome=&important=&visibility=&includePreview=` | Numeric position page; compact mode omits preview, detailed mode sends `includePreview=true` for up to 120 preview candles |
 | `GET` | `/episodes/calendar?year=&groupTimeZone=&symbol=&positionSide=&outcome=&important=&visibility=` | Annual counts, P&L by asset, and server-provided `fromEpochMs/toEpochMs` for day selection |
 | `GET` | `/episodes?from=&to=&limit=10&cursor=&...&visibility=HIDDEN` | Legacy cursor list for hidden episodes inside one date/week group; never mixed with numeric `page/size` |
@@ -94,11 +95,13 @@ Month navigation, This month, and month input preserve position pagination, the 
 
 ## Sync presentation
 
+Disconnect is disabled during `QUEUED`, `RUNNING`, and `WAITING_RATE_LIMIT`, and the mutation callback blocks the API request. It also remains blocked while a connection has an `activeSyncId` whose status has not been restored, including restoration failures. Completion, failure, and monthly quota waiting allow disconnect again.
+
 The landing capital-flow illustration contains four transfer circles (two inflows and two outflows), each with a persistent rectangular direction/amount callout above and beside it. Illustrative inflows total +7,640 USDT and outflows total −5,920 USDT, matching the metric cards. On mobile, the plot scrolls horizontally to keep the callouts readable.
 
 The sync uses the range and archive windows selected by the server for the user's journal tier, including TRADE, INCOME, DEPOSIT, and WITHDRAWAL. While a sync is active, the frontend shows a single top progress strip with the server's completed/total window count and the current window kind/status, instead of rendering a card for every window. It notes that the active server-side sync continues after leaving the page. The strip disappears on completion. `REQUEST_UNCERTAIN` and `FAILED` remain visible as a compact issue count and the first public error code. It does not infer progress inside a window. The frontend consumes the server-provided:
 
-- `QUEUED`, `RUNNING`, `WAITING_RATE_LIMIT`, `WAITING_QUOTA`, `COMPLETED`, and `FAILED`
+- `QUEUED`, `RUNNING`, `WAITING_RATE_LIMIT`, `WAITING_QUOTA`, `PARTIALLY_COMPLETED`, `COMPLETED`, and `FAILED`
 - fixed `from/to`
 - `importedFills` and `importedLedgerEvents`
 - determinate `completedWindows / totalWindows` progress
@@ -106,7 +109,11 @@ The sync uses the range and archive windows selected by the server for the user'
 
 `WAITING_RATE_LIMIT` is neither failure nor a monthly archive quota pause. Keep polling the same `syncId` every three seconds, show request-limit waiting with automatic resume pending, preserve progress, and hide new-sync/manual-resume actions. `retryAt` is a UTC ISO next server resume attempt, not an estimated completion time. Format valid timestamps in the browser time zone; omit null, missing, or invalid values. `BINANCE_RATE_LIMIT_WAIT`, `BINANCE_IP_BANNED`, `BINANCE_RATE_LIMIT_COORDINATOR_UNAVAILABLE`, and `TRADING_SYNC_WORKER_BUSY` do not appear as generic failure alerts in this state. Restore waiting jobs through `activeSyncId` after refresh.
 
-When `GET /connection` returns `activeSyncId` or `resumableSyncId`, the frontend restores the running or quota-waiting job. Network failures, timeouts, 429, and 502/503/504 responses during active status polling receive up to three spaced retries. Other errors or exhausted retries show a manual status-refresh action. `WAITING_QUOTA` is not shown as complete: the remaining window progress and an explicit resume action remain visible, and already imported data is refreshed. Binance trade and income archives each allow five requests per UTC month. History older than five years may need a manual sync request in the following UTC month; the frontend must not promise automatic restart. Reconciliation of new trades within the latest 89 days avoids this archive quota, but still uses ordinary REST API limits. No per-window progress is inferred.
+Restore `activeSyncId` when present, otherwise `lastSyncId` for the latest user-requested result. Do not restore the legacy `resumableSyncId`. `PARTIALLY_COMPLETED` ends the current execution: show Partially completed, hide its progress strip, stop polling, and refresh connection, lists, summaries, and calendars. Apply the same refresh when the POST start response is already terminal.
+
+Separate `historyBackfill={syncId,status,remainingWindows,retryAt}` quota waits show the remaining collection-window count and scheduled automatic resume in the user time zone. Omit absent or invalid times, and explain that this is a resume attempt rather than a completion estimate. Window counts are not trade counts or years. A monthly history wait does not block Sync now; this button always calls `POST /sync` and is never renamed Resume sync. Failed history exposes its own retry button calling `POST /sync/history`. History in `QUEUED/RUNNING/WAITING_RATE_LIMIT` is actually active: restore `activeSyncId`, block new syncs, and disable disconnection.
+
+Transient network errors, timeouts, 429, and 502/503/504 during polling receive up to three spaced retries; other errors or exhausted retries show manual status refresh. The server automatically collects remaining older windows after the archive quota resets. Recent updates within 89 days avoid this archive quota but still use ordinary REST limits. Do not infer inner-window progress or exact completion times.
 
 ## DTO adapter and chart policy
 

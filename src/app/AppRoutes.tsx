@@ -8,7 +8,7 @@ import type {
   SearchEngineVersionControl,
   SearchPreferences,
 } from '../modules/search/model'
-import type { Locale } from './i18n'
+import { createTranslator, type Locale } from './i18n'
 import type { AuthUser, UpdateMyProfileInput } from '../modules/auth/api'
 import type { ChatMessage, ChatThread } from '../modules/workspace/api'
 import { HomePage } from '../modules/home/pages/HomePage'
@@ -245,26 +245,27 @@ export function AppRoutes({
   const communityBoardPage = <CommunityBoardPage {...chrome} />
   const communityPostPage = <CommunityPostPage showToast={showToast} {...chrome} />
   const communityWritePage = <CommunityWritePage showToast={showToast} {...chrome} />
+  const adminChrome = { ...chrome, locale: 'ko' as const, t: createTranslator('ko') }
   const adminBatchPage = chrome.user?.role?.toUpperCase() === 'ADMIN' ? (
-    <AdminBinanceBatchPage {...chrome} user={chrome.user} />
+    <AdminBinanceBatchPage {...adminChrome} user={chrome.user} />
   ) : (
     <AdminBatchAccessPage
-      {...chrome}
+      {...adminChrome}
       mode={chrome.user ? 'forbidden' : 'login'}
     />
   )
   const adminPage = chrome.user?.role?.toUpperCase() === 'ADMIN' ? (
-    <AdminPage {...chrome} user={chrome.user} />
+    <AdminPage {...adminChrome} user={chrome.user} />
   ) : (
     <AdminBatchAccessPage
-      {...chrome}
+      {...adminChrome}
       mode={chrome.user ? 'forbidden' : 'login'}
     />
   )
   const adminUsersPage = chrome.user?.role?.toUpperCase() === 'ADMIN' || isAdminUsersFixtureMode ? (
-    <AdminUsersPage {...chrome} />
+    <AdminUsersPage {...adminChrome} />
   ) : (
-    <AdminBatchAccessPage {...chrome} mode={chrome.user ? 'forbidden' : 'login'} />
+    <AdminBatchAccessPage {...adminChrome} mode={chrome.user ? 'forbidden' : 'login'} />
   )
 
   function legalPage(activePage: Page) {

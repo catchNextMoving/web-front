@@ -244,7 +244,6 @@ export function durationBetween(startedAt: string | null, completedAt: string | 
 
 export function formatDurationMs(
   value: number | null | undefined,
-  locale: 'en' | 'ko',
   fallback: string,
 ) {
   if (value === null || value === undefined || !Number.isFinite(value) || value < 0) {
@@ -263,7 +262,7 @@ export function formatDurationMs(
   units.forEach(([unit, seconds]) => {
     const amount = Math.floor(remainingSeconds / seconds)
     if (amount > 0 || (unit === 'second' && parts.length === 0)) {
-      parts.push(new Intl.NumberFormat(locale === 'ko' ? 'ko-KR' : 'en-US', {
+      parts.push(new Intl.NumberFormat('ko-KR', {
         style: 'unit',
         unit,
         unitDisplay: 'long',

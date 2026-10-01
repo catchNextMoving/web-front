@@ -14,8 +14,9 @@ import type {
 import { JournalSummaryChart } from '../components/JournalSummaryChart.tsx'
 import { JournalMarketTabs } from '../components/JournalMarketTabs.tsx'
 import { JournalPermissionNotice } from '../components/JournalPermissionNotice.tsx'
+import { JournalHistoryBackfillNotice } from '../components/JournalHistoryBackfillNotice.tsx'
 import { JournalSyncProgress } from '../components/JournalSyncProgress.tsx'
-import { isJournalSyncActive } from '../model/journalSyncStatus.ts'
+import { hasActiveJournalSync } from '../model/journalSyncStatus.ts'
 import { JournalSymbolSummary } from '../components/JournalSymbolSummary.tsx'
 import { JournalPeriodControls } from '../components/JournalPeriodControls.tsx'
 import { JournalPagination } from '../components/JournalPagination.tsx'
@@ -168,7 +169,7 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
           <ConnectionCard connection={flow.connection} locale={locale} mutationIssue={flow.connectionMutationIssue}
             mutationStatus={flow.connectionMutationStatus}
             onConnect={flow.connect} onDisconnect={flow.disconnect} onReload={flow.reloadConnection}
-            onRetrySyncStatus={flow.retrySyncStatus} onStartSync={flow.startSync}
+            onRetrySyncStatus={flow.retrySyncStatus} onStartSync={flow.startSync} onStartHistorySync={flow.startHistorySync}
             status={flow.connectionStatus} sync={flow.sync} syncPollStatus={flow.syncPollStatus} t={t} />
           <div className={styles.historyArea}>
           {!historyEnabled ? <p className={styles.historyLockNotice} id="journal-history-lock" role="status">{t(flow.connectionStatus === 'loading'
@@ -251,11 +252,11 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
 }
 
 function ConnectionCard({ connection, locale, mutationIssue, mutationStatus, onConnect, onDisconnect, onReload, onRetrySyncStatus,
-  onStartSync, status, sync, syncPollStatus, t }: {
+  onStartSync, onStartHistorySync, status, sync, syncPollStatus, t }: {
   connection: JournalConnection | null; locale: Locale; mutationIssue: JournalPermissionIssue | null
   mutationStatus: 'idle' | 'loading' | 'error'
   onConnect: (input: { apiKey: string; apiSecret: string }) => Promise<boolean>; onDisconnect: () => Promise<void>
-  onReload: () => void; onRetrySyncStatus: () => void; onStartSync: () => Promise<void>
+  onReload: () => void; onRetrySyncStatus: () => void; onStartSync: () => Promise<void>; onStartHistorySync: () => Promise<void>
   status: 'loading' | 'success' | 'empty' | 'error'; sync: JournalSync | null
   syncPollStatus: 'idle' | 'retrying' | 'error'; t: Translator
 }) {
@@ -272,7 +273,7 @@ function ConnectionCard({ connection, locale, mutationIssue, mutationStatus, onC
     setValidationError(false)
     if (await onConnect({ apiKey: apiKey.trim(), apiSecret })) { setApiKey(''); setApiSecret('') }
   }
-  const syncActive = isJournalSyncActive(sync?.status)
+  const syncActive = hasActiveJournalSync(sync, connection?.activeSyncId, connection?.historyBackfill?.status)
   const policy = connection ? {
     tier: connection.journalTier,
     ...connection.limits,
@@ -288,7 +289,7 @@ function ConnectionCard({ connection, locale, mutationIssue, mutationStatus, onC
     {status === 'success' && connection ? <div className={styles.connectionBody}>
       <div className={styles.connectionStatus}>
         <div className={styles.statusIdentity}><span aria-hidden="true" className={styles.statusDot} data-state={sync?.status ?? connection.status} /><div>
-          <strong>{sync?.status === 'WAITING_RATE_LIMIT' ? t('journal.connection.waitingRateLimit') : syncActive ? t('journal.connection.syncing') : sync?.status === 'WAITING_QUOTA' ? t('journal.connection.waitingQuota') : sync?.status === 'FAILED' ? t('journal.connection.error') : t('journal.connection.ready')}</strong>
+          <strong>{sync?.status === 'WAITING_RATE_LIMIT' ? t('journal.connection.waitingRateLimit') : syncActive ? t('journal.connection.syncing') : sync?.status === 'PARTIALLY_COMPLETED' || sync?.status === 'WAITING_QUOTA' ? t('journal.connection.partiallyCompleted') : sync?.status === 'FAILED' ? t('journal.connection.error') : t('journal.connection.ready')}</strong>
           <span>{t('journal.connection.connectedKey')}: {connection.apiKeyFingerprint}</span>
         </div></div>
         <dl className={styles.statusMeta}>
@@ -300,6 +301,7 @@ function ConnectionCard({ connection, locale, mutationIssue, mutationStatus, onC
         </dl>
       </div>
       <JournalSyncProgress locale={locale} sync={sync} t={t} />
+      <JournalHistoryBackfillNotice history={connection.historyBackfill} locale={locale} t={t} />
       {policy?.tier === 'PAID' && policy.historyYears > 5 ? <p className={styles.syncGuidance}>{t('journal.connection.paidArchiveGuide')}</p> : null}
       {policy ? <section className={styles.retentionPolicy} aria-labelledby="journal-retention-policy-title">
         <header><div><span>{t('journal.connection.policyTitle')}</span><strong id="journal-retention-policy-title">{t(policy.tier === 'FREE' ? 'journal.connection.policyFREE' : 'journal.connection.policyPAID')}</strong></div>
@@ -311,8 +313,11 @@ function ConnectionCard({ connection, locale, mutationIssue, mutationStatus, onC
         </dl>
       </section> : null}
       <div className={styles.connectionActions}>
-        {!syncActive ? <button className={`${styles.secondaryButton} ${styles.syncButton}`} disabled={mutationStatus === 'loading'} onClick={() => void onStartSync()} type="button">{sync?.status === 'WAITING_QUOTA' ? t('journal.connection.resumeSync') : sync?.status === 'FAILED' ? t('journal.connection.retry') : t('journal.connection.syncNow')}</button> : null}
-        <button className={`${styles.textButton} ${styles.disconnectButton}`} disabled={mutationStatus === 'loading'} onClick={() => void onDisconnect()} type="button">{t('journal.connection.disconnect')}</button>
+        {!syncActive ? <button className={`${styles.secondaryButton} ${styles.syncButton}`} disabled={mutationStatus === 'loading'} onClick={() => void onStartSync()} type="button">{t('journal.connection.syncNow')}</button> : null}
+        {connection.historyBackfill?.status === 'FAILED' ? <button className={styles.secondaryButton}
+          disabled={mutationStatus === 'loading' || syncActive} onClick={() => void onStartHistorySync()} type="button">
+          {t('journal.connection.retryHistory')}</button> : null}
+        <button className={`${styles.textButton} ${styles.disconnectButton}`} disabled={mutationStatus === 'loading' || syncActive} onClick={() => void onDisconnect()} type="button">{t('journal.connection.disconnect')}</button>
       </div>
       {syncPollStatus !== 'idle' ? <p className={styles.errorText} role={syncPollStatus === 'error' ? 'alert' : 'status'}>
         {t(syncPollStatus === 'retrying' ? 'journal.connection.statusRetrying' : 'journal.connection.statusError')}
@@ -325,7 +330,7 @@ function ConnectionCard({ connection, locale, mutationIssue, mutationStatus, onC
     {status === 'success' && !connection ? <form className={styles.connectionForm} onSubmit={handleConnect}>
       <label className={styles.field}><span>{t('journal.connection.apiKey')}</span><input autoComplete="off" onChange={(event) => setApiKey(event.target.value)} value={apiKey} /></label>
       <label className={styles.field}><span>{t('journal.connection.apiSecret')}</span><input autoComplete="new-password" onChange={(event) => setApiSecret(event.target.value)} type="password" value={apiSecret} /></label>
-      <button className={styles.primaryButton} disabled={mutationStatus === 'loading'} type="submit">{t(mutationStatus === 'loading' ? 'journal.connection.connecting' : 'journal.connection.connect')}</button>
+      <button className={`${styles.primaryButton} ${styles.connectButton}`} disabled={mutationStatus === 'loading'} type="submit">{t(mutationStatus === 'loading' ? 'journal.connection.connecting' : 'journal.connection.connect')}</button>
       {validationError ? <p className={styles.errorText} role="alert">{t('journal.connection.secretRequired')}</p> : null}
       {mutationError}
     </form> : null}

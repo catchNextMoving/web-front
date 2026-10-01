@@ -42,7 +42,7 @@
 .connectionStatus { display: grid; grid-template-columns: minmax(220px, .4fr) minmax(0, 1.6fr); gap: 16px; align-items: center; }
 .statusIdentity { display: flex; align-items: center; gap: 12px; }
 .statusDot { width: 11px; height: 11px; border-radius: 50%; background: #64748b; box-shadow: 0 0 0 5px rgba(100, 116, 139, .12); }
-.statusDot[data-state='ACTIVE'], .statusDot[data-state='COMPLETED'] { background: #34d399; box-shadow: 0 0 0 5px rgba(52, 211, 153, .12); }
+.statusDot[data-state='ACTIVE'], .statusDot[data-state='COMPLETED'], .statusDot[data-state='PARTIALLY_COMPLETED'] { background: #34d399; box-shadow: 0 0 0 5px rgba(52, 211, 153, .12); }
 .statusDot[data-state='QUEUED'], .statusDot[data-state='RUNNING'] { background: #38bdf8; box-shadow: 0 0 0 5px rgba(56, 189, 248, .12); }
 .statusDot[data-state='WAITING_QUOTA'] { background: #fbbf24; box-shadow: 0 0 0 5px rgba(251, 191, 36, .12); }
 .statusDot[data-state='WAITING_RATE_LIMIT'] { background: #fbbf24; box-shadow: 0 0 0 5px rgba(251, 191, 36, .12); }
@@ -521,3 +521,20 @@
 .disconnectButton { color: #ff8794; }
 .disconnectButton:hover:not(:disabled) { background: rgba(251, 113, 133, .12); color: #ffadba; }
 .disconnectButton:focus-visible { outline-color: #ff8794; }
+
+.connectButton { background: #f5ca42; border: 1px solid #e4b735; color: #30240b; box-shadow: inset 0 1px 0 #ffe99d, 0 4px 0 #a77916, 0 6px 12px rgba(0,0,0,.22); transition: background-color .12s ease, box-shadow .12s ease, transform .12s ease; }
+.connectButton:hover:not(:disabled) { background: #ffda5c; filter: none; }
+.connectButton:active:not(:disabled) { transform: translateY(3px); box-shadow: inset 0 1px 0 #ffe99d, 0 1px 0 #a77916; }
+.connectButton:focus-visible { outline-color: #f5ca42; }
+.disconnectButton:disabled { opacity: .45; cursor: not-allowed; }
+.disconnectButton:disabled:hover { background: transparent; color: #ff8794; }
+
+.historyBackfillNotice {
+  padding: 14px 16px;
+  border: 1px solid rgba(245, 202, 66, .22);
+  border-radius: 12px;
+  background: rgba(245, 202, 66, .05);
+  color: #d9e5ef;
+}
+.historyBackfillNotice strong { color: #f5ca42; }
+.historyBackfillNotice p { margin: 6px 0 0; color: #8eacc2; font-size: 13px; line-height: 1.6; }

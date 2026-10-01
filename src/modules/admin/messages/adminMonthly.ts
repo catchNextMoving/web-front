@@ -23,29 +23,4 @@ const ko = {
 } as const
 
 export type AdminMonthlyMessageKey = keyof typeof ko
-export const adminMonthlyMessages = {
-  ko,
-  en: {
-    'adminMonthly.resultUnknown': 'The execution request result could not be confirmed.',
-    'adminMonthly.description': 'Request a daily batch or monthly gap recovery, and track progress in the shared request history.',
-    'adminMonthly.periodType': 'Execution type',
-    'adminMonthly.daily': 'Daily batch',
-    'adminMonthly.monthly': 'Monthly gap recovery',
-    'adminMonthly.targetMonth': 'Target month (UTC)',
-    'adminMonthly.targetHint': 'Select a month before the current UTC month.',
-    'adminMonthly.fixedIntervals': 'Recovers USDT source candles (5m, 1h, 1d), derived candles, and Features. Source intervals and processing stages follow the server policy.',
-    'adminMonthly.allWarning': 'Inspects the entire historical catalog of the selected markets, including symbols no longer trading. Recovery depends on source availability for the target month. This may be a large operation.',
-    'adminMonthly.submit': 'Request monthly recovery',
-    'adminMonthly.monthRequired': 'Select the UTC month to recover.',
-    'adminMonthly.monthInvalid': 'Select a valid month before the current UTC month.',
-    'adminMonthly.uncertainRequest': 'The request may have been saved. Before submitting again, refresh the request history and check for a request with the same scope.',
-    'adminMonthly.waitingForLock': 'Waiting for another monthly recovery to release its lock. Host retry is pending; execution has not started.',
-    'adminMonthly.progress': 'Monthly recovery progress',
-    'adminMonthly.inspect': 'View linked execution and recovery status',
-    'adminMonthly.noExecution': 'No linked execution yet',
-    'adminMonthly.noExecutionHint': 'Execution may not have started or may be waiting for a lock. Check the request status and refresh.',
-    'adminMonthly.latestExecution': 'This is the latest execution linked to this request. Distinguish its execution results from the current recovery state of the entire month.',
-    'adminMonthly.refresh': 'Refresh recovery status',
-    'adminMonthly.retryHint': 'Review the failed stage and error before submitting the same scope again. Completed stages are preserved, and recovery resumes from the first incomplete stage. Missing sources or exhausted retries may require corrective action.',
-  } satisfies Record<AdminMonthlyMessageKey, string>,
-}
+export const adminMonthlyMessages = ko

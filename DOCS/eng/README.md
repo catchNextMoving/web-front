@@ -8,6 +8,8 @@ This directory organizes `catchnexttrading` web frontend documents by language a
 
 ## Packages
 
+- `admin/`: Korean-only admin UI policy, user statistics/directory, journal entitlements, and batch operations
+
 - `frontend/`: frontend structure, implementation status, feature flows, and styling rules
 - `ga/`: GTM/GA4 integration, event policy, setup status, and verification steps
 - `chart-search/`: chart search progress states, the complete SSE lifecycle, blue-green refactoring records, and the recommended main/search-server contract
