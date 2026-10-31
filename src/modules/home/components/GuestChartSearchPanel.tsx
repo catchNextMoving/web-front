@@ -1,5 +1,5 @@
 import { lazy, Suspense, type RefObject } from 'react'
-import { useGuestChartSearch } from '../../search/hooks'
+import { useGuestChartSearchState } from '../../search/hooks'
 import type { Translator } from '../../../shared/types'
 import { HomeChartUpload } from './HomeChartUpload'
 import styles from './GuestChartSearchPanel.module.css'
@@ -13,7 +13,7 @@ type GuestChartSearchPanelProps = {
 }
 
 export function GuestChartSearchPanel({ inputRef, t }: GuestChartSearchPanelProps) {
-  const search = useGuestChartSearch(t)
+  const search = useGuestChartSearchState()
   const result = search.result
 
   return (

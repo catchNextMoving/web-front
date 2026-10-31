@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { createTranslator } from '../../src/app/i18n'
 import { HomePage } from '../../src/modules/home/pages/HomePage'
+import styles from '../../src/modules/home/pages/HomePage.module.css'
 import { useGuestChartSearch } from '../../src/modules/search/model/useGuestChartSearch'
+import { GuestChartSearchProvider } from '../../src/modules/search/model/GuestChartSearchProvider'
 import { guestResult, guestSession } from '../search/guest-search-fixture'
 
 const chartMocks = vi.hoisted(() => ({ setData: vi.fn(), remove: vi.fn() }))
@@ -18,7 +21,18 @@ const onMemberSearch = vi.fn()
 function props(locale: 'ko' | 'en' = 'ko') {
   return { canSearch: false, file: null, locale, onDrop: vi.fn(), onFileChange: vi.fn(), onGoogleLogin: vi.fn(), onLocaleChange: vi.fn(), onLogout: vi.fn(), onRemoveFile: vi.fn(), onSearch: onMemberSearch, onWorkspaceClick: vi.fn(), previewUrl: null, status: 'idle' as const, t: createTranslator(locale), user: null }
 }
-function mount(locale: 'ko' | 'en' = 'ko') { return render(<MemoryRouter><HomePage {...props(locale)} /></MemoryRouter>) }
+function mount(locale: 'ko' | 'en' = 'ko') {
+  return render(
+    <MemoryRouter>
+      <GuestChartSearchProvider t={createTranslator(locale)}>
+        <Routes>
+          <Route path="/" element={<HomePage {...props(locale)} />} />
+          <Route path="*" element={<Link to="/">Back to search</Link>} />
+        </Routes>
+      </GuestChartSearchProvider>
+    </MemoryRouter>,
+  )
+}
 function select(locale: 'ko' | 'en' = 'ko') { fireEvent.change(screen.getByLabelText(createTranslator(locale)('upload.browse')), { target: { files: [file] } }) }
 function api(result: unknown = guestResult, status = 200, headers = {}) {
   fetchMock.mockImplementation(async (url, init) => {
@@ -70,7 +84,136 @@ test.each(['ko', 'en'] as const)('%s guests upload, search and view real result 
   storage.mockRestore()
 })
 
-test('a pending search shows one loading label, locks upload, and cannot be submitted twice', async () => {
+test.each(['ko', 'en'] as const)('%s page navigation retains the image and latest result without submitting another search', async (locale) => {
+  api()
+  const t = createTranslator(locale)
+  mount(locale)
+  select(locale)
+  const button = screen.getByRole('button', { name: t('search.cta') })
+  await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false))
+  fireEvent.click(button)
+  fireEvent.click(await screen.findByRole('link', { name: /Bitcoin/ }))
+  expect(await screen.findByRole('link', { name: 'Back to search' })).toBeTruthy()
+  expect(screen.queryByText(`${t('upload.selected')}: ${file.name}`)).toBeNull()
+  expect(URL.revokeObjectURL).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('link', { name: 'Back to search' }))
+  expect(await screen.findByRole('link', { name: /Bitcoin/ })).toBeTruthy()
+  expect(screen.getByText(`${t('upload.selected')}: ${file.name}`)).toBeTruthy()
+  expect(screen.getByRole('button', { name: t('upload.preview.open') }).querySelector('img')?.getAttribute('src')).toBe('blob:guest-image')
+  expect(URL.createObjectURL).toHaveBeenCalledOnce()
+  expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1)
+
+  fireEvent.click(screen.getByRole('button', { name: t('upload.remove') }))
+  expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:guest-image')
+  fireEvent.click(screen.getByRole('link', { name: t('nav.marketChart') }))
+  fireEvent.click(await screen.findByRole('link', { name: 'Back to search' }))
+  expect(screen.queryByText(`${t('upload.selected')}: ${file.name}`)).toBeNull()
+  expect(screen.queryByRole('link', { name: /Bitcoin/ })).toBeNull()
+})
+
+test.each([200, 429])('navigation preserves one pending request and its eventual HTTP %s result or cooldown', async (status) => {
+  const t = createTranslator('ko')
+  let complete!: (response: Response) => void
+  let signal: AbortSignal | undefined
+  fetchMock.mockImplementation(async (_url, init) => {
+    if (init?.method !== 'POST') return Response.json(guestSession)
+    signal = init.signal ?? undefined
+    return await new Promise<Response>((resolve) => { complete = resolve })
+  })
+  const view = mount()
+  select()
+  const button = screen.getByRole('button', { name: t('search.cta') })
+  await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false))
+  fireEvent.click(button)
+  await waitFor(() => expect(signal).toBeDefined())
+  fireEvent.click(screen.getByRole('link', { name: t('nav.marketChart') }))
+  fireEvent.click(await screen.findByRole('link', { name: 'Back to search' }))
+  expect((screen.getByRole('button', { name: t('search.loading') }) as HTMLButtonElement).disabled).toBe(true)
+  expect((screen.getByRole('button', { name: t('upload.remove') }) as HTMLButtonElement).disabled).toBe(true)
+  expect(signal?.aborted).toBe(false)
+  fireEvent.click(screen.getByRole('link', { name: t('nav.marketChart') }))
+  await act(async () => {
+    complete(Response.json(status === 200
+      ? { ...guestResult, status: 'NOT_FOUND', inputPattern: null, resultSet: null }
+      : { code: 'GUEST_SEARCH_RATE_LIMIT_EXCEEDED', details: { retryAfterSeconds: 60 } }, { status }))
+  })
+  fireEvent.click(screen.getByRole('link', { name: 'Back to search' }))
+  expect(await screen.findByText(t(status === 200 ? 'workspace.results.empty' : 'guestSearch.rateLimit'))).toBeTruthy()
+  expect((screen.getByRole('button', { name: t('search.cta') }) as HTMLButtonElement).disabled).toBe(status === 429)
+  expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1)
+  view.unmount()
+  mount()
+  expect(screen.queryByText(t('workspace.results.empty'))).toBeNull()
+  expect(screen.queryByText(t('guestSearch.rateLimit'))).toBeNull()
+  expect(screen.queryByText(`${t('upload.selected')}: ${file.name}`)).toBeNull()
+})
+
+test.each(['ko', 'en'] as const)('%s image preview opens without changing the file and supports keyboard and backdrop dismissal', async (locale) => {
+  const user = userEvent.setup()
+  const t = createTranslator(locale)
+  mount(locale)
+  select(locale)
+  const preview = await screen.findByRole('button', { name: t('upload.preview.open') })
+  const input = screen.getByLabelText(t('upload.browse'))
+  const chooseFile = vi.fn()
+  input.addEventListener('click', chooseFile)
+  await user.click(preview)
+  const dialog = screen.getByRole('dialog', { name: t('upload.preview.title') })
+  expect(dialog.parentElement?.parentElement).toBe(document.body)
+  expect(within(dialog).getByRole('img', { name: file.name }).getAttribute('src')).toBe('blob:guest-image')
+  const close = within(dialog).getByRole('button', { name: t('upload.preview.close') })
+  expect(document.activeElement).toBe(close)
+  expect(document.body.style.overflow).toBe('hidden')
+  await user.tab()
+  expect(document.activeElement).toBe(close)
+  await user.tab({ shift: true })
+  expect(document.activeElement).toBe(close)
+  await user.click(within(dialog).getByRole('img'))
+  expect(screen.getByRole('dialog')).toBeTruthy()
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(document.activeElement).toBe(preview)
+  expect(document.body.style.overflow).toBe('')
+  await user.click(preview)
+  fireEvent.click(screen.getByRole('dialog').parentElement!)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  await user.click(preview)
+  await user.click(screen.getByRole('button', { name: t('upload.preview.close') }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(chooseFile).not.toHaveBeenCalled()
+  expect(fetchMock).not.toHaveBeenCalled()
+  expect(screen.getByText(`${t('upload.selected')}: ${file.name}`)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: t('upload.remove') }))
+  expect(screen.queryByRole('button', { name: t('upload.preview.open') })).toBeNull()
+})
+
+test('file dragging highlights the dropzone across its children and resets on leave or drop', async () => {
+  mount()
+  const t = createTranslator('ko')
+  const dropzone = screen.getByLabelText(t('upload.browse')).closest('label')!.parentElement!
+  const child = dropzone.querySelector('strong')!
+  const dataTransfer = { types: ['Files'], files: [file], dropEffect: 'none' }
+
+  fireEvent.dragEnter(dropzone, { dataTransfer: { types: ['text/plain'] } })
+  expect(dropzone.classList.contains(styles.dragActive)).toBe(false)
+  fireEvent.dragEnter(dropzone, { dataTransfer })
+  expect(dropzone.classList.contains(styles.dragActive)).toBe(true)
+  fireEvent.dragEnter(child, { dataTransfer })
+  fireEvent.dragLeave(child, { dataTransfer })
+  expect(dropzone.classList.contains(styles.dragActive)).toBe(true)
+  fireEvent.dragLeave(dropzone, { dataTransfer })
+  expect(dropzone.classList.contains(styles.dragActive)).toBe(false)
+
+  fireEvent.dragEnter(dropzone, { dataTransfer })
+  fireEvent.dragOver(dropzone, { dataTransfer })
+  expect(dataTransfer.dropEffect).toBe('copy')
+  fireEvent.drop(dropzone, { dataTransfer })
+  expect(dropzone.classList.contains(styles.dragActive)).toBe(false)
+  await screen.findByText(`${t('upload.selected')}: ${file.name}`)
+  expect(fetchMock).not.toHaveBeenCalled()
+})
+
+test.each([200, 503])('a pending search shows a spinner, locks image changes, and unlocks after HTTP %s', async (status) => {
   const t = createTranslator('ko')
   let complete!: (response: Response) => void
   fetchMock.mockImplementation(async (_url, init) => init?.method === 'POST' ? await new Promise<Response>((resolve) => { complete = resolve }) : Response.json(guestSession))
@@ -81,10 +224,45 @@ test('a pending search shows one loading label, locks upload, and cannot be subm
   fireEvent.click(button); fireEvent.click(button)
   await screen.findByRole('button', { name: t('search.loading') })
   expect(screen.getAllByText(t('search.loading'))).toHaveLength(1)
-  expect((screen.getByLabelText(t('upload.browse')) as HTMLInputElement).disabled).toBe(true)
+  expect(button.getAttribute('aria-busy')).toBe('true')
+  expect(button.querySelector(`.${styles.loadingSpinner}`)?.getAttribute('aria-hidden')).toBe('true')
+  expect((button as HTMLButtonElement).disabled).toBe(true)
+  const input = screen.getByLabelText(t('upload.browse')) as HTMLInputElement
+  const remove = screen.getByRole('button', { name: t('upload.remove') }) as HTMLButtonElement
+  const dropzone = input.closest('label')!.parentElement!
+  expect(input.disabled).toBe(true)
+  expect(remove.disabled).toBe(true)
+  expect(input.closest('label')?.getAttribute('aria-disabled')).toBe('true')
+  const preview = screen.getByRole('button', { name: t('upload.preview.open') }) as HTMLButtonElement
+  expect(preview.disabled).toBe(false)
+  fireEvent.click(preview)
+  expect(screen.getByRole('dialog', { name: t('upload.preview.title') })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: t('upload.preview.close') }))
+  fireEvent.click(remove)
+  const replacement = new File(['replacement'], 'replacement.png', { type: 'image/png' })
+  fireEvent.change(input, { target: { files: [replacement] } })
+  const dataTransfer = { types: ['Files'], files: [replacement], dropEffect: 'copy' }
+  fireEvent.dragEnter(dropzone, { dataTransfer })
+  fireEvent.dragOver(dropzone, { dataTransfer })
+  expect(dataTransfer.dropEffect).toBe('none')
+  expect(dropzone.classList.contains(styles.dragActive)).toBe(false)
+  fireEvent.drop(dropzone, { dataTransfer })
+  expect(screen.getByText(`${t('upload.selected')}: ${file.name}`)).toBeTruthy()
+  expect(screen.queryByText(`${t('upload.selected')}: ${replacement.name}`)).toBeNull()
   expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1)
-  await act(async () => { complete(Response.json({ ...guestResult, status: 'NOT_FOUND', inputPattern: null, resultSet: null })) })
-  expect(await screen.findByText(t('workspace.results.empty'))).toBeTruthy()
+  await act(async () => {
+    complete(Response.json(status === 200
+      ? { ...guestResult, status: 'NOT_FOUND', inputPattern: null, resultSet: null }
+      : { code: 'SEARCH_CAPACITY_EXCEEDED' }, { status }))
+  })
+  expect(await screen.findByText(t(status === 200 ? 'workspace.results.empty' : 'guestSearch.capacity'))).toBeTruthy()
+  expect(button.querySelector(`.${styles.loadingSpinner}`)).toBeNull()
+  expect(button.getAttribute('aria-busy')).toBe('false')
+  expect((button as HTMLButtonElement).disabled).toBe(false)
+  expect(input.disabled).toBe(false)
+  expect(remove.disabled).toBe(false)
+  fireEvent.click(remove)
+  expect(screen.queryByText(`${t('upload.selected')}: ${file.name}`)).toBeNull()
 })
 
 test.each(['NOT_FOUND', 'NEEDS_INPUT'] as const)('%s gives localized next steps without a member continuation flow', async (status) => {
@@ -136,7 +314,7 @@ test('cooldown survives changing the image and ends without auto submission', as
   expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1)
 })
 
-test('leaving during a request aborts the browser wait and never repopulates a new page', async () => {
+test('unmounting the application during a request aborts the browser wait and resets the next application', async () => {
   let signal: AbortSignal | undefined
   fetchMock.mockImplementation(async (_url, init) => {
     if (init?.method !== 'POST') return Response.json(guestSession)
