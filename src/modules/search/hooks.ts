@@ -8,3 +8,5 @@ export {
 export { useSearchEngineVersions } from './model/useSearchEngineVersions.ts'
 
 export { useGuestChartSearch } from './model/useGuestChartSearch'
+export { GuestChartSearchProvider } from './model/GuestChartSearchProvider'
+export { useGuestChartSearchState } from './model/guestChartSearchContext'

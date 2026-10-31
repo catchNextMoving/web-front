@@ -9,6 +9,9 @@ export type ChartSearchMessageKey =
   | 'upload.selected'
   | 'upload.requirement'
   | 'upload.remove'
+  | 'upload.preview.open'
+  | 'upload.preview.close'
+  | 'upload.preview.title'
   | 'upload.errorInvalidType'
   | 'upload.errorFileTooLarge'
   | 'search.cta'
@@ -43,6 +46,9 @@ export const chartSearchMessages: LocalizedMessages<ChartSearchMessageKey> = {
     'upload.selected': '선택된 파일',
     'upload.requirement': 'PNG, JPG 최대 8MB',
     'upload.remove': '제거',
+    'upload.preview.open': '첨부 이미지 크게 보기',
+    'upload.preview.close': '확대 이미지 닫기',
+    'upload.preview.title': '첨부 이미지 미리보기',
     'upload.errorInvalidType': 'PNG 또는 JPG 이미지만 업로드할 수 있습니다.',
     'upload.errorFileTooLarge': '8MB 이하의 이미지를 업로드해 주세요.',
     'search.cta': '유사 패턴 검색',
@@ -76,10 +82,13 @@ export const chartSearchMessages: LocalizedMessages<ChartSearchMessageKey> = {
     'upload.selected': 'Selected file',
     'upload.requirement': 'PNG, JPG up to 8MB',
     'upload.remove': 'Remove',
+    'upload.preview.open': 'View attached image at full size',
+    'upload.preview.close': 'Close enlarged image',
+    'upload.preview.title': 'Attached image preview',
     'upload.errorInvalidType': 'Upload a PNG or JPG image.',
     'upload.errorFileTooLarge': 'Upload an image up to 8MB.',
     'search.cta': 'Search similar patterns',
-    'search.loading': 'Analyzing chart pattern',
+    'search.loading': 'Analyzing chart',
     'search.preview.error': 'Preview unavailable. Select to try again on the chart page.',
     'search.preview.empty': 'No candles in this range. Select to check the chart page.',
     'realtime.fallback.connectionLimit': 'The live connection limit was reached, so updates switched to status polling.',
