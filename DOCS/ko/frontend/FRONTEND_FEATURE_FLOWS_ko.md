@@ -146,6 +146,12 @@ prepare API -> PortOne requestIdentityVerification -> complete API -> /me 재조
 
 ## 차트 업로드와 검색
 
+### 비회원 랜딩 검색
+
+`HomePage`는 비회원에게 `GuestChartSearchPanel`을 표시한다. `useGuestChartSearch`는 기존 `useChartAttachment`로 이미지 한 장을 준비하고, 제출 시 `GET /api/v1/public/chart-search/session` 다음 `POST /api/v1/public/chart-search`를 호출한다. 두 요청은 쿠키를 포함하고 POST는 기존 CSRF 헤더를 사용한다. POST 대기는 `max(150초, timeoutSeconds + 30초)`이며 자동 재전송하지 않는다.
+
+로딩 문구 하나만 표시하고 SSE·polling·이어하기는 사용하지 않는다. `SUCCEEDED`는 검색 모듈의 공용 `InputPatternCard`·`SearchResults`로 표시하고 기존 공개 `/api/v1/market/**`와 `/charts`를 사용한다. `NOT_FOUND`는 다른 이미지로 재검색하도록, `NEEDS_INPUT`은 종목·봉 단위·가격 축·캔들이 명확한 이미지로 교체하도록 안내한다. 한도/동시 실행/용량 오류는 `Retry-After` 또는 `details.retryAfterSeconds` 동안 재제출을 막는다. 결과·파일은 현재 랜딩 컴포넌트 메모리에만 유지하고 페이지 이탈·새로고침 시 버리며 이력·브라우저 저장소·복원 API를 사용하지 않는다. 로그인 사용자의 기존 작업실 검색은 아래 흐름을 유지한다.
+
 관련 파일:
 
 - `src/modules/home/pages/HomePage.tsx`

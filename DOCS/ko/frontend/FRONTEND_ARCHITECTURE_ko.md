@@ -160,6 +160,8 @@ API 호출과 요청·응답 타입은 소유 도메인의 `api/`에 둡니다. 
 
 ### `HomePage`
 
+비회원 검색의 서버 상태·API는 `search`가 소유하고 랜딩 구성은 `home`이 담당한다. 공용 `search/ui.ts`의 `InputPatternCard`·`SearchResults`·하위 카드와 CSS는 회원 작업실과 비회원 랜딩이 함께 사용한다. 비회원 ID는 독립 문자열이며 회원 요청·thread·message 상태로 변환하지 않는다.
+
 - 서비스 첫 화면
 - 차트 이미지 업로드
 - 업로드 컨트롤 아래 깨끗한 차트 원본 사용 안내

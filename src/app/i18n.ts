@@ -8,6 +8,7 @@ import { chartSearchMessages, type ChartSearchMessageKey } from '../modules/sear
 import { commonMessages, type CommonMessageKey } from '../shared/i18n/common'
 import { communityMessages, type CommunityMessageKey } from '../modules/community/messages'
 import { homeMessages, type HomeMessageKey } from '../modules/home/messages'
+import { guestSearchMessages, type GuestSearchMessageKey } from '../modules/search/messages'
 import { homeStoryMessages, type HomeStoryMessageKey } from '../modules/home/messages'
 import { identityMessages, type IdentityMessageKey } from '../modules/identity/messages'
 import { marketChartMessages, type MarketChartMessageKey } from '../modules/market/messages'
@@ -30,6 +31,7 @@ type MessageKey =
   | CommonMessageKey
   | CommunityMessageKey
   | AuthMessageKey
+  | GuestSearchMessageKey
   | HomeMessageKey
   | HomeStoryMessageKey
   | IdentityMessageKey
@@ -50,6 +52,7 @@ export const messages: Record<Locale, Record<MessageKey, string>> = {
     ...communityMessages.ko,
     ...authMessages.ko,
     ...homeMessages.ko,
+    ...guestSearchMessages.ko,
     ...homeStoryMessages.ko,
     ...identityMessages.ko,
     ...marketChartMessages.ko,
@@ -68,6 +71,7 @@ export const messages: Record<Locale, Record<MessageKey, string>> = {
     ...communityMessages.en,
     ...authMessages.en,
     ...homeMessages.en,
+    ...guestSearchMessages.en,
     ...homeStoryMessages.en,
     ...identityMessages.en,
     ...marketChartMessages.en,

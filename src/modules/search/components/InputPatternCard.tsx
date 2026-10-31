@@ -8,9 +8,9 @@ import type {
   ChartSourceDateRange,
   ExtractionMethod,
   PatternPoint,
-} from '../../search/model'
+} from '../model/chartInputPattern'
 import type { Translator } from '../../../shared/types'
-import styles from './Workspace.module.css'
+import styles from './SearchResults.module.css'
 
 export function InputPatternCard({ pattern, t }: { pattern: ChartInputPattern; t: Translator }) {
   const sourceChart = pattern.sourceChart
@@ -195,33 +195,25 @@ function formatPointCount(value: number | null, t: Translator) {
 }
 
 function formatDateRange(dateRange: ChartSourceDateRange | null) {
-  if (!dateRange) {
-    return null
-  }
+  if (!dateRange) return null
 
   const start = formatSourceDate(dateRange.startTime)
   const end = formatSourceDate(dateRange.endTime)
 
-  if (!start && !end) {
-    return null
-  }
+  if (!start && !end) return null
 
   return [start ?? '?', end ?? '?'].join(' – ')
 }
 
 function formatSourceDate(value: string | null) {
-  if (!value) {
-    return null
-  }
+  if (!value) return null
 
   const date = new Date(value)
   return Number.isNaN(date.getTime()) ? value : date.toISOString().slice(0, 10)
 }
 
 function normalizePercent(value: number | null) {
-  if (value === null) {
-    return null
-  }
+  if (value === null) return null
 
   const percent = value <= 1 ? value * 100 : value
   return Math.max(0, Math.min(100, Math.round(percent)))
