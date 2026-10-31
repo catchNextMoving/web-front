@@ -6,3 +6,5 @@ export {
   type UploadFileRejectionReason,
 } from './model/useChartAttachment.ts'
 export { useSearchEngineVersions } from './model/useSearchEngineVersions.ts'
+
+export { useGuestChartSearch } from './model/useGuestChartSearch'

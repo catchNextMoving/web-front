@@ -1,9 +1,4 @@
-import { Link } from 'react-router-dom'
 import {
-  candidateListingDisplayName,
-  chartTargetKey,
-  chartTargetPath,
-  formatScore,
   readChartSearchNeedsInput,
   readResultSet,
   readString,
@@ -12,7 +7,7 @@ import { getChartSearchFailureMessage } from '../model/workspaceSearchErrorPrese
 import { getWorkspaceNeedsInputPresentation } from '../model/workspaceNeedsInputPresentation'
 import type { Translator } from '../../../shared/types'
 import styles from './Workspace.module.css'
-import { SearchResultCard } from './WorkspaceSearchResultCard'
+import { SearchResults } from '../../search/ui'
 
 export function AssistantSearchContent({
   contentJson,
@@ -125,46 +120,5 @@ function SearchResultRenderer({
     )
   }
 
-  const previewLimit = Math.min(resultSet.chartPreviewLimit, 4, resultSet.results.length)
-  const previewResults = resultSet.results.slice(0, previewLimit)
-  const listResults = resultSet.results.slice(previewLimit)
-
-  return (
-    <div className={styles.searchResults}>
-      <div className={styles.searchResultHeader}>
-        <strong>{t('workspace.results.title')}</strong>
-        <span>
-          {resultSet.resultCount} {t('workspace.results.countSuffix')}
-        </span>
-      </div>
-      <div className={styles.previewGrid}>
-        {previewResults.map((result) => (
-          <SearchResultCard
-            key={`${result.rank}:${chartTargetKey(result.chartTarget)}`}
-            result={result}
-          />
-        ))}
-      </div>
-      {listResults.length > 0 ? (
-        <details className={styles.resultDetails} data-timeline-detail="results">
-          <summary>{t('workspace.results.more')}</summary>
-          <div className={styles.textResultList}>
-            {listResults.map((result) => (
-              <Link
-                className={styles.textResultItem}
-                key={`${result.rank}:${chartTargetKey(result.chartTarget)}`}
-                to={chartTargetPath(result.chartTarget)}
-              >
-                <strong>#{result.rank}</strong>
-                <span>{candidateListingDisplayName(result.candidateListing)}</span>
-                <small>
-                  {result.candidateListing.symbol} · {result.chartTarget.timeframe} / {formatScore(result.similarityScore)}
-                </small>
-              </Link>
-            ))}
-          </div>
-        </details>
-      ) : null}
-    </div>
-  )
+  return <SearchResults resultSet={resultSet} t={t} />
 }

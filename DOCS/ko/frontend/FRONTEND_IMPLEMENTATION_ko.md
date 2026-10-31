@@ -259,6 +259,8 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 ### `src/modules/home/pages/HomePage.tsx`
 서비스 첫 화면이다.
 
+비회원은 `GuestChartSearchPanel`과 `useGuestChartSearch`로 현재 화면에서 최종 결과를 확인한다. 로그인 사용자는 앱에서 전달된 기존 회원 검색 핸들러를 사용한다. 업로드 UI는 `HomeChartUpload`를 공유하고 입력 패턴·결과 UI는 `src/modules/search/ui.ts`를 통해 재사용한다. 차트 라이브러리가 랜딩 초기 번들에 포함되지 않도록 결과 UI는 응답 이후 지연 로딩한다.
+
 주요 역할:
 - 헤더 표시
 - 반응형 히어로 문구 표시

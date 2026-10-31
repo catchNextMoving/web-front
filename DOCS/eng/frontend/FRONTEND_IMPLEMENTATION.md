@@ -190,6 +190,8 @@ Provides market chart labels for asset classes and instrument types.
 ### `src/modules/home/pages/HomePage.tsx`
 The service landing and upload screen.
 
+Guests use `GuestChartSearchPanel` and `useGuestChartSearch` to view final results on the current screen. Signed-in users retain the existing app-supplied member search handlers. Both reuse `HomeChartUpload`; input-pattern and result UI is exposed through `src/modules/search/ui.ts`. Result UI is lazy-loaded after the response so the chart library stays out of the initial landing bundle.
+
 Responsibilities:
 - Renders the app header
 - Renders responsive hero copy

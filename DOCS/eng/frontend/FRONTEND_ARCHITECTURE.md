@@ -154,6 +154,8 @@ Rules:
 
 ### `HomePage`
 
+The `search` module owns guest API/server state, while `home` composes the landing. Shared `InputPatternCard`, `SearchResults`, their result cards, and CSS live in search and are exposed through `search/ui.ts` for both workspace and guest consumers. Guest request IDs remain opaque strings rather than member request, thread, or message state.
+
 - Landing screen
 - Chart image upload
 - Clean-source chart guidance below the upload controls

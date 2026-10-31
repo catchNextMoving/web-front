@@ -141,6 +141,12 @@ On mobile/redirect return, `/identity-verification/redirect` completes verificat
 
 ## Chart Upload and Search
 
+### Guest landing search
+
+`HomePage` renders `GuestChartSearchPanel` for guests. `useGuestChartSearch` reuses `useChartAttachment` for one image, then calls `GET /api/v1/public/chart-search/session` followed by `POST /api/v1/public/chart-search` on submission. Both requests include cookies; the POST uses the existing CSRF header. Its timeout is `max(150 seconds, timeoutSeconds + 30 seconds)`, with no automatic POST retry.
+
+The UI shows one loading label without SSE, polling, or continuation. `SUCCEEDED` uses the search module's shared `InputPatternCard` and `SearchResults`, the existing public `/api/v1/market/**` APIs, and `/charts`. `NOT_FOUND` suggests another image; `NEEDS_INPUT` asks for an image with a clear symbol, timeframe, price axis, and candles. Limit, concurrency, and capacity errors block resubmission for `Retry-After` or `details.retryAfterSeconds`. Files and results remain only in the mounted landing component and disappear on navigation or refresh; no history, browser storage, or restoration API is used. Signed-in users keep the workspace flow below.
+
 Related files:
 
 - `src/modules/home/pages/HomePage.tsx`

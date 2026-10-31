@@ -30,7 +30,7 @@
     "test:ci": "npm run test:architecture && npm run test:dev-server && npm run verify:contracts && npm run test:api-client && npm run test:analytics && npm run test:admin && npm run test:account && npm run test:payment && npm run test:community && npm run test:community:ui && npm run test:common && npm run test:market-chart && npm run test:trading-journal && npm run test:sse && npm run test:workspace && npm run test:home",
     "verify:contracts": "node --experimental-strip-types --test scripts/search/contract-fixtures.test.ts",
     "preview": "vite preview",
-    "test:home": "vitest run scripts/home/home-landing-story.test.tsx scripts/home/historical-case-carousel.test.tsx",
+    "test:home": "vitest run scripts/home/home-landing-story.test.tsx scripts/home/historical-case-carousel.test.tsx scripts/home/guest-chart-search.test.tsx scripts/search/guest-chart-search-api.test.ts",
     "test:architecture": "node --test scripts/common/module-boundaries.test.mjs",
     "test:community:ui": "vitest run scripts/community/community-post-detail.test.tsx"
   },

@@ -1,11 +1,12 @@
-import { useRef, type DragEvent, type MouseEvent, type RefObject } from 'react'
+import { useRef, type DragEvent, type MouseEvent } from 'react'
 import { HomeLandingStory } from '../components/HomeLandingStory'
 import { AppHeader, BusinessFooter, ProductLandingSwitch } from '../../shell/ui'
 import { HomeSearchMotion } from '../components/HomeSearchMotion'
 import type { WorkspaceFlowStatus } from '../../workspace/model'
 import type { AuthUser } from '../../auth/api'
 import type { FileChangeHandler, Translator } from '../../../shared/types'
-import { acceptedImageTypes } from '../../search/model.ts'
+import { HomeChartUpload } from '../components/HomeChartUpload'
+import { GuestChartSearchPanel } from '../components/GuestChartSearchPanel'
 import type { Locale } from '../../../shared/i18n/schema'
 import styles from './HomePage.module.css'
 
@@ -90,7 +91,7 @@ export function HomePage({
               <p>{t('app.description')}</p>
             </div>
             <HomeSearchMotion t={t} />
-            <ChartUpload
+            {user ? <HomeChartUpload
               inputRef={uploadInputRef}
               canSearch={canSearch}
               file={file}
@@ -101,7 +102,7 @@ export function HomePage({
               previewUrl={previewUrl}
               status={status}
               t={t}
-            />
+            /> : <GuestChartSearchPanel inputRef={uploadInputRef} t={t} />}
             <a className={styles.storyLink} href="#why-history" onClick={exploreStory}>
               {t('home.story.explore')}
               <svg aria-hidden="true" width="18" height="26" viewBox="0 0 20 28" fill="none">
@@ -117,89 +118,5 @@ export function HomePage({
         <BusinessFooter t={t} />
       </div>
     </section>
-  )
-}
-
-type UploadProps = {
-  inputRef: RefObject<HTMLInputElement | null>
-  canSearch: boolean
-  file: File | null
-  onDrop: (event: DragEvent<HTMLElement>) => void
-  onFileChange: FileChangeHandler
-  onRemove: () => void
-  onSearch: () => void
-  previewUrl: string | null
-  status: WorkspaceFlowStatus
-  t: Translator
-}
-
-function ChartUpload({
-  inputRef,
-  canSearch,
-  file,
-  onDrop,
-  onFileChange,
-  onRemove,
-  onSearch,
-  previewUrl,
-  status,
-  t,
-}: UploadProps) {
-  const isLoading = status === 'loading'
-
-  return (
-    <div className={styles.uploadArea}>
-      <form className={styles.uploadPanel} onSubmit={(event) => event.preventDefault()}>
-        <div className={styles.panelHeading}>
-          <div>
-            <h2>{t('upload.title')}</h2>
-            <p>{t('upload.description')}</p>
-          </div>
-          {file ? (
-            <button className={styles.ghostButton} type="button" onClick={onRemove}>
-              {t('upload.remove')}
-            </button>
-          ) : null}
-        </div>
-
-        <label
-          className={previewUrl ? `${styles.dropzone} ${styles.hasPreview}` : styles.dropzone}
-          onDragOver={(event) => event.preventDefault()}
-          onDrop={onDrop}
-        >
-          {previewUrl ? (
-            <img src={previewUrl} alt="" />
-          ) : (
-            <span className={styles.uploadIcon} aria-hidden="true" />
-          )}
-          <span>
-            {t('upload.drop')} <strong>{t('upload.browse')}</strong>
-          </span>
-          <small>{file ? `${t('upload.selected')}: ${file.name}` : t('upload.requirement')}</small>
-          <input
-            ref={inputRef}
-            aria-label={t('upload.browse')}
-            accept={acceptedImageTypes.join(',')}
-            onChange={onFileChange}
-            type="file"
-          />
-        </label>
-
-        <button
-          className={styles.primaryButton}
-          disabled={!canSearch}
-          onClick={onSearch}
-          type="button"
-        >
-          {isLoading ? t('search.loading') : t('search.cta')}
-        </button>
-      </form>
-      <p className={styles.cleanChartHint}>
-        <span className={styles.cleanChartHintContent}>
-          <span aria-hidden="true">ⓘ</span>
-          {t('upload.cleanChartHint')}
-        </span>
-      </p>
-    </div>
   )
 }

@@ -8,7 +8,7 @@ import { chatAttachmentUrl, type ChatAttachment, type ChatMessage } from '../api
 import type { Translator } from '../../../shared/types'
 
 import styles from './Workspace.module.css'
-import { InputPatternCard } from './WorkspaceInputPatternCard'
+import { InputPatternCard } from '../../search/ui'
 import { AssistantSearchContent } from './WorkspaceSearchResults'
 
 import { useWorkspaceTimelineScroll } from '../model/useWorkspaceTimelineScroll'
