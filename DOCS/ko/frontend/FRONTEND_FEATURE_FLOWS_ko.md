@@ -146,6 +146,12 @@ prepare API -> PortOne requestIdentityVerification -> complete API -> /me 재조
 
 ## 차트 업로드와 검색
 
+### 비회원 랜딩 검색
+
+`HomePage`는 비회원에게 `GuestChartSearchPanel`을 표시한다. `useGuestChartSearch`는 기존 `useChartAttachment`로 이미지 한 장을 준비하고, 제출 시 `GET /api/v1/public/chart-search/session` 다음 `POST /api/v1/public/chart-search`를 호출한다. 두 요청은 쿠키를 포함하고 POST는 기존 CSRF 헤더를 사용한다. POST 대기는 `max(150초, timeoutSeconds + 30초)`이며 자동 재전송하지 않는다.
+
+검색 중에는 로딩 문구와 회전 표시를 보여 주고, 이미지 제거·파일 선택·드롭·중복 검색을 막는다. 이미지 드래그 시 업로드 영역 테두리를 강조한다. 첨부한 썸네일은 클릭 또는 Enter/Space로 원본 비율의 확대 미리보기를 열며, 검색 중에도 볼 수 있다. 파일 선택 영역과 확대 버튼을 분리하여 미리보기 클릭이 파일 교체를 열지 않게 한다. 확대 화면은 닫기 버튼·배경 클릭·Esc로 닫고, 열린 동안 스크롤과 키보드 초점을 제한한 뒤 닫으면 기존 초점으로 돌아간다. SSE·polling·이어하기는 사용하지 않는다. `SUCCEEDED`는 검색 모듈의 공용 `InputPatternCard`·`SearchResults`로 표시하고 기존 공개 `/api/v1/market/**`와 `/charts`를 사용한다. `NOT_FOUND`는 다른 이미지로 재검색하도록, `NEEDS_INPUT`은 종목·봉 단위·가격 축·캔들이 명확한 이미지로 교체하도록 안내한다. 한도/동시 실행/용량 오류는 `Retry-After` 또는 `details.retryAfterSeconds` 동안 재제출을 막는다. 결과·파일·제한 대기 상태는 라우트 바깥의 `GuestChartSearchProvider`가 앱 메모리에 유지한다. 같은 탭에서 다른 페이지로 이동했다가 돌아오면 업로드 이미지와 최근 검색 결과를 다시 표시하며, 진행 중인 요청도 한 번만 계속 기다린다. 이미지 제거·교체 시 기존 결과를 비우고, 새로고침이나 앱 종료 시 상태를 초기화한다. 검색 이력 목록·브라우저 저장소·복원 API는 사용하지 않는다. 로그인 사용자의 기존 작업실 검색은 아래 흐름을 유지한다.
+
 관련 파일:
 
 - `src/modules/home/pages/HomePage.tsx`

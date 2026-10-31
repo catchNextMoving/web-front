@@ -8,6 +8,7 @@ import type {
   SearchEngineVersionControl,
   SearchPreferences,
 } from '../modules/search/model'
+import { GuestChartSearchProvider } from '../modules/search/hooks'
 import { createTranslator, type Locale } from './i18n'
 import type { AuthUser, UpdateMyProfileInput } from '../modules/auth/api'
 import type { ChatMessage, ChatThread } from '../modules/workspace/api'
@@ -278,36 +279,38 @@ export function AppRoutes({
   }
 
   return (
-    <Suspense fallback={<RouteLoadingPage t={chrome.t} />}>
-      <Routes>
-        <Route path="/" element={homePage} />
-        <Route path="/account" element={accountPage} />
-        <Route path="/admin" element={adminPage} />
-        <Route path="/admin/users" element={adminUsersPage} />
-        <Route path="/admin/batch/binance" element={adminBatchPage} />
-        <Route path="/auth/callback" element={<AuthCallbackPage t={chrome.t} />} />
-        <Route path="/charts" element={marketChartPage} />
-        <Route path="/chart-search" element={<Navigate replace to="/" />} />
-        <Route path="/community" element={<Navigate replace to="/community/free" />} />
-        <Route path="/community/:category" element={communityBoardPage} />
-        <Route path="/community/:category/write" element={communityWritePage} />
-        <Route path="/community/:category/:postId/edit" element={communityWritePage} />
-        <Route path="/community/:category/:postId" element={communityPostPage} />
-        <Route path="/identity-verification/redirect" element={identityVerificationRedirectPage} />
-        <Route path="/payment/redirect" element={paymentRedirectPage} />
-        <Route path="/pricing" element={pricingPage} />
-        <Route path="/legal" element={legalPage('legal')} />
-        <Route path="/terms" element={legalPage('terms')} />
-        <Route path="/trading-journal" element={tradingJournalPage} />
-        <Route path="/trading-journal/intro" element={<TradingJournalLandingPage {...chrome} />} />
-        <Route path="/trading-journal/setup-guide" element={<TradingJournalSetupGuidePage {...chrome} />} />
-        <Route path="/trading-journal/:episodeId" element={tradingJournalDetailPage} />
-        <Route path="/privacy" element={legalPage('privacy')} />
-        <Route path="/refund-policy" element={legalPage('refundPolicy')} />
-        <Route path="/workspace" element={protectedWorkspacePage} />
-        <Route path="*" element={<Navigate replace to="/" />} />
-      </Routes>
-    </Suspense>
+    <GuestChartSearchProvider t={chrome.t}>
+      <Suspense fallback={<RouteLoadingPage t={chrome.t} />}>
+        <Routes>
+          <Route path="/" element={homePage} />
+          <Route path="/account" element={accountPage} />
+          <Route path="/admin" element={adminPage} />
+          <Route path="/admin/users" element={adminUsersPage} />
+          <Route path="/admin/batch/binance" element={adminBatchPage} />
+          <Route path="/auth/callback" element={<AuthCallbackPage t={chrome.t} />} />
+          <Route path="/charts" element={marketChartPage} />
+          <Route path="/chart-search" element={<Navigate replace to="/" />} />
+          <Route path="/community" element={<Navigate replace to="/community/free" />} />
+          <Route path="/community/:category" element={communityBoardPage} />
+          <Route path="/community/:category/write" element={communityWritePage} />
+          <Route path="/community/:category/:postId/edit" element={communityWritePage} />
+          <Route path="/community/:category/:postId" element={communityPostPage} />
+          <Route path="/identity-verification/redirect" element={identityVerificationRedirectPage} />
+          <Route path="/payment/redirect" element={paymentRedirectPage} />
+          <Route path="/pricing" element={pricingPage} />
+          <Route path="/legal" element={legalPage('legal')} />
+          <Route path="/terms" element={legalPage('terms')} />
+          <Route path="/trading-journal" element={tradingJournalPage} />
+          <Route path="/trading-journal/intro" element={<TradingJournalLandingPage {...chrome} />} />
+          <Route path="/trading-journal/setup-guide" element={<TradingJournalSetupGuidePage {...chrome} />} />
+          <Route path="/trading-journal/:episodeId" element={tradingJournalDetailPage} />
+          <Route path="/privacy" element={legalPage('privacy')} />
+          <Route path="/refund-policy" element={legalPage('refundPolicy')} />
+          <Route path="/workspace" element={protectedWorkspacePage} />
+          <Route path="*" element={<Navigate replace to="/" />} />
+        </Routes>
+      </Suspense>
+    </GuestChartSearchProvider>
   )
 }
 

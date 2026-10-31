@@ -1,0 +1,7 @@
+.panel { display: grid; gap: 14px; max-width: 1180px; min-width: 0; width: 100%; }
+.notice { color: #b5c4d7; font-size: 13px; line-height: 1.6; margin: 0; overflow-wrap: anywhere; }
+.error, .results { background: #0c1522; border: 1px solid #2d4560; border-radius: 12px; display: grid; gap: 18px; min-width: 0; padding: 24px; text-align: left; }
+.error { border-color: #a95454; color: #ffc2ba; }
+.error p, .results h2, .results p { margin: 0; }
+.results { color: #e7f0fc; line-height: 1.6; }
+@media (max-width: 780px) { .error, .results { padding: 16px 12px; } }

@@ -37,7 +37,7 @@ test.each(['ko', 'en'] as const)('the %s story returns to the top without cleari
     previewUrl: null,
     status: 'idle' as const,
     t,
-    user: null,
+    user: { id: '1', name: 'Tester', email: 'tester@example.com', emailVerified: true, accountTier: 'FREE', provider: 'google' } as import('../../src/modules/auth/api').AuthUser,
   }
   const { rerender } = render(<MemoryRouter><HomePage {...props} /></MemoryRouter>)
   const landingSwitch = screen.getByRole('navigation', { name: t('landing.switch.label') })

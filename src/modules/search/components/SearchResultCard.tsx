@@ -13,13 +13,14 @@ import {
   chartTargetKey,
   chartTargetPath,
   formatScore,
-} from '../../search/model'
-import type { ChartSearchResult } from '../../search/model'
+} from '../model/chartSearchPresentation'
+import type { ChartSearchResult } from '../model/chartSearchResponse'
 import { useMarketCandlePreview } from '../../market/hooks'
 import type { MarketCandle } from '../../market/api'
-import styles from './Workspace.module.css'
+import styles from './SearchResults.module.css'
+import type { Translator } from '../../../shared/types'
 
-export function SearchResultCard({ result }: { result: ChartSearchResult }) {
+export function SearchResultCard({ result, t }: { result: ChartSearchResult; t: Translator }) {
   const targetKey = chartTargetKey(result.chartTarget)
   const { candles, status } = useMarketCandlePreview(result.chartTarget)
   const isPreviewLoading = status === 'loading'
@@ -34,6 +35,7 @@ export function SearchResultCard({ result }: { result: ChartSearchResult }) {
         isLoading={isPreviewLoading}
         resetKey={targetKey}
       />
+      {status === 'error' || status === 'empty' ? <span className={styles.previewNotice}>{t(status === 'error' ? 'search.preview.error' : 'search.preview.empty')}</span> : null}
       <span className={styles.previewRank}>#{result.rank}</span>
       <span className={styles.previewScore}>{formatScore(result.similarityScore)}</span>
       <div className={styles.previewMeta}>
@@ -60,9 +62,7 @@ function MiniCandlestickChart({
   useEffect(() => {
     const container = containerRef.current
 
-    if (!container) {
-      return
-    }
+    if (!container) return
 
     const chart = createChart(container, {
       autoSize: true,
@@ -108,9 +108,7 @@ function MiniCandlestickChart({
   }, [resetKey])
 
   useEffect(() => {
-    if (!chartRef.current || !seriesRef.current) {
-      return
-    }
+    if (!chartRef.current || !seriesRef.current) return
 
     seriesRef.current.setData(
       candles.map((candle) => ({

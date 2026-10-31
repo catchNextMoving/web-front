@@ -1,14 +1,15 @@
 import { Fragment, useCallback } from 'react'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { WorkspaceFlowStatus } from '../model/workspaceFlowTypes'
 import { readInputPattern } from '../../search/model'
 import { isInProgressChartSearchStatus } from '../model/chartSearchMessageState'
 import { isBetaMode } from '../../../shared/config/productMode'
-import { chatAttachmentUrl, type ChatAttachment, type ChatMessage } from '../api/chat'
+import { chatAttachmentUrl, type ChatMessage } from '../api/chat'
 import type { Translator } from '../../../shared/types'
+import { ImagePreviewDialog } from '../../../shared/ui/ImagePreviewDialog'
 
 import styles from './Workspace.module.css'
-import { InputPatternCard } from './WorkspaceInputPatternCard'
+import { InputPatternCard } from '../../search/ui'
 import { AssistantSearchContent } from './WorkspaceSearchResults'
 
 import { useWorkspaceTimelineScroll } from '../model/useWorkspaceTimelineScroll'
@@ -242,90 +243,14 @@ function UserMessageArticle({
       </article>
       {previewAttachment ? (
         <ImagePreviewDialog
-          attachment={previewAttachment}
+          alt={previewAttachment.originalFilename ?? t('workspace.imagePreview.alt')}
+          closeLabel={t('workspace.imagePreview.close')}
           onClose={closeImagePreview}
-          t={t}
+          src={chatAttachmentUrl(previewAttachment.contentUrl)}
+          title={t('workspace.imagePreview.title')}
         />
       ) : null}
     </>
-  )
-}
-
-function ImagePreviewDialog({
-  attachment,
-  onClose,
-  t,
-}: {
-  attachment: ChatAttachment
-  onClose: () => void
-  t: Translator
-}) {
-  const closeButtonRef = useRef<HTMLButtonElement>(null)
-
-  useEffect(() => {
-    const previouslyFocusedElement = document.activeElement instanceof HTMLElement
-      ? document.activeElement
-      : null
-    const previousOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    closeButtonRef.current?.focus()
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose()
-      }
-
-      if (event.key === 'Tab') {
-        event.preventDefault()
-        closeButtonRef.current?.focus()
-      }
-    }
-
-    window.addEventListener('keydown', handleKeyDown)
-
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown)
-      document.body.style.overflow = previousOverflow
-      previouslyFocusedElement?.focus()
-    }
-  }, [onClose])
-
-  return (
-    <div
-      className={styles.imagePreviewBackdrop}
-      onClick={(event) => {
-        if (event.currentTarget === event.target) {
-          onClose()
-        }
-      }}
-      role="presentation"
-    >
-      <section
-        aria-label={t('workspace.imagePreview.title')}
-        aria-modal="true"
-        className={styles.imagePreviewDialog}
-        onClick={(event) => {
-          if (event.currentTarget === event.target) {
-            onClose()
-          }
-        }}
-        role="dialog"
-      >
-        <button
-          aria-label={t('workspace.imagePreview.close')}
-          className={styles.imagePreviewClose}
-          onClick={onClose}
-          ref={closeButtonRef}
-          type="button"
-        >
-          <span aria-hidden="true">×</span>
-        </button>
-        <img
-          alt={attachment.originalFilename ?? t('workspace.imagePreview.alt')}
-          src={chatAttachmentUrl(attachment.contentUrl)}
-        />
-      </section>
-    </div>
   )
 }
 
