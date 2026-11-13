@@ -32,7 +32,7 @@
     "preview": "vite preview",
     "test:home": "vitest run scripts/home/home-landing-story.test.tsx scripts/home/historical-case-carousel.test.tsx scripts/home/guest-chart-search.test.tsx scripts/search/guest-chart-search-api.test.ts",
     "test:architecture": "node --test scripts/common/module-boundaries.test.mjs",
-    "test:community:ui": "vitest run scripts/community/community-post-detail.test.tsx"
+    "test:community:ui": "vitest run scripts/community/community-post-detail.test.tsx scripts/community/community-board.test.tsx"
   },
   "dependencies": {
     "@portone/browser-sdk": "^0.1.8",
