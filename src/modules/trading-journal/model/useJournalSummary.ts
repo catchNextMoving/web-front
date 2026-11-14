@@ -8,7 +8,8 @@ export function useJournalSummary(
   reloadKey: number,
   enabled: boolean,
 ) {
-  const requestKey = journalRequestKey(reloadKey, range ?? { preset: 'all' })
+  const [retryKey, setRetryKey] = useState(0)
+  const requestKey = journalRequestKey(reloadKey, { range: range ?? { preset: 'all' }, retryKey })
   const [result, setResult] = useState<{
     key: string; summary: JournalSummary | null; status: JournalLoadStatus
   }>({ key: '', summary: null, status: 'loading' })
@@ -26,6 +27,7 @@ export function useJournalSummary(
 
   return {
     summary: result.summary,
+    reloadSummary: () => setRetryKey((value) => value + 1),
     summaryStatus: result.key === requestKey ? result.status : 'loading' as JournalLoadStatus,
   }
 }

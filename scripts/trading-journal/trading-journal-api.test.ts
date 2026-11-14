@@ -13,6 +13,44 @@ import { ApiResponseError } from '../../src/shared/api/request.ts'
 
 afterEach(() => vi.resetAllMocks())
 
+const performance = { tradeCount: 10, winningTradeCount: 6, losingTradeCount: 3, breakevenTradeCount: 1,
+  winRate: 60, incompleteFinancialTradeCount: 1 }
+
+test('summary preserves server trade statistics, percentage values and null rates for empty directions', async () => {
+  const tradeStatistics = { total: performance, longTrades: { ...performance, winRate: 66.67 },
+    shortTrades: { tradeCount: 0, winningTradeCount: 0, losingTradeCount: 0, breakevenTradeCount: 0,
+      winRate: null, incompleteFinancialTradeCount: 0 } }
+  mocks.fetchSessionWithTimeout.mockResolvedValue(Response.json({
+    from: '2026-09-01T00:00:00Z', to: '2026-10-01T00:00:00Z', realizedPnl: 0,
+    commission: 0, fundingFee: 0, deposits: 0, withdrawals: 0, netChange: 0, cumulative: [], tradeStatistics,
+  }))
+  expect((await tradingJournalHttpClient.getSummary(null)).tradeStatistics).toEqual(tradeStatistics)
+})
+
+test.each(['connection', 'connect', 'startSync', 'startHistorySync', 'getSync'])(
+  '%s preserves retained counts without deriving them from imported rows', async (endpoint) => {
+    mocks.fetchSessionWithTimeout.mockResolvedValue(Response.json({
+      storedFills: 60_001, storedFinancialEvents: 120_002, importedFills: 2, importedLedgerEvents: 3,
+    }))
+    const result = endpoint === 'connection' ? await tradingJournalHttpClient.getConnection()
+      : endpoint === 'connect' ? await tradingJournalHttpClient.connect({ apiKey: 'key', apiSecret: 'secret' })
+        : endpoint === 'startSync' ? await tradingJournalHttpClient.startSync()
+          : endpoint === 'startHistorySync' ? await tradingJournalHttpClient.startHistorySync()
+            : await tradingJournalHttpClient.getSync('sync-id')
+    expect(result).toMatchObject({ storedFills: 60_001, storedFinancialEvents: 120_002 })
+  },
+)
+
+test('old connection and summary responses do not invent zero retained counts or statistics', async () => {
+  mocks.fetchSessionWithTimeout.mockResolvedValueOnce(Response.json({ importedFills: 2 }))
+    .mockResolvedValueOnce(Response.json({
+      from: '2026-09-01T00:00:00Z', to: '2026-10-01T00:00:00Z', realizedPnl: 0,
+      commission: 0, fundingFee: 0, deposits: 0, withdrawals: 0, netChange: 0, cumulative: [],
+    }))
+  expect((await tradingJournalHttpClient.getConnection())?.storedFills).toBeUndefined()
+  expect((await tradingJournalHttpClient.getSummary(null)).tradeStatistics).toBeUndefined()
+})
+
 test('symbol summary uses the unfiltered endpoint and preserves separate P&L assets and incomplete counts', async () => {
   const items = [
     { symbol: 'BTCUSDT', pnlAsset: 'USDT', closedEpisodeCount: 3, grossProfit: 13, grossLoss: 4, netPnl: 9, incompleteFinancialEpisodeCount: 1 },

@@ -82,6 +82,8 @@
 .retentionPolicy dl div { padding: 10px 12px; border-radius: 10px; background: rgba(2, 12, 22, .36); }
 .retentionPolicy dt { margin-bottom: 5px; color: #71869c; font-size: .7rem; }
 .retentionPolicy dd { margin: 0; color: #d9e6f2; font-size: .84rem; font-weight: 800; }
+.retainedCount { color: #bcecff; }
+.retentionLimit { color: #8da6b9; font-weight: 600; }
 
 .connectionForm, .filters { display: grid; gap: 14px; }
 .connectionForm { grid-template-columns: 1fr 1fr auto; align-items: end; }
@@ -128,6 +130,27 @@
 .summaryCopy .cardHeader { margin: 0; }
 .summaryCopy .cardHeader h2 { margin: 0; font-size: 1rem; white-space: nowrap; }
 .summaryRefreshing { color: #7dd3fc; font-size: .72rem; font-weight: 800; white-space: nowrap; }
+.tradeStatistics { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 16px; padding: 10px 20px; border-top: 1px solid rgba(178, 209, 236, .1); }
+.statisticsHeading { position: relative; }
+.statisticsHeading h3 { margin: 0; font-size: 1rem; white-space: nowrap; }
+.statisticsInfo { padding: 0; border: 0; color: inherit; background: none; font: inherit; text-align: left; cursor: help; }
+.statisticsInfo:hover, .statisticsInfo:focus-visible { text-decoration: underline dotted rgba(125, 211, 252, .6); text-underline-offset: 5px; }
+.statisticsInfo:focus-visible { outline: 2px solid #7dd3fc; outline-offset: 2px; }
+.statisticsTooltip { position: absolute; top: 26px; left: 0; z-index: 5; width: min(420px, 75vw); padding: 12px 14px; border: 1px solid rgba(125, 211, 252, .3); border-radius: 10px; background: #071724; color: #c1d4e3; font-size: .74rem; font-weight: 400; line-height: 1.6; text-align: left; white-space: pre-line; opacity: 0; visibility: hidden; pointer-events: none; }
+.statisticsInfo:hover .statisticsTooltip, .statisticsInfo:focus .statisticsTooltip { opacity: 1; visibility: visible; }
+.tradeStatisticsGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.tradeStatisticsPair { --win-color: #7dd3fc; --pie-remainder: #2b4052; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; min-width: 0; }
+.tradeStatisticsPair > .winRateMetric { padding-left: 16px; border-left: 1px solid rgba(178, 209, 236, .1); }
+.tradeStatisticsPair[data-direction='longTrades'] { --win-color: #5eead4; }
+.tradeStatisticsPair[data-direction='shortTrades'] { --win-color: #fb8795; }
+.tradeStatisticsPair dt { margin-bottom: 4px; color: #7f95ab; font-size: .72rem; }
+.tradeStatisticsPair dd { margin: 0; font-size: clamp(.86rem, 1.18vw, 1.05rem); line-height: 1.5; font-weight: 700; white-space: nowrap; }
+.tradeCountMetric dd { display: flex; align-items: center; flex-wrap: wrap; column-gap: 8px; }
+.tradeCountMetric .tradeOutcomeCounts { margin: 0; color: #8da6b9; font-size: .72rem; font-weight: 500; }
+.winRateMetric dd { display: flex; align-items: center; gap: 7px; color: var(--win-color); }
+.winRateMetric dd > span { margin: 0; color: inherit; font-size: inherit; }
+.winRatePie { display: inline-block; width: 20px; height: 20px; flex: 0 0 20px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(178, 209, 236, .15); }
+.winRatePie[data-empty='true'] { border: 1px dashed #60778a; box-shadow: none; }
 .summaryGrid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
 .summaryMetric { min-width: 0; padding: 9px 11px; border: 1px solid rgba(178, 209, 236, .06); border-radius: 11px; background: rgba(255, 255, 255, .03); }
 .summaryMetric span { display: block; color: #7f95ab; font-size: .72rem; margin-bottom: 4px; }
@@ -428,6 +451,7 @@
   .compactCard .episodeFlagActions { grid-column: 3; grid-row: 3; }
   .periodPanel { display: grid; gap: 8px; padding: 12px 16px; }
   .summaryCopy { grid-template-columns: 1fr; gap: 8px; padding: 14px 16px; }
+  .tradeStatistics { grid-template-columns: 1fr; gap: 8px; padding: 14px 16px; }
   .connectionForm { grid-template-columns: 1fr 1fr; }
   .connectionForm button { width: fit-content; }
   .episodeCard { grid-template-columns: minmax(230px, 1fr) minmax(300px, 1.5fr); }
@@ -463,6 +487,7 @@
   .securityNote { max-width: none; }
   .connectionStatus { grid-template-columns: 1fr; }
   .statusMeta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tradeStatisticsGrid { grid-template-columns: 1fr; }
   .retentionPolicy header { display: grid; }
   .summaryGrid { grid-template-columns: 1fr 1fr; }
   .customPeriodForm { grid-template-columns: 1fr 24px 1fr; }

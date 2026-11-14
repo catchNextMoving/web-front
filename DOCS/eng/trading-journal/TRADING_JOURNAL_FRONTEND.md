@@ -9,13 +9,23 @@
 
 Use `VITE_TRADING_JOURNAL_FIXTURES=true` only to exercise the flow without the backend. Never enable it in production.
 
+## Retained totals and period trade statistics
+
+The existing journal-tier card displays `current retained count / limit` for fills and financial records. Counts come from `storedFills` and `storedFinancialEvents` (futures income ledger plus actual Wallet deposits/withdrawals); limits come from `limits.maxFills/maxLedgerEvents`. These current totals are independent of period, symbol, and hidden filters, and are distinct from each sync job's `imported*` counts. Connection responses initialize the display; sync start, restoration, and polling responses update available counts. Connection reloads after completion, partial completion, or failure reflect retention cleanup. Values above policy limits remain visible. Older responses without current counts display the existing limits alone. The financial-record item provides a tooltip explaining its scope.
+
+Trade statistics sit between the financial metrics and cumulative chart below the period controls. On desktop, three cards for all, long, and short trades sit in one row at the same height as the financial-summary row. Each card combines its trade count and win rate; narrow screens stack the cards vertically. Each rate has a small pie showing the winning proportion in a direction-specific color and the remainder in a neutral color. Instead of a separate information icon, the title matches the financial-summary heading's typography and width and opens a tooltip on hover or keyboard focus with methodology, empty-period guidance, and incomplete-fee notes. Counts and win rates come directly from `/summary`'s `tradeStatistics.total/longTrades/shortTrades` and follow all period selections. One trade means one position fully closed in `[from,to)`; open positions are excluded. Statistics include hidden and important trades and remain independent of list symbol, direction, and outcome filters. Lists use opening time, so their counts can differ. Wins and losses use `netPnl` after fees and funding, with break-even trades included in the win-rate denominator.
+
+Server `winRate` values are percentages from 0 to 100 and are not multiplied again. Empty groups show count `0` and rate `—`; groups with trades but no wins show `0%`. A nonzero `incompleteFinancialTradeCount` displays a notice about fees paid in another asset. During period refresh, previous trade values become `—`; errors offer a retry. Older summaries without `tradeStatistics` omit this section. Actual data requires deployment of the backend retained-count and trade-statistics contract.
+
+Each count shows the group's `winningTradeCount/losingTradeCount` alongside it as `nW / mL`. Break-even trades belong to total counts and win-rate denominators but are not added to wins or losses. Previous win/loss counts are hidden during period refresh. The title uses a single custom tooltip without a duplicate browser-native `title` tooltip.
+
 ## Routes and ownership
 
 - `/`: public chart-search landing
 - `/chart-search`: redirects to `/`
 - `/trading-journal/intro`: public journal landing with capital-flow/trade-count graphics and hypothetical trade scenarios over actual ETH and BTC hourly candles; CTA opens `/trading-journal`
 - `/trading-journal/setup-guide`: public Binance API key setup guide, reached through a yellow text link in the connection card
-- `/trading-journal`: connection/sync, retention limits, period summary, annual trade calendar, compact/detailed position lists, symbol P&L, ledger, and wallet pages
+- `/trading-journal`: connection/sync, current retained counts and limits, period financial/trade statistics, annual trade calendar, compact/detailed position lists, symbol P&L, ledger, and wallet pages
 - `/trading-journal/:episodeId`: important/hidden state, memo, order-based action navigator, and one shared selected-action chart
 - `src/modules/trading-journal/api`: confirmed wire DTOs, adapter, HTTP/fixture clients
 - `src/modules/trading-journal/model`: separate connection/sync, summary, position/hidden-group, and ledger/wallet hooks with mutations
@@ -43,11 +53,11 @@ All endpoints are under `/api/v1/trading-journal` and use the authenticated sess
 | Method | Path | Frontend behavior |
 | --- | --- | --- |
 | `POST` | `/connection` | Connect API credentials, then start the initial sync |
-| `GET` | `/connection` | Show fingerprint/state/last sync and restore `activeSyncId/lastSyncId`, plus separate `historyBackfill` |
+| `GET` | `/connection` | Show fingerprint/state/last sync and restore `activeSyncId/lastSyncId`, plus separate `historyBackfill`, `journalTier`, `limits`, and `storedFills/storedFinancialEvents` |
 | `DELETE` | `/connection` | Destroy credentials while retaining imported data and memos |
 | `POST` | `/sync` | Start a recent sync (`202`); do not resume monthly waiting history |
 | `POST` | `/sync/history` | Explicitly retry failed history collection |
-| `GET` | `/sync/{syncId}` | Poll every three seconds while queued/running/rate-limit waiting; show `PARTIALLY_COMPLETED` as a terminal partial result |
+| `GET` | `/sync/{syncId}` | Poll every three seconds while queued/running/rate-limit waiting; show `PARTIALLY_COMPLETED` as a terminal partial result; update available retained counts |
 | `GET` | `/episodes?page=1&size=10&from=&to=&symbol=&positionSide=&outcome=&important=&visibility=&includePreview=` | Numeric position page; compact mode omits preview, detailed mode sends `includePreview=true` for up to 120 preview candles |
 | `GET` | `/episodes/calendar?year=&groupTimeZone=&symbol=&positionSide=&outcome=&important=&visibility=` | Annual counts, P&L by asset, and server-provided `fromEpochMs/toEpochMs` for day selection |
 | `GET` | `/episodes?from=&to=&limit=10&cursor=&...&visibility=HIDDEN` | Legacy cursor list for hidden episodes inside one date/week group; never mixed with numeric `page/size` |
@@ -55,8 +65,8 @@ All endpoints are under `/api/v1/trading-journal` and use the authenticated sess
 | `GET` | `/episodes/{id}?includeEventCharts=false` | Original fills and presentation-action charts, without raw event charts |
 | `PATCH` | `/episodes/{id}` | Partially update independent `important`/`hidden` flags and receive important usage |
 | `PATCH` | `/episodes/{id}/memo` | `{"memo":"..."}`, up to 4,000 characters, success `204` |
-| `GET` | `/summary?from={epochMs}&to={epochMs}` | Dated period totals and daily cumulative series |
-| `GET` | `/summary` | Totals and daily cumulative series for all retained data |
+| `GET` | `/summary?from={epochMs}&to={epochMs}` | Dated financial totals, daily cumulative series, and all/long/short `tradeStatistics` |
+| `GET` | `/summary` | Financial totals, daily cumulative series, and all/long/short `tradeStatistics` for all retained data |
 | `GET` | `/summary/symbols` | Gross profit, gross loss, and net P&L by symbol and P&L asset across retained closed episodes |
 | `GET` | `/ledger?page=1&size=10&from=&to=&eventType=` | Numeric ledger page; `from/to` are sent only for `historyDate` |
 | `GET` | `/wallet-transactions?page=1&size=10&from=&to=&direction=` | Numeric deposit/withdrawal page; address fields are absent from the response and UI |
