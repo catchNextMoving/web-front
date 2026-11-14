@@ -20,12 +20,14 @@ let fixtureConnection: JournalConnection | null = {
   status: 'ACTIVE', lastSyncedAt: '2026-09-20T04:18:22Z', connectedAt: '2026-09-19T08:00:00Z',
   activeSyncId: 'a5ae3d91-8bba-421c-a524-dce37a6c152b',
   journalTier: 'PAID',
+  storedFills: 1824, storedFinancialEvents: 55,
   limits: { historyYears: 3, maxFills: 50_000, maxLedgerEvents: 100_000 },
 }
 let fixtureSync: JournalSync = {
   syncId: 'a5ae3d91-8bba-421c-a524-dce37a6c152b', type: 'INITIAL', status: 'RUNNING',
   from: '2023-09-20T04:18:22Z', to: '2026-09-20T04:18:22Z', importedFills: 1824,
   importedLedgerEvents: 36, importedDeposits: 12, importedWithdrawals: 7,
+  storedFills: 1824, storedFinancialEvents: 55,
   errorCode: null, createdAt: '2026-09-20T04:18:22Z',
   completedWindows: 7, totalWindows: 12,
   windows: archiveWindows(),
@@ -59,6 +61,7 @@ export function createFixtureTradingJournalClient(): TradingJournalClient {
         status: 'ACTIVE', lastSyncedAt: null, connectedAt: new Date().toISOString(),
         activeSyncId: null,
         journalTier: 'FREE',
+        storedFills: 1824, storedFinancialEvents: 55,
         limits: { historyYears: 3, maxFills: 50_000, maxLedgerEvents: 100_000 },
       }
       return copy(fixtureConnection)
@@ -345,6 +348,18 @@ function candleFixtures(eventTime: number, center: number, timeframe: JournalTim
 }
 
 function summaryFixture(fromEpochMs: number, toEpochMs: number): JournalSummary {
+  const closedTrades = baseEpisodes.filter((item) => item.closedAt !== null
+    && Date.parse(item.closedAt) >= fromEpochMs && Date.parse(item.closedAt) < toEpochMs)
+  const performance = (items: JournalEpisode[]) => {
+    const winningTradeCount = items.filter((item) => item.netPnl > 0).length
+    return {
+      tradeCount: items.length, winningTradeCount,
+      losingTradeCount: items.filter((item) => item.netPnl < 0).length,
+      breakevenTradeCount: items.filter((item) => item.netPnl === 0).length,
+      winRate: items.length ? Math.round(winningTradeCount / items.length * 10_000) / 100 : null,
+      incompleteFinancialTradeCount: items.filter((item) => !item.financialsComplete).length,
+    }
+  }
   const points = [
     ['2026-09-04T00:00:00Z', -332.95, 0, 0], ['2026-09-08T00:00:00Z', 68.12, 500, 0],
     ['2026-09-16T00:00:00Z', 183.36, 0, 0], ['2026-09-18T00:00:00Z', 919.62, 0, 250],
@@ -352,6 +367,11 @@ function summaryFixture(fromEpochMs: number, toEpochMs: number): JournalSummary 
   return {
     from: new Date(fromEpochMs).toISOString(), to: new Date(toEpochMs).toISOString(),
     realizedPnl: 720.7, fee: 53.72, funding: -0.54, deposits: 500, withdrawals: 250, netChange: 916.44,
+    tradeStatistics: {
+      total: performance(closedTrades),
+      longTrades: performance(closedTrades.filter((item) => item.direction === 'LONG')),
+      shortTrades: performance(closedTrades.filter((item) => item.direction === 'SHORT')),
+    },
     cumulativeChanges: points.map(([at, value, deposits, withdrawals]) => ({
       at, value, deposits, withdrawals, realizedPnl: value, fee: 0, funding: 0,
       netChange: value,

@@ -20,6 +20,7 @@ import type { AuthUser } from '../../src/modules/auth/api/auth.ts'
 import { TradingJournalPage } from '../../src/modules/trading-journal/pages/TradingJournalPage.tsx'
 import { TradingJournalDetailPage } from '../../src/modules/trading-journal/pages/TradingJournalDetailPage.tsx'
 import { JournalSyncProgress } from '../../src/modules/trading-journal/components/JournalSyncProgress.tsx'
+import { JournalTradeStatistics } from '../../src/modules/trading-journal/components/JournalTradeStatistics.tsx'
 import type { JournalSync } from '../../src/modules/trading-journal/api/tradingJournal.ts'
 import { JournalYearCalendar } from '../../src/modules/trading-journal/components/JournalYearCalendar.tsx'
 import { useJournalConnectionSync } from '../../src/modules/trading-journal/model/useJournalConnectionSync.ts'
@@ -66,6 +67,145 @@ beforeEach(() => {
   }))
 })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
+
+const tradePerformance = { tradeCount: 10, winningTradeCount: 6, losingTradeCount: 3,
+  breakevenTradeCount: 1, winRate: 60, incompleteFinancialTradeCount: 1 }
+const tradeStatistics = { total: tradePerformance, longTrades: { ...tradePerformance, tradeCount: 7, winRate: 71.43 },
+  shortTrades: { ...tradePerformance, tradeCount: 3, winRate: 33.33 } }
+
+function metricValue(region: HTMLElement, label: string) {
+  const value = within(region).getByText(label).parentElement?.querySelector('dd')
+  return value?.querySelector('strong')?.textContent ?? value?.textContent
+}
+
+test('overview shows retained totals separately from sync imports and preserves values over the policy limit', async () => {
+  const connection = await api.getConnection()
+  api.getConnection.mockResolvedValue({ ...connection, storedFills: 60_001, storedFinancialEvents: 120_002 })
+  api.startSync.mockResolvedValue({ ...sync, importedFills: 2, storedFills: 60_101, storedFinancialEvents: 120_102 })
+  render(<MemoryRouter><TradingJournalPage {...chrome} /></MemoryRouter>)
+  const storage = await screen.findByRole('region', { name: '매매일지 유료' })
+  expect(metricValue(storage, '체결 보관')).toBe('60,001 / 50,000')
+  expect(metricValue(storage, '금융 원장 보관')).toBe('120,002 / 100,000')
+  fireEvent.click(screen.getByRole('button', { name: '지금 동기화' }))
+  await waitFor(() => expect(metricValue(storage, '체결 보관')).toBe('60,101 / 50,000'))
+  expect(screen.getByText('가져온 체결').parentElement?.querySelector('dd')?.textContent).toBe('2')
+})
+
+test('old responses keep retention limits without inventing current usage and omit trade statistics', async () => {
+  render(<MemoryRouter><TradingJournalPage {...chrome} /></MemoryRouter>)
+  await screen.findByText('BTCUSDT')
+  const policy = screen.getByRole('region', { name: '매매일지 유료' })
+  expect(metricValue(policy, '체결 보관')).toBe('50,000')
+  expect(metricValue(policy, '금융 원장 보관')).toBe('100,000')
+  expect(screen.queryByRole('region', { name: '기간별 매매 통계' })).toBeNull()
+})
+
+test('empty retained totals are shown as zero without a sync job', async () => {
+  const connection = await api.getConnection()
+  api.getConnection.mockResolvedValue({ ...connection, storedFills: 0, storedFinancialEvents: 0 })
+  render(<MemoryRouter><TradingJournalPage {...chrome} /></MemoryRouter>)
+  const storage = await screen.findByRole('region', { name: '매매일지 유료' })
+  expect(metricValue(storage, '체결 보관')).toBe('0 / 50,000')
+  expect(metricValue(storage, '금융 원장 보관')).toBe('0 / 100,000')
+})
+
+test.each(['ko', 'en'] as const)('statistics distinguish an empty direction from a 0%% win rate in %s', (locale) => {
+  const translator = createTranslator(locale)
+  render(<JournalTradeStatistics locale={locale} refreshing={false} t={translator} statistics={{
+    total: { ...tradePerformance, winRate: 0 },
+    longTrades: { ...tradePerformance, tradeCount: 0, winRate: null },
+    shortTrades: { ...tradePerformance, winRate: 0 },
+  }} />)
+  const statistics = screen.getByRole('region', { name: translator('journal.statistics.title') })
+  expect(metricValue(statistics, translator('journal.statistics.longWinRate'))).toBe('—')
+  expect(metricValue(statistics, translator('journal.statistics.shortWinRate'))).toBe('0%')
+  const pies = statistics.querySelectorAll('span[aria-hidden="true"]')
+  expect(pies).toHaveLength(3)
+  expect(pies[1].getAttribute('data-empty')).toBe('true')
+  expect(pies[2].getAttribute('style')).toContain('0%')
+})
+
+test('period statistics render server counts and percentage rates with incomplete-fee guidance', async () => {
+  api.getSummary.mockResolvedValue({ ...summary, tradeStatistics })
+  render(<MemoryRouter><TradingJournalPage {...chrome} /></MemoryRouter>)
+  const statistics = await screen.findByRole('region', { name: '기간별 매매 통계' })
+  expect(metricValue(statistics, '총 매매 횟수')).toBe('10')
+  expect(within(statistics).getAllByText('6승 / 3패')).toHaveLength(3)
+  expect(metricValue(statistics, '롱 횟수')).toBe('7')
+  expect(metricValue(statistics, '숏 횟수')).toBe('3')
+  expect(metricValue(statistics, '전체 승률')).toBe('60%')
+  expect(metricValue(statistics, '롱 승률')).toBe('71.43%')
+  expect(metricValue(statistics, '숏 승률')).toBe('33.33%')
+  const explanation = within(statistics).getByRole('button', { name: t('journal.statistics.info') })
+  expect(explanation.hasAttribute('title')).toBe(false)
+  expect(statistics.querySelector(`#${explanation.getAttribute('aria-describedby')}`)?.textContent).toContain('미반영된 매매 1회')
+  const totalPie = within(statistics).getByText('전체 승률').parentElement?.querySelector('span[aria-hidden="true"]')
+  expect(totalPie?.getAttribute('style')).toContain('60%')
+})
+
+test('empty statistics show zero counts, undefined win rates and an empty-state message', async () => {
+  const empty = { tradeCount: 0, winningTradeCount: 0, losingTradeCount: 0, breakevenTradeCount: 0,
+    winRate: null, incompleteFinancialTradeCount: 0 }
+  api.getSummary.mockResolvedValue({ ...summary, tradeStatistics: { total: empty, longTrades: empty, shortTrades: empty } })
+  render(<MemoryRouter><TradingJournalPage {...chrome} /></MemoryRouter>)
+  const statistics = await screen.findByRole('region', { name: '기간별 매매 통계' })
+  expect(metricValue(statistics, '총 매매 횟수')).toBe('0')
+  expect(metricValue(statistics, '전체 승률')).toBe('—')
+  expect(metricValue(statistics, '롱 승률')).toBe('—')
+  expect(metricValue(statistics, '숏 승률')).toBe('—')
+  const explanation = within(statistics).getByRole('button', { name: t('journal.statistics.info') })
+  expect(statistics.querySelector(`#${explanation.getAttribute('aria-describedby')}`)?.textContent).toContain('이 기간에 최종 청산된 매매가 없습니다.')
+})
+
+test('period changes clear prior trade numbers while loading and use the next server statistics', async () => {
+  let resolveSummary!: (value: typeof summary & { tradeStatistics: typeof tradeStatistics }) => void
+  api.getSummary.mockResolvedValueOnce({ ...summary, tradeStatistics })
+    .mockImplementationOnce(() => new Promise((resolve) => { resolveSummary = resolve }))
+  render(<MemoryRouter><TradingJournalPage {...chrome} /></MemoryRouter>)
+  const statistics = await screen.findByRole('region', { name: '기간별 매매 통계' })
+  fireEvent.click(screen.getByRole('button', { name: '3개월' }))
+  await waitFor(() => expect(metricValue(statistics, '총 매매 횟수')).toBe('—'))
+  expect(metricValue(statistics, '전체 승률')).toBe('—')
+  await act(async () => resolveSummary({ ...summary,
+    tradeStatistics: { ...tradeStatistics, total: { ...tradePerformance, tradeCount: 20, winRate: 0 } } }))
+  expect(metricValue(statistics, '총 매매 횟수')).toBe('20')
+  expect(metricValue(statistics, '전체 승률')).toBe('0%')
+  expect(api.getSummary).toHaveBeenLastCalledWith(expect.objectContaining({
+    fromEpochMs: expect.any(Number), toEpochMs: expect.any(Number),
+  }), expect.any(AbortSignal))
+})
+
+test('summary error offers a retry that restores trade statistics', async () => {
+  api.getSummary.mockRejectedValueOnce(new TypeError('network')).mockResolvedValue({ ...summary, tradeStatistics })
+  render(<MemoryRouter><TradingJournalPage {...chrome} /></MemoryRouter>)
+  const error = await screen.findByText(t('journal.summary.errorTitle'))
+  fireEvent.click(within(error.parentElement!).getByRole('button', { name: t('journal.episodes.retry') }))
+  expect(await screen.findByRole('region', { name: '기간별 매매 통계' })).toBeTruthy()
+})
+
+test.each(['PARTIALLY_COMPLETED', 'COMPLETED', 'FAILED'])(
+  'polling updates retained totals and %s replaces them with refreshed retention counts', async (status) => {
+  const connection = await api.getConnection()
+  api.getConnection.mockResolvedValueOnce({ ...connection, activeSyncId: sync.syncId, storedFills: 90, storedFinancialEvents: 190 })
+    .mockResolvedValue({ ...connection, storedFills: 100, storedFinancialEvents: 200 })
+  api.getSync.mockResolvedValueOnce({ ...sync, storedFills: 120, storedFinancialEvents: 220 })
+    .mockResolvedValue({ ...sync, status, storedFills: 130, storedFinancialEvents: 230 })
+  const settled = vi.fn()
+  function Harness() {
+    const flow = useJournalConnectionSync(settled)
+    return <output>{flow.connection?.storedFills}/{flow.connection?.storedFinancialEvents}</output>
+  }
+  vi.useFakeTimers()
+  try {
+    render(<Harness />)
+    await act(async () => { await Promise.resolve() })
+    expect(screen.getByText('120/220')).toBeTruthy()
+    await act(async () => { await vi.advanceTimersByTimeAsync(3_000) })
+    expect(screen.getByText('100/200')).toBeTruthy()
+    expect(settled).toHaveBeenCalledTimes(1)
+    expect(api.getSync).toHaveBeenCalledTimes(2)
+  } finally { vi.useRealTimers() }
+})
 
 test('market tabs keep futures selected and spot unavailable without changing journal requests', async () => {
   render(<MemoryRouter initialEntries={['/trading-journal']}><TradingJournalPage {...chrome} /></MemoryRouter>)

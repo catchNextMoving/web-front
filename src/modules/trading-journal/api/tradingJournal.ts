@@ -44,6 +44,9 @@ export type JournalConnection = {
   /** Latest user-requested result; separate from scheduled history collection. */
   lastSyncId?: string | null
   historyBackfill?: JournalHistoryBackfill | null
+  /** Current retained totals; absent until the backend contract is deployed. */
+  storedFills?: number
+  storedFinancialEvents?: number
   /** Legacy field; do not use to restore the foreground run. */
   resumableSyncId?: string | null
   journalTier: JournalTier
@@ -69,6 +72,8 @@ export type JournalSync = {
   importedLedgerEvents: number
   importedDeposits: number
   importedWithdrawals: number
+  storedFills?: number
+  storedFinancialEvents?: number
   errorCode: string | null
   enabledPermissions?: string[] | null
   /** Next server resume attempt, not an estimated completion time. Optional for older responses. */
@@ -317,6 +322,22 @@ export type JournalSummaryPoint = {
   value: number
 }
 
+export type JournalTradePerformance = {
+  tradeCount: number
+  winningTradeCount: number
+  losingTradeCount: number
+  breakevenTradeCount: number
+  /** Percentage from 0 to 100; null when there are no closed trades. */
+  winRate: number | null
+  incompleteFinancialTradeCount: number
+}
+
+export type JournalTradeStatistics = {
+  total: JournalTradePerformance
+  longTrades: JournalTradePerformance
+  shortTrades: JournalTradePerformance
+}
+
 export type JournalSummary = {
   from: string
   to: string
@@ -327,6 +348,7 @@ export type JournalSummary = {
   withdrawals: number
   netChange: number
   cumulativeChanges: JournalSummaryPoint[]
+  tradeStatistics?: JournalTradeStatistics
 }
 
 export type JournalSummaryRange = { fromEpochMs: number; toEpochMs: number } | null
@@ -457,6 +479,7 @@ type WireWalletList = WireNumericPage<WireWalletTransaction>
 type WireSummary = {
   from: string; to: string; realizedPnl: number; commission: number; fundingFee: number
   deposits: number; withdrawals: number; netChange: number
+  tradeStatistics?: JournalTradeStatistics
   cumulative: Array<{
     time: string; realizedPnl: number; commission: number; fundingFee: number
     deposits: number; withdrawals: number; netChange: number; cumulativeNetChange: number
@@ -832,6 +855,7 @@ function adaptSummary(summary: WireSummary): JournalSummary {
     from: summary.from, to: summary.to, realizedPnl: summary.realizedPnl,
     fee: summary.commission, funding: summary.fundingFee, deposits: summary.deposits,
     withdrawals: summary.withdrawals, netChange: summary.netChange,
+    tradeStatistics: summary.tradeStatistics,
     cumulativeChanges: summary.cumulative.map((point) => ({
       at: point.time, realizedPnl: point.realizedPnl, fee: point.commission,
       funding: point.fundingFee, deposits: point.deposits, withdrawals: point.withdrawals,
