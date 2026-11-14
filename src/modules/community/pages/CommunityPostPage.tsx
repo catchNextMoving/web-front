@@ -21,6 +21,11 @@ type CommunityPostPageProps = CommunityChromeProps & {
 }
 
 export function CommunityPostPage(props: CommunityPostPageProps) {
+  const { category, postId } = useParams()
+  return <CommunityPostContent key={`${category}:${postId}`} {...props} />
+}
+
+function CommunityPostContent(props: CommunityPostPageProps) {
   const location = useLocation()
   const { category: categoryParam, postId } = useParams()
   const category = isCommunityCategory(categoryParam) ? categoryParam : null

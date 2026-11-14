@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   CommunityLayout,
@@ -20,36 +20,26 @@ import {
 } from '../api/community'
 import styles from '../components/Community.module.css'
 
-type LoadStatus = 'loading' | 'error' | 'success'
+type BoardResult = {
+  requestKey: string
+  status: 'error' | 'success'
+  result: CommunityPostListResponse | null
+}
 
 export function CommunityBoardPage(props: CommunityChromeProps) {
   const { category: categoryParam } = useParams()
   const [searchParams] = useSearchParams()
-  const [status, setStatus] = useState<LoadStatus>('loading')
-  const [result, setResult] = useState<CommunityPostListResponse | null>(null)
+  const [loaded, setLoaded] = useState<BoardResult | null>(null)
+  const [retryVersion, setRetryVersion] = useState(0)
   const requestedPage = parsePage(searchParams.get('page'))
   const category = isCommunityCategory(categoryParam) ? categoryParam : null
   const localeCode = props.locale === 'ko' ? 'ko-KR' : 'en-US'
   const canWrite = category !== 'notices' || isAdminRole(props.user?.role)
   const pageSize = category === 'notices' ? COMMUNITY_NOTICE_PAGE_SIZE : COMMUNITY_PAGE_SIZE
 
-  const loadPosts = useCallback(async () => {
-    if (!category) {
-      return
-    }
-
-    try {
-      const response = await getCommunityPosts({
-        category,
-        page: requestedPage,
-        pageSize,
-      })
-      setResult(response)
-      setStatus('success')
-    } catch {
-      setStatus('error')
-    }
-  }, [category, pageSize, requestedPage])
+  const requestKey = `${category}:${requestedPage}:${retryVersion}`
+  const status = loaded?.requestKey === requestKey ? loaded.status : 'loading'
+  const result = loaded?.requestKey === requestKey ? loaded.result : null
 
   useEffect(() => {
     if (!category) {
@@ -66,19 +56,18 @@ export function CommunityBoardPage(props: CommunityChromeProps) {
         if (!isCurrent) {
           return
         }
-        setResult(response)
-        setStatus('success')
+        setLoaded({ requestKey, status: 'success', result: response })
       })
       .catch(() => {
         if (isCurrent) {
-          setStatus('error')
+          setLoaded({ requestKey, status: 'error', result: null })
         }
       })
 
     return () => {
       isCurrent = false
     }
-  }, [category, pageSize, requestedPage])
+  }, [category, pageSize, requestedPage, requestKey])
 
   const dateFormatter = useMemo(
     () => new Intl.DateTimeFormat(localeCode, { dateStyle: 'medium' }),
@@ -111,7 +100,7 @@ export function CommunityBoardPage(props: CommunityChromeProps) {
           <CommunityState
             actionLabel={props.t('community.list.retry')}
             message={props.t('community.list.errorDescription')}
-            onAction={() => void loadPosts()}
+            onAction={() => setRetryVersion((version) => version + 1)}
             title={props.t('community.list.errorTitle')}
           />
         ) : null}
