@@ -12,6 +12,7 @@ import type {
   JournalWalletTransaction,
 } from '../api/tradingJournal.ts'
 import { JournalSummaryChart } from '../components/JournalSummaryChart.tsx'
+import { JournalTradeStatistics } from '../components/JournalTradeStatistics.tsx'
 import { JournalMarketTabs } from '../components/JournalMarketTabs.tsx'
 import { JournalPermissionNotice } from '../components/JournalPermissionNotice.tsx'
 import { JournalHistoryBackfillNotice } from '../components/JournalHistoryBackfillNotice.tsx'
@@ -178,7 +179,7 @@ export function TradingJournalPage(props: TradingJournalPageProps) {
             className={styles.historyCards} disabled={!historyEnabled} inert={!historyEnabled}>
           <section className={styles.summaryWorkspace}>
             <JournalPeriodControls key={`${period.preset}|${period.from}|${period.to}`} onApply={applyPeriod} period={period} t={t} />
-            {historyEnabled ? <SummaryPanel locale={locale} status={flow.summaryStatus} summary={flow.summary} t={t} />
+            {historyEnabled ? <SummaryPanel locale={locale} onRetry={flow.reloadSummary} status={flow.summaryStatus} summary={flow.summary} t={t} />
               : <div className={styles.summaryPanel}><p className={styles.state}>{t('journal.connection.historyLocked')}</p></div>}
           </section>
           <section className={styles.contentPanel}>
@@ -308,8 +309,12 @@ function ConnectionCard({ connection, locale, mutationIssue, mutationStatus, onC
           <p>{t(policy.tier === 'FREE' ? 'journal.connection.freePolicyNote' : 'journal.connection.paidPolicyNote')}</p></header>
         <dl>
           <div><dt>{t('journal.connection.historyPolicy')}</dt><dd>{formatMessage(t('journal.connection.historyYears'), { years: policy.historyYears })}</dd></div>
-          <div><dt>{t('journal.connection.fillPolicy')}</dt><dd>{formatNumber(policy.maxFills, locale)}</dd></div>
-          <div><dt>{t('journal.connection.ledgerPolicy')}</dt><dd>{formatNumber(policy.maxLedgerEvents, locale)}</dd></div>
+          <div><dt>{t('journal.connection.fillPolicy')}</dt><dd>
+            {connection.storedFills !== undefined ? <><span className={styles.retainedCount}>{formatNumber(connection.storedFills, locale)}</span><span className={styles.retentionLimit}> / {formatNumber(policy.maxFills, locale)}</span></> : formatNumber(policy.maxFills, locale)}
+          </dd></div>
+          <div title={t('journal.connection.storageDescription')}><dt>{t('journal.connection.ledgerPolicy')}</dt><dd>
+            {connection.storedFinancialEvents !== undefined ? <><span className={styles.retainedCount}>{formatNumber(connection.storedFinancialEvents, locale)}</span><span className={styles.retentionLimit}> / {formatNumber(policy.maxLedgerEvents, locale)}</span></> : formatNumber(policy.maxLedgerEvents, locale)}
+          </dd></div>
         </dl>
       </section> : null}
       <div className={styles.connectionActions}>
@@ -337,14 +342,15 @@ function ConnectionCard({ connection, locale, mutationIssue, mutationStatus, onC
   </section>
 }
 
-function SummaryPanel({ locale, status, summary, t }: {
+function SummaryPanel({ locale, onRetry, status, summary, t }: {
   locale: Locale
+  onRetry: () => void
   status: 'loading' | 'success' | 'empty' | 'error'
   summary: JournalSummary | null
   t: Translator
 }) {
   if (status === 'loading' && !summary) return <section className={styles.summaryPanel}><Skeleton count={2} label={t('journal.summary.loading')} /></section>
-  if (status === 'error' || !summary) return <section className={styles.summaryPanel}><State title={t('journal.summary.errorTitle')} description={t('journal.summary.errorDescription')} t={t} /></section>
+  if (status === 'error' || !summary) return <section className={styles.summaryPanel}><State title={t('journal.summary.errorTitle')} description={t('journal.summary.errorDescription')} onRetry={onRetry} t={t} /></section>
   const metrics: Array<[Parameters<Translator>[0], number]> = [
     ['journal.summary.realizedPnl', summary.realizedPnl], ['journal.summary.fee', -Math.abs(summary.fee)],
     ['journal.summary.funding', summary.funding], ['journal.summary.deposits', summary.deposits],
@@ -357,7 +363,8 @@ function SummaryPanel({ locale, status, summary, t }: {
     <div className={styles.summaryGrid}>{metrics.map(([label, value]) => <div className={styles.summaryMetric} key={label}>
       <span>{t(label)}</span><strong className={value > 0 ? styles.positive : value < 0 ? styles.negative : undefined}>{formatSigned(value, locale)} USDT</strong>
     </div>)}</div>
-  </div><JournalSummaryChart locale={locale} summary={summary} t={t} /></section>
+  </div>{summary.tradeStatistics ? <JournalTradeStatistics locale={locale} refreshing={status === 'loading'} statistics={summary.tradeStatistics} t={t} /> : null}
+    <JournalSummaryChart locale={locale} summary={summary} t={t} /></section>
 }
 
 function JournalFilters({ activeTab, episodeMode, eventType, groupBy, historyDate, onApply, outcome, positionSide, symbol, t, walletDirection }: {

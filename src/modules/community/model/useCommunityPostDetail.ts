@@ -62,6 +62,7 @@ export function useCommunityPostDetail({ postId, category, user, t, showToast, o
       return
     }
 
+    setStatus('loading')
     try {
       const [nextPost, nextComments] = await getCommunityPostDetail(postId)
 

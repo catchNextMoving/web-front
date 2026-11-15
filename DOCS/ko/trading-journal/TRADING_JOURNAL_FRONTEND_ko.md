@@ -9,13 +9,23 @@
 
 백엔드 없이 흐름을 확인할 때만 `VITE_TRADING_JOURNAL_FIXTURES=true`를 사용한다. 운영에서는 이 플래그를 설정하지 않는다.
 
+## 전체 보관 현황과 기간별 매매 통계
+
+기존 `매매일지 등급` 카드의 체결·금융 원장 보관 항목에 `현재 보관 수 / 한도`를 표시한다. 현재 값은 `storedFills`(전체 체결)와 `storedFinancialEvents`(선물 income 원장 + 실제 Wallet 입출금), 한도는 `limits.maxFills/maxLedgerEvents`다. 이 값은 기간·심볼·숨김 필터와 무관한 현재 보관량이며, 개별 동기화의 `imported*` 건수와 분리한다. 최초 연결 응답으로 표시하고, 작업 시작·복원·폴링 응답에 보관 건수가 있으면 갱신한다. 완료·부분완료·실패 후 연결 재조회로 보존 정리 결과를 반영한다. 한도를 넘는 값도 그대로 표시하며, 구버전 응답에 현재 건수가 없으면 기존 한도만 표시한다. 금융 원장에 포함되는 내역은 항목의 tooltip으로 안내한다.
+
+기간 선택 아래 금융 요약과 누적 차트 사이에 `매매 통계` 행을 배치한다. 데스크톱에서는 기간 요약과 같은 높이의 전체·롱·숏 카드 3개를 한 줄로 표시한다. 각 카드 안에 횟수와 승률을 함께 담고, 좁은 화면에서는 카드를 세로로 배치한다. 각 승률 옆 작은 원형 파이는 승리 비율을 방향별 색으로, 나머지를 중립색으로 표시한다. 별도 정보 아이콘 대신 `매매 통계` 제목을 기간 요약과 같은 글꼴·폭으로 맞추고, 제목의 마우스 hover 또는 키보드 focus로 집계 기준·빈 기간·다른 자산 수수료 미반영 안내 tooltip을 연다. 기존 `/summary`의 `tradeStatistics.total/longTrades/shortTrades`에서 매매 횟수와 승률을 사용하므로 모든 기간 선택과 함께 갱신된다. 통계는 `[from,to)`에 최종 청산된 포지션 1개를 매매 1회로 세며, 열린 포지션은 제외한다. 숨김·중요 거래를 포함하고 목록의 심볼·방향·결과 필터에 영향을 받지 않는다. 목록은 진입일 기준이므로 목록 개수와 통계는 다를 수 있다. 수수료·펀딩을 반영한 `netPnl`로 승패를 판정하고 본전도 승률 분모에 포함한다.
+
+서버의 `winRate`는 0~100 퍼센트 숫자이며 100을 다시 곱하지 않는다. 거래가 없는 그룹은 `0`회·승률 `—`, 거래가 있으나 승리가 없으면 `0%`로 표시한다. `incompleteFinancialTradeCount > 0`이면 다른 자산 수수료의 미반영 안내를 표시한다. 기간 갱신 중 이전 통계 숫자는 `—`로 바꾸고, 조회 실패 시 재시도 버튼을 제공한다. 구버전 요약에 `tradeStatistics`가 없으면 해당 영역을 표시하지 않는다. 실제 데이터 표시는 백엔드 보관 건수·매매 통계 계약 배포가 필요하다.
+
+매매 횟수 옆에는 각 그룹의 `winningTradeCount/losingTradeCount`를 `n승 / m패`로 표시한다. 본전은 총 매매 횟수와 승률 분모에는 포함하지만 승리·패배 수에 더하지 않는다. 기간 갱신 중에는 이전 승패 건수를 숨긴다. 설명은 직접 만든 tooltip 하나만 제공하며 제목 버튼에 브라우저 기본 `title` tooltip을 중복 설정하지 않는다.
+
 ## 경로와 소유권
 
 - `/`: 차트 검색 공개 랜딩
 - `/chart-search`: `/`로 리다이렉트
 - `/trading-journal/intro`: 공개 매매일지 랜딩. 자금 차트·거래 횟수 달력과 ETH·BTC 실제 1시간봉 위 가상 거래 시나리오를 보여주며 CTA는 `/trading-journal`로 이동
 - `/trading-journal/setup-guide`: 로그인 없이 열 수 있는 Binance API 키 발급·등록 가이드. 연결 카드의 노란 글자 링크로 진입
-- `/trading-journal`: 연결·동기화, 매매일지 등급·보존 한도, 기간 요약, 연간 거래 캘린더, 중요/숨김 상태가 적용된 포지션 간편/상세 목록, 심볼 손익·원장 이벤트·실제 입출금 목록
+- `/trading-journal`: 연결·동기화, 매매일지 등급·현재 보관량·보존 한도, 기간 손익·매매 통계, 연간 거래 캘린더, 중요/숨김 상태가 적용된 포지션 간편/상세 목록, 심볼 손익·원장 이벤트·실제 입출금 목록
 - `/trading-journal/:episodeId`: 중요/숨김 상태, 메모, order 기반 action navigator, 선택 action 공용 차트
 - `src/modules/trading-journal/api`: 확정 wire DTO, adapter, HTTP/fixture client
 - `src/modules/trading-journal/model`: 연결·동기화, 기간 요약, 포지션·숨김 그룹, 원장·입출금 조회 훅과 mutation
@@ -45,11 +55,11 @@
 | Method | Path | 프론트 동작 |
 | --- | --- | --- |
 | `POST` | `/connection` | API key/secret 연결 후 최초 sync 시작 |
-| `GET` | `/connection` | fingerprint, 연결 상태, 마지막 동기화, `activeSyncId/lastSyncId`, 별도 `historyBackfill`, `journalTier`, `limits` 표시·복원 |
+| `GET` | `/connection` | fingerprint, 연결 상태, 마지막 동기화, `activeSyncId/lastSyncId`, 별도 `historyBackfill`, `journalTier`, `limits`, `storedFills/storedFinancialEvents` 표시·복원 |
 | `DELETE` | `/connection` | credential 연결 해제. 가져온 데이터와 메모는 유지 |
 | `POST` | `/sync` | `202` 최근 내역 동기화 시작; 월 대기 과거 작업을 재개하지 않음 |
 | `POST` | `/sync/history` | 실패한 과거 수집 수동 재시도 |
-| `GET` | `/sync/{syncId}` | `QUEUED/RUNNING/WAITING_RATE_LIMIT` 동안 3초 간격 polling, `PARTIALLY_COMPLETED`는 부분완료로 표시하고 폴링 종료 |
+| `GET` | `/sync/{syncId}` | `QUEUED/RUNNING/WAITING_RATE_LIMIT` 동안 3초 간격 polling, `PARTIALLY_COMPLETED`는 부분완료로 표시하고 폴링 종료; 보관 건수가 있으면 갱신 |
 | `GET` | `/episodes?page=1&size=10&from=&to=&symbol=&positionSide=&outcome=&important=&visibility=&includePreview=` | 숫자 페이지 기반 포지션 목록. 간편보기는 preview를 생략하고 상세보기는 `includePreview=true`로 최대 120봉 미리보기를 요청 |
 | `GET` | `/episodes/calendar?year=&groupTimeZone=&symbol=&positionSide=&outcome=&important=&visibility=` | 연간 날짜별 거래 수와 자산별 순손익 및 날짜 조회용 `fromEpochMs/toEpochMs` |
 | `GET` | `/episodes?from=&to=&limit=10&cursor=&...&visibility=HIDDEN` | 날짜/주 그룹 안의 숨김 거래를 조회하는 legacy cursor 목록. 숫자 `page/size`와 섞지 않음 |
@@ -57,8 +67,8 @@
 | `GET` | `/episodes/{id}?includeEventCharts=false` | 원본 fill과 표시용 action 차트. 원본 이벤트 차트는 전송하지 않음 |
 | `PATCH` | `/episodes/{id}` | `important`/`hidden` 부분 업데이트와 중요 거래 사용량 수신 |
 | `PATCH` | `/episodes/{id}/memo` | `{"memo":"..."}`, 최대 4,000자, 성공 `204` |
-| `GET` | `/summary?from={epochMs}&to={epochMs}` | 날짜 지정 기간 집계와 일별 누적 변화 |
-| `GET` | `/summary` | 현재 계정에 보관된 전체 기간의 집계와 일별 누적 변화 |
+| `GET` | `/summary?from={epochMs}&to={epochMs}` | 날짜 지정 기간 손익·일별 누적 변화와 전체·롱·숏 `tradeStatistics` |
+| `GET` | `/summary` | 현재 계정에 보관된 전체 기간의 손익·일별 누적 변화와 전체·롱·숏 `tradeStatistics` |
 | `GET` | `/summary/symbols` | 보유 중인 전체 종료 에피소드의 심볼·손익 자산별 총 이익·총 손실·순손익 |
 | `GET` | `/ledger?page=1&size=10&from=&to=&eventType=` | 숫자 페이지 기반 원장 목록. `from/to`는 `historyDate` 선택 시에만 전달 |
 | `GET` | `/wallet-transactions?page=1&size=10&from=&to=&direction=` | 실제 crypto 입출금 목록. `direction`은 `DEPOSIT\|WITHDRAWAL`이며 주소 필드는 응답·화면에 없음 |
