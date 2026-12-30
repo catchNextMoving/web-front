@@ -8,7 +8,7 @@ import { HomePage } from '../../src/modules/home/pages/HomePage'
 import styles from '../../src/modules/home/pages/HomePage.module.css'
 import { useGuestChartSearch } from '../../src/modules/search/model/useGuestChartSearch'
 import { GuestChartSearchProvider } from '../../src/modules/search/model/GuestChartSearchProvider'
-import { guestResult, guestSession } from '../search/guest-search-fixture'
+import { dailyInputPattern, guestResult, guestSession, patternSources } from '../search/guest-search-fixture'
 
 const chartMocks = vi.hoisted(() => ({ setData: vi.fn(), remove: vi.fn() }))
 vi.mock('lightweight-charts', () => ({
@@ -82,6 +82,27 @@ test.each(['ko', 'en'] as const)('%s guests upload, search and view real result 
   expect(screen.queryByRole('link', { name: /Bitcoin/ })).toBeNull()
   expect((screen.getByRole('button', { name: t('search.cta') }) as HTMLButtonElement).disabled).toBe(true)
   storage.mockRestore()
+})
+
+test.each(patternSources)('guest upload sends only the image and shows the Korean %s badge from the final response', async (extractionMethod, label) => {
+  api({ ...guestResult, inputPattern: { ...dailyInputPattern, extractionMethod } })
+  mount()
+  select()
+  const button = screen.getByRole('button', { name: createTranslator('ko')('search.cta') })
+  await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false))
+  fireEvent.click(button)
+
+  const card = within((await screen.findByText('검색에 사용된 입력 패턴')).closest('details')!)
+  expect(card.getByText(label).closest('summary')).not.toBeNull()
+  expect(card.getByText('MAGMAUSDT')).toBeTruthy()
+  expect(card.getByText('1D')).toBeTruthy()
+  expect(card.getByText('2026-05-24 – 2026-12-28')).toBeTruthy()
+  const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
+  expect(posts).toHaveLength(1)
+  expect(String(posts[0][0])).toMatch(/public\/chart-search$/)
+  const form = posts[0][1]?.body as FormData
+  expect(Array.from(form.keys())).toEqual(['image'])
+  expect(form.get('image')).toBe(file)
 })
 
 test.each(['ko', 'en'] as const)('%s page navigation retains the image and latest result without submitting another search', async (locale) => {
