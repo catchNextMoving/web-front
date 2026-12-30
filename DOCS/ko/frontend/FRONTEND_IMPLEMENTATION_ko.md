@@ -309,19 +309,19 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 
 주요 역할:
 - ASSISTANT 검색 상태별 렌더링 조립
-- `src/modules/search/model/chartSearchResponse.ts`의 파서로 `contentJson.inputPattern`과 `contentJson.resultSet` 조회
-- `RUNNING`, `FAILED`, `NOT_FOUND`, `SUCCEEDED` 상태에서 `inputPattern`이 있으면 `WorkspaceInputPatternCard` 표시
+- `chartSearchResponse.ts`의 `readResultSet`으로 `contentJson.resultSet` 조회
 - 일반 `NEEDS_INPUT`의 구조화된 코드와 표준화된 누락 필드를 한·영 안내 및 목록으로 표시하고, 과거 데이터에 필드가 없으면 일반 안내로 대체
 - `IMAGE_REPLACEMENT_REQUIRED`는 서버 문구가 없어도 한·영 재첨부 안내로 표시
 - `FAILED`의 `errorCode`를 `workspaceSearchErrorPresentation.ts`에서 한·영 i18n 문구로 변환하고 백엔드 문장은 직접 표시하지 않음
-- 유효한 검색 결과 중 최대 4개를 `WorkspaceSearchResultCard`의 작은 차트 카드로 표시
+- 공용 `SearchResults`가 유효한 검색 결과 중 최대 4개를 `SearchResultCard`로 표시
 - 나머지 결과를 접히는 목록으로 표시
 - 결과 클릭 시 `chartTarget` query params로 `/charts` 이동
 
 차트 검색 진행 상태의 서버 간 권장 계약은 `DOCS/ko/chart-search/PROGRESSIVE_CHART_SEARCH_CONTRACT_ko.md`를 참고한다.
 
-### `src/modules/workspace/components/WorkspaceInputPatternCard.tsx`
-검색에 사용된 입력 패턴 카드를 담당한다.
+### `src/modules/search/components/InputPatternCard.tsx`
+비회원 검색은 원본 이미지 한 장을 `image`로만 전송한다. `GuestSearchResults`는 단일 최종 응답의 `inputPattern`을 이 카드에 전달한다.
+작업실의 `WorkspaceMessageTimeline.tsx`는 ASSISTANT 메시지의 `contentJson.inputPattern`이 준비되면 `RUNNING` 중에도 같은 카드를 표시한다. 완료 후에도 해당 필드가 있으면 카드를 유지한다.
 
 주요 역할:
 - 자산군, 심볼, 봉 단위, 점 개수, 상품 유형, 추출 신뢰도 표시
@@ -330,22 +330,19 @@ PortOne redirect 복귀 결과 확인 흐름을 담당한다.
 - 추출된 입력 패턴 points를 작은 라인 그래프로 표시
 - 여러 메시지에 같은 카드가 렌더링되어도 SVG gradient id가 충돌하지 않도록 고유 id 사용
 
-### `src/modules/workspace/components/WorkspaceSearchResultCard.tsx`
-워크스페이스 유사 구간 결과 카드와 작은 캔들 차트 표시를 담당한다. candle 요청 상태는 `src/modules/market/model/useMarketCandlePreview.ts`가 담당한다.
+### `src/modules/search/components/SearchResultCard.tsx`
+비회원 검색과 작업실에서 유사 구간 결과 카드와 작은 캔들 차트를 표시한다. candle 요청 상태는 `src/modules/market/model/useMarketCandlePreview.ts`가 담당한다.
 
 주요 역할:
 - 결과 카드 링크 구성
 - 결과 preview candle 조회
 - Lightweight Charts 기반 작은 캔들 차트 표시
 
-### `src/modules/search/model/chartSearchResponse.ts`
-워크스페이스 차트 검색 응답 파싱과 관련 타입을 담당한다.
+### `src/modules/search/model/chartInputPattern.ts`
+`readInputPattern`은 비회원 최종 응답과 작업실 메시지에서 입력 패턴을 읽는다. 입력 거래소가 미지정이면 `null`을 유지하며 검색 결과의 거래소로 채우지 않는다.
 
-주요 역할:
-- `inputPattern`, `ExtractionMethod`, `resultSet`, `chartTarget` 타입 정의
-- 서버 응답 스냅샷에서 입력 패턴과 결과 목록을 안전하게 파싱
-- `inputPattern.extractionMethod`를 알려진 세 값으로 검증하고 과거 응답의 필드 누락 및 `null` 허용
-- 검색 결과에서 `/charts` 이동 URL 생성
+### `src/modules/search/model/chartSearchResponse.ts`
+`readResultSet`은 응답에서 결과 목록과 `chartTarget`을 파싱한다. `chartSearchPresentation.ts`가 이 정보로 `/charts` 이동 URL을 생성한다.
 
 ### `src/modules/account/pages/AccountPage.tsx`
 마이페이지 화면이다.

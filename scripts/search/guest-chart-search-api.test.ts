@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { initializeGuestSearch, submitGuestSearch } from '../../src/modules/search/api/guestChartSearch'
 import { RequestTimeoutError } from '../../src/shared/api/request'
-import { guestSession, guestResult } from './guest-search-fixture'
+import { dailyInputPattern, guestSession, guestResult } from './guest-search-fixture'
 
 const fetchMock = vi.fn<typeof fetch>()
 const image = new File(['original-image-bytes'], 'chart.png', { type: 'image/png' })
@@ -27,6 +27,16 @@ test('initializes cookies, sends only the original image with CSRF and credentia
   const form = init?.body as FormData
   expect(Array.from(form.keys())).toEqual(['image'])
   expect(form.get('image')).toBe(image)
+})
+
+test.each([null, 'BYBIT'])('keeps input exchange %s independent of the BINANCE result', async (exchange) => {
+  const sourceChart = { ...dailyInputPattern.sourceChart, exchange }
+  const inputPattern = { ...dailyInputPattern, exchange, sourceChart, extractionMethod: 'image_fallback' }
+  fetchMock.mockResolvedValueOnce(Response.json({ ...guestResult, inputPattern }))
+
+  const result = await submitGuestSearch(image, guestSession)
+  expect(result.resultSet?.results[0].candidateListing.exchange).toBe('BINANCE')
+  expect(result.inputPattern).toMatchObject({ symbol: 'MAGMAUSDT', timeframe: '1d', exchange, sourceChart })
 })
 
 test.each([120, 180])('POST timeout respects a %s-second server budget plus margin and never retries', async (timeoutSeconds) => {

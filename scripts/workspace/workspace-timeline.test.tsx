@@ -7,8 +7,11 @@ import { AppHeader } from '../../src/modules/shell/components/AppHeader.tsx'
 import { resolveGrafanaUrl } from '../../src/shared/config/monitoring.ts'
 import { createTranslator } from '../../src/app/i18n.ts'
 import type { AuthUser } from '../../src/modules/auth/api/auth.ts'
+import { parseChartSearchStateData } from '../../src/modules/search/api/chartSearchStream.ts'
 import type { ChatMessage } from '../../src/modules/workspace/api/chat.ts'
 import { MessageTimeline } from '../../src/modules/workspace/components/WorkspaceMessageTimeline.tsx'
+import { mergeChartSearchStatesIntoMessages } from '../../src/modules/workspace/model/chartSearchMessageState.ts'
+import { dailyInputPattern, guestResult, patternSources } from '../search/guest-search-fixture'
 
 const t = createTranslator('ko')
 
@@ -98,6 +101,38 @@ describe('workspace message timeline', () => {
     expect(screen.getByText(description)).not.toBeNull()
     expect(screen.queryByText(t('workspace.assistantResult'))).toBeNull()
     expect(progress.compareDocumentPosition(patternTitle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  test.each(patternSources)('keeps the Korean %s badge from input readiness through completion', (extractionMethod, label) => {
+    const inputPattern = { ...dailyInputPattern, extractionMethod }
+    const messages = [createMessage(1, 'USER'), createMessage(2, 'ASSISTANT')]
+    function timeline(pending: boolean) {
+      const status = pending ? 'RUNNING' : 'SUCCEEDED'
+      const stage = pending ? 'INPUT_PATTERN_READY' : 'COMPLETED'
+      const resultSet = pending ? null : { ...guestResult.resultSet, chartPreviewLimit: 0 }
+      const state = parseChartSearchStateData(JSON.stringify({
+        threadId: 1, requestId: 10, userMessageId: 1, assistantMessageId: 2, status, stage,
+        assistantContentJson: { requestId: 10, status, stage, inputPattern, resultSet },
+      }))
+      return (
+        <MemoryRouter>
+          <MessageTimeline
+            isSearchPending={pending} messageListStatus="success" messageListErrorMessage={null}
+            messages={mergeChartSearchStatesIntoMessages(messages, [state])} selectedThreadId={1} t={t}
+          />
+        </MemoryRouter>
+      )
+    }
+
+    const view = render(timeline(true))
+    expect(screen.getByRole('status', { name: t('workspace.searchPendingSearching') })).toBeTruthy()
+    expect(screen.getByText(label).closest('summary')).not.toBeNull()
+    expect(screen.queryByText(t('workspace.results.title'))).toBeNull()
+
+    view.rerender(timeline(false))
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(screen.getByText(label).closest('summary')).not.toBeNull()
+    expect(screen.getByText(t('workspace.results.title'))).toBeTruthy()
   })
 
   test('removes progress and adds a separator after each completed question-answer turn', () => {
