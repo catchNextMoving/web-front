@@ -89,6 +89,16 @@ Service identity: "Historical Market Chart Similarity Search"
 - If branch creation, push, PR creation, or checks are blocked by permissions, remote configuration, or external failures, do not bypass the workflow. Report the blocker and the next safe action.
 - Direct changes to the default branch are allowed only when the user explicitly requests an exception.
 
+## 4-1a) Research Lab workflow
+
+This exception to section 4-1 applies only to authorized Research Lab work on `local-research`. Use it for both scheduled and interactive development.
+
+- Verify the worktree and branch. Preserve existing changes and stage only the reviewed work. Commit each coherent, tested change locally with a Conventional Commit message.
+- The local branch contains private history. Never push it directly. For each publishable change, start a separate worktree at the latest `origin/local-research` and use a unique `local-research-<date>-<topic>` branch. Transfer only reviewed changes. Exclude local records, results, connection details, identifiers, secrets and unrelated changes from files, commit history and PR text.
+- Check the public diff and applicable tests. Push only the named topic branch to `catchNextMoving/web-front`, then create or resume its PR targeting only `local-research`. Follow the PR formatting rules above. Keep private-only changes local.
+- Verify the repository, base and exact head SHA again. After required reviews and checks pass, merge that SHA normally and verify the remote result. If no CI applies, rely on relevant local tests and report this. Report the local commit, PR link, checks and merge status.
+- Stop on conflicts, failed checks or permission errors. Never force push, bypass protection, delete branches, deploy or write to other integration branches.
+
 ## 4-2) Production Release Workflow
 - Before preparing or reviewing a `develop -> main` release PR, read `DOCS/ko/deployment/RELEASE_PROCESS_ko.md` and `DOCS/ko/deployment/WEB_FRONT_CENTRAL_DEPLOYMENT_ko.md`.
 - A production release PR requires an explicit user request and must use `release: vMAJOR.MINOR.PATCH` or `release: vMAJOR.MINOR.PATCH-beta.NUMBER` as its title.
