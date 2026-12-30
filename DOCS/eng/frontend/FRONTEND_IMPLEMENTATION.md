@@ -240,19 +240,19 @@ Renders assistant search results inside the workspace.
 
 Responsibilities:
 - Composes assistant search rendering by status
-- Reads `contentJson.inputPattern` and `contentJson.resultSet` through parsers in `src/modules/search/model/chartSearchResponse.ts`
-- Shows `WorkspaceInputPatternCard` for `RUNNING`, `FAILED`, `NOT_FOUND`, and `SUCCEEDED` states when `inputPattern` exists
+- Reads `contentJson.resultSet` with `readResultSet` from `chartSearchResponse.ts`
 - Renders ordinary `NEEDS_INPUT` from structured codes and normalized missing fields as localized guidance and a field list, falling back to general guidance for historical data without fields
 - Renders localized replacement guidance for `IMAGE_REPLACEMENT_REQUIRED` even when server copy is absent
 - Maps `FAILED` `errorCode` values to Korean/English i18n copy through `workspaceSearchErrorPresentation.ts` without rendering backend-authored messages
-- Shows up to 4 valid results as small chart cards through `WorkspaceSearchResultCard`
+- Uses the shared `SearchResults` component to display up to four valid results as `SearchResultCard` previews
 - Shows remaining results as a collapsible list
 - Navigates to `/charts` with `chartTarget` query params when a result is clicked
 
 The recommended server-side chart-search progress contract lives in `DOCS/eng/chart-search/PROGRESSIVE_CHART_SEARCH_CONTRACT.md`.
 
-### `src/modules/workspace/components/WorkspaceInputPatternCard.tsx`
-Owns the input-pattern card used by workspace search responses.
+### `src/modules/search/components/InputPatternCard.tsx`
+Guest search submits only the original file in the `image` field. `GuestSearchResults` passes `inputPattern` from the single final response to this card.
+In the workspace, `WorkspaceMessageTimeline.tsx` displays the same card as soon as the assistant message contains `contentJson.inputPattern`, even during `RUNNING`. The card stays visible when the final message includes that field.
 
 Responsibilities:
 - Displays asset class, symbol, timeframe, point count, instrument type, and extraction confidence
@@ -261,22 +261,19 @@ Responsibilities:
 - Renders extracted input-pattern points as a compact line graph
 - Uses a unique SVG gradient id so multiple cards can render in message history without DOM id collisions
 
-### `src/modules/workspace/components/WorkspaceSearchResultCard.tsx`
-Owns similar-window result-card presentation and its mini candlestick chart. Candle request state belongs to `src/modules/market/model/useMarketCandlePreview.ts`.
+### `src/modules/search/components/SearchResultCard.tsx`
+Displays similar-window result cards and mini candlestick charts for guests and workspace users. Candle request state belongs to `src/modules/market/model/useMarketCandlePreview.ts`.
 
 Responsibilities:
 - Builds the result card link
 - Loads preview candles for each result
 - Renders the compact Lightweight Charts candlestick preview
 
-### `src/modules/search/model/chartSearchResponse.ts`
-Owns chart-search response parsing and related types.
+### `src/modules/search/model/chartInputPattern.ts`
+`readInputPattern` parses the input pattern from final guest responses and workspace messages. An unspecified input exchange stays `null` even when a result includes an exchange.
 
-Responsibilities:
-- Defines `inputPattern`, `ExtractionMethod`, `resultSet`, and `chartTarget` types
-- Safely parses input patterns and result lists from server snapshots
-- Validates `inputPattern.extractionMethod` against the three known values while allowing missing and `null` fields in older responses
-- Builds `/charts` navigation URLs from result targets
+### `src/modules/search/model/chartSearchResponse.ts`
+`readResultSet` parses the result list and each `chartTarget`. `chartSearchPresentation.ts` builds the `/charts` navigation URL from the target.
 
 ### `src/modules/account/pages/AccountPage.tsx`
 The user account page.

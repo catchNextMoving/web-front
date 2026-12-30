@@ -1,3 +1,17 @@
+export const patternSources = [
+  ['database', 'DB 원본 데이터 기반'],
+  ['database_with_image_tail', 'DB 데이터 + 이미지 보강'],
+  ['image_fallback', '이미지 인식 기반'],
+] as const
+
+export const dailyInputPattern = {
+  symbol: 'MAGMAUSDT', timeframe: '1d', exchange: null, points: [0.2, 0.6, 0.4],
+  sourceChart: {
+    symbol: 'MAGMAUSDT', interval: '1d', exchange: null, dateRangeIsInferred: true,
+    dateRange: { startTime: '2026-05-24T00:00:00Z', endTime: '2026-12-28T00:00:00Z' },
+  },
+}
+
 export const guestSession = { cookieMaxRequests: 10, ipMaxRequests: 10, windowSeconds: 3600, timeoutSeconds: 120, maxImageBytes: 8388608, maxPixelCount: 16000000 }
 export const guestResult = {
   requestId: 'opaque-guest-id', status: 'SUCCEEDED',
